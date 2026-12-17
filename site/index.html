@@ -70,10 +70,18 @@ section{padding:clamp(72px,10vw,140px) 0}
 .hero{position:relative;padding:clamp(130px,16vw,190px) 0 0;text-align:center;overflow:hidden}
 .hero-orb{position:absolute;bottom:-80px;left:50%;transform:translateX(-50%);width:min(1100px,140vw);height:560px;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at center bottom,rgba(252,204,10,.20) 0%,rgba(200,150,0,.08) 35%,transparent 70%);animation:orb-breathe 8s ease-in-out infinite alternate}
 @keyframes orb-breathe{from{opacity:.8;transform:translateX(-50%) scale(1)}to{opacity:1;transform:translateX(-50%) scale(1.08)}}
-.hero-badge{display:inline-flex;align-items:center;gap:10px;padding:8px 18px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);border-radius:var(--r-pill);font-size:14px;color:var(--text-body);margin-bottom:32px;line-height:1.4}
+.hero-badge{display:inline-flex;align-items:center;gap:10px;max-width:100%;white-space:nowrap;padding:8px 18px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);border-radius:var(--r-pill);font-size:14px;color:var(--text-body);margin-bottom:32px;line-height:1.4}
+.badge-k,.badge-v{flex:none}
+.badge-k{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.badge-sep{width:1px;height:14px;background:var(--border-subtle);flex:none}
+.badge-v{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums}
+.badge-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:420px){.hero-badge{gap:8px;padding:7px 14px;font-size:13px}.badge-k{font-size:10px;letter-spacing:.06em}}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 10px var(--success);flex:none}
 .display-headline{font-size:var(--text-display);font-weight:800;letter-spacing:-.035em;line-height:1.02}
 .cycling-word{display:inline-block}
+/* As wide as the longest phrase, so "Stay" holds still while the phrases change; the highlight grows to the right. */
+.cycle-slot{display:inline-block;text-align:left}
 .hl-highlight{background:rgba(252,204,10,.20);padding:0 .12em;border-radius:6px}
 .hero .lead{margin:28px auto 0;font-size:clamp(17px,1.6vw,20px);max-width:38em}
 .hero .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:36px}
@@ -312,10 +320,10 @@ section{padding:clamp(72px,10vw,140px) 0}
 <header class="hero" id="top">
   <div class="hero-orb"></div>
   <div class="wrap">
-    <div class="hero-badge reveal"><span class="dot"></span><span id="badge">Now covering Park Slope, Flatbush Ave to 15th St</span></div>
+    <div class="hero-badge reveal"><span class="dot"></span><span class="badge-k" id="badgeK">Now covering</span><span class="badge-sep"></span><span class="badge-v" id="badgeV">Park Slope</span><span class="badge-n" id="badgeN">Flatbush Ave to 15th St</span></div>
     <h1 class="display-headline reveal">
       <span class="hl-bright">Park close to home.</span><br>
-      <span class="hl-muted">Stay </span><span class="hl-bright cycling-word hl-highlight">for days.</span>
+      <span class="hl-muted">Stay </span><span class="cycle-slot"><span class="hl-bright cycling-word hl-highlight">for days.</span></span>
     </h1>
     <p class="lead reveal">Dodger plans one driving route past the blocks near home where your car stays legal longest, best first. Follow it, take the first open space, and Dodger reminds you before the next street sweeping.</p>
     <div class="ctas reveal">
@@ -558,7 +566,9 @@ section{padding:clamp(72px,10vw,140px) 0}
   if (next) {
     const [y, m, dd] = next.split('-').map(Number)
     const label = new Date(y, m - 1, dd).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'})
-    $('badge').textContent = `Next ASP suspension: ${label}, ${susp[next]}`
+    $('badgeK').textContent = 'No ASP'
+    $('badgeV').textContent = label
+    $('badgeN').textContent = susp[next]
   }
 
   const nav = $('nav')
@@ -596,9 +606,11 @@ section{padding:clamp(72px,10vw,140px) 0}
   const motion = cw && !matchMedia('(prefers-reduced-motion: reduce)').matches
   // Hold the headline at the height of its longest word, so the page below doesn't jump as the words change.
   const reserve = () => {
-    const h = cw.closest('h1'), now = cw.textContent
-    h.style.minHeight = ''
-    let tallest = 0
+    const h = cw.closest('h1'), slot = cw.parentElement, now = cw.textContent
+    h.style.minHeight = slot.style.minWidth = ''
+    let tallest = 0, widest = 0
+    for (const w of words) { cw.textContent = w; widest = Math.max(widest, cw.offsetWidth) }
+    slot.style.minWidth = widest + 'px'
     for (const w of words) { cw.textContent = w; tallest = Math.max(tallest, h.offsetHeight) }
     cw.textContent = now
     h.style.minHeight = tallest + 'px'
