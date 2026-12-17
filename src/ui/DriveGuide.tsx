@@ -216,7 +216,7 @@ function curbText(c: Curb): { main: string; hint: string } {
   }
   if (c.state === 'cant') {
     if (c.why === 'oncoming') return { main: 'Oncoming', hint: 'Two-way street' }
-    if (c.why === 'rightOnly') return { main: 'Right only', hint: 'Your setting' }
+    if (c.why === 'rightOnly') return { main: 'Right side only', hint: 'Change in ⚙ Settings' }
     return { main: 'No curb', hint: 'Nothing to park on' }
   }
   if (c.state !== 'out') return { main: '', hint: '' }

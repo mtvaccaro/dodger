@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
-import { bearingAt, locateOnLine, sliceLine } from '../engine/line.ts'
+import { bearingAt, clearUntil, locateOnLine, sliceLine } from '../engine/line.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -36,6 +36,8 @@ export function Home() {
   /** What the current drive was planned for; null for a preview, which never reroutes. */
   const [request, setRequest] = useState<FindRequest | null>(null)
   const [rerouting, setRerouting] = useState(false)
+  /** When the current drive started, to time how long finding a spot takes. */
+  const [searchStartedAt, setSearchStartedAt] = useState<number | null>(null)
   const [nearMode, setNearMode] = useState<'home' | 'other'>('home')
   const [near, setNear] = useState<LngLat | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -129,7 +131,7 @@ export function Home() {
     })
   }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current])
 
-  // The leg to drive now, bright with arrows; the next few legs fading out; the part already driven, gray.
+  // The leg to drive now and the route beyond it, bright with arrows, fading out before it overlaps itself.
   // Older saved routes lack legs: show all of it.
   const routeLine = useMemo<FeatureCollection<LineString> | undefined>(() => {
     if (!route || route.polyline.length < 2) return undefined
@@ -144,14 +146,17 @@ export function Home() {
           ]
         : []
     if (!current || !route.path) return { type: 'FeatureCollection', features: line('leg', route.polyline) }
-    // Past this leg, only a short fading stub: enough to say the drive goes on.
-    const stub =
-      at < steps.length - 1 ? line('next', sliceLine(route.polyline, current.toM, current.toM + NEXT_STUB_M)) : []
+    // Draw ahead until the route runs into a part already on screen (a crossing, or a street driven again), and fade
+    // out just before it: overlapping lines are what make a back-and-forth sweep hard to read. The leg to the current
+    // stop is always drawn whole.
+    const clear = clearUntil(route.polyline, current.fromM, route.totalM)
+    const solidEnd = Math.max(current.toM, clear - FADE_M)
+    const fade = clear > solidEnd ? line('next', sliceLine(route.polyline, solidEnd, clear)) : []
     return {
       type: 'FeatureCollection',
-      features: [...stub, ...line('leg', sliceLine(route.polyline, current.fromM, current.toM))],
+      features: [...fade, ...line('leg', sliceLine(route.polyline, current.fromM, solidEnd))],
     }
-  }, [route, current, steps, at])
+  }, [route, current])
 
   const me = useMyPosition(!!route)
 
@@ -219,6 +224,7 @@ export function Home() {
       const startAt = later ? new Date(car.deadline!.getTime() - 45 * 60_000) : new Date()
       setRoute(await plan(prefs, { start, startAt, mode, target, near }))
       setRequest(later ? null : req)
+      setSearchStartedAt(later ? null : Date.now())
       setPanel(null)
     } catch (e) {
       setError(String(e))
@@ -304,6 +310,7 @@ export function Home() {
             walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
             locating={parking.locating}
             routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
+            searchStartedAt={route && request ? searchStartedAt : null}
             onCancel={() => setParking(null)}
             onDone={() => {
               setParking(null)
@@ -424,8 +431,8 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
 /** How long to be off the route before planning a new one. */
 const REROUTE_AFTER_MS = 4000
 
-/** How much of the next leg to hint at while driving, in meters. */
-const NEXT_STUB_M = 120
+/** While driving, the route fades out over this many meters before it would overlap itself. */
+const FADE_M = 60
 
 /**
  * While a drive is open, move the guide forward once GPS shows the car has driven past the current block: the next

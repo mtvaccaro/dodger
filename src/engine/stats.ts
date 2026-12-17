@@ -9,6 +9,8 @@ export type MoveLog = {
   ticket: boolean
   /** Spot score out of 100; absent on moves saved before scores existed. */
   score?: number
+  /** Minutes from starting the drive to parking; absent when parked without one. */
+  searchMinutes?: number
 }
 
 /** Three or more spots in a row at 9+ ("hot") or under 7 ("cold"), counting back from the latest. */
@@ -31,6 +33,9 @@ export type Stats = {
   run: ScoreRun | null
   /** Latest scores, oldest first, for a sparkline-style row. */
   recentScores: number[]
+  /** Time from starting a drive to parking, over drives that were timed. */
+  avgSearchMinutes: number | null
+  fastestSearchMinutes: number | null
 }
 
 /** Cap each stay's weight so one month-long stay doesn't swamp the MVP ranking. */
@@ -47,6 +52,7 @@ export function computeStats(history: MoveLog[], now = new Date()): Stats {
   const streakWeeks = streakStart ? Math.floor((now.getTime() - streakStart.getTime()) / (7 * 86400_000)) : 0
 
   const walks = moves.map((m) => m.walkMinutes).filter((w) => w > 0)
+  const searches = moves.flatMap((m) => (m.searchMinutes != null ? [m.searchMinutes] : []))
   const clean = moves.filter((m) => !m.ticket)
   const stays = clean.map((m) => (m.leftAt.getTime() - m.parkedAt.getTime()) / 3600_000)
 
@@ -86,5 +92,7 @@ export function computeStats(history: MoveLog[], now = new Date()): Stats {
     mvpBlocks,
     totalMoves: moves.length,
     tickets: moves.filter((m) => m.ticket).length,
+    avgSearchMinutes: searches.length ? searches.reduce((a, b) => a + b, 0) / searches.length : null,
+    fastestSearchMinutes: searches.length ? Math.min(...searches) : null,
   }
 }

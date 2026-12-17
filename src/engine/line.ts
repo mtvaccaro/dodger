@@ -79,3 +79,37 @@ export function turnBetween(from: number, to: number): Turn {
   if (Math.abs(delta) > 150) return 'uturn'
   return delta > 0 ? 'right' : 'left'
 }
+
+/**
+ * How far along `line` you can draw from `fromM` before it runs into a part already drawn: within `nearM` of an
+ * earlier point (a crossing, or the same street driven again). Points closer than `gapM` along the line don't count,
+ * so a corner or the line itself isn't a collision. Returns `maxM` (or the line's end) when it never does.
+ */
+export function clearUntil(line: LngLat[], fromM: number, maxM: number, nearM = 20, gapM = 60, stepM = 5): number {
+  // Sample the line every stepM meters in a flat local frame (meters), which is plenty for a neighborhood.
+  const lat0 = line[0]?.[1] ?? 0
+  const kx = 111_320 * Math.cos((lat0 * Math.PI) / 180)
+  const ky = 110_540
+  const pts: { m: number; x: number; y: number }[] = []
+  let walked = 0
+  let nextM = fromM
+  for (let i = 1; i < line.length && nextM <= maxM; i++) {
+    const a = line[i - 1]
+    const b = line[i]
+    const d = haversineMeters(a, b)
+    while (d > 0 && nextM <= walked + d && nextM <= maxM) {
+      const t = (nextM - walked) / d
+      const lng = a[0] + (b[0] - a[0]) * t
+      const lat = a[1] + (b[1] - a[1]) * t
+      const p = { m: nextM, x: lng * kx, y: lat * ky }
+      for (const q of pts) {
+        if (p.m - q.m < gapM) break
+        if ((p.x - q.x) ** 2 + (p.y - q.y) ** 2 < nearM * nearM) return p.m
+      }
+      pts.push(p)
+      nextM += stepM
+    }
+    walked += d
+  }
+  return Math.min(maxM, walked)
+}

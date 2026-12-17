@@ -52,6 +52,11 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
               value={s.longestRunwayHours == null ? '—' : fmtRunway(s.longestRunwayHours)}
               label="longest clean stay"
             />
+            <Tile value={s.fastestSearchMinutes == null ? '—' : `${s.fastestSearchMinutes} min`} label="fastest find" />
+            <Tile
+              value={s.avgSearchMinutes == null ? '—' : `${Math.round(s.avgSearchMinutes)} min`}
+              label="average time to park"
+            />
             <Tile value={`${s.tickets}`} label={`tickets in ${s.totalMoves} move${s.totalMoves === 1 ? '' : 's'}`} />
           </div>
           {s.mvpBlocks.length > 0 && (

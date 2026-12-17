@@ -23,6 +23,8 @@ export type ParkedCar = {
   hasPhoto: boolean
   /** How good the spot was, out of 100 (shown out of 10). Missing on spots saved before scores existed. */
   score?: number
+  /** Minutes from starting the drive to saving the spot; absent when parked without a drive. */
+  searchMinutes?: number
   /** Reminders turned off for this spot. */
   alertsOff?: boolean
   /** The deadline (ISO) whose reminders were last added to the calendar, to spot a stale export. */

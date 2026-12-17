@@ -28,6 +28,9 @@ type Props = {
 /** The parked car at a glance: where, for how long, the next sweep, and one way forward. */
 export function ParkedCard({ car, face, side, onFind, onAlerts }: Props) {
   const leave = useParking((s) => s.leave)
+  const history = useParking((s) => s.history)
+  const timed = history.flatMap((m) => (m.searchMinutes != null ? [m.searchMinutes] : []))
+  const fastestBefore = timed.length ? Math.min(...timed) : null
   const cal = useCalendar()
   const alerts = useAlertState(car)
   const [asking, setAsking] = useState(false)
@@ -98,6 +101,15 @@ export function ParkedCard({ car, face, side, onFind, onAlerts }: Props) {
             {fmtAgo(now - car.parkedAt.getTime())} <small>since {fmtWhen(car.parkedAt)}</small>
           </dd>
         </div>
+        {car.searchMinutes != null && (
+          <div>
+            <dt>Found in</dt>
+            <dd>
+              {car.searchMinutes} min{' '}
+              {fastestBefore != null && car.searchMinutes < fastestBefore && <small>🏁 your fastest yet</small>}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Street sweeping</dt>
           <dd className={late && deadlineIsSweep ? 'warn' : ''}>

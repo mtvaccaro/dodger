@@ -65,3 +65,19 @@ describe('computeStats', () => {
     expect(computeStats([scoredMove(1, 2, 80)]).run).toBeNull()
   })
 })
+
+describe('search time', () => {
+  it('averages and keeps the fastest of timed drives only', () => {
+    const base = { faceId: 'a', place: 'A', deadline: null, walkMinutes: 3, ticket: false }
+    const m = (d: number, searchMinutes?: number) => ({
+      ...base,
+      parkedAt: new Date(2026, 0, d),
+      leftAt: new Date(2026, 0, d + 1),
+      searchMinutes,
+    })
+    const s = computeStats([m(1, 12), m(3), m(5, 6)])
+    expect(s.avgSearchMinutes).toBe(9)
+    expect(s.fastestSearchMinutes).toBe(6)
+    expect(computeStats([m(1)]).fastestSearchMinutes).toBeNull()
+  })
+})

@@ -13,12 +13,24 @@ type Props = {
   locating: boolean
   /** The spot's score from the drive, if this block was a stop on it. */
   routeScore?: number
+  /** When the drive that found this spot started (ms), to time the search. */
+  searchStartedAt?: number | null
   onCancel: () => void
   onDone: () => void
 }
 
 /** Confirm the block the car is on, optionally attach a sign photo, and save. */
-export function ParkFlow({ face, point, alongM, walk, locating, routeScore, onCancel, onDone }: Props) {
+export function ParkFlow({
+  face,
+  point,
+  alongM,
+  walk,
+  locating,
+  routeScore,
+  searchStartedAt,
+  onCancel,
+  onDone,
+}: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [openedAt] = useState(() => Date.now())
@@ -35,7 +47,10 @@ export function ParkFlow({ face, point, alongM, walk, locating, routeScore, onCa
 
   const save = async () => {
     setSaving(true)
-    await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore)
+    // A search over two hours means the drive was left open, not that it took that long.
+    const took = searchStartedAt ? (Date.now() - searchStartedAt) / 60_000 : null
+    const searchMinutes = took != null && took <= MAX_SEARCH_MIN ? Math.max(1, Math.round(took)) : undefined
+    await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore, searchMinutes)
     onDone()
   }
 
@@ -86,3 +101,5 @@ export function ParkFlow({ face, point, alongM, walk, locating, routeScore, onCa
     </>
   )
 }
+
+const MAX_SEARCH_MIN = 120

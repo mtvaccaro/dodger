@@ -36,6 +36,8 @@ export async function parkCar(
   photo?: Blob,
   /** The spot's score from the drive, when parking from one. */
   routeScore?: number,
+  /** How long the drive took, when parking from one. */
+  searchMinutes?: number,
 ) {
   const now = new Date()
   const { deadline, kind } = deadlineFor(face, now, undefined, alongM)
@@ -52,6 +54,7 @@ export async function parkCar(
     walkMinutes: walk?.minutes ?? 0,
     runwayHours,
     hasPhoto: false,
+    searchMinutes,
     // Outside a drive there's no "best on offer" to compare with, so runway is scored against 5 days.
     score:
       routeScore ??
