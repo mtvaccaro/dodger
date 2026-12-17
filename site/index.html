@@ -315,7 +315,7 @@ section{padding:clamp(72px,10vw,140px) 0}
     <div class="hero-badge reveal"><span class="dot"></span><span id="badge">Now covering Park Slope, Flatbush Ave to 15th St</span></div>
     <h1 class="display-headline reveal">
       <span class="hl-bright">Park close to home.</span><br>
-      <span class="hl-muted">Stay </span><span class="hl-bright hl-highlight">for days.</span>
+      <span class="hl-muted">Stay </span><span class="hl-bright cycling-word hl-highlight">for days.</span>
     </h1>
     <p class="lead reveal">Dodger plans one driving route past the blocks near home where your car stays legal longest, best first. Follow it, take the first open space, and Dodger reminds you before the next street sweeping.</p>
     <div class="ctas reveal">
@@ -589,6 +589,29 @@ section{padding:clamp(72px,10vw,140px) 0}
   })
 
 }
+  // The hero's last words take turns, unless the visitor has asked for less motion.
+  const cw = document.querySelector('.cycling-word')
+  const words = ['for days.', 'all week.', 'till Friday.']
+  let idx = 0
+  const motion = cw && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  // Hold the headline at the height of its longest word, so the page below doesn't jump as the words change.
+  const reserve = () => {
+    const h = cw.closest('h1'), now = cw.textContent
+    h.style.minHeight = ''
+    let tallest = 0
+    for (const w of words) { cw.textContent = w; tallest = Math.max(tallest, h.offsetHeight) }
+    cw.textContent = now
+    h.style.minHeight = tallest + 'px'
+  }
+  if (motion) { reserve(); addEventListener('resize', reserve); document.fonts?.ready.then(reserve) }
+  if (motion) setInterval(() => {
+    cw.style.cssText = 'opacity:0;transform:translateY(-8px);transition:opacity 300ms ease,transform 300ms ease'
+    setTimeout(() => {
+      idx = (idx + 1) % words.length; cw.textContent = words[idx]
+      cw.style.cssText = 'opacity:0;transform:translateY(10px);transition:none'
+      requestAnimationFrame(() => { cw.style.cssText = 'opacity:1;transform:translateY(0);transition:opacity 350ms ease,transform 350ms ease' })
+    }, 320)
+  }, 2600)
 </script>
 </body>
 </html>
