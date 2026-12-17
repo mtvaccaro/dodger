@@ -11,6 +11,7 @@ import { fmtRunway, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { ParkFlow } from './ParkFlow.tsx'
+import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { currentPosition, plan, type RouteMode } from './planner.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
@@ -36,6 +37,7 @@ export function Home() {
     null,
   )
   const auto = useAutoPark(!car && !parking)
+  const [showStats, setShowStats] = useState(false)
 
   // Opening a reminder link (?route=A or ?route=B) shows the route pre-baked when the car was parked.
   const openPrebaked = async (which: 'A' | 'B') => {
@@ -157,12 +159,19 @@ export function Home() {
       )}
       <div className="topbar">
         <span>Dodger</span>
-        <button className="ghost" onClick={() => prefs.set({ onboarded: false })} aria-label="Settings">
-          ⚙︎
-        </button>
+        <span>
+          <button className="ghost" onClick={() => setShowStats(true)} aria-label="Stats">
+            📊
+          </button>
+          <button className="ghost" onClick={() => prefs.set({ onboarded: false })} aria-label="Settings">
+            ⚙︎
+          </button>
+        </span>
       </div>
       <div className="sheet">
-        {parking ? (
+        {showStats ? (
+          <StatsSheet onClose={() => setShowStats(false)} />
+        ) : parking ? (
           <ParkFlow
             face={parking.faceId ? (byId.get(parking.faceId) ?? null) : null}
             point={parking.point}
@@ -197,6 +206,7 @@ export function Home() {
           <ParkedCard car={car} face={byId.get(car.faceId)} onOpenRoute={openPrebaked} />
         ) : (
           <>
+            <StreakChip onClick={() => setShowStats(true)} />
             <div className="segmented" role="radiogroup" aria-label="Route mode">
               {(
                 [

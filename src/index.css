@@ -310,3 +310,53 @@ button.ghost.small {
 .prompt button {
   min-height: 40px;
 }
+
+.chip {
+  min-height: 36px;
+  align-self: flex-start;
+  border-radius: 999px;
+  font-size: 14px;
+  background: #431407;
+  border-color: #9a3412;
+  color: #fed7aa;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tile {
+  background: #111827;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tile b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.tile small {
+  color: #9ca3af;
+}
+.sheet h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: #d1d5db;
+}
+.mvp {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mvp li span {
+  display: block;
+  font-weight: 600;
+}
+.mvp li small {
+  color: #9ca3af;
+}

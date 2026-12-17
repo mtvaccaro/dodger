@@ -54,7 +54,9 @@ export function ParkedCard({ car, face, onOpenRoute }: Props) {
           ? late
             ? `Ticketable since ${fmtWhen(car.deadline)}`
             : `Move by ${fmtWhen(car.deadline)}`
-          : 'No restriction in the next 45 days'}
+          : face?.disqualified === 'noData'
+            ? 'No sign data for this curb — check the signs'
+            : 'No restriction in the next 45 days'}
         {!late && car.deadline && <small> · {fmtRunway(hoursLeft)} left</small>}
       </p>
       {showSnowCheck && (
