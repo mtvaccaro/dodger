@@ -1,0 +1,101 @@
+import { haversineMeters, type LngLat } from '../engine/geo.ts'
+
+/** What the app is showing, for the drop-a-pin tool to draw. */
+export type Scene = {
+  /** The route as the app draws it: features with `kind` (done, leg, next) and `fade`. */
+  route: GeoJSON.FeatureCollection<GeoJSON.LineString> | null
+  /** The whole drive in order, for the tool's "Drive it" button. */
+  polyline: LngLat[] | null
+  home: LngLat | null
+  car: LngLat | null
+}
+
+/** A pin from the tool, or null to go back to real GPS. */
+type Pin = { lng: number; lat: number } | null
+
+/**
+ * Dev only: lets the drop-a-pin tool (/gps.html) stand in for GPS. Until a pin is dropped, and after "Use real GPS",
+ * the real `navigator.geolocation` answers as usual.
+ */
+export function installMockGps() {
+  const geo = navigator.geolocation
+  if (!geo || typeof EventSource === 'undefined') return
+  const real = {
+    get: geo.getCurrentPosition.bind(geo),
+    watch: geo.watchPosition.bind(geo),
+    clear: geo.clearWatch.bind(geo),
+  }
+  let mock: GeolocationPosition | null = null
+  const watchers = new Map<number, { ok: PositionCallback; realId: number }>()
+  let nextId = 1_000_000
+  const emit = () => mock && watchers.forEach((w) => w.ok(mock!))
+
+  new EventSource('/__gps/events').addEventListener('pos', (e) => {
+    const pin = JSON.parse((e as MessageEvent<string>).data) as Pin
+    mock = pin ? toPosition([pin.lng, pin.lat], mock) : null
+    emit()
+  })
+  // Real GPS reports about once a second even when standing still; parking detection relies on that.
+  setInterval(() => {
+    if (!mock) return
+    mock = toPosition([mock.coords.longitude, mock.coords.latitude], mock)
+    emit()
+  }, 1000)
+
+  geo.getCurrentPosition = (ok, err, opts) => {
+    if (mock) setTimeout(() => ok(mock!), 0)
+    else real.get(ok, err, opts)
+  }
+  geo.watchPosition = (ok, err, opts) => {
+    const id = nextId++
+    const realId = real.watch(
+      (p) => !mock && ok(p),
+      (e) => !mock && err?.(e),
+      opts,
+    )
+    watchers.set(id, { ok, realId })
+    if (mock) setTimeout(() => mock && ok(mock), 0)
+    return id
+  }
+  geo.clearWatch = (id) => {
+    const w = watchers.get(id)
+    if (w) real.clear(w.realId)
+    watchers.delete(id)
+  }
+}
+
+/** Tell the drop-a-pin tool what the app is showing. */
+export function postScene(scene: Scene) {
+  void fetch('/__gps/scene', { method: 'POST', body: JSON.stringify(scene) }).catch(() => {})
+}
+
+function toPosition(p: LngLat, prev: GeolocationPosition | null): GeolocationPosition {
+  const now = Date.now()
+  let speed = 0
+  let heading: number | null = null
+  if (prev) {
+    const from: LngLat = [prev.coords.longitude, prev.coords.latitude]
+    const d = haversineMeters(from, p)
+    const dt = (now - prev.timestamp) / 1000
+    if (d > 0.5 && dt > 0) {
+      speed = d / dt
+      const y = (p[1] - from[1]) * 110_540
+      const x = (p[0] - from[0]) * 84_300
+      heading = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360
+    } else heading = prev.coords.heading
+  }
+  const coords = {
+    latitude: p[1],
+    longitude: p[0],
+    accuracy: 5,
+    altitude: null,
+    altitudeAccuracy: null,
+    heading,
+    speed,
+  }
+  return {
+    coords: { ...coords, toJSON: () => coords },
+    timestamp: now,
+    toJSON: () => ({ coords, timestamp: now }),
+  } as GeolocationPosition
+}

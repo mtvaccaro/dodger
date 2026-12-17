@@ -504,3 +504,12 @@ button.ghost.small {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.marker-me {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #3b82f6;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 6px rgb(59 130 246 / 0.3);
+}

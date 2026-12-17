@@ -17,6 +17,7 @@ The milestone plan lives in `docs/plan.md`.
 ## Commands
 
 - `npm run dev` dev server (exposed on the LAN for phone testing)
+- `/gps.html` on the dev server: fake GPS. Click or drag a pin, or drive the app's current route; the app (any tab, or a phone on the LAN) follows it until "Use real GPS". Relay in `scripts/dev/mockGps.ts`, app side in `src/dev/mockGps.ts`; neither ships in a build.
 - `npm test` Vitest (engine and pipeline)
 - `npm run e2e` Playwright smoke tests against a production build at iPhone size, including an offline reload
 - `npm run lint` oxlint

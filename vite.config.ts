@@ -1,10 +1,12 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
+import { mockGps } from './scripts/dev/mockGps.ts'
 
 export default defineConfig({
   plugins: [
     react(),
+    mockGps(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],

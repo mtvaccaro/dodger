@@ -14,6 +14,7 @@ import { DriveGuide } from './DriveGuide.tsx'
 import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
+import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
@@ -157,6 +158,18 @@ export function Home() {
     }
   }, [route, current, steps, at])
 
+  const me = useMyPosition(!!route)
+
+  useEffect(() => {
+    if (import.meta.env.DEV)
+      postScene({
+        route: routeLine ?? null,
+        polyline: route?.polyline ?? null,
+        home: prefs.home ?? null,
+        car: car?.at ?? null,
+      })
+  }, [routeLine, route, prefs.home, car])
+
   const findParking = async () => {
     setBusy(true)
     setError(null)
@@ -180,6 +193,7 @@ export function Home() {
       <MapView
         home={prefs.home}
         car={car?.at}
+        me={me}
         faces={faces}
         route={routeLine}
         bottomInset={sheetH}
@@ -440,4 +454,22 @@ function locateOnLine(line: LngLat[], p: LngLat, minM: number): { alongM: number
     walked += d
   }
   return best
+}
+
+/** Where you are while a drive is open, for the blue dot. */
+function useMyPosition(active: boolean): LngLat | null {
+  const [me, setMe] = useState<LngLat | null>(null)
+  useEffect(() => {
+    if (!active || !('geolocation' in navigator)) return
+    const id = navigator.geolocation.watchPosition(
+      (pos) => setMe([pos.coords.longitude, pos.coords.latitude]),
+      undefined,
+      { enableHighAccuracy: true, maximumAge: 2000 },
+    )
+    return () => {
+      navigator.geolocation.clearWatch(id)
+      setMe(null)
+    }
+  }, [active])
+  return me
 }

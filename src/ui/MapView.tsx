@@ -17,11 +17,22 @@ type Props = {
   bottomInset?: number
   home?: LngLat | null
   car?: LngLat | null
+  /** Where you are, shown during a drive. */
+  me?: LngLat | null
   onMapClick?: (p: LngLat) => void
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
 
-export function MapView({ faces = EMPTY, route = EMPTY, bottomInset = 0, home, car, onMapClick, onFaceClick }: Props) {
+export function MapView({
+  faces = EMPTY,
+  route = EMPTY,
+  bottomInset = 0,
+  home,
+  car,
+  me,
+  onMapClick,
+  onFaceClick,
+}: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const initialCenter = useRef(home)
@@ -163,6 +174,7 @@ export function MapView({ faces = EMPTY, route = EMPTY, bottomInset = 0, home, c
 
   useMarker(map, home, 'marker-home', '⌂')
   useMarker(map, car, 'marker-car', '🚗')
+  useMarker(map, me, 'marker-me', '')
 
   return <div ref={container} className="map" />
 }

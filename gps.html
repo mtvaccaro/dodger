@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dodger: fake GPS</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #111827;
+        color: #f3f4f6;
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+      }
+      #map {
+        position: absolute;
+        inset: 0;
+      }
+      .panel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        max-width: 420px;
+        background: #1f2937ee;
+        border-radius: 14px;
+        padding: 12px 14px;
+        box-shadow: 0 4px 20px #0008;
+      }
+      .panel h1 {
+        font-size: 16px;
+        margin: 0 0 4px;
+      }
+      .panel p {
+        margin: 0 0 10px;
+        color: #9ca3af;
+        font-size: 13px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      button,
+      select {
+        font: inherit;
+        border-radius: 10px;
+        border: 1px solid #374151;
+        background: #111827;
+        color: #f3f4f6;
+        padding: 8px 12px;
+      }
+      button.primary {
+        background: #3b82f6;
+        border-color: #3b82f6;
+      }
+      button:disabled {
+        opacity: 0.4;
+      }
+      #status {
+        margin-top: 8px;
+        font-size: 13px;
+        color: #fde68a;
+      }
+      .pin {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #3b82f6;
+        border: 3px solid #fff;
+        box-shadow: 0 0 0 6px #3b82f655;
+        cursor: grab;
+      }
+      .marker {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #111827;
+        border: 2px solid #fff;
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div class="panel">
+      <h1>Fake GPS for Dodger</h1>
+      <p>
+        Click the map or drag the blue pin. The app (in any tab, or your phone on this Wi‑Fi) treats the pin as where
+        you are.
+      </p>
+      <div class="row">
+        <button id="drive" class="primary" disabled>Drive the route</button>
+        <select id="speed" aria-label="Driving speed">
+          <option value="4.5">10 mph</option>
+          <option value="6.7" selected>15 mph</option>
+          <option value="11">25 mph</option>
+          <option value="22">50 mph (fast-forward)</option>
+        </select>
+        <button id="real">Use real GPS</button>
+      </div>
+      <div id="status">Real GPS. Drop a pin to take over.</div>
+    </div>
+    <script type="module" src="/src/dev/gpsTool.ts"></script>
+  </body>
+</html>
