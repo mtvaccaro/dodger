@@ -1,6 +1,6 @@
 # Dodger
 
-Street parking in Park Slope, Brooklyn, means moving your car for street sweeping, then circling the block hoping for a spot that won't need moving again tomorrow. Dodger plans the drive for you. It routes you past the legal curbs with the longest ticket-free stretch, nearest your home first, then reminds you when it's time to move.
+Street parking in Brooklyn means frequently moving your car for street sweeping. New Yorkers circle the block, hoping for a spot that won't need moving again tomorrow. Dodger helps you find the best spots close to home. It generates the optimal route to help you find you the nearest to your home with the longest legal parking duration, then reminds you when it's time to move. No more guessing, hoping, praying.
 
 <p align="center">
   <img src="site/screens/2-zones.jpg" width="24%" alt="Onboarding: drag rings around home to set how far you'll walk">
