@@ -15,7 +15,13 @@ const move = (faceId: string, from: number, to: number, ticket = false, walk = 4
 describe('computeStats', () => {
   it('handles an empty history', () => {
     const s = computeStats([])
-    expect(s).toMatchObject({ streakMoves: 0, streakWeeks: 0, avgWalkMinutes: null, longestRunwayHours: null, mvpBlocks: [] })
+    expect(s).toMatchObject({
+      streakMoves: 0,
+      streakWeeks: 0,
+      avgWalkMinutes: null,
+      longestRunwayHours: null,
+      mvpBlocks: [],
+    })
   })
 
   it('counts the zero-ticket streak since the last ticket', () => {
@@ -29,7 +35,12 @@ describe('computeStats', () => {
   })
 
   it('reports average walk, longest clean stay, and MVP blocks', () => {
-    const s = computeStats([move('1R', 1, 8, false, 2), move('2L', 8, 9, false, 6), move('1R', 9, 16, false, 4), move('3L', 16, 30, true, 8)])
+    const s = computeStats([
+      move('1R', 1, 8, false, 2),
+      move('2L', 8, 9, false, 6),
+      move('1R', 9, 16, false, 4),
+      move('3L', 16, 30, true, 8),
+    ])
     expect(s.avgWalkMinutes).toBe(5)
     expect(s.longestRunwayHours).toBe(7 * 24)
     expect(s.mvpBlocks.map((b) => b.faceId)).toEqual(['1R', '2L'])

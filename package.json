@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "format": "prettier --write .",
-    "build-data": "node scripts/build-data/index.ts"
+    "build-data": "node scripts/build-data/index.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",
@@ -20,6 +21,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.12",
     "@types/proj4": "^2.5.6",

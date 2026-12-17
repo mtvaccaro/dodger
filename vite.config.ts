@@ -22,10 +22,21 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,json}'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        clientsClaim: true,
+        skipWaiting: true,
+        // Keep map style, fonts and tiles you've seen, so the map still draws with no signal.
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'map-tiles', expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 24 * 3600 } },
+          },
+        ],
       },
     }),
   ],
   server: { host: true },
   optimizeDeps: { exclude: ['maplibre-gl'] },
+  worker: { format: 'es' },
   test: { include: ['tests/**/*.test.ts', 'src/**/*.test.ts'] },
 })

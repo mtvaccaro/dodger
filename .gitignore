@@ -4,3 +4,5 @@ dev-dist/
 data/raw/
 .DS_Store
 .env*
+test-results/
+playwright-report/

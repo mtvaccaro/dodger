@@ -11,14 +11,22 @@ The milestone plan lives in `docs/plan.md`.
 - `src/engine/` pure TypeScript: rules, calendar, runway, zones, router, stats. Must not import DOM, React, or browser APIs, so it can be reused by a Capacitor or React Native app.
 - `src/worker/` Web Worker that runs the router off the main thread.
 - `src/ui/` React screens and components. `src/store/` Zustand stores; preferences in localStorage, routes/history/photos in IndexedDB.
-- `tests/` Vitest tests for the engine.
+- `tests/` Vitest tests for the engine; `tests/fixture.ts` is a 3x3 street grid for router and zone tests.
+- `e2e/` Playwright smoke tests.
 
 ## Commands
 
 - `npm run dev` dev server (exposed on the LAN for phone testing)
-- `npm test` Vitest
+- `npm test` Vitest (engine and pipeline)
+- `npm run e2e` Playwright smoke tests against a production build at iPhone size, including an offline reload
 - `npm run lint` oxlint
 - `npm run build` typecheck and production build
 - `npm run build-data` rebuild the Park Slope dataset
 
 All times are computed in `America/New_York`.
+
+## Gotchas
+
+- DOT sign coordinates sit on the street centerline, so the curb comes from the sign's `side_of_street`, not geometry.
+- MapLibre finds its worker through a computed URL Vite can't see; `src/ui/MapView.tsx` bundles it with `?worker&url` and calls `setWorkerUrl`. Without that, the production map is blank.
+- `src/engine/calendarData.ts` covers ASP suspensions through 2027 and the 2026–27 school year. Add the next year's dates from the DOT and DOE PDFs when they're published.

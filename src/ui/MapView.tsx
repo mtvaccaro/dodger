@@ -1,7 +1,11 @@
 import type { FeatureCollection, LineString } from 'geojson'
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
+
+// MapLibre locates its worker with a computed URL Vite can't see; bundle it explicitly and point MapLibre at it.
+maplibregl.setWorkerUrl(maplibreWorkerUrl)
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
 const EMPTY: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
