@@ -22,8 +22,15 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByRole('button', { name: /^Stop 2\b/ })).toBeVisible()
   await page.getByRole('button', { name: /^Stop 2\b/ }).click()
   await expect(page.locator('.stops li.current')).toContainText('2')
-  await page.locator('.stops li').first().click()
-  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible()
+  // The drive is a short stretch; from its last stop, plan the next one.
+  await page.locator('.stops li').last().click()
+  await page.getByRole('button', { name: /Find more spots/ }).click()
+  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  // The whole drive, on and off.
+  await page.getByRole('switch', { name: 'Full route' }).click()
+  await expect(page.getByRole('switch', { name: 'Full route' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('switch', { name: 'Full route' }).click()
+  await expect(page.getByRole('switch', { name: 'Full route' })).toHaveAttribute('aria-checked', 'false')
 
   // Park where GPS says the car is.
   await page.getByRole('button', { name: 'Parked here' }).click()

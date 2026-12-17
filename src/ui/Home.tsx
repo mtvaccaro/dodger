@@ -37,6 +37,8 @@ export function Home() {
   /** What the current drive was planned for; null for a preview, which never reroutes. */
   const [request, setRequest] = useState<FindRequest | null>(null)
   const [rerouting, setRerouting] = useState(false)
+  // Curbs checked on this drive, across reroutes and extra stretches, so a new plan doesn't send you back to them.
+  const checked = useRef(new Set<string>())
   /** Show the whole drive ahead instead of just the next stretch. */
   const [showFull, setShowFull] = useState(false)
   /** When the current drive started, to time how long finding a spot takes. */
@@ -206,6 +208,10 @@ export function Home() {
   const [joined, setJoined] = useState<Route | null>(null)
   if (route && follow?.progressM != null && joined !== route) setJoined(route)
   const offRoute = !!follow?.offRoute && joined === route
+  const checkedSoFar = (upTo: number) => {
+    for (const st of steps.slice(0, upTo)) for (const x of st.sides) checked.current.add(x.faceId)
+    return [...checked.current]
+  }
   const replan = useRef<() => void>(() => {})
   const lastReroute = useRef<LngLat | null>(null)
   useEffect(() => {
@@ -214,14 +220,30 @@ export function Home() {
       // Planning again from the same spot gives the same answer (a start a little way off any street, say).
       if (lastReroute.current && haversineMeters(lastReroute.current, me) < 40) return
       lastReroute.current = me
-      const checked = steps.slice(0, at).flatMap((st) => st.sides.map((x) => x.faceId))
       setRerouting(true)
-      plan(prefs, { start: me, startAt: new Date(), ...request, skipFaces: checked })
+      plan(prefs, { start: me, startAt: new Date(), ...request, skipFaces: checkedSoFar(at) })
         .then((r) => setRoute(r))
         .catch(() => {})
         .finally(() => setRerouting(false))
     }
   })
+
+  const [findingMore, setFindingMore] = useState(false)
+  // Drives are planned a short stretch at a time; at the end, plan the next one from here.
+  const findMore = () => {
+    if (!route || !request) return
+    setFindingMore(true)
+    setError(null)
+    plan(prefs, {
+      start: me ?? route.polyline.at(-1)!,
+      startAt: new Date(),
+      ...request,
+      skipFaces: checkedSoFar(steps.length),
+    })
+      .then((r) => setRoute(r))
+      .catch((e) => setError(String(e)))
+      .finally(() => setFindingMore(false))
+  }
   useEffect(() => {
     if (!offRoute) return
     const id = setTimeout(() => replan.current(), REROUTE_AFTER_MS)
@@ -249,6 +271,7 @@ export function Home() {
       const startAt = later ? new Date(car.deadline!.getTime() - 45 * 60_000) : new Date()
       setRoute(await plan(prefs, { start, startAt, mode, target, near }))
       setRequest(later ? null : req)
+      checked.current = new Set()
       setSearchStartedAt(later ? null : Date.now())
       setPanel(null)
     } catch (e) {
@@ -291,8 +314,15 @@ export function Home() {
         onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? setNear(p) : setSelected(null))}
       />
       {route?.path && current && !parking && (
-        <button className="map-toggle" aria-pressed={showFull} onClick={() => setShowFull((v) => !v)}>
-          {showFull ? 'Next stretch' : 'Full route'}
+        <button
+          className="map-toggle"
+          role="switch"
+          aria-checked={showFull}
+          aria-label="Full route"
+          onClick={() => setShowFull((v) => !v)}
+        >
+          <span className="switch" aria-hidden />
+          Full route
         </button>
       )}
       {auto.prompt && (
@@ -376,6 +406,8 @@ export function Home() {
             onPark={(faceId) => void startParking(undefined, faceId)}
             onEnd={() => setRoute(null)}
             progressM={follow?.progressM}
+            onMore={request ? findMore : undefined}
+            findingMore={findingMore}
             notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : null}
           />
         ) : car ? (

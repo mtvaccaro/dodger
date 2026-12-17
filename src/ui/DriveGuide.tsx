@@ -18,10 +18,26 @@ type Props = {
   progressM?: number | null
   /** e.g. "Off the route" */
   notice?: string | null
+  /** Plan the next stretch of the drive; absent for a preview. */
+  onMore?: () => void
+  findingMore?: boolean
 }
 
 /** The drive, one block at a time: where to go next, which curb to look at, and what to do if it's full. */
-export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPark, onEnd, progressM, notice }: Props) {
+export function DriveGuide({
+  steps,
+  at,
+  byId,
+  showList,
+  onStep,
+  onShowList,
+  onPark,
+  onEnd,
+  progressM,
+  notice,
+  onMore,
+  findingMore,
+}: Props) {
   if (!steps.length)
     return (
       <>
@@ -124,10 +140,16 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
           Parked here
         </button>
         {/* Driving past the block moves on by itself; this is for when you know it's full. */}
-        {!last && (
+        {!last ? (
           <button className="ghost small" onClick={() => onStep(at + 1)}>
             Skip this block
           </button>
+        ) : (
+          onMore && (
+            <button disabled={findingMore} onClick={onMore}>
+              {findingMore ? 'Finding more…' : 'Full here too? Find more spots'}
+            </button>
+          )
         )}
       </div>
     </div>

@@ -24,6 +24,12 @@ function getWorker(): Worker {
 
 export type RouteMode = 'max' | 'quick' | 'target'
 
+/** A drive is planned this many minutes at a time; "Find more spots" plans the next stretch. */
+export const LOOP_MINUTES = 15
+/** Average speed while searching, stops and lights included: about 10 mph. */
+export const SEARCH_SPEED_MS = 4.5
+const LOOP_M = LOOP_MINUTES * 60 * SEARCH_SPEED_MS
+
 export type PlanInput = {
   start: LngLat
   startAt: Date
@@ -44,6 +50,7 @@ export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
     includeRed: prefs.expandRed,
     rightSidePreferred: prefs.rightSidePreferred,
     skipFaces: input.skipFaces,
+    maxRouteM: LOOP_M,
   }
   if (input.mode === 'quick')
     return { ...base, minRunwayHours: 24, target: new Date(input.startAt.getTime() + 24 * 3600_000) }
