@@ -121,7 +121,8 @@ describe('driveSteps', async () => {
     const ds = gridDataset({})
     const walk = computeWalkZones(ds, ds.nodes[4], { green: 5, yellow: 9, red: 14 })
     const route = planRoute(ds, walk, cal, params(ds))
-    const steps = driveSteps(route, ds)
+    const steps = driveSteps(route, ds, { green: 5, yellow: 9, red: 14 })
+    expect(steps.every((s) => s.score >= 0 && s.score <= 100)).toBe(true)
     expect(steps.length).toBeGreaterThan(3)
     expect(steps[0].fromM).toBe(0)
     for (let i = 1; i < steps.length; i++) {

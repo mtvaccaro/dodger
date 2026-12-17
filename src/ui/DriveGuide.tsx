@@ -1,6 +1,7 @@
 import type { DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
-import { ZONE_COLOR } from './colors.ts'
+import { band, fmtScore } from '../engine/grade.ts'
+import { SCORE_COLOR } from './colors.ts'
 import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 
 type Props = {
@@ -37,23 +38,25 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
         <ol className="stops">
           {steps.map((s, i) => {
             const f = byId.get(s.stops[0].faceId)!
+            const head = i === 0 || band(steps[i - 1].score) !== band(s.score)
             return (
               <li
                 key={s.n}
-                className={i === at ? 'current' : ''}
+                className={`${i === at ? 'current' : ''} ${head ? 'first-in-bucket' : ''}`}
                 // onStep also closes the list.
                 onClick={() => onStep(i)}
               >
-                <span className="pill" style={{ background: ZONE_COLOR[s.stops[0].zone] }}>
-                  {s.n}
-                </span>
+                {head && <span className="bucket-head">{bandLabel(band(s.score))}</span>}
+                <span className="pill">{s.n}</span>
                 <span className="stop-main">
                   {f.name}
                   <small>
                     {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
                   </small>
                 </span>
-                <span className="stop-when">{fmtRunway(s.runwayHours)}</span>
+                <span className="grade" style={{ background: SCORE_COLOR[band(s.score)] }}>
+                  {fmtScore(s.score)}
+                </span>
               </li>
             )
           })}
@@ -77,9 +80,18 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
         </button>
       </div>
       <p className="hint">{howToGetThere(s, at > 0 ? steps[at - 1].via.at(-1) : undefined, face.name)}</p>
-      <h2 className="step-street">{face.name}</h2>
+      <div className="step-title">
+        <h2 className="step-street">{face.name}</h2>
+        <span className="grade big" style={{ background: SCORE_COLOR[band(s.score)] }}>
+          {fmtScore(s.score)}
+        </span>
+      </div>
       <p className="step-block">{blockLabel(face)}</p>
-      <p className="look">{s.look === 'both' ? '👀 Look on both sides' : '👉 Look on your right'}</p>
+      <p className="look">
+        {s.sides.length > 1
+          ? `👀 Look on both sides: ${s.sides.map((x) => `${x.side} ${fmtScore(x.score)}`).join(', ')}`
+          : `${s.sides[0].side === 'right' ? '👉' : '👈'} Look on your ${s.sides[0].side}`}
+      </p>
       <p>
         {s.nextTicket ? (
           <>
@@ -101,6 +113,7 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
         </p>
       )}
       {swept && <p className="badge swept">Just swept: stay in the car until {fmtTime(swept)}</p>}
+      {milestone(steps, at) && <p className="milestone">{milestone(steps, at)}</p>}
       <div className="row">
         <button disabled={last} onClick={() => onStep(at + 1)}>
           {last ? 'Last stop' : 'Full, next block'}
@@ -133,4 +146,26 @@ function howToGetThere(s: DriveStep, prevStreet: string | undefined, street: str
 function blockLabel(f: { from: string; to: string }): string {
   if (f.from && f.to) return `between ${f.from} and ${f.to}`
   return f.from || f.to ? `by ${f.from || f.to}` : ''
+}
+
+/** "9+ spots", "8s", …, "under 6". */
+function bandLabel(b: number): string {
+  return b >= 9 ? '9 and up' : b <= 5 ? 'Under 6' : `${b}s`
+}
+
+/** A note when the score band changes: "Next stop is a 7.4; 8s again at stop 7." */
+function milestone(steps: DriveStep[], at: number): string | null {
+  const here = band(steps[at].score)
+  const prev = at > 0 ? band(steps[at - 1].score) : null
+  const next = steps[at + 1] ? band(steps[at + 1].score) : null
+  if (next !== null && next < here) {
+    const back = steps.findIndex((x, i) => i > at + 1 && band(x.score) >= here)
+    const nextScore = fmtScore(steps[at + 1].score)
+    return back > 0
+      ? `Next stop is a ${nextScore}. ${bandLabel(here)} again at stop ${back + 1}.`
+      : `After this block, spots drop to ${bandLabel(next).toLowerCase()}.`
+  }
+  if (prev !== null && prev > here)
+    return `The ${bandLabel(prev).toLowerCase()} are behind you; these are ${bandLabel(here).toLowerCase()}.`
+  return null
 }

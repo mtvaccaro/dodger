@@ -468,3 +468,33 @@ button.ghost.small {
 .stops li.current {
   background: #1e293b;
 }
+
+.step-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.grade {
+  flex: none;
+  min-width: 34px;
+  text-align: center;
+  padding: 3px 8px;
+  border-radius: 8px;
+  color: #052e16;
+  font-weight: 800;
+  font-size: 14px;
+}
+.grade.big {
+  font-size: 22px;
+  padding: 4px 12px;
+  border-radius: 10px;
+}
+.stops .pill {
+  background: #334155;
+  color: #e5e7eb;
+}
+.milestone {
+  font-size: 14px;
+  color: #c4b5fd;
+}

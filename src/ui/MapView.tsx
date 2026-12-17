@@ -73,7 +73,8 @@ export function MapView({ faces = EMPTY, route = EMPTY, bottomInset = 0, home, c
           ],
         },
       })
-      // Two parts: the leg to drive now (bright, with arrows) and the part already driven (gray). Offset a little to
+      // The leg to drive now (bright, with arrows), the next few legs fading out, and the part already driven (gray).
+      // Offset a little to
       // the right of travel, so a street driven both ways shows two lines.
       const routeOffset: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 14, 1.5, 17, 4]
       const isLeg: maplibregl.ExpressionSpecification = ['==', ['get', 'kind'], 'leg']
@@ -95,9 +96,17 @@ export function MapView({ faces = EMPTY, route = EMPTY, bottomInset = 0, home, c
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['case', isLeg, '#38bdf8', '#64748b'],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, ['case', isLeg, 3.5, 2], 17, ['case', isLeg, 7, 3]],
-          'line-opacity': ['case', isLeg, 1, 0.7],
+          'line-color': ['match', ['get', 'kind'], 'done', '#64748b', '#38bdf8'],
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            14,
+            ['match', ['get', 'kind'], 'leg', 3.5, 2],
+            17,
+            ['match', ['get', 'kind'], 'leg', 7, 'next', 4, 3],
+          ],
+          'line-opacity': ['match', ['get', 'kind'], 'leg', 1, 'next', ['get', 'fade'], 0.5],
           'line-offset': routeOffset,
         },
       })

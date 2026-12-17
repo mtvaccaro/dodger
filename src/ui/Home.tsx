@@ -1,13 +1,14 @@
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
-import { driveSteps } from '../engine/steps.ts'
+import { band } from '../engine/grade.ts'
+import { driveSteps, type DriveStep } from '../engine/steps.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { MUTED, ZONE_COLOR } from './colors.ts'
+import { MUTED, SCORE_COLOR, ZONE_COLOR } from './colors.ts'
 import { blockFaceGeoJSON, faceMidpoint } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
 import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
@@ -81,12 +82,21 @@ export function Home() {
     parkingFace && parking?.point && ds ? alongSegment(ds, parkingFace.segment, parking.point) : undefined
   const stopById = useMemo(() => new Map(route?.stops.map((s) => [s.faceId, s]) ?? []), [route])
   // The drive as stops in driving order; the guide shows one at a time.
-  const steps = useMemo(() => (route && ds ? driveSteps(route, ds) : []), [route, ds])
+  const steps = useMemo(() => (route && ds ? driveSteps(route, ds, prefs.zones) : []), [route, ds, prefs.zones])
   const [guide, setGuide] = useState<{ route: Route; at: number; list: boolean } | null>(null)
   const at = guide && guide.route === route ? Math.min(guide.at, Math.max(0, steps.length - 1)) : 0
   const showList = !!guide && guide.route === route && guide.list
   const setStep = (i: number) => route && setGuide({ route, at: i, list: false })
   const current = steps[at]
+  // The next few stops fade out with distance; past those, nothing is drawn until you get closer.
+  const upcoming = useMemo(() => {
+    const m = new Map<string, { score: number; fade: number }>()
+    steps.slice(at + 1, at + 1 + FADE.length).forEach((st, i) => {
+      for (const x of st.sides) m.set(x.faceId, { score: x.score, fade: FADE[i] })
+    })
+    return m
+  }, [steps, at])
+  useFollowDrive(route, steps, at, setStep)
   const [sheetH, setSheetH] = useState(0)
 
   const faces = useMemo(() => {
@@ -105,24 +115,42 @@ export function Home() {
       if (route) {
         const s = stopById.get(id)
         if (current?.stops.some((x) => x.faceId === id)) return { color: '#ffffff', width: 3.2 }
-        if (!s) return { color: MUTED, opacity: 0.3 }
-        return { color: ZONE_COLOR[s.zone], width: id === selected ? 2.4 : 1, opacity: 0.45 }
+        const ahead = upcoming.get(id)
+        if (ahead) return { color: SCORE_COLOR[band(ahead.score)], width: 2, opacity: ahead.fade }
+        if (!s) return { color: MUTED, opacity: 0.25 }
+        return { color: MUTED, width: id === selected ? 2.4 : 1, opacity: 0.35 }
       }
       return { color: ZONE_COLOR[w.zone], width: id === selected ? 2.4 : 1 }
     })
-  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current])
+  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current, upcoming])
 
-  // The leg to drive now, bright with arrows; the part already driven, gray. Older saved routes lack legs: show all.
+  // The leg to drive now, bright with arrows; the next few legs fading out; the part already driven, gray.
+  // Older saved routes lack legs: show all of it.
   const routeLine = useMemo<FeatureCollection<LineString> | undefined>(() => {
     if (!route || route.polyline.length < 2) return undefined
-    const line = (kind: string, coordinates: LngLat[]) =>
+    const line = (kind: string, coordinates: LngLat[], fade = 1) =>
       coordinates.length > 1
-        ? [{ type: 'Feature' as const, properties: { kind }, geometry: { type: 'LineString' as const, coordinates } }]
+        ? [
+            {
+              type: 'Feature' as const,
+              properties: { kind, fade },
+              geometry: { type: 'LineString' as const, coordinates },
+            },
+          ]
         : []
-    const leg = current && route.path ? sliceLine(route.polyline, current.fromM, current.toM) : route.polyline
-    const done = current && route.path ? sliceLine(route.polyline, 0, current.fromM) : []
-    return { type: 'FeatureCollection', features: [...line('done', done), ...line('leg', leg)] }
-  }, [route, current])
+    if (!current || !route.path) return { type: 'FeatureCollection', features: line('leg', route.polyline) }
+    const ahead = steps
+      .slice(at + 1, at + 1 + FADE.length)
+      .flatMap((st, i) => line('next', sliceLine(route.polyline, st.fromM, st.toM), FADE[i]))
+    return {
+      type: 'FeatureCollection',
+      features: [
+        ...line('done', sliceLine(route.polyline, 0, current.fromM)),
+        ...ahead.reverse(),
+        ...line('leg', sliceLine(route.polyline, current.fromM, current.toM)),
+      ],
+    }
+  }, [route, current, steps, at])
 
   const findParking = async () => {
     setBusy(true)
@@ -351,4 +379,59 @@ function sliceLine(line: LngLat[], fromM: number, toM: number): LngLat[] {
     out.push(b)
   }
   return out
+}
+
+const FADE = [0.55, 0.3, 0.14]
+
+/**
+ * While a drive is open, move the guide forward once GPS shows the car has driven past the current block: the next
+ * leg lights up as you reach it. Only ever moves forward, and only when the car is on the route.
+ */
+function useFollowDrive(route: Route | null, steps: DriveStep[], at: number, setStep: (i: number) => void) {
+  const latest = useRef({ steps, at, setStep })
+  useEffect(() => {
+    latest.current = { steps, at, setStep }
+  })
+  useEffect(() => {
+    if (!route?.path || !('geolocation' in navigator)) return
+    const id = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { steps, at, setStep } = latest.current
+        const cur = steps[at]
+        if (!cur) return
+        const p: LngLat = [pos.coords.longitude, pos.coords.latitude]
+        const hit = locateOnLine(route.polyline, p, cur.fromM - 50)
+        if (!hit || hit.offM > 30 || hit.alongM < cur.toM + 15) return
+        const i = steps.findIndex((st) => st.toM >= hit.alongM)
+        if (i > at) setStep(i)
+      },
+      undefined,
+      { enableHighAccuracy: true, maximumAge: 2000 },
+    )
+    return () => navigator.geolocation.clearWatch(id)
+  }, [route])
+}
+
+/** Where `p` falls along a polyline, searching from `minM` on: meters along, and meters off the line. */
+function locateOnLine(line: LngLat[], p: LngLat, minM: number): { alongM: number; offM: number } | null {
+  let walked = 0
+  let best: { alongM: number; offM: number } | null = null
+  const kx = 111_320 * Math.cos((p[1] * Math.PI) / 180)
+  const ky = 110_540
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]
+    const b = line[i]
+    const d = haversineMeters(a, b)
+    if (walked + d >= minM && d > 0) {
+      const ax = (a[0] - p[0]) * kx
+      const ay = (a[1] - p[1]) * ky
+      const bx = (b[0] - p[0]) * kx
+      const by = (b[1] - p[1]) * ky
+      const t = Math.max(0, Math.min(1, -(ax * (bx - ax) + ay * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+      const off = Math.hypot(ax + t * (bx - ax), ay + t * (by - ay))
+      if (!best || off < best.offM - 1) best = { alongM: walked + t * d, offM: off }
+    }
+    walked += d
+  }
+  return best
 }

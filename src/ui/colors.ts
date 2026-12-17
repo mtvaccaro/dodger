@@ -7,3 +7,12 @@ export const ZONE_COLOR: Record<Zone, string> = {
   out: '#6b7280',
 }
 export const MUTED = '#4b5563'
+
+/** Colors by score band (see engine/grade.ts band): 9s green down to under-6 red. */
+export const SCORE_COLOR: Record<number, string> = {
+  9: '#22c55e',
+  8: '#a3e635',
+  7: '#facc15',
+  6: '#fb923c',
+  5: '#ef4444',
+}
