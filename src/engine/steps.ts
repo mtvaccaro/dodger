@@ -1,8 +1,23 @@
-import type { Route, RouteStop } from './router.ts'
+import type { LeftOut, Route, RouteStop } from './router.ts'
 import { FULL_RUNWAY_HOURS, gradeScore } from './grade.ts'
 import { bearing, turnBetween, type Turn } from './line.ts'
 import type { Dataset } from './types.ts'
 import type { ZoneLimits } from './zones.ts'
+
+/**
+ * One curb of the block to check, from the driver's seat.
+ * - best / look: worth a look (look = about as good as the best side); worse: legal, but the other side is better.
+ * - out: you could park there, but it's not worth it (see `why`).
+ * - cant: there's nothing to look for: the oncoming curb of a two-way street, a right-side-only setting, or no curb.
+ */
+type CurbAt = { side: 'left' | 'right'; faceId: string | null }
+export type Curb =
+  | (CurbAt & { state: 'best' | 'look' | 'worse'; score: number })
+  | (CurbAt & { state: 'out'; why: LeftOut })
+  | (CurbAt & { state: 'cant'; why: 'oncoming' | 'rightOnly' | 'noCurb' })
+
+/** Scores within this of the best side count as just as good. */
+const CLOSE_SCORE = 10
 
 /** One stop of a guided drive: the block to check and how to get there from the previous one. */
 export type DriveStep = {
@@ -30,6 +45,8 @@ export type DriveStep = {
   sides: { faceId: string; side: 'left' | 'right'; score: number }[]
   /** The best score on this block, out of 100. */
   score: number
+  /** Left and right curb, always both, so the card can say why one side isn't worth a look. */
+  curbs: [Curb, Curb]
 }
 
 /** The route as stops in the order they're driven past, with the streets between them. */
@@ -44,7 +61,17 @@ export function driveSteps(route: Route, ds: Dataset, zones: ZoneLimits, max = 4
     if (last && last[0].edge === s.edge && s.edge !== undefined) last.push(s)
     else groups.push([s])
   }
+  const scoreOf = (st: RouteStop) =>
+    gradeScore({
+      runwayHours: st.runwayHours,
+      bestRunwayHours,
+      walkMinutes: st.walkMinutes,
+      zones,
+      partialCurb: !!st.stretch,
+    })
   const steps: DriveStep[] = []
+  /** Curbs already driven past as stops, for "checked". */
+  const seen = new Set<string>()
   let prevEdge = -1
   let prevM = 0
   for (const g of groups.slice(0, max)) {
@@ -84,19 +111,14 @@ export function driveSteps(route: Route, ds: Dataset, zones: ZoneLimits, max = 4
     const sides = g
       .map((st) => {
         const face = ds.blockFaces.find((f) => f.id === st.faceId)
-        const score = gradeScore({
-          runwayHours: st.runwayHours,
-          bestRunwayHours,
-          walkMinutes: st.walkMinutes,
-          zones,
-          partialCurb: !!st.stretch,
-        })
+        const score = scoreOf(st)
         const side: 'left' | 'right' = (face?.side === 'R') === (dir === 1) ? 'right' : 'left'
         return { faceId: st.faceId, side, score }
       })
       .sort((a, b) => b.score - a.score)
     steps.push({
       n: steps.length + 1,
+      curbs: curbsFor(ds, route, edge, dir, g, sides, seen, scoreOf),
       sides,
       score: sides[0].score,
       edge,
@@ -123,4 +145,55 @@ function heading(ds: Dataset, b: { seg: number; dir: 1 | -1 }, at: 'start' | 'en
   const ids = ds.segments[b.seg].nodes
   const pts = (b.dir === 1 ? ids : [...ids].reverse()).map((i) => ds.nodes[i])
   return at === 'start' ? bearing(pts[0], pts[1]) : bearing(pts.at(-2)!, pts.at(-1)!)
+}
+
+/** Both curbs of a stop's block: scored, left out with a reason, or not parkable from this lane. */
+function curbsFor(
+  ds: Dataset,
+  route: Route,
+  edge: number | undefined,
+  dir: 1 | -1,
+  stops: RouteStop[],
+  sides: DriveStep['sides'],
+  seen: Set<string>,
+  scoreOf: (st: RouteStop) => number,
+): [Curb, Curb] {
+  const seg = route.path && edge !== undefined ? route.path[edge].seg : undefined
+  const oneway = seg !== undefined ? ds.segments[seg].oneway : null
+  // Other curbs on this block the route also passes (legal, just not worth a stop in this pass).
+  const passing = new Map(
+    route.stops.filter((x) => x.edge === edge && edge !== undefined).map((x) => [x.faceId, x] as const),
+  )
+  const scored = new Map(sides.map((x) => [x.side, x]))
+  const curb = (side: 'left' | 'right'): Curb => {
+    const hit = scored.get(side)
+    if (hit) return { side, faceId: hit.faceId, state: 'look', score: hit.score }
+    if (seg === undefined) return { side, faceId: null, state: 'cant', why: 'noCurb' }
+    // Right curb is the face on the right of the direction the segment is drawn in, when driving that way.
+    const letter = (side === 'right') === (dir === 1) ? 'R' : 'L'
+    const id = `${seg}${letter}`
+    if (!ds.blockFaces.some((f) => f.id === id)) return { side, faceId: null, state: 'cant', why: 'noCurb' }
+    if (side === 'left' && oneway !== 1) return { side, faceId: id, state: 'cant', why: 'oncoming' }
+    if (side === 'left' && stops[0]?.look === 'right') return { side, faceId: id, state: 'cant', why: 'rightOnly' }
+    if (seen.has(id)) return { side, faceId: id, state: 'out', why: { why: 'checked' } }
+    // Legal, but in a later pass than this stop's: a fallback if the good side is full.
+    const later = passing.get(id)
+    if (later) return { side, faceId: id, state: 'look', score: scoreOf(later) }
+    const why = route.leftOut?.[id]
+    return why ? { side, faceId: id, state: 'out', why } : { side, faceId: id, state: 'out', why: { why: 'checked' } }
+  }
+  const out: [Curb, Curb] = [curb('left'), curb('right')]
+  // Label the scored sides against each other: the higher one is best, a close second is also good.
+  const scores = out.flatMap((c) => (c.state === 'look' ? [c.score] : []))
+  const top = Math.max(...scores)
+  let named = false
+  for (const c of out) {
+    if (c.state !== 'look') continue
+    if (c.score === top && !named) {
+      c.state = 'best'
+      named = true
+    } else if (top - c.score > CLOSE_SCORE) c.state = 'worse'
+  }
+  for (const x of stops) seen.add(x.faceId)
+  return out
 }

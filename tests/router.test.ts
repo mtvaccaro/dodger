@@ -137,6 +137,25 @@ describe('driveSteps', async () => {
     }
   })
 
+  it('says why a curb is not worth a look', () => {
+    const zones = { green: 5, yellow: 9, red: 14 }
+    // A St (0-1) one-way east; its left (north) curb is a bus stop.
+    const ds = gridDataset({ oneway: { '0-1': 1 } })
+    ds.blockFaces.find((f) => f.id === '0L')!.disqualified = 'noStopping'
+    const walk = computeWalkZones(ds, ds.nodes[4], zones)
+    const route = planRoute(ds, walk, cal, params(ds))
+    const steps = driveSteps(route, ds, zones)
+    for (const s of steps) {
+      expect(s.curbs.map((c) => c.side)).toEqual(['left', 'right'])
+      expect(s.curbs.some((c) => c.state === 'best')).toBe(true)
+      const seg = ds.segments[route.path![s.edge].seg]
+      // Two-way street: the left curb is across oncoming traffic.
+      if (seg.oneway === 0) expect(s.curbs[0]).toMatchObject({ state: 'cant', why: 'oncoming' })
+    }
+    const onA = steps.find((s) => route.path![s.edge].seg === 0)!
+    expect(onA.curbs[0]).toMatchObject({ state: 'out', why: { why: 'noParking', rule: 'noStopping' } })
+  })
+
   it('goes around the block instead of making U-turns', () => {
     // Every curb on the two-way grid: checking both sides of a street means driving it both ways.
     const ds = gridDataset({})

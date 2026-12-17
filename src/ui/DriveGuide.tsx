@@ -1,4 +1,4 @@
-import type { DriveStep } from '../engine/steps.ts'
+import type { Curb, DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
@@ -109,22 +109,9 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
         Check {face.name} {blockLabel(face)}
       </p>
       <div className={here ? 'sides now' : 'sides'}>
-        {(['left', 'right'] as const).map((side) => {
-          const x = s.sides.find((y) => y.side === side)
-          return (
-            <div
-              key={side}
-              className={x ? 'side-box' : 'side-box off'}
-              style={x ? { borderColor: SCORE_COLOR[band(x.score)] } : undefined}
-            >
-              <span className="side-label">{side === 'left' ? '← Left' : 'Right →'}</span>
-              <span className="side-score" style={x ? { color: SCORE_COLOR[band(x.score)] } : undefined}>
-                {x ? fmtScore(x.score) : '—'}
-              </span>
-              <span className="side-hint">{x ? 'look here' : 'skip'}</span>
-            </div>
-          )
-        })}
+        {(s.curbs ?? legacyCurbs(s)).map((c) => (
+          <CurbBox key={c.side} curb={c} />
+        ))}
       </div>
       <p className="until">
         Good until <b>{s.nextTicket ? fmtWhen(s.nextTicket) : '45+ days'}</b> · {fmtWalk(s.walkMinutes)}
@@ -210,4 +197,61 @@ function milestone(steps: DriveStep[], at: number): string | null {
   if (prev !== null && prev > here)
     return `The ${bandLabel(prev).toLowerCase()} are behind you; these are ${bandLabel(here).toLowerCase()}.`
   return null
+}
+
+const RULE_LABEL: Record<string, string> = {
+  noStanding: 'No standing',
+  noStopping: 'No stopping',
+  noParking: 'No parking',
+  reserved: 'Reserved',
+  commercial: 'Commercial',
+  noData: 'No sign data',
+}
+
+/** What one curb box says: a score to look for, a reason it's not worth it, or why there's nothing to look at. */
+function curbText(c: Curb): { main: string; hint: string } {
+  if (c.state === 'best' || c.state === 'look' || c.state === 'worse') {
+    const hint = c.state === 'best' ? 'Look here' : c.state === 'look' ? 'Also good' : 'Backup'
+    return { main: fmtScore(c.score), hint }
+  }
+  if (c.state === 'cant') {
+    if (c.why === 'oncoming') return { main: 'Oncoming', hint: 'Two-way street' }
+    if (c.why === 'rightOnly') return { main: 'Right only', hint: 'Your setting' }
+    return { main: 'No curb', hint: 'Nothing to park on' }
+  }
+  if (c.state !== 'out') return { main: '', hint: '' }
+  const w = c.why
+  if (w.why === 'noParking') return { main: RULE_LABEL[w.rule] ?? 'No parking', hint: 'Not allowed' }
+  if (w.why === 'tooShort') return { main: 'Too short', hint: 'For your car' }
+  if (w.why === 'far') return { main: 'Too far', hint: 'To walk home' }
+  if (w.why === 'until') return { main: w.at ? `Till ${fmtWhen(w.at)}` : 'Short stay', hint: 'Not long enough' }
+  return { main: 'Checked', hint: 'Already passed' }
+}
+
+function CurbBox({ curb: c }: { curb: Curb }) {
+  const { main, hint } = curbText(c)
+  const scored = c.state === 'best' || c.state === 'look' || c.state === 'worse'
+  const color = scored ? SCORE_COLOR[band(c.score)] : undefined
+  return (
+    <div
+      className={`side-box ${c.state}`}
+      style={c.state === 'best' || c.state === 'look' ? { borderColor: color } : undefined}
+    >
+      <span className="side-label">{c.side === 'left' ? '← Left' : 'Right →'}</span>
+      <span className={scored ? 'side-score' : 'side-why'} style={scored ? { color } : undefined}>
+        {main}
+      </span>
+      <span className="side-hint">{hint}</span>
+    </div>
+  )
+}
+
+/** Routes saved before curbs were recorded: scored sides only. */
+function legacyCurbs(s: DriveStep): Curb[] {
+  return (['left', 'right'] as const).map((side): Curb => {
+    const x = s.sides.find((y) => y.side === side)
+    return x
+      ? { side, faceId: x.faceId, state: x.score >= s.score ? 'best' : 'worse', score: x.score }
+      : { side, faceId: null, state: 'out', why: { why: 'checked' } }
+  })
 }

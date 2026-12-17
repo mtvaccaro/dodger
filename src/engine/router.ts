@@ -4,7 +4,7 @@ import { MinHeap } from './heap.ts'
 import { activeCleaningEnd, HORIZON_DAYS, nextTicketable } from './runway.ts'
 import { bestStretch } from './stretch.ts'
 import { nyDay } from './time.ts'
-import type { BlockFace, Dataset, Rule } from './types.ts'
+import type { BlockFace, Dataset, DisqualifyReason, Rule } from './types.ts'
 import type { WalkInfo, Zone } from './zones.ts'
 
 export type RouteParams = {
@@ -72,7 +72,17 @@ export type Route = {
   totalM: number
   /** Meters driven past faces that were not on the current pass. */
   deadheadM: number
+  /** Why each curb on a driven block that isn't a stop was left out. Older saved routes lack it. */
+  leftOut?: Record<string, LeftOut>
 }
+
+/** Why a curb isn't worth a look: no parking there, too little curb, too far, or legal only briefly. */
+export type LeftOut =
+  | { why: 'noParking'; rule: DisqualifyReason }
+  | { why: 'tooShort' }
+  | { why: 'far' }
+  | { why: 'until'; at: Date | null }
+  | { why: 'checked' }
 
 type Edge = { seg: number; dir: 1 | -1; from: number; to: number; m: number }
 
@@ -165,10 +175,21 @@ export function bucketFaces(
     stretch?: RouteStop['stretch']
   }
   const scored: Scored[] = []
+  const leftOut: Record<string, LeftOut> = {}
   for (const face of ds.blockFaces) {
     const w = walk.get(face.id)
-    if (!w || face.disqualified || face.usableM < p.carCurbM) continue
-    if (w.zone === 'out' || (w.zone === 'red' && !p.includeRed)) continue
+    if (face.disqualified) {
+      leftOut[face.id] = { why: 'noParking', rule: face.disqualified }
+      continue
+    }
+    if (face.usableM < p.carCurbM) {
+      leftOut[face.id] = { why: 'tooShort' }
+      continue
+    }
+    if (!w || w.zone === 'out' || (w.zone === 'red' && !p.includeRed)) {
+      leftOut[face.id] = { why: 'far' }
+      continue
+    }
 
     // "Just Swept": cleaning in progress and ending within 20 minutes. Score runway from when it ends.
     const cleaningEnd = activeCleaningEnd(face.rules, p.startAt, cal)
@@ -182,7 +203,10 @@ export function bucketFaces(
     })
     const t = nextTicketable(st.rules, from, cal)
     const runwayHours = t ? (t.at.getTime() - p.startAt.getTime()) / 3600_000 : Infinity
-    if (runwayHours < p.minRunwayHours) continue
+    if (runwayHours < p.minRunwayHours) {
+      leftOut[face.id] = { why: 'until', at: t?.at ?? null }
+      continue
+    }
     const stretch = st.avoided.length ? { fromM: st.fromM, toM: st.toM, avoided: st.avoided } : undefined
     scored.push({ face, walk: w, next: t?.at ?? null, runwayHours, justSweptUntil: justSwept, stretch })
   }
@@ -205,7 +229,7 @@ export function bucketFaces(
     }
   })
   const bucketOf = new Map(scored.map((s) => [s.face.id, keys.indexOf(keyOf(s)) + 1]))
-  return { scored, buckets, bucketOf }
+  return { scored, buckets, bucketOf, leftOut }
 }
 
 /**
@@ -224,6 +248,7 @@ export function planRoute(
   const { buckets, bucketOf } = all
   const skip = new Set(params.skipFaces ?? [])
   const scored = all.scored.filter((s) => !skip.has(s.face.id))
+  for (const id of skip) all.leftOut[id] = { why: 'checked' }
   const info = new Map(scored.map((s) => [s.face.id, s]))
 
   // Pass order: Just Swept faces lead their zone; then bucket by bucket, Green → Yellow → Red.
@@ -347,5 +372,16 @@ export function planRoute(
     startM += e.m
     return b
   })
-  return { polyline, path, stops, buckets, totalM: Math.round(totalM), deadheadM: Math.round(deadheadM) }
+  // Reasons only for curbs the drive passes, which is all the card ever asks about.
+  const leftOut: Record<string, LeftOut> = {}
+  for (const d of path) for (const id of [`${d.seg}L`, `${d.seg}R`]) if (all.leftOut[id]) leftOut[id] = all.leftOut[id]
+  return {
+    polyline,
+    path,
+    stops,
+    buckets,
+    totalM: Math.round(totalM),
+    deadheadM: Math.round(deadheadM),
+    leftOut,
+  }
 }

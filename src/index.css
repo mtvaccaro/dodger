@@ -677,9 +677,34 @@ button.ghost.small {
   border-radius: 14px;
   background: #111827;
 }
-.driving .side-box.off {
-  border-color: #374151;
-  opacity: 0.45;
+.driving .side-box.worse {
+  border-color: #4b5563;
+}
+.driving .side-box.worse .side-score {
+  font-size: 22px;
+  opacity: 0.85;
+}
+/* Legal, but not worth it: dashed, dimmed, with the reason. */
+.driving .side-box.out {
+  border-style: dashed;
+  border-color: #4b5563;
+  opacity: 0.7;
+}
+/* Nothing to look for from this lane: flat and hatched, like a disabled control. */
+.driving .side-box.cant {
+  border-color: transparent;
+  background: repeating-linear-gradient(135deg, #111827 0 8px, #1a2230 8px 16px);
+  opacity: 0.55;
+}
+.driving .side-why {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  min-height: 33px;
+  display: grid;
+  align-items: center;
+  color: #d1d5db;
+  text-align: center;
 }
 .driving .side-label {
   font-size: 15px;
@@ -697,7 +722,7 @@ button.ghost.small {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.driving .sides.now .side-box:not(.off) {
+.driving .sides.now .side-box:is(.best, .look) {
   background: #1f2937;
   box-shadow: 0 0 0 3px rgb(253 230 138 / 0.35);
 }
