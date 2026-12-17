@@ -444,3 +444,27 @@ button.ghost.small {
   border-radius: 3px;
   background: #4b5563;
 }
+
+.step-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #93c5fd;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.sheet h2.step-street {
+  font-size: 26px;
+}
+.step-block {
+  margin-top: -8px !important;
+  color: #d1d5db;
+  font-size: 16px;
+}
+.look {
+  font-size: 17px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.stops li.current {
+  background: #1e293b;
+}

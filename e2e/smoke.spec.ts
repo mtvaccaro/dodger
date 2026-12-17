@@ -15,13 +15,18 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('radio', { name: 'SUV' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
 
-  // Plan a Max Runway sweep from the simulated GPS position.
+  // Plan a Max Runway sweep from the simulated GPS position, then step through it.
   await page.getByRole('button', { name: 'Plan my drive' }).click()
-  await expect(page.getByRole('heading', { name: 'Your drive' })).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.stops li').first()).toContainText('1')
+  await expect(page.getByText(/Stop 1 of \d+/)).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'Full, next block' }).click()
+  await expect(page.getByText(/Stop 2 of \d+/)).toBeVisible()
+  await page.getByRole('button', { name: 'All stops' }).click()
+  await expect(page.locator('.stops li.current')).toContainText('2')
+  await page.locator('.stops li').first().click()
+  await expect(page.getByText(/Stop 1 of \d+/)).toBeVisible()
 
   // Park where GPS says the car is.
-  await page.getByRole('button', { name: 'Parked here' }).click()
+  await page.getByRole('button', { name: 'I parked here' }).click()
   await expect(page.getByRole('heading', { name: /Parked on/ })).toBeVisible()
   await page.getByRole('button', { name: 'Save spot' }).click()
   // Wait for the parked card, not the "Move by" preview on the confirmation sheet.
@@ -78,5 +83,5 @@ test('works offline after the first visit', async ({ page, context }) => {
   await context.setOffline(true)
   await page.reload()
   await page.getByRole('button', { name: 'Plan my drive' }).click()
-  await expect(page.getByRole('heading', { name: 'Your drive' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(/Stop 1 of \d+/)).toBeVisible({ timeout: 15_000 })
 })

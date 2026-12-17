@@ -1,0 +1,136 @@
+import type { DriveStep } from '../engine/steps.ts'
+import type { BlockFace } from '../engine/types.ts'
+import { ZONE_COLOR } from './colors.ts'
+import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+
+type Props = {
+  steps: DriveStep[]
+  at: number
+  byId: Map<string, BlockFace>
+  showList: boolean
+  onStep: (i: number) => void
+  onShowList: (v: boolean) => void
+  onPark: (faceId: string) => void
+  onEnd: () => void
+}
+
+/** The drive, one block at a time: where to go next, which curb to look at, and what to do if it's full. */
+export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPark, onEnd }: Props) {
+  if (!steps.length)
+    return (
+      <>
+        <h2>No legal spots found</h2>
+        <p className="hint">Try “Also search farther blocks”, or a shorter stay.</p>
+        <button onClick={onEnd}>Back</button>
+      </>
+    )
+
+  if (showList)
+    return (
+      <>
+        <div className="row-between">
+          <h2>All stops, in driving order</h2>
+          <button className="ghost small" onClick={() => onShowList(false)}>
+            Back
+          </button>
+        </div>
+        <ol className="stops">
+          {steps.map((s, i) => {
+            const f = byId.get(s.stops[0].faceId)!
+            return (
+              <li
+                key={s.n}
+                className={i === at ? 'current' : ''}
+                // onStep also closes the list.
+                onClick={() => onStep(i)}
+              >
+                <span className="pill" style={{ background: ZONE_COLOR[s.stops[0].zone] }}>
+                  {s.n}
+                </span>
+                <span className="stop-main">
+                  {f.name}
+                  <small>
+                    {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
+                  </small>
+                </span>
+                <span className="stop-when">{fmtRunway(s.runwayHours)}</span>
+              </li>
+            )
+          })}
+        </ol>
+      </>
+    )
+
+  const s = steps[at]
+  const face = byId.get(s.stops[0].faceId)!
+  const stretch = s.stops.find((x) => x.stretch)?.stretch
+  const swept = s.stops.find((x) => x.justSweptUntil)?.justSweptUntil
+  const last = at === steps.length - 1
+  return (
+    <>
+      <div className="row-between">
+        <span className="step-count">
+          Stop {s.n} of {steps.length}
+        </span>
+        <button className="ghost small" onClick={onEnd}>
+          End drive
+        </button>
+      </div>
+      <p className="hint">{howToGetThere(s, at > 0 ? steps[at - 1].via.at(-1) : undefined, face.name)}</p>
+      <h2 className="step-street">{face.name}</h2>
+      <p className="step-block">{blockLabel(face)}</p>
+      <p className="look">{s.look === 'both' ? '👀 Look on both sides' : '👉 Look on your right'}</p>
+      <p>
+        {s.nextTicket ? (
+          <>
+            If there's a spot, it's good until <b>{fmtWhen(s.nextTicket)}</b>
+          </>
+        ) : (
+          <>
+            If there's a spot, it's good for <b>45+ days</b>
+          </>
+        )}
+        <span className="hint">
+          {' '}
+          ({fmtRunway(s.runwayHours)}) · {fmtWalk(s.walkMinutes)} home
+        </span>
+      </p>
+      {stretch && (
+        <p className="warn">
+          Park {fmtStretchEnd(stretch, face)}: part of this curb has {stretch.avoided.map(fmtRule).join('; ')}.
+        </p>
+      )}
+      {swept && <p className="badge swept">Just swept: stay in the car until {fmtTime(swept)}</p>}
+      <div className="row">
+        <button disabled={last} onClick={() => onStep(at + 1)}>
+          {last ? 'Last stop' : 'Full, next block'}
+        </button>
+        <button className="primary" onClick={() => onPark(face.id)}>
+          I parked here
+        </button>
+      </div>
+      <div className="row-between">
+        <button className="ghost small" disabled={at === 0} onClick={() => onStep(at - 1)}>
+          ← Previous
+        </button>
+        <button className="ghost small" onClick={() => onShowList(true)}>
+          All stops
+        </button>
+      </div>
+    </>
+  )
+}
+
+/** "Take 7th Avenue → Union Street, then turn onto", "Turn onto", "Keep going on" or "Start on". */
+function howToGetThere(s: DriveStep, prevStreet: string | undefined, street: string): string {
+  const before = s.via.slice(0, -1).filter((v) => v !== prevStreet || s.via[0] !== v)
+  if (before.length) return `Take ${before.join(' → ')}, then turn onto`
+  if (!prevStreet) return 'Start on'
+  return prevStreet === street ? 'Keep going on' : 'Turn onto'
+}
+
+/** "between 6th Avenue and 7th Avenue", or "by Carlton Avenue" when one end has no cross street. */
+function blockLabel(f: { from: string; to: string }): string {
+  if (f.from && f.to) return `between ${f.from} and ${f.to}`
+  return f.from || f.to ? `by ${f.from || f.to}` : ''
+}

@@ -43,14 +43,28 @@ export type RouteStop = {
   justSweptUntil?: Date
   /** Meters driven from the start when the driver reaches this face. */
   atM: number
+  /** Index into Route.path of the block where this face is passed. */
+  edge: number
+  /**
+   * True when this curb is as good as what the drive is looking for at that point. False for a worse curb that the
+   * drive only passes on its way somewhere better.
+   */
+  worthChecking: boolean
+  /** Which curbs to check from the car on that block: both on a one-way street, else the right. */
+  look: 'both' | 'right'
   /** Set when part of the curb has a shorter-lived rule: the stretch to use, in meters from the face's start. */
   stretch?: { fromM: number; toM: number; avoided: Rule[] }
 }
 
 export type Bucket = { index: number; label: string; meetsTarget: boolean }
 
+/** One block driven, in order: the segment, its direction, and where it starts along the drive. */
+export type DrivenBlock = { seg: number; dir: 1 | -1; startM: number; m: number }
+
 export type Route = {
   polyline: LngLat[]
+  /** Blocks driven, in order. Older saved routes lack it. */
+  path?: DrivenBlock[]
   stops: RouteStop[]
   buckets: Bucket[]
   totalM: number
@@ -244,6 +258,8 @@ export function planRoute(
   let totalM = 0
   let deadheadM = 0
 
+  // The bucket each pass is looking for: a passed curb is worth checking if it's at least that good.
+  const passBucket = new Map(passes.map((p) => [p, Math.min(...[...p].map((f) => bucketOf.get(f) ?? Infinity))]))
   const drive = (e: Edge, pass: Set<string>) => {
     driven.push(e)
     let useful = false
@@ -261,6 +277,9 @@ export function planRoute(
         walkMinutes: s.walk.minutes,
         justSweptUntil: s.justSweptUntil,
         atM: totalM + e.m / 2,
+        edge: driven.length - 1,
+        worthChecking: pass.has(f) || bucketOf.get(f)! <= (passBucket.get(pass) ?? Infinity),
+        look: ds.segments[e.seg].oneway === 1 && !params.rightSidePreferred ? 'both' : 'right',
         stretch: s.stretch,
       })
     }
@@ -308,5 +327,11 @@ export function planRoute(
     const pts = (e.dir === 1 ? ids : [...ids].reverse()).map((i) => ds.nodes[i])
     polyline.push(...(polyline.length ? pts.slice(1) : pts))
   }
-  return { polyline, stops, buckets, totalM: Math.round(totalM), deadheadM: Math.round(deadheadM) }
+  let startM = 0
+  const path: DrivenBlock[] = driven.map((e) => {
+    const b = { seg: e.seg, dir: e.dir, startM: Math.round(startM), m: Math.round(e.m) }
+    startM += e.m
+    return b
+  })
+  return { polyline, path, stops, buckets, totalM: Math.round(totalM), deadheadM: Math.round(deadheadM) }
 }

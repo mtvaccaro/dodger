@@ -114,3 +114,23 @@ describe('planRoute', () => {
     expect(t.stops.filter((s) => s.bucket === 1).every((s) => s.faceId.endsWith('R'))).toBe(true)
   })
 })
+
+describe('driveSteps', async () => {
+  const { driveSteps } = await import('../src/engine/steps.ts')
+  it('lists stops in driving order with contiguous legs ending on the stop’s street', () => {
+    const ds = gridDataset({})
+    const walk = computeWalkZones(ds, ds.nodes[4], { green: 5, yellow: 9, red: 14 })
+    const route = planRoute(ds, walk, cal, params(ds))
+    const steps = driveSteps(route, ds)
+    expect(steps.length).toBeGreaterThan(3)
+    expect(steps[0].fromM).toBe(0)
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i].fromM).toBe(steps[i - 1].toM)
+      expect(steps[i].edge).toBeGreaterThan(steps[i - 1].edge)
+    }
+    for (const s of steps) {
+      expect(s.via.at(-1)).toBe(ds.segments[route.path![s.edge].seg].name)
+      for (const stop of s.stops) expect(stop.faceId.startsWith(String(route.path![s.edge].seg))).toBe(true)
+    }
+  })
+})

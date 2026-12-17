@@ -63,7 +63,7 @@ export function fmtRule(r: {
       ? 'daily'
       : r.days.length === 5 && [1, 2, 3, 4, 5].every((d) => r.days.includes(d))
         ? 'Mon–Fri'
-        : r.days.map((d) => WEEKDAY[d]).join(', ')
+        : dayRanges(r.days)
   return `${KIND[r.kind] ?? r.kind}, ${days} ${clock(r.start)}–${clock(r.end)}`
 }
 
@@ -72,4 +72,18 @@ export function fmtStretchEnd(s: { fromM: number; toM: number }, face: { from: s
   if (s.fromM <= 10 && s.toM < face.curbM) return `toward the ${face.from} end`
   if (s.toM >= face.curbM && s.fromM > 10) return `toward the ${face.to} end`
   return 'mid-block'
+}
+
+/** [1, 2, 3, 4, 5, 6] → "Mon–Sat"; [1, 4] → "Mon, Thu". */
+function dayRanges(days: number[]): string {
+  const sorted = [...days].sort((a, b) => a - b)
+  const runs: number[][] = []
+  for (const d of sorted) {
+    const run = runs.at(-1)
+    if (run && d === run.at(-1)! + 1) run.push(d)
+    else runs.push([d])
+  }
+  return runs
+    .map((r) => (r.length >= 3 ? `${WEEKDAY[r[0]]}–${WEEKDAY[r.at(-1)!]}` : r.map((d) => WEEKDAY[d]).join(', ')))
+    .join(', ')
 }

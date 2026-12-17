@@ -119,3 +119,21 @@ describe('partial-block rules', async () => {
     expect([s.fromM, s.toM, s.avoided.length]).toEqual([6, 224, 0])
   })
 })
+
+describe('partial rules with gaps', async () => {
+  const { bestStretch } = await import('../src/engine/stretch.ts')
+  it('does not treat a gap between partial rules as free parking', () => {
+    const meter = { kind: 'meter', anytime: false, days: [1, 2, 3, 4, 5], start: 480, end: 1140, spans: [[0, 40]] }
+    const loading = {
+      kind: 'commercial',
+      anytime: false,
+      days: [1, 2, 3, 4, 5],
+      start: 420,
+      end: 960,
+      spans: [[120, 200]],
+    }
+    const rules = [meter, loading] as unknown as import('../src/engine/types.ts').Rule[]
+    const s = bestStretch(rules, 210, 6.4, (rs) => (rs.length ? 0 : Infinity))
+    expect(s.rules.length).toBeGreaterThan(0)
+  })
+})

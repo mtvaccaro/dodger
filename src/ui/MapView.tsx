@@ -10,13 +10,9 @@ maplibregl.setWorkerUrl(maplibreWorkerUrl)
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
 const EMPTY: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] }
 
-/** A numbered badge on the map for a route stop, matching its number in the list. */
-export type StopPin = { id: string; n: number; at: LngLat; color: string }
-
 type Props = {
   faces?: FeatureCollection<LineString>
   route?: FeatureCollection<LineString>
-  stops?: StopPin[]
   /** Space the bottom sheet covers, so fitting the route keeps it visible. */
   bottomInset?: number
   home?: LngLat | null
@@ -25,16 +21,7 @@ type Props = {
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
 
-export function MapView({
-  faces = EMPTY,
-  route = EMPTY,
-  stops,
-  bottomInset = 0,
-  home,
-  car,
-  onMapClick,
-  onFaceClick,
-}: Props) {
+export function MapView({ faces = EMPTY, route = EMPTY, bottomInset = 0, home, car, onMapClick, onFaceClick }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const initialCenter = useRef(home)
@@ -86,19 +73,20 @@ export function MapView({
           ],
         },
       })
-      // The route is offset a little to the right of travel, so a street driven both ways shows two lines; it fades
-      // from light (start) to violet (end) so overlapping passes can be told apart, with arrows for direction.
+      // Two parts: the leg to drive now (bright, with arrows) and the part already driven (gray). Offset a little to
+      // the right of travel, so a street driven both ways shows two lines.
       const routeOffset: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 14, 1.5, 17, 4]
+      const isLeg: maplibregl.ExpressionSpecification = ['==', ['get', 'kind'], 'leg']
       m.addLayer({
         id: 'route-casing',
         type: 'line',
         source: 'route',
+        filter: isLeg,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#020617',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 4, 17, 8],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 6, 17, 11],
           'line-offset': routeOffset,
-          'line-opacity': 0.9,
         },
       })
       m.addLayer({
@@ -107,27 +95,17 @@ export function MapView({
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 17, 4.5],
+          'line-color': ['case', isLeg, '#38bdf8', '#64748b'],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, ['case', isLeg, 3.5, 2], 17, ['case', isLeg, 7, 3]],
+          'line-opacity': ['case', isLeg, 1, 0.7],
           'line-offset': routeOffset,
-          'line-gradient': [
-            'interpolate',
-            ['linear'],
-            ['line-progress'],
-            0,
-            '#e0f2fe',
-            0.35,
-            '#38bdf8',
-            0.7,
-            '#6366f1',
-            1,
-            '#a855f7',
-          ],
         },
       })
       m.addLayer({
         id: 'route-arrows',
         type: 'symbol',
         source: 'route',
+        filter: isLeg,
         layout: {
           'symbol-placement': 'line',
           'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 14, 50, 17, 90],
@@ -163,16 +141,16 @@ export function MapView({
 
   useEffect(() => {
     ;(map?.getSource('route') as maplibregl.GeoJSONSource | undefined)?.setData(route)
-    const coords = route.features.flatMap((f) => f.geometry.coordinates)
+    // Fit the leg to drive now when there is one, else the whole route.
+    const legs = route.features.filter((f) => f.properties?.kind === 'leg')
+    const coords = (legs.length ? legs : route.features).flatMap((f) => f.geometry.coordinates)
     if (!map || coords.length < 2) return
     const bounds = coords.reduce(
       (b, c) => b.extend(c as [number, number]),
       new maplibregl.LngLatBounds(coords[0] as [number, number], coords[0] as [number, number]),
     )
-    map.fitBounds(bounds, { padding: { top: 70, bottom: bottomInset + 20, left: 30, right: 30 }, maxZoom: 16.5 })
+    map.fitBounds(bounds, { padding: { top: 70, bottom: bottomInset + 20, left: 30, right: 30 }, maxZoom: 17 })
   }, [map, route, bottomInset])
-
-  useStopPins(map, stops, (id, at) => handlers.current.onFaceClick?.(id, at))
 
   useMarker(map, home, 'marker-home', '⌂')
   useMarker(map, car, 'marker-car', '🚗')
@@ -202,33 +180,6 @@ function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, cl
     },
     [],
   )
-}
-
-function useStopPins(
-  map: maplibregl.Map | null,
-  stops: StopPin[] | undefined,
-  onClick: (id: string, at: LngLat) => void,
-) {
-  const click = useRef(onClick)
-  useEffect(() => {
-    click.current = onClick
-  })
-  useEffect(() => {
-    if (!map || !stops?.length) return
-    const markers = stops.map((s) => {
-      const el = document.createElement('button')
-      el.className = 'stop-pin'
-      el.style.background = s.color
-      el.textContent = String(s.n)
-      el.setAttribute('aria-label', `Stop ${s.n}`)
-      el.addEventListener('click', (e) => {
-        e.stopPropagation()
-        click.current(s.id, s.at)
-      })
-      return new maplibregl.Marker({ element: el }).setLngLat(s.at).addTo(map)
-    })
-    return () => markers.forEach((mk) => mk.remove())
-  }, [map, stops])
 }
 
 /** A white chevron pointing along +x, drawn at 2x for the route's direction arrows. */

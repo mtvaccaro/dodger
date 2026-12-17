@@ -41,7 +41,8 @@ export function bestStretch(rules: Rule[], lengthM: number, minM: number, score:
   let best: Stretch | null = null
   let bestScore = -Infinity
   for (const p of pieces) {
-    if (p.toM - p.fromM < minM) continue
+    // A gap between partial rules with no rules at all is a gap in the sign data, not free parking.
+    if (p.toM - p.fromM < minM || p.rules.length === 0) continue
     const s = score(p.rules)
     if (!best || s > bestScore || (s === bestScore && p.toM - p.fromM > best.toM - best.fromM)) {
       best = { ...p, avoided: rules.filter((r) => !p.rules.includes(r)) }

@@ -3,13 +3,15 @@ import type { FeatureCollection, LineString } from 'geojson'
 import { useEffect, useMemo, useState } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
+import { driveSteps } from '../engine/steps.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { MUTED, ZONE_COLOR } from './colors.ts'
 import { blockFaceGeoJSON, faceMidpoint } from './dataset.ts'
+import { DriveGuide } from './DriveGuide.tsx'
 import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
-import { MapView, type StopPin } from './MapView.tsx'
+import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
@@ -17,12 +19,6 @@ import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { currentPosition, plan, type RouteMode } from './planner.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
-
-const BUCKET_STYLE = [
-  { width: 2.4, opacity: 1 },
-  { width: 1.6, opacity: 0.85 },
-  { width: 1.1, opacity: 0.55 },
-]
 
 export function Home() {
   const prefs = usePrefs()
@@ -65,39 +61,32 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedRoute])
 
-  const startParking = async (at?: LngLat) => {
+  const byId = useMemo(() => new Map(ds?.blockFaces.map((b) => [b.id, b]) ?? []), [ds])
+  /** `guess`: the block to assume when there's no GPS fix (the guide's current stop). */
+  const startParking = async (at?: LngLat, guess?: string) => {
     setParking({ point: null, faceId: null, locating: !at })
     const p = at ?? (await currentPosition())
     const hit = p && ds ? nearestFace(ds, p) : null
-    setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
+    const g = !hit && guess && ds ? byId.get(guess) : undefined
+    if (g && ds) setParking({ point: faceMidpoint(ds, g.segment), faceId: g.id, locating: false })
+    else setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
   }
   const pickForParking = (p: LngLat, faceId?: string) => {
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
     if (id) setParking({ point: p, faceId: id, locating: false })
   }
 
-  const byId = useMemo(() => new Map(ds?.blockFaces.map((b) => [b.id, b]) ?? []), [ds])
   const parkingFace = parking?.faceId ? byId.get(parking.faceId) : null
   const parkingAlongM =
     parkingFace && parking?.point && ds ? alongSegment(ds, parkingFace.segment, parking.point) : undefined
   const stopById = useMemo(() => new Map(route?.stops.map((s) => [s.faceId, s]) ?? []), [route])
-  // The list order (best bucket first, then driving order); the first PINNED get numbered badges on the map.
-  const ordered = useMemo(
-    () => (route ? [...route.stops].sort((a, b) => a.bucket - b.bucket || a.atM - b.atM).slice(0, 40) : []),
-    [route],
-  )
-  const pins = useMemo<StopPin[] | undefined>(
-    () =>
-      ds && ordered.length
-        ? ordered.slice(0, PINNED).map((s, i) => ({
-            id: s.faceId,
-            n: i + 1,
-            at: faceMidpoint(ds, byId.get(s.faceId)!.segment),
-            color: ZONE_COLOR[s.zone],
-          }))
-        : undefined,
-    [ds, ordered, byId],
-  )
+  // The drive as stops in driving order; the guide shows one at a time.
+  const steps = useMemo(() => (route && ds ? driveSteps(route, ds) : []), [route, ds])
+  const [guide, setGuide] = useState<{ route: Route; at: number; list: boolean } | null>(null)
+  const at = guide && guide.route === route ? Math.min(guide.at, Math.max(0, steps.length - 1)) : 0
+  const showList = !!guide && guide.route === route && guide.list
+  const setStep = (i: number) => route && setGuide({ route, at: i, list: false })
+  const current = steps[at]
   const [sheetH, setSheetH] = useState(0)
 
   const faces = useMemo(() => {
@@ -115,26 +104,25 @@ export function Home() {
       if (b.disqualified) return b.disqualified === 'noData' ? null : { color: MUTED, opacity: 0.5 }
       if (route) {
         const s = stopById.get(id)
-        if (!s) return { color: MUTED, opacity: 0.35 }
-        const st = BUCKET_STYLE[Math.min(s.bucket - 1, 2)]
-        return { color: ZONE_COLOR[s.zone], width: id === selected ? 3 : st.width, opacity: st.opacity }
+        if (current?.stops.some((x) => x.faceId === id)) return { color: '#ffffff', width: 3.2 }
+        if (!s) return { color: MUTED, opacity: 0.3 }
+        return { color: ZONE_COLOR[s.zone], width: id === selected ? 2.4 : 1, opacity: 0.45 }
       }
       return { color: ZONE_COLOR[w.zone], width: id === selected ? 2.4 : 1 }
     })
-  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking])
+  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current])
 
-  // Draw the drive only as far as the last numbered stop unless asked for all of it: you take the first open curb.
-  const [fullFor, setFullFor] = useState<Route | null>(null)
-  const fullRoute = !!route && fullFor === route
+  // The leg to drive now, bright with arrows; the part already driven, gray. Older saved routes lack legs: show all.
   const routeLine = useMemo<FeatureCollection<LineString> | undefined>(() => {
     if (!route || route.polyline.length < 2) return undefined
-    const lastM = Math.max(...ordered.slice(0, PINNED).map((s) => s.atM)) + 60
-    const line = fullRoute || !ordered.length ? route.polyline : cutAt(route.polyline, lastM)
-    return {
-      type: 'FeatureCollection',
-      features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } }],
-    }
-  }, [route, ordered, fullRoute])
+    const line = (kind: string, coordinates: LngLat[]) =>
+      coordinates.length > 1
+        ? [{ type: 'Feature' as const, properties: { kind }, geometry: { type: 'LineString' as const, coordinates } }]
+        : []
+    const leg = current && route.path ? sliceLine(route.polyline, current.fromM, current.toM) : route.polyline
+    const done = current && route.path ? sliceLine(route.polyline, 0, current.fromM) : []
+    return { type: 'FeatureCollection', features: [...line('done', done), ...line('leg', leg)] }
+  }, [route, current])
 
   const findParking = async () => {
     setBusy(true)
@@ -161,7 +149,6 @@ export function Home() {
         car={car?.at}
         faces={faces}
         route={routeLine}
-        stops={route && !selected ? pins : undefined}
         bottomInset={sheetH}
         onFaceClick={(id, p) => (parking ? pickForParking(p, id) : setSelected(id))}
         onMapClick={(p) => (parking ? pickForParking(p) : setSelected(null))}
@@ -202,7 +189,7 @@ export function Home() {
               : selected
                 ? `face:${selected}`
                 : route
-                  ? 'route'
+                  ? `route:${showList ? 'list' : at}`
                   : car
                     ? 'car'
                     : 'home'
@@ -235,22 +222,16 @@ export function Home() {
             <button onClick={() => setSelected(null)}>Back</button>
           </>
         ) : route ? (
-          <>
-            <RouteSheet
-              route={route}
-              ordered={ordered}
-              full={fullRoute}
-              onToggleFull={() => setFullFor(fullRoute ? null : route)}
-              byId={byId}
-              onPick={setSelected}
-              onClear={() => setRoute(null)}
-            />
-            {!car && (
-              <button className="primary big" onClick={() => startParking()}>
-                Parked here
-              </button>
-            )}
-          </>
+          <DriveGuide
+            steps={steps}
+            at={at}
+            byId={byId}
+            showList={showList}
+            onStep={setStep}
+            onShowList={(list) => setGuide({ route, at, list })}
+            onPark={(faceId) => void startParking(undefined, faceId)}
+            onEnd={() => setRoute(null)}
+          />
         ) : car ? (
           <ParkedCard car={car} face={byId.get(car.faceId)} onOpenRoute={openPrebaked} />
         ) : (
@@ -330,8 +311,6 @@ export function Home() {
   )
 }
 
-const PINNED = 10
-
 function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
   return (
     <>
@@ -351,74 +330,25 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
   )
 }
 
-function RouteSheet(props: {
-  route: Route
-  ordered: RouteStop[]
-  byId: Map<string, { name: string; from: string; to: string }>
-  onPick: (id: string) => void
-  onClear: () => void
-  full: boolean
-  onToggleFull: () => void
-}) {
-  const { route, ordered } = props
-  const label = (b: number) => route.buckets.find((x) => x.index === b)?.label ?? ''
-  return (
-    <>
-      <div className="row-between">
-        <h2>{ordered.length ? 'Your drive' : 'No legal spots found'}</h2>
-        <button className="ghost small" onClick={props.onClear}>
-          Clear
-        </button>
-      </div>
-      <p className="hint">
-        Follow the line from white to purple. Numbers are the best curbs, in the order you'll pass them. Take the first
-        open one.
-      </p>
-      <button className="small" onClick={props.onToggleFull}>
-        {props.full ? 'Show just the first stops' : `Show the full drive (${(route.totalM / 1000).toFixed(1)} km)`}
-      </button>
-      <ol className="stops">
-        {ordered.map((s, i) => {
-          const f = props.byId.get(s.faceId)!
-          const head = i === 0 || ordered[i - 1].bucket !== s.bucket
-          return (
-            <li key={s.faceId} className={head ? 'first-in-bucket' : ''} onClick={() => props.onPick(s.faceId)}>
-              {head && <span className="bucket-head">{label(s.bucket)}</span>}
-              <span className="pill" style={{ background: ZONE_COLOR[s.zone] }}>
-                {i < PINNED ? i + 1 : '·'}
-              </span>
-              <span className="stop-main">
-                {f.name}
-                <small>
-                  {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
-                </small>
-                {s.justSweptUntil && (
-                  <small className="swept">Just Swept — stay in car until {fmtTime(s.justSweptUntil)}</small>
-                )}
-                {s.stretch && <small className="swept">Only part of this curb</small>}
-              </span>
-              <span className="stop-when">{fmtRunway(s.runwayHours)}</span>
-            </li>
-          )
-        })}
-      </ol>
-    </>
-  )
-}
-
-/** The polyline up to `m` meters from its start. */
-function cutAt(line: LngLat[], m: number): LngLat[] {
-  const out: LngLat[] = [line[0]]
+/** The part of a polyline between `fromM` and `toM` meters from its start. */
+function sliceLine(line: LngLat[], fromM: number, toM: number): LngLat[] {
+  const out: LngLat[] = []
   let walked = 0
+  const lerp = (a: LngLat, b: LngLat, t: number): LngLat => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
   for (let i = 1; i < line.length; i++) {
-    const d = haversineMeters(line[i - 1], line[i])
-    if (walked + d >= m) {
-      const t = (m - walked) / d
-      out.push([line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t])
-      return out
+    const a = line[i - 1]
+    const b = line[i]
+    const d = haversineMeters(a, b)
+    const lo = walked
+    const hi = walked + d
+    walked = hi
+    if (hi < fromM || d === 0) continue
+    if (!out.length) out.push(lerp(a, b, Math.max(0, (fromM - lo) / d)))
+    if (hi >= toM) {
+      out.push(lerp(a, b, (toM - lo) / d))
+      break
     }
-    walked += d
-    out.push(line[i])
+    out.push(b)
   }
   return out
 }
