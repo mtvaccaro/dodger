@@ -24,7 +24,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.locator('.stops li.current')).toContainText('2')
   // The drive is a short stretch; from its last stop, plan the next one.
   await page.locator('.stops li').last().click()
-  await page.getByRole('button', { name: /Find more spots/ }).click()
+  await page.getByRole('button', { name: /Extend the route/ }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   // The whole drive, on and off.
   await page.getByRole('switch', { name: 'Full route' }).click()

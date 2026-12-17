@@ -228,11 +228,11 @@ export function Home() {
     }
   })
 
-  const [findingMore, setFindingMore] = useState(false)
+  const [extending, setExtending] = useState(false)
   // Drives are planned a short stretch at a time; at the end, plan the next one from here.
-  const findMore = () => {
+  const extendRoute = () => {
     if (!route || !request) return
-    setFindingMore(true)
+    setExtending(true)
     setError(null)
     plan(prefs, {
       start: me ?? route.polyline.at(-1)!,
@@ -242,7 +242,7 @@ export function Home() {
     })
       .then((r) => setRoute(r))
       .catch((e) => setError(String(e)))
-      .finally(() => setFindingMore(false))
+      .finally(() => setExtending(false))
   }
   useEffect(() => {
     if (!offRoute) return
@@ -406,8 +406,8 @@ export function Home() {
             onPark={(faceId) => void startParking(undefined, faceId)}
             onEnd={() => setRoute(null)}
             progressM={follow?.progressM}
-            onMore={request ? findMore : undefined}
-            findingMore={findingMore}
+            onMore={request ? extendRoute : undefined}
+            extending={extending}
             notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : null}
           />
         ) : car ? (

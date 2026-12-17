@@ -24,7 +24,7 @@ function getWorker(): Worker {
 
 export type RouteMode = 'max' | 'quick' | 'target'
 
-/** A drive is planned this many minutes at a time; "Find more spots" plans the next stretch. */
+/** A drive is planned this many minutes at a time; "Extend the route" plans the next stretch. */
 export const LOOP_MINUTES = 15
 /** Average speed while searching, stops and lights included: about 10 mph. */
 export const SEARCH_SPEED_MS = 4.5
