@@ -29,11 +29,11 @@ describe('painted blocks', () => {
     const home = ds.nodes[0]
     const plain = computeWalkZones(ds, home, { green: 1, yellow: 2, red: 3 })
     const painted = computeWalkZones(ds, home, { green: 1, yellow: 2, red: 3 }, undefined, { 11: 'always', 0: 'never' })
-    // Segment 11 (3 Ave, far corner) is out on a short walk, green once painted, and scores as a green walk.
+    // Segment 11 (3 Ave, far corner) is out on a short walk, green once painted, but still scores its real walk.
     expect(plain.get('11L')!.zone).toBe('out')
     expect(painted.get('11L')!.zone).toBe('green')
     expect(painted.get('11R')!.zone).toBe('green')
-    expect(painted.get('11L')!.effort).toBeLessThanOrEqual(1)
+    expect(painted.get('11L')!.effort).toBe(plain.get('11L')!.minutes)
     expect(painted.get('11L')!.minutes).toBe(plain.get('11L')!.minutes)
     // Segment 0 starts at home: green on foot, out when painted never.
     expect(plain.get('0L')!.zone).toBe('green')

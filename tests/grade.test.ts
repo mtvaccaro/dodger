@@ -4,16 +4,19 @@ import { band, fmtScore, gradeScore } from '../src/engine/grade.ts'
 const zones = { green: 5, yellow: 9, red: 14 }
 
 describe('spot scores', () => {
-  it('gives full marks for a long, close, whole curb', () => {
-    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 3, zones })).toBe(100)
+  it('gives full marks only for a long stay on your own block', () => {
+    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 1, zones })).toBe(100)
+    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 3, zones })).toBe(97)
+    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 5, zones })).toBe(94)
   })
   it('scores runway against the best on offer', () => {
-    expect(gradeScore({ runwayHours: 30, bestRunwayHours: 30, walkMinutes: 4, zones })).toBe(100)
-    expect(gradeScore({ runwayHours: 15, bestRunwayHours: 30, walkMinutes: 4, zones })).toBe(75)
+    expect(gradeScore({ runwayHours: 30, bestRunwayHours: 30, walkMinutes: 1, zones })).toBe(100)
+    expect(gradeScore({ runwayHours: 15, bestRunwayHours: 30, walkMinutes: 1, zones })).toBe(75)
   })
   it('marks down long walks and partial curbs', () => {
-    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 9, zones })).toBe(88)
-    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 3, zones, partialCurb: true })).toBe(90)
+    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 9, zones })).toBe(85)
+    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 11, zones })).toBe(82)
+    expect(gradeScore({ runwayHours: 150, bestRunwayHours: 150, walkMinutes: 1, zones, partialCurb: true })).toBe(90)
   })
   it('formats out of 10 and bands by whole number', () => {
     expect([100, 88, 75, 41].map(fmtScore)).toEqual(['10.0', '8.8', '7.5', '4.1'])

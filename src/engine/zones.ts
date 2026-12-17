@@ -82,8 +82,8 @@ export type BlockPaint = 'always' | 'never'
 export type PaintedBlocks = Record<number, BlockPaint>
 
 /**
- * `minutes` is the real walk; `zone` comes from it unless the block is painted. `effort` is the walk as scores should
- * see it: a block painted "always" scores as if it were inside green.
+ * `minutes` is the real walk; `zone` comes from it unless the block is painted. `effort` is the walk as scores see it,
+ * which is the real walk too: painting a block "always" lets the route include it, but a far block still scores as far.
  */
 export type WalkInfo = { minutes: number; zone: Zone; effort: number; paint?: BlockPaint }
 
@@ -100,7 +100,7 @@ export function computeWalkZones(
   for (const f of ds.blockFaces) {
     const minutes = faceWalkMinutes(ds, f, dist)
     const paint = painted[f.segment]
-    if (paint === 'always') out.set(f.id, { minutes, zone: 'green', effort: Math.min(minutes, limits.green), paint })
+    if (paint === 'always') out.set(f.id, { minutes, zone: 'green', effort: minutes, paint })
     else if (paint === 'never') out.set(f.id, { minutes, zone: 'out', effort: minutes, paint })
     else out.set(f.id, { minutes, zone: zoneFor(minutes, limits), effort: minutes })
   }

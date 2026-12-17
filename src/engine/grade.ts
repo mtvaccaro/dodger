@@ -3,7 +3,8 @@ import type { ZoneLimits } from './zones.ts'
 /**
  * A score for a parking spot, out of 100 (shown out of 10):
  * - Runway, 50: how long it stays legal, against the best available (capped at 5 days, which earns full marks).
- * - Walk, 30: full marks inside the Green zone, sliding to 60% at the Yellow limit and 30% at the Red limit.
+ * - Walk, 30: full marks only on or next to your block (90 seconds), sliding to 80% at the Green limit, 50% at the
+ *   Yellow limit and 25% at the Red limit. A 10 means a long stay right by your door.
  * - Curb, 20: half off when only part of the curb is usable.
  */
 export type GradeInput = {
@@ -25,11 +26,17 @@ export function gradeScore(g: GradeInput): number {
   return Math.round(50 * runway + 30 * walk + 20 * curb)
 }
 
+/** Walk minutes that still count as your own block. */
+const DOORSTEP_MIN = 1.5
+
 function walkScore(m: number, z: ZoneLimits): number {
-  if (m <= z.green) return 1
-  if (m <= z.yellow) return 1 - 0.4 * ((m - z.green) / Math.max(1, z.yellow - z.green))
-  if (m <= z.red) return 0.6 - 0.3 * ((m - z.yellow) / Math.max(1, z.red - z.yellow))
-  return 0.2
+  const slide = (from: number, to: number, a: number, b: number) =>
+    a - (a - b) * ((m - from) / Math.max(0.5, to - from))
+  if (m <= DOORSTEP_MIN) return 1
+  if (m <= z.green) return slide(DOORSTEP_MIN, z.green, 1, 0.8)
+  if (m <= z.yellow) return slide(z.green, z.yellow, 0.8, 0.5)
+  if (m <= z.red) return slide(z.yellow, z.red, 0.5, 0.25)
+  return 0.15
 }
 
 /** The score out of 10 with one decimal, e.g. 88 → "8.8". */
