@@ -18,7 +18,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it.
   await page.getByRole('button', { name: 'Plan my drive' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'Full, next block' }).click()
+  await page.getByRole('button', { name: 'Skip this block' }).click()
   await expect(page.getByRole('button', { name: /^Stop 2\b/ })).toBeVisible()
   await page.getByRole('button', { name: /^Stop 2\b/ }).click()
   await expect(page.locator('.stops li.current')).toContainText('2')

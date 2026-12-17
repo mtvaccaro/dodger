@@ -16,10 +16,12 @@ type Props = {
   onEnd: () => void
   /** How far along the drive you are, from GPS, when you're on the route. */
   progressM?: number | null
+  /** e.g. "Off the route" */
+  notice?: string | null
 }
 
 /** The drive, one block at a time: where to go next, which curb to look at, and what to do if it's full. */
-export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPark, onEnd, progressM }: Props) {
+export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPark, onEnd, progressM, notice }: Props) {
   if (!steps.length)
     return (
       <>
@@ -87,6 +89,7 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
           End
         </button>
       </div>
+      {notice && <p className="drive-notice">{notice}</p>}
       <div className="maneuver">
         <span className="turn-icon" aria-hidden>
           {here ? '👀' : TURN_ICON[move.main.turn ?? 'start']}
@@ -106,16 +109,22 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
         Check {face.name} {blockLabel(face)}
       </p>
       <div className={here ? 'sides now' : 'sides'}>
-        {[...s.sides]
-          .sort((a, b) => (a.side === 'left' ? -1 : 1) - (b.side === 'left' ? -1 : 1))
-          .map((x) => (
-            <span key={x.faceId} className="side">
-              {x.side === 'left' ? '← Left' : 'Right →'}
-              <span className="grade big" style={{ background: SCORE_COLOR[band(x.score)] }}>
-                {fmtScore(x.score)}
+        {(['left', 'right'] as const).map((side) => {
+          const x = s.sides.find((y) => y.side === side)
+          return (
+            <div
+              key={side}
+              className={x ? 'side-box' : 'side-box off'}
+              style={x ? { borderColor: SCORE_COLOR[band(x.score)] } : undefined}
+            >
+              <span className="side-label">{side === 'left' ? '← Left' : 'Right →'}</span>
+              <span className="side-score" style={x ? { color: SCORE_COLOR[band(x.score)] } : undefined}>
+                {x ? fmtScore(x.score) : '—'}
               </span>
-            </span>
-          ))}
+              <span className="side-hint">{x ? 'look here' : 'skip'}</span>
+            </div>
+          )
+        })}
       </div>
       <p className="until">
         Good until <b>{s.nextTicket ? fmtWhen(s.nextTicket) : '45+ days'}</b> · {fmtWalk(s.walkMinutes)}
@@ -123,13 +132,16 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
       {stretch && <p className="warn">Park {fmtStretchEnd(stretch, face)}.</p>}
       {swept && <p className="badge swept">Just swept: stay in the car until {fmtTime(swept)}</p>}
       {note && <p className="milestone">{note}</p>}
-      <div className="row drive-buttons">
-        <button disabled={last} onClick={() => onStep(at + 1)}>
-          {last ? 'Last stop' : 'Full, next block'}
-        </button>
+      <div className="drive-buttons">
         <button className="primary" onClick={() => onPark(face.id)}>
           Parked here
         </button>
+        {/* Driving past the block moves on by itself; this is for when you know it's full. */}
+        {!last && (
+          <button className="ghost small" onClick={() => onStep(at + 1)}>
+            Skip this block
+          </button>
+        )}
       </div>
     </div>
   )
@@ -167,7 +179,9 @@ function maneuvers(
   if (items.length > 1 && items[0].turn === 'straight') items.shift()
   const [main, then] = items
   if (!main) return { main: { street: '', turn: null }, arrived: false }
-  return { main, then: then && then.turn ? { street: then.street, turn: then.turn } : undefined, arrived: false }
+  // "then …" only for the last turn, onto the block to check; any turn in between is said when it's next.
+  const last = items.length === 2 && then?.turn ? { street: then.street, turn: then.turn } : undefined
+  return { main, then: last, arrived: false }
 }
 
 /** "between 6th Avenue and 7th Avenue", or "by Carlton Avenue" when one end has no cross street. */

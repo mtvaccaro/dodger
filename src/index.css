@@ -663,26 +663,61 @@ button.ghost.small {
   color: #9ca3af;
 }
 .driving .sides {
-  display: flex;
-  gap: 18px;
-  margin-bottom: 8px;
-}
-.driving .side {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  font-size: 20px;
-  font-weight: 700;
-  color: #fde68a;
+  margin-bottom: 10px;
+}
+.driving .side-box {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border: 2px solid;
+  border-radius: 14px;
+  background: #111827;
+}
+.driving .side-box.off {
+  border-color: #374151;
+  opacity: 0.45;
+}
+.driving .side-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: #e5e7eb;
+}
+.driving .side-score {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.driving .side-hint {
+  font-size: 12px;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.driving .sides.now .side-box:not(.off) {
+  background: #1f2937;
+  box-shadow: 0 0 0 3px rgb(253 230 138 / 0.35);
 }
 .driving .until {
   margin: 0 0 8px;
   font-size: 16px;
 }
-.driving .drive-buttons button {
-  min-height: 60px;
-  font-size: 18px;
+.driving .drive-buttons {
+  display: grid;
+  gap: 4px;
 }
-.driving .sides.now .side {
-  font-size: 26px;
+.driving .drive-buttons .primary {
+  min-height: 60px;
+  font-size: 19px;
+}
+.driving .drive-notice {
+  margin: 4px 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #78350f;
+  color: #fde68a;
+  font-weight: 600;
 }

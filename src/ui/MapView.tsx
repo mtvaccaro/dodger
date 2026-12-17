@@ -23,6 +23,8 @@ type Props = {
   frame?: LngLat[]
   /** Highlight the car (the parked-car card is showing). */
   carActive?: boolean
+  /** Where you're headed, when parking near somewhere other than home. */
+  dest?: LngLat | null
   /** While driving: keep these points in view with the map turned to this heading. */
   follow?: { bearing: number; points: LngLat[] } | null
   onMapClick?: (p: LngLat) => void
@@ -38,6 +40,7 @@ export function MapView({
   me,
   frame,
   carActive,
+  dest,
   follow,
   onMapClick,
   onFaceClick,
@@ -114,6 +117,7 @@ export function MapView({
         id: 'route',
         type: 'line',
         source: 'route',
+        filter: ['!=', ['get', 'kind'], 'next'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['match', ['get', 'kind'], 'done', '#64748b', '#38bdf8'],
@@ -127,6 +131,27 @@ export function MapView({
             ['match', ['get', 'kind'], 'leg', 7, 'next', 4, 3],
           ],
           'line-opacity': ['match', ['get', 'kind'], 'leg', 1, 'next', ['get', 'fade'], 0.5],
+          'line-offset': routeOffset,
+        },
+      })
+      // The start of the leg after this one, fading to nothing: the drive goes on, but that's for later.
+      m.addLayer({
+        id: 'route-next',
+        type: 'line',
+        source: 'route',
+        filter: ['==', ['get', 'kind'], 'next'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2.5, 17, 5],
+          'line-gradient': [
+            'interpolate',
+            ['linear'],
+            ['line-progress'],
+            0,
+            'rgba(56,189,248,0.7)',
+            1,
+            'rgba(56,189,248,0)',
+          ],
           'line-offset': routeOffset,
         },
       })
@@ -235,6 +260,7 @@ export function MapView({
   useMarker(map, home, 'marker-home', '⌂')
   useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', '🚗')
   useMarker(map, me, 'marker-me', '')
+  useMarker(map, dest, 'marker-dest', '📍')
 
   return (
     <>

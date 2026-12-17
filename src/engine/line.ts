@@ -24,7 +24,12 @@ export function sliceLine(line: LngLat[], fromM: number, toM: number): LngLat[] 
 }
 
 /** Where `p` falls along a polyline, searching from `minM` on: meters along, and meters off the line. */
-export function locateOnLine(line: LngLat[], p: LngLat, minM: number): { alongM: number; offM: number } | null {
+export function locateOnLine(
+  line: LngLat[],
+  p: LngLat,
+  minM: number,
+  maxM = Infinity,
+): { alongM: number; offM: number } | null {
   let walked = 0
   let best: { alongM: number; offM: number } | null = null
   const kx = 111_320 * Math.cos((p[1] * Math.PI) / 180)
@@ -33,6 +38,7 @@ export function locateOnLine(line: LngLat[], p: LngLat, minM: number): { alongM:
     const a = line[i - 1]
     const b = line[i]
     const d = haversineMeters(a, b)
+    if (walked > maxM) break
     if (walked + d >= minM && d > 0) {
       const ax = (a[0] - p[0]) * kx
       const ay = (a[1] - p[1]) * ky

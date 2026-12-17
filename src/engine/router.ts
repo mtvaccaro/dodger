@@ -19,6 +19,8 @@ export type RouteParams = {
   rightSidePreferred: boolean
   /** Stop adding passes once the route is this long. */
   maxRouteM: number
+  /** Curbs to leave out, e.g. ones already checked on this drive before a reroute. */
+  skipFaces?: string[]
 }
 
 export const DEFAULT_ROUTE: Omit<RouteParams, 'start' | 'startAt' | 'carCurbM'> = {
@@ -218,7 +220,10 @@ export function planRoute(
   params: RouteParams,
   graph: DriveGraph = buildDriveGraph(ds),
 ): Route {
-  const { scored, buckets, bucketOf } = bucketFaces(ds, walk, cal, params)
+  const all = bucketFaces(ds, walk, cal, params)
+  const { buckets, bucketOf } = all
+  const skip = new Set(params.skipFaces ?? [])
+  const scored = all.scored.filter((s) => !skip.has(s.face.id))
   const info = new Map(scored.map((s) => [s.face.id, s]))
 
   // Pass order: Just Swept faces lead their zone; then bucket by bucket, Green → Yellow → Red.

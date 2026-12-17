@@ -1,10 +1,17 @@
 import { useState, type ReactNode } from 'react'
 import { nyDay, nyInstant } from '../engine/time.ts'
+import type { LngLat } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { fmtWhen } from './format.ts'
 import type { RouteMode } from './planner.ts'
 
-export type FindRequest = { mode: RouteMode; target: Date | null; atMoveTime: boolean }
+export type FindRequest = {
+  mode: RouteMode
+  target: Date | null
+  atMoveTime: boolean
+  /** Park near this instead of home. */
+  near?: LngLat | null
+}
 
 type Props = {
   car?: ParkedCar | null
@@ -15,18 +22,22 @@ type Props = {
   onBack?: () => void
   /** Extras under the choices (map legend, farther-blocks toggle). */
   children?: ReactNode
+  /** Somewhere other than home to park near, picked by tapping the map; null while not chosen. */
+  near: LngLat | null
+  nearMode: 'home' | 'other'
+  onNearMode: (m: 'home' | 'other') => void
 }
 
 const GOALS: { mode: RouteMode; title: string; hint: string }[] = [
   { mode: 'max', title: 'Longest stay', hint: 'The spot that stays legal longest, even if the walk is longer.' },
-  { mode: 'quick', title: 'Close to home', hint: 'The nearest spot that’s good for at least a day.' },
-  { mode: 'target', title: 'Good until…', hint: 'The nearest spot that’s legal until the day you pick.' },
+  { mode: 'quick', title: 'Close to home', hint: 'The closest spot that’s good for at least a day.' },
+  { mode: 'target', title: 'Good until…', hint: 'The closest spot that’s legal until the day you pick.' },
 ]
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' })
 
 /** What to optimize the drive for, and when it starts. */
-export function FindSpot({ car, busy, disabled, error, onPlan, onBack, children }: Props) {
+export function FindSpot({ car, busy, disabled, error, onPlan, onBack, children, near, nearMode, onNearMode }: Props) {
   const [mode, setMode] = useState<RouteMode>('max')
   const [dayOffset, setDayOffset] = useState(2)
   const [time, setTime] = useState('09:00')
@@ -51,6 +62,30 @@ export function FindSpot({ car, busy, disabled, error, onPlan, onBack, children 
           </button>
         )}
       </div>
+      <p className="label">Park near</p>
+      <div className="segmented" role="radiogroup" aria-label="Park near">
+        {(
+          [
+            ['home', 'Home'],
+            ['other', 'Somewhere else'],
+          ] as const
+        ).map(([m, label]) => (
+          <button
+            key={m}
+            role="radio"
+            aria-checked={nearMode === m}
+            className={nearMode === m ? 'on' : ''}
+            onClick={() => onNearMode(m)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {nearMode === 'other' && (
+        <p className={near ? 'hint' : 'note'}>
+          {near ? '📍 Set. Tap the map again to move it.' : 'Tap the map where you’re headed.'}
+        </p>
+      )}
       <p className="label">What matters most?</p>
       <div className="choices" role="radiogroup" aria-label="What matters most?">
         {GOALS.map((g) => (
@@ -114,8 +149,15 @@ export function FindSpot({ car, busy, disabled, error, onPlan, onBack, children 
       {children}
       <button
         className="primary big"
-        disabled={busy || disabled}
-        onClick={() => onPlan({ mode, target: mode === 'target' ? target() : null, atMoveTime: canWait && atMoveTime })}
+        disabled={busy || disabled || (nearMode === 'other' && !near)}
+        onClick={() =>
+          onPlan({
+            mode,
+            target: mode === 'target' ? target() : null,
+            atMoveTime: canWait && atMoveTime,
+            near: nearMode === 'other' ? near : null,
+          })
+        }
       >
         {busy ? 'Planning…' : 'Plan my drive'}
       </button>

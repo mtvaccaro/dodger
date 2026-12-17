@@ -14,8 +14,8 @@ export type Scene = {
 type Pin = { lng: number; lat: number } | null
 
 /**
- * Dev only: lets the drop-a-pin tool (/gps.html) stand in for GPS. Until a pin is dropped, and after "Use real GPS",
- * the real `navigator.geolocation` answers as usual.
+ * Dev only: the drop-a-pin tool (/gps.html) stands in for GPS. Real GPS is used only after "Use real GPS": a
+ * laptop's Wi-Fi location wanders, and a phone on the LAN dev server can't get GPS over plain http anyway.
  */
 export function installMockGps() {
   const geo = navigator.geolocation
@@ -26,13 +26,16 @@ export function installMockGps() {
     clear: geo.clearWatch.bind(geo),
   }
   let mock: GeolocationPosition | null = null
+  /** Until the tool says "Use real GPS", there's no position without a pin. */
+  let useReal = false
   const watchers = new Map<number, { ok: PositionCallback; realId: number }>()
   let nextId = 1_000_000
   const emit = () => mock && watchers.forEach((w) => w.ok(mock!))
 
   new EventSource('/__gps/events').addEventListener('pos', (e) => {
-    const pin = JSON.parse((e as MessageEvent<string>).data) as Pin
-    mock = pin ? toPosition([pin.lng, pin.lat], mock) : null
+    const pin = JSON.parse((e as MessageEvent<string>).data) as Pin | 'real'
+    useReal = pin === 'real'
+    mock = pin && pin !== 'real' ? toPosition([pin.lng, pin.lat], mock) : null
     emit()
   })
   // Real GPS reports about once a second even when standing still; parking detection relies on that.
@@ -44,13 +47,14 @@ export function installMockGps() {
 
   geo.getCurrentPosition = (ok, err, opts) => {
     if (mock) setTimeout(() => ok(mock!), 0)
-    else real.get(ok, err, opts)
+    else if (useReal) real.get(ok, err, opts)
+    else setTimeout(() => err?.({ code: 2, message: 'No pin dropped in /gps.html' } as GeolocationPositionError), 0)
   }
   geo.watchPosition = (ok, err, opts) => {
     const id = nextId++
     const realId = real.watch(
-      (p) => !mock && ok(p),
-      (e) => !mock && err?.(e),
+      (p) => !mock && useReal && ok(p),
+      (e) => !mock && useReal && err?.(e),
       opts,
     )
     watchers.set(id, { ok, realId })

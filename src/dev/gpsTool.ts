@@ -63,15 +63,15 @@ $('real').addEventListener('click', () => {
   stopDriving()
   pinAt = null
   pin.remove()
-  void post('/__gps/pos', null)
+  void post('/__gps/pos', 'real')
   status.textContent = 'Real GPS. Drop a pin to take over.'
 })
 
 // Follow the app: what it's drawing, plus the pin when it was set from another tool window.
 const events = new EventSource('/__gps/events')
 events.addEventListener('pos', (e) => {
-  const p = JSON.parse((e as MessageEvent<string>).data) as { lng: number; lat: number } | null
-  if (p && !pinAt) setPin([p.lng, p.lat], false)
+  const p = JSON.parse((e as MessageEvent<string>).data) as { lng: number; lat: number } | 'real' | null
+  if (p && p !== 'real' && !pinAt) setPin([p.lng, p.lat], false)
 })
 events.addEventListener('scene', (e) => {
   scene = JSON.parse((e as MessageEvent<string>).data) as Scene | null

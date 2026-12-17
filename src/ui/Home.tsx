@@ -1,15 +1,14 @@
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { LngLat } from '../engine/geo.ts'
+import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
-import { band } from '../engine/grade.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
 import { bearingAt, locateOnLine, sliceLine } from '../engine/line.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { MUTED, SCORE_COLOR, ZONE_COLOR } from './colors.ts'
+import { MUTED, ZONE_COLOR } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, faceMidpoint } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
 import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
@@ -34,6 +33,11 @@ export function Home() {
   const [panel, setPanel] = useState<'find' | 'alerts' | null>(null)
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
+  /** What the current drive was planned for; null for a preview, which never reroutes. */
+  const [request, setRequest] = useState<FindRequest | null>(null)
+  const [rerouting, setRerouting] = useState(false)
+  const [nearMode, setNearMode] = useState<'home' | 'other'>('home')
+  const [near, setNear] = useState<LngLat | null>(null)
   const [error, setError] = useState<string | null>(null)
   const car = useParking((s) => s.car)
   const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
@@ -97,14 +101,6 @@ export function Home() {
   const setStep = (i: number) => route && setGuide({ route, at: i, list: false })
   const current = steps[at]
   const scoreByFace = useMemo(() => new Map(steps.flatMap((st) => st.sides.map((x) => [x.faceId, x.score]))), [steps])
-  // The next few stops fade out with distance; past those, nothing is drawn until you get closer.
-  const upcoming = useMemo(() => {
-    const m = new Map<string, { score: number; fade: number }>()
-    steps.slice(at + 1, at + 1 + FADE.length).forEach((st, i) => {
-      for (const x of st.sides) m.set(x.faceId, { score: x.score, fade: FADE[i] })
-    })
-    return m
-  }, [steps, at])
   useFollowDrive(route, steps, at, setStep)
   const [sheetH, setSheetH] = useState(0)
 
@@ -124,8 +120,6 @@ export function Home() {
       if (route) {
         const s = stopById.get(id)
         if (current?.stops.some((x) => x.faceId === id)) return { color: '#ffffff', width: 3.2 }
-        const ahead = upcoming.get(id)
-        if (ahead) return { color: SCORE_COLOR[band(ahead.score)], width: 2, opacity: ahead.fade }
         // Guided drive: nothing beyond the next few stops, to keep the driver's map quiet.
         if (route.path) return null
         if (!s) return { color: MUTED, opacity: 0.25 }
@@ -133,7 +127,7 @@ export function Home() {
       }
       return { color: ZONE_COLOR[w.zone], width: id === selected ? 2.4 : 1 }
     })
-  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current, upcoming])
+  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current])
 
   // The leg to drive now, bright with arrows; the next few legs fading out; the part already driven, gray.
   // Older saved routes lack legs: show all of it.
@@ -150,12 +144,12 @@ export function Home() {
           ]
         : []
     if (!current || !route.path) return { type: 'FeatureCollection', features: line('leg', route.polyline) }
-    const ahead = steps
-      .slice(at + 1, at + 1 + FADE.length)
-      .flatMap((st, i) => line('next', sliceLine(route.polyline, st.fromM, st.toM), FADE[i]))
+    // Past this leg, only a short fading stub: enough to say the drive goes on.
+    const stub =
+      at < steps.length - 1 ? line('next', sliceLine(route.polyline, current.toM, current.toM + NEXT_STUB_M)) : []
     return {
       type: 'FeatureCollection',
-      features: [...ahead.reverse(), ...line('leg', sliceLine(route.polyline, current.fromM, current.toM))],
+      features: [...stub, ...line('leg', sliceLine(route.polyline, current.fromM, current.toM))],
     }
   }, [route, current, steps, at])
 
@@ -164,7 +158,7 @@ export function Home() {
   // Heading-up camera on the stretch ahead: from where you are (once you're on the route) to the end of this leg.
   const follow = useMemo(() => {
     if (!route?.path || !current) return null
-    const hit = me ? locateOnLine(route.polyline, me, current.fromM - 50) : null
+    const hit = me ? locateOnLine(route.polyline, me, current.fromM - 50, current.toM + 30) : null
     const onRoute = !!hit && hit.offM < 40
     const fromM = onRoute ? Math.min(Math.max(current.fromM, hit.alongM), current.toM) : current.fromM
     const ahead = sliceLine(route.polyline, fromM, Math.max(current.toM, fromM + 120))
@@ -172,8 +166,37 @@ export function Home() {
       bearing: bearingAt(route.polyline, Math.min(fromM + 5, current.toM)),
       points: me && onRoute ? [me, ...ahead] : ahead,
       progressM: onRoute ? hit.alongM : null,
+      offRoute: !!me && !onRoute,
     }
   }, [route, current, me])
+
+  // Off the route for a few seconds (a wrong turn, a blocked street): plan again from here, for the same goal,
+  // leaving out the blocks already checked.
+  // A parked car usually starts a little way from the first leg, so only count leaving once you've joined it.
+  const [joined, setJoined] = useState<Route | null>(null)
+  if (route && follow?.progressM != null && joined !== route) setJoined(route)
+  const offRoute = !!follow?.offRoute && joined === route
+  const replan = useRef<() => void>(() => {})
+  const lastReroute = useRef<LngLat | null>(null)
+  useEffect(() => {
+    replan.current = () => {
+      if (!route || !request || !me || rerouting) return
+      // Planning again from the same spot gives the same answer (a start a little way off any street, say).
+      if (lastReroute.current && haversineMeters(lastReroute.current, me) < 40) return
+      lastReroute.current = me
+      const checked = steps.slice(0, at).flatMap((st) => st.sides.map((x) => x.faceId))
+      setRerouting(true)
+      plan(prefs, { start: me, startAt: new Date(), ...request, skipFaces: checked })
+        .then((r) => setRoute(r))
+        .catch(() => {})
+        .finally(() => setRerouting(false))
+    }
+  })
+  useEffect(() => {
+    if (!offRoute) return
+    const id = setTimeout(() => replan.current(), REROUTE_AFTER_MS)
+    return () => clearTimeout(id)
+  }, [offRoute, route])
 
   useEffect(() => {
     if (import.meta.env.DEV)
@@ -185,7 +208,8 @@ export function Home() {
       })
   }, [routeLine, route, prefs.home, car])
 
-  const findParking = async ({ mode, target, atMoveTime }: FindRequest) => {
+  const findParking = async (req: FindRequest) => {
+    const { mode, target, atMoveTime, near } = req
     setBusy(true)
     setError(null)
     try {
@@ -193,7 +217,8 @@ export function Home() {
       const later = atMoveTime && car?.deadline
       const start = later ? car.at : ((await currentPosition()) ?? car?.at ?? prefs.home!)
       const startAt = later ? new Date(car.deadline!.getTime() - 45 * 60_000) : new Date()
-      setRoute(await plan(prefs, { start, startAt, mode, target }))
+      setRoute(await plan(prefs, { start, startAt, mode, target, near }))
+      setRequest(later ? null : req)
       setPanel(null)
     } catch (e) {
       setError(String(e))
@@ -201,6 +226,10 @@ export function Home() {
       setBusy(false)
     }
   }
+
+  // Find a spot is open with "Somewhere else" picked: a tap on the map sets where you're headed.
+  const choosingNear =
+    nearMode === 'other' && !route && !parking && !showStats && !selected && (car ? panel === 'find' : true)
 
   const face = selected ? byId.get(selected) : null
   const stop = selected ? stopById.get(selected) : null
@@ -218,8 +247,9 @@ export function Home() {
         faces={faces}
         route={routeLine}
         bottomInset={sheetH}
-        onFaceClick={(id, p) => (parking ? pickForParking(p, id) : setSelected(id))}
-        onMapClick={(p) => (parking ? pickForParking(p) : setSelected(null))}
+        dest={nearMode === 'other' ? near : null}
+        onFaceClick={(id, p) => (parking ? pickForParking(p, id) : choosingNear ? setNear(p) : setSelected(id))}
+        onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? setNear(p) : setSelected(null))}
       />
       {auto.prompt && (
         <div className="prompt">
@@ -301,10 +331,14 @@ export function Home() {
             onPark={(faceId) => void startParking(undefined, faceId)}
             onEnd={() => setRoute(null)}
             progressM={follow?.progressM}
+            notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : null}
           />
         ) : car ? (
           panel === 'find' ? (
             <FindSpot
+              near={near}
+              nearMode={nearMode}
+              onNearMode={setNearMode}
               car={car}
               busy={busy}
               disabled={!ds}
@@ -326,7 +360,15 @@ export function Home() {
         ) : (
           <>
             <StreakChip onClick={() => setShowStats(true)} />
-            <FindSpot busy={busy} disabled={!ds} error={error} onPlan={findParking}>
+            <FindSpot
+              near={near}
+              nearMode={nearMode}
+              onNearMode={setNearMode}
+              busy={busy}
+              disabled={!ds}
+              error={error}
+              onPlan={findParking}
+            >
               <div className="legend" aria-label="Map colors">
                 <span>
                   <i style={{ background: ZONE_COLOR.green }} />≤ {prefs.zones.green} min walk
@@ -379,8 +421,11 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
 }
 
 /** The part of a polyline between `fromM` and `toM` meters from its start. */
-/** Opacity of the legs after the current one; nothing further is drawn while driving. */
-const FADE = [0.45, 0.18]
+/** How long to be off the route before planning a new one. */
+const REROUTE_AFTER_MS = 4000
+
+/** How much of the next leg to hint at while driving, in meters. */
+const NEXT_STUB_M = 120
 
 /**
  * While a drive is open, move the guide forward once GPS shows the car has driven past the current block: the next
@@ -399,7 +444,9 @@ function useFollowDrive(route: Route | null, steps: DriveStep[], at: number, set
         const cur = steps[at]
         if (!cur) return
         const p: LngLat = [pos.coords.longitude, pos.coords.latitude]
-        const hit = locateOnLine(route.polyline, p, cur.fromM - 50)
+        // Only as far as the next stop: the drive passes some streets more than once (the car's own block, often).
+        const horizon = steps[Math.min(at + 1, steps.length - 1)].toM
+        const hit = locateOnLine(route.polyline, p, cur.fromM - 50, horizon)
         if (!hit || hit.offM > 30 || hit.alongM < cur.toM + 15) return
         const i = steps.findIndex((st) => st.toM >= hit.alongM)
         if (i > at) setStep(i)

@@ -24,7 +24,15 @@ function getWorker(): Worker {
 
 export type RouteMode = 'max' | 'quick' | 'target'
 
-export type PlanInput = { start: LngLat; startAt: Date; mode: RouteMode; target?: Date | null }
+export type PlanInput = {
+  start: LngLat
+  startAt: Date
+  mode: RouteMode
+  target?: Date | null
+  /** Where you'll walk to from the car; home when not given. */
+  near?: LngLat | null
+  skipFaces?: string[]
+}
 
 /** Route parameters for a mode: Max Runway, Quick (at least 24 h), or a move-by target time. */
 export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
@@ -35,6 +43,7 @@ export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
     carCurbM: CAR_CURB_M[prefs.carSize],
     includeRed: prefs.expandRed,
     rightSidePreferred: prefs.rightSidePreferred,
+    skipFaces: input.skipFaces,
   }
   if (input.mode === 'quick')
     return { ...base, minRunwayHours: 24, target: new Date(input.startAt.getTime() + 24 * 3600_000) }
@@ -47,7 +56,7 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
   if (!prefs.home) return Promise.reject(new Error('Set a home pin first'))
   const req: PlanRequest = {
     id: nextId++,
-    home: prefs.home,
+    home: input.near ?? prefs.home,
     zones: prefs.zones,
     schoolHolidays: prefs.schoolHolidays,
     calendarEdits: prefs.calendarEdits,
