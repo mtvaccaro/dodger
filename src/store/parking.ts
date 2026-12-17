@@ -10,6 +10,8 @@ export type ParkedCar = {
   id: string
   at: LngLat
   faceId: string
+  /** Meters along the block-face's segment, for rules that cover only part of the curb. */
+  alongM?: number
   /** "Union Street, 6th Avenue → 7th Avenue (right curb)" */
   place: string
   parkedAt: Date

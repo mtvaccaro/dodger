@@ -17,8 +17,8 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 
   // Plan a Max Runway sweep from the simulated GPS position.
   await page.getByRole('button', { name: 'Plan my drive' }).click()
-  await expect(page.getByText(/best block-faces/)).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.stops li').first()).toContainText('B1')
+  await expect(page.getByRole('heading', { name: 'Your drive' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.stops li').first()).toContainText('1')
 
   // Park where GPS says the car is.
   await page.getByRole('button', { name: 'Parked here' }).click()
@@ -78,5 +78,5 @@ test('works offline after the first visit', async ({ page, context }) => {
   await context.setOffline(true)
   await page.reload()
   await page.getByRole('button', { name: 'Plan my drive' }).click()
-  await expect(page.getByText(/best block-faces/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('heading', { name: 'Your drive' })).toBeVisible({ timeout: 15_000 })
 })

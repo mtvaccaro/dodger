@@ -1,4 +1,5 @@
 import type { FeatureCollection, LineString } from 'geojson'
+import type { LngLat } from '../engine/geo.ts'
 import type { Dataset } from '../engine/types.ts'
 
 let pending: Promise<Dataset> | null = null
@@ -36,4 +37,21 @@ export function blockFaceGeoJSON(ds: Dataset, style: (id: string) => FaceStyle |
     })
   }
   return { type: 'FeatureCollection', features }
+}
+
+/** Halfway along a block-face's street segment, for placing a label on it. */
+export function faceMidpoint(ds: Dataset, segmentId: number): LngLat {
+  const pts = ds.segments[segmentId].nodes.map((n) => ds.nodes[n])
+  const len = (a: LngLat, b: LngLat) => Math.hypot((b[0] - a[0]) * 0.76, b[1] - a[1])
+  const total = pts.slice(1).reduce((t, p, i) => t + len(pts[i], p), 0)
+  let left = total / 2
+  for (let i = 1; i < pts.length; i++) {
+    const l = len(pts[i - 1], pts[i])
+    if (l >= left && l > 0) {
+      const t = left / l
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]
+    }
+    left -= l
+  }
+  return pts[0]
 }

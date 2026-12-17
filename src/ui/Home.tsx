@@ -1,14 +1,15 @@
+import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
-import { useEffect, useMemo, useState } from 'react'
-import type { LngLat } from '../engine/geo.ts'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
-import { nearestFace } from '../engine/snap.ts'
+import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { MUTED, ZONE_COLOR } from './colors.ts'
-import { blockFaceGeoJSON } from './dataset.ts'
-import { fmtRunway, fmtTime, fmtWalk, fmtWhen } from './format.ts'
-import { MapView } from './MapView.tsx'
+import { blockFaceGeoJSON, faceMidpoint } from './dataset.ts'
+import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { MapView, type StopPin } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { ParkFlow } from './ParkFlow.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
@@ -75,7 +76,32 @@ export function Home() {
   }
 
   const byId = useMemo(() => new Map(ds?.blockFaces.map((b) => [b.id, b]) ?? []), [ds])
+  const parkingFace = parking?.faceId ? byId.get(parking.faceId) : null
+  const parkingAlongM =
+    parkingFace && parking?.point && ds ? alongSegment(ds, parkingFace.segment, parking.point) : undefined
   const stopById = useMemo(() => new Map(route?.stops.map((s) => [s.faceId, s]) ?? []), [route])
+  // The list order (best bucket first, then driving order); the first PINNED get numbered badges on the map.
+  const ordered = useMemo(
+    () => (route ? [...route.stops].sort((a, b) => a.bucket - b.bucket || a.atM - b.atM).slice(0, 40) : []),
+    [route],
+  )
+  const pins = useMemo<StopPin[] | undefined>(
+    () =>
+      ds && ordered.length
+        ? ordered.slice(0, PINNED).map((s, i) => ({
+            id: s.faceId,
+            n: i + 1,
+            at: faceMidpoint(ds, byId.get(s.faceId)!.segment),
+            color: ZONE_COLOR[s.zone],
+          }))
+        : undefined,
+    [ds, ordered, byId],
+  )
+  const sheet = useRef<HTMLDivElement>(null)
+  const [sheetH, setSheetH] = useState(0)
+  useLayoutEffect(() => {
+    if (sheet.current) setSheetH(sheet.current.offsetHeight)
+  }, [route])
 
   const faces = useMemo(() => {
     if (!ds || !walk) return undefined
@@ -100,18 +126,18 @@ export function Home() {
     })
   }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking])
 
-  const routeLine = useMemo<FeatureCollection<LineString> | undefined>(
-    () =>
-      route && route.polyline.length > 1
-        ? {
-            type: 'FeatureCollection',
-            features: [
-              { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.polyline } },
-            ],
-          }
-        : undefined,
-    [route],
-  )
+  // Draw the drive only as far as the last numbered stop unless asked for all of it: you take the first open curb.
+  const [fullFor, setFullFor] = useState<Route | null>(null)
+  const fullRoute = !!route && fullFor === route
+  const routeLine = useMemo<FeatureCollection<LineString> | undefined>(() => {
+    if (!route || route.polyline.length < 2) return undefined
+    const lastM = Math.max(...ordered.slice(0, PINNED).map((s) => s.atM)) + 60
+    const line = fullRoute || !ordered.length ? route.polyline : cutAt(route.polyline, lastM)
+    return {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } }],
+    }
+  }, [route, ordered, fullRoute])
 
   const findParking = async () => {
     setBusy(true)
@@ -138,6 +164,8 @@ export function Home() {
         car={car?.at}
         faces={faces}
         route={routeLine}
+        stops={route && !selected ? pins : undefined}
+        bottomInset={sheetH}
         onFaceClick={(id, p) => (parking ? pickForParking(p, id) : setSelected(id))}
         onMapClick={(p) => (parking ? pickForParking(p) : setSelected(null))}
       />
@@ -168,13 +196,14 @@ export function Home() {
           </button>
         </span>
       </div>
-      <div className="sheet">
+      <div className="sheet" ref={sheet}>
         {showStats ? (
           <StatsSheet onClose={() => setShowStats(false)} />
         ) : parking ? (
           <ParkFlow
             face={parking.faceId ? (byId.get(parking.faceId) ?? null) : null}
             point={parking.point}
+            alongM={parkingAlongM}
             walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
             locating={parking.locating}
             onCancel={() => setParking(null)}
@@ -189,13 +218,21 @@ export function Home() {
             <p className="hint">
               {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb · {fmtWalk(info.minutes)}
             </p>
-            {stop && <StopDetail stop={stop} />}
+            {stop && <StopDetail stop={stop} face={face} />}
             {face.disqualified && <p className="warn">Not offered: {face.disqualified}</p>}
             <button onClick={() => setSelected(null)}>Back</button>
           </>
         ) : route ? (
           <>
-            <RouteSheet route={route} byId={byId} onPick={setSelected} onClear={() => setRoute(null)} />
+            <RouteSheet
+              route={route}
+              ordered={ordered}
+              full={fullRoute}
+              onToggleFull={() => setFullFor(fullRoute ? null : route)}
+              byId={byId}
+              onPick={setSelected}
+              onClear={() => setRoute(null)}
+            />
             {!car && (
               <button className="primary big" onClick={() => startParking()}>
                 Parked here
@@ -281,9 +318,17 @@ export function Home() {
   )
 }
 
-function StopDetail({ stop }: { stop: RouteStop }) {
+const PINNED = 10
+
+function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
   return (
     <>
+      {stop.stretch && (
+        <p className="warn">
+          Park {fmtStretchEnd(stop.stretch, face)}. Part of this curb has {stop.stretch.avoided.map(fmtRule).join('; ')}
+          .
+        </p>
+      )}
       {stop.justSweptUntil && (
         <p className="badge swept">Just Swept — stay in car until {fmtTime(stop.justSweptUntil)}</p>
       )}
@@ -296,49 +341,72 @@ function StopDetail({ stop }: { stop: RouteStop }) {
 
 function RouteSheet(props: {
   route: Route
+  ordered: RouteStop[]
   byId: Map<string, { name: string; from: string; to: string }>
   onPick: (id: string) => void
   onClear: () => void
+  full: boolean
+  onToggleFull: () => void
 }) {
-  const { route } = props
-  const top = route.buckets[0]
-  const topCount = route.stops.filter((s) => s.bucket === 1).length
+  const { route, ordered } = props
+  const label = (b: number) => route.buckets.find((x) => x.index === b)?.label ?? ''
   return (
     <>
       <div className="row-between">
-        <h2>{top ? top.label : 'No legal spots found'}</h2>
+        <h2>{ordered.length ? 'Your drive' : 'No legal spots found'}</h2>
         <button className="ghost small" onClick={props.onClear}>
           Clear
         </button>
       </div>
       <p className="hint">
-        {topCount} best block-faces · {(route.totalM / 1000).toFixed(1)} km sweep · listed best first, in driving order
+        Follow the line from white to purple. Numbers are the best curbs, in the order you'll pass them. Take the first
+        open one.
       </p>
+      <button className="small" onClick={props.onToggleFull}>
+        {props.full ? 'Show just the first stops' : `Show the full drive (${(route.totalM / 1000).toFixed(1)} km)`}
+      </button>
       <ol className="stops">
-        {[...route.stops]
-          .sort((a, b) => a.bucket - b.bucket || a.atM - b.atM)
-          .slice(0, 40)
-          .map((s) => {
-            const f = props.byId.get(s.faceId)!
-            return (
-              <li key={s.faceId} onClick={() => props.onPick(s.faceId)}>
-                <span className="pill" style={{ background: ZONE_COLOR[s.zone] }}>
-                  B{s.bucket}
-                </span>
-                <span className="stop-main">
-                  {f.name}
-                  <small>
-                    {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
-                  </small>
-                  {s.justSweptUntil && (
-                    <small className="swept">Just Swept — stay in car until {fmtTime(s.justSweptUntil)}</small>
-                  )}
-                </span>
-                <span className="stop-when">{fmtRunway(s.runwayHours)}</span>
-              </li>
-            )
-          })}
+        {ordered.map((s, i) => {
+          const f = props.byId.get(s.faceId)!
+          const head = i === 0 || ordered[i - 1].bucket !== s.bucket
+          return (
+            <li key={s.faceId} className={head ? 'first-in-bucket' : ''} onClick={() => props.onPick(s.faceId)}>
+              {head && <span className="bucket-head">{label(s.bucket)}</span>}
+              <span className="pill" style={{ background: ZONE_COLOR[s.zone] }}>
+                {i < PINNED ? i + 1 : '·'}
+              </span>
+              <span className="stop-main">
+                {f.name}
+                <small>
+                  {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
+                </small>
+                {s.justSweptUntil && (
+                  <small className="swept">Just Swept — stay in car until {fmtTime(s.justSweptUntil)}</small>
+                )}
+                {s.stretch && <small className="swept">Only part of this curb</small>}
+              </span>
+              <span className="stop-when">{fmtRunway(s.runwayHours)}</span>
+            </li>
+          )
+        })}
       </ol>
     </>
   )
+}
+
+/** The polyline up to `m` meters from its start. */
+function cutAt(line: LngLat[], m: number): LngLat[] {
+  const out: LngLat[] = [line[0]]
+  let walked = 0
+  for (let i = 1; i < line.length; i++) {
+    const d = haversineMeters(line[i - 1], line[i])
+    if (walked + d >= m) {
+      const t = (m - walked) / d
+      out.push([line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t])
+      return out
+    }
+    walked += d
+    out.push(line[i])
+  }
+  return out
 }

@@ -3,6 +3,7 @@ import type { LngLat } from '../engine/geo.ts'
 import { remindersToIcs } from '../engine/ics.ts'
 import { reminderSchedule } from '../engine/reminders.ts'
 import { nextTicketable } from '../engine/runway.ts'
+import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
 import { usePrefs, type Prefs } from '../store/prefs.ts'
@@ -18,20 +19,28 @@ export function routeUrl(which: 'A' | 'B') {
   return `${location.origin}${import.meta.env.BASE_URL}?route=${which}`
 }
 
-/** Work out the deadline for a face from now. */
-export function deadlineFor(face: BlockFace, from = new Date(), prefs = usePrefs.getState()) {
-  const t = nextTicketable(face.rules, from, calendarFor(prefs))
+/** Work out the deadline for a car on a face from now; `alongM` limits partial-block rules to the car's position. */
+export function deadlineFor(face: BlockFace, from = new Date(), prefs = usePrefs.getState(), alongM?: number) {
+  const rules = alongM == null ? face.rules : rulesAt(face.rules, alongM)
+  const t = nextTicketable(rules, from, calendarFor(prefs))
   return { deadline: t?.at ?? null, kind: t?.rule.kind ?? null }
 }
 
 /** Save the parked car, then pre-bake both morning routes and schedule reminders. */
-export async function parkCar(face: BlockFace, at: LngLat, walk: WalkInfo | undefined, photo?: Blob) {
+export async function parkCar(
+  face: BlockFace,
+  at: LngLat,
+  alongM: number | undefined,
+  walk: WalkInfo | undefined,
+  photo?: Blob,
+) {
   const now = new Date()
-  const { deadline, kind } = deadlineFor(face, now)
+  const { deadline, kind } = deadlineFor(face, now, undefined, alongM)
   const car: ParkedCar = {
     id: `${now.getTime()}`,
     at,
     faceId: face.id,
+    alongM,
     place: faceLabel(face),
     parkedAt: now,
     deadline,
@@ -77,7 +86,7 @@ export async function markSuspended(car: ParkedCar, face: BlockFace) {
     addSuspensions: [...new Set([...(prefs.calendarEdits.addSuspensions ?? []), day])],
   }
   prefs.set({ calendarEdits: edits })
-  const { deadline, kind } = deadlineFor(face, new Date(), { ...prefs, calendarEdits: edits })
+  const { deadline, kind } = deadlineFor(face, new Date(), { ...prefs, calendarEdits: edits }, car.alongM)
   useParking.getState().updateCar({ deadline, deadlineKind: kind })
   await afterDeadlineChange({ ...car, deadline, deadlineKind: kind })
 }

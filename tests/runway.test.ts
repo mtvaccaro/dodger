@@ -87,3 +87,35 @@ describe('activeCleaningEnd', () => {
     expect(activeCleaningEnd(tue, ny(2027, 1, 12, 11), cal)).toBeNull()
   })
 })
+
+describe('partial-block rules', async () => {
+  const { bestStretch, rulesAt } = await import('../src/engine/stretch.ts')
+  const cleaning = { kind: 'cleaning', anytime: false, days: [1], start: 690, end: 780 } as const
+  const school = {
+    kind: 'noStanding',
+    anytime: false,
+    days: [1, 2, 3, 4, 5],
+    start: 420,
+    end: 960,
+    schoolDays: true,
+    spans: [[0, 75]],
+  } as const
+  const rules = [cleaning, school] as unknown as import('../src/engine/types.ts').Rule[]
+
+  it('applies a partial rule only inside its stretch', () => {
+    expect(rulesAt(rules, 40)).toHaveLength(2)
+    expect(rulesAt(rules, 150)).toEqual([rules[0]])
+  })
+
+  it('picks the stretch that avoids the partial rule', () => {
+    const s = bestStretch(rules, 230, 6.4, (rs) => -rs.length)
+    expect(s.fromM).toBe(75)
+    expect(s.toM).toBe(224)
+    expect(s.avoided).toEqual([rules[1]])
+  })
+
+  it('treats a face with no partial rules as one stretch', () => {
+    const s = bestStretch([rules[0]], 230, 6.4, () => 0)
+    expect([s.fromM, s.toM, s.avoided.length]).toEqual([6, 224, 0])
+  })
+})

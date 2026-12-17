@@ -30,3 +30,46 @@ export function fmtRunway(hours: number): string {
 }
 
 export const fmtWalk = (minutes: number) => `${Math.max(1, Math.round(minutes))} min walk`
+
+const KIND: Record<string, string> = {
+  cleaning: 'street cleaning',
+  meter: 'meters',
+  noParking: 'no parking',
+  noStanding: 'no standing',
+  noStopping: 'no stopping',
+  commercial: 'loading zone',
+  reserved: 'reserved parking',
+}
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const clock = (m: number) => {
+  const h = Math.floor(m / 60) % 24
+  const mm = m % 60
+  return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
+}
+
+/** "no standing, school days 7 AM–4 PM" */
+export function fmtRule(r: {
+  kind: string
+  anytime: boolean
+  days: number[]
+  start: number
+  end: number
+  schoolDays?: boolean
+}) {
+  if (r.anytime) return `${KIND[r.kind] ?? r.kind} anytime`
+  const days = r.schoolDays
+    ? 'school days'
+    : r.days.length === 7
+      ? 'daily'
+      : r.days.length === 5 && [1, 2, 3, 4, 5].every((d) => r.days.includes(d))
+        ? 'Mon–Fri'
+        : r.days.map((d) => WEEKDAY[d]).join(', ')
+  return `${KIND[r.kind] ?? r.kind}, ${days} ${clock(r.start)}–${clock(r.end)}`
+}
+
+/** Which end of the block a stretch sits at, for "park toward the 6th Avenue end". */
+export function fmtStretchEnd(s: { fromM: number; toM: number }, face: { from: string; to: string; curbM: number }) {
+  if (s.fromM <= 10 && s.toM < face.curbM) return `toward the ${face.from} end`
+  if (s.toM >= face.curbM && s.fromM > 10) return `toward the ${face.to} end`
+  return 'mid-block'
+}

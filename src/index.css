@@ -388,3 +388,29 @@ button.ghost.small {
   border-top: 1px solid var(--line);
   margin: 6px 0 2px;
 }
+
+.stop-pin {
+  min-height: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid #020617;
+  color: #020617;
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.6);
+}
+.stops li.first-in-bucket {
+  flex-wrap: wrap;
+}
+.stops .bucket-head {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #93c5fd;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

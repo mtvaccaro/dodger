@@ -12,6 +12,7 @@ const CORNER_CLEAR_M = 2 * 6 // crosswalk and corner clearance at each end
 const CITIBIKE_M_PER_DOCK = 0.8
 const MIN_USABLE_M = 6 // shorter than one parked car
 const NO_ARROW_ZONE_M = 5 // half-width assumed for an anytime sign with no arrow
+const WHOLE_FACE_SHARE = 0.85 // a rule covering this much of a face is treated as covering all of it
 
 /** Normalize NYC DOT and OSM street names to one form: "5 AVENUE" and "5th Avenue" -> "5 AVE". */
 export function normName(name: string): string {
@@ -254,15 +255,23 @@ export function compile(raw: {
   // ---- block-faces ---------------------------------------------------------
   type Zone = { along: number; arrow: 'both' | 'fwd' | 'back' | 'none'; kind: DisqualifyReason }
   type Acc = {
-    rules: Rule[]
     signs: number
     hydrants: number
     bikeM: number
     units: number
     positions: number[]
     zones: Zone[]
+    timed: { along: number; arrow: Zone['arrow']; rule: Rule }[]
   }
-  const emptyAcc = (): Acc => ({ rules: [], signs: 0, hydrants: 0, bikeM: 0, units: 0, positions: [], zones: [] })
+  const emptyAcc = (): Acc => ({
+    signs: 0,
+    hydrants: 0,
+    bikeM: 0,
+    units: 0,
+    positions: [],
+    zones: [],
+    timed: [],
+  })
   const acc = new Map<string, Acc>()
   const face = (seg: number, side: Side) => {
     const k = `${seg}${side}`
@@ -293,8 +302,8 @@ export function compile(raw: {
     for (const r of parsed.rules) {
       if (r.anytime) {
         f.zones.push({ along: hit.along, arrow: arrowOf(sign, hit.dir), kind: r.kind as DisqualifyReason })
-      } else if (!f.rules.some((x) => JSON.stringify(x) === JSON.stringify(r))) {
-        f.rules.push(r)
+      } else {
+        f.timed.push({ along: hit.along, arrow: arrowOf(sign, hit.dir), rule: r })
       }
     }
   }
@@ -320,20 +329,43 @@ export function compile(raw: {
     if (hit) face(hit.seg, hit.side).units += Number(lot.unitsres)
   }
 
+  /** The stretch of curb a sign covers: from its position along its arrow to the neighboring sign. */
+  function spanOf(a: Acc, length: number, along: number, arrow: Zone['arrow']): [number, number] {
+    const stops = [...new Set(a.positions.map((x) => Math.round(x * 10) / 10))].sort((x, y) => x - y)
+    const prev = [...stops].reverse().find((y) => y < along - 1) ?? 0
+    const next = stops.find((y) => y > along + 1) ?? length
+    return arrow === 'both'
+      ? [prev, next]
+      : arrow === 'fwd'
+        ? [along, next]
+        : arrow === 'back'
+          ? [prev, along]
+          : [along - NO_ARROW_ZONE_M, along + NO_ARROW_ZONE_M]
+  }
+
+  /**
+   * Time-limited rules, each with the stretches it covers. A rule that covers nearly the whole face (and street
+   * cleaning, which always does) gets no spans, meaning the whole curb.
+   */
+  function timedRules(a: Acc, length: number): Rule[] {
+    const byKey = new Map<string, { rule: Rule; spans: [number, number][] }>()
+    for (const t of a.timed) {
+      const k = JSON.stringify(t.rule)
+      const e = byKey.get(k) ?? { rule: t.rule, spans: [] }
+      e.spans.push(spanOf(a, length, t.along, t.arrow))
+      byKey.set(k, e)
+    }
+    return [...byKey.values()].map(({ rule, spans }) => {
+      const merged = mergeSpans(spans, length)
+      const covered = merged.reduce((n, [lo, hi]) => n + hi - lo, 0)
+      if (rule.kind === 'cleaning' || covered >= length * WHOLE_FACE_SHARE) return rule
+      return { ...rule, spans: merged.map(([lo, hi]) => [Math.round(lo), Math.round(hi)] as [number, number]) }
+    })
+  }
+
   /** Total length of the face covered by anytime prohibitions, using each sign's arrow to reach the next sign. */
   function coveredM(a: Acc, length: number): number {
-    const stops = [...new Set(a.positions.map((x) => Math.round(x * 10) / 10))].sort((x, y) => x - y)
-    const prev = (x: number) => [...stops].reverse().find((y) => y < x - 1) ?? 0
-    const next = (x: number) => stops.find((y) => y > x + 1) ?? length
-    const spans: [number, number][] = a.zones.map((z) =>
-      z.arrow === 'both'
-        ? [prev(z.along), next(z.along)]
-        : z.arrow === 'fwd'
-          ? [z.along, next(z.along)]
-          : z.arrow === 'back'
-            ? [prev(z.along), z.along]
-            : [z.along - NO_ARROW_ZONE_M, z.along + NO_ARROW_ZONE_M],
-    )
+    const spans = a.zones.map((z) => spanOf(a, length, z.along, z.arrow))
     spans.sort((x, y) => x[0] - y[0])
     let total = 0
     let end = -Infinity
@@ -366,6 +398,7 @@ export function compile(raw: {
       const a = acc.get(`${sg.id}${side}`) ?? emptyAcc()
       const curbM = Math.max(0, sg.lengthM - CORNER_CLEAR_M)
       const usableM = Math.max(0, curbM - a.hydrants * HYDRANT_CLEAR_M - a.bikeM - coveredM(a, sg.lengthM))
+      const rules = timedRules(a, sg.lengthM)
       // The prohibition that covers the most signs names the reason when too little curb is left.
       const reason = a.zones.length
         ? [...a.zones].sort(
@@ -374,7 +407,7 @@ export function compile(raw: {
         : 'noStanding'
       const disqualified: DisqualifyReason | null =
         // No time-based rule matched (only a partial no-standing zone, say): regulations are unknown, so never offer it.
-        a.signs === 0 || a.rules.length === 0
+        a.signs === 0 || rules.length === 0
           ? 'noData'
           : usableM < MIN_USABLE_M
             ? a.zones.length
@@ -392,7 +425,7 @@ export function compile(raw: {
         usableM: Math.round(usableM),
         hydrants: a.hydrants,
         density: sg.lengthM > 0 ? Math.round((a.units / sg.lengthM) * 100 * 10) / 10 : 0,
-        rules: a.rules,
+        rules,
         disqualified,
         signCount: a.signs,
       })
@@ -420,4 +453,18 @@ export function compile(raw: {
     blockFaces,
   }
   return { dataset, stats }
+}
+
+/** Union of overlapping [lo, hi] spans, clipped to [0, length]. */
+export function mergeSpans(spans: [number, number][], length: number): [number, number][] {
+  const out: [number, number][] = []
+  for (const [lo0, hi0] of [...spans].sort((x, y) => x[0] - y[0])) {
+    const lo = Math.max(0, lo0)
+    const hi = Math.min(length, hi0)
+    if (hi <= lo) continue
+    const last = out.at(-1)
+    if (last && lo <= last[1]) last[1] = Math.max(last[1], hi)
+    else out.push([lo, hi])
+  }
+  return out
 }

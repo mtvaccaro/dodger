@@ -23,6 +23,11 @@ export type Rule = {
   end: number
   /** Active only on NYC public school days. */
   schoolDays?: boolean
+  /**
+   * Stretches of the block-face the rule covers, in meters from the segment's first node. Absent means the whole
+   * curb (street cleaning always is).
+   */
+  spans?: [number, number][]
   /** Inclusive month range, 1–12, e.g. [5, 10] for May–October. */
   months?: [number, number]
 }

@@ -2,8 +2,9 @@ import type { Calendar } from './calendar.ts'
 import { haversineMeters, type LngLat } from './geo.ts'
 import { MinHeap } from './heap.ts'
 import { activeCleaningEnd, HORIZON_DAYS, nextTicketable } from './runway.ts'
+import { bestStretch } from './stretch.ts'
 import { nyDay } from './time.ts'
-import type { BlockFace, Dataset } from './types.ts'
+import type { BlockFace, Dataset, Rule } from './types.ts'
 import type { WalkInfo, Zone } from './zones.ts'
 
 export type RouteParams = {
@@ -42,6 +43,8 @@ export type RouteStop = {
   justSweptUntil?: Date
   /** Meters driven from the start when the driver reaches this face. */
   atM: number
+  /** Set when part of the curb has a shorter-lived rule: the stretch to use, in meters from the face's start. */
+  stretch?: { fromM: number; toM: number; avoided: Rule[] }
 }
 
 export type Bucket = { index: number; label: string; meetsTarget: boolean }
@@ -128,7 +131,14 @@ export function bucketFaces(
   cal: Calendar,
   p: Pick<RouteParams, 'startAt' | 'target' | 'minRunwayHours' | 'carCurbM' | 'includeRed'>,
 ) {
-  type Scored = { face: BlockFace; walk: WalkInfo; next: Date | null; runwayHours: number; justSweptUntil?: Date }
+  type Scored = {
+    face: BlockFace
+    walk: WalkInfo
+    next: Date | null
+    runwayHours: number
+    justSweptUntil?: Date
+    stretch?: RouteStop['stretch']
+  }
   const scored: Scored[] = []
   for (const face of ds.blockFaces) {
     const w = walk.get(face.id)
@@ -140,10 +150,16 @@ export function bucketFaces(
     const justSwept =
       cleaningEnd && cleaningEnd.getTime() - p.startAt.getTime() <= 20 * 60_000 ? cleaningEnd : undefined
     const from = justSwept ?? p.startAt
-    const t = nextTicketable(face.rules, from, cal)
+    // Some rules (school-day no standing, loading zones) cover only part of a curb: score the best stretch.
+    const st = bestStretch(face.rules, ds.segments[face.segment].lengthM, p.carCurbM, (rs) => {
+      const t = nextTicketable(rs, from, cal)
+      return t ? t.at.getTime() : Infinity
+    })
+    const t = nextTicketable(st.rules, from, cal)
     const runwayHours = t ? (t.at.getTime() - p.startAt.getTime()) / 3600_000 : Infinity
     if (runwayHours < p.minRunwayHours) continue
-    scored.push({ face, walk: w, next: t?.at ?? null, runwayHours, justSweptUntil: justSwept })
+    const stretch = st.avoided.length ? { fromM: st.fromM, toM: st.toM, avoided: st.avoided } : undefined
+    scored.push({ face, walk: w, next: t?.at ?? null, runwayHours, justSweptUntil: justSwept, stretch })
   }
 
   // Bucket key: meets target, else the New York day of the next ticket (later is better).
@@ -155,7 +171,7 @@ export function bucketFaces(
   const buckets: Bucket[] = keys.map((k, i) => {
     if (k !== 'top') {
       const sample = scored.find((s) => keyOf(s) === k)!.next!
-      return { index: i + 1, label: `Next ticket ${DAY_FMT.format(sample)}`, meetsTarget: false }
+      return { index: i + 1, label: `Good until ${DAY_FMT.format(sample)}`, meetsTarget: false }
     }
     return {
       index: i + 1,
@@ -245,6 +261,7 @@ export function planRoute(
         walkMinutes: s.walk.minutes,
         justSweptUntil: s.justSweptUntil,
         atM: totalM + e.m / 2,
+        stretch: s.stretch,
       })
     }
     totalM += e.m

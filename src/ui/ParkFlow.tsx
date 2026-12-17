@@ -2,12 +2,13 @@ import { useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
-import { fmtRunway, fmtWalk, fmtWhen } from './format.ts'
+import { fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
 import { deadlineFor, parkCar } from './parkActions.ts'
 
 type Props = {
   face: BlockFace | null
   point: LngLat | null
+  alongM: number | undefined
   walk: WalkInfo | undefined
   locating: boolean
   onCancel: () => void
@@ -15,11 +16,11 @@ type Props = {
 }
 
 /** Confirm the block the car is on, optionally attach a sign photo, and save. */
-export function ParkFlow({ face, point, walk, locating, onCancel, onDone }: Props) {
+export function ParkFlow({ face, point, alongM, walk, locating, onCancel, onDone }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [openedAt] = useState(() => Date.now())
-  const preview = face ? deadlineFor(face, new Date(openedAt)) : null
+  const preview = face ? deadlineFor(face, new Date(openedAt), undefined, alongM) : null
 
   if (!face || !point)
     return (
@@ -32,7 +33,7 @@ export function ParkFlow({ face, point, walk, locating, onCancel, onDone }: Prop
 
   const save = async () => {
     setSaving(true)
-    await parkCar(face, point, walk, photo ?? undefined)
+    await parkCar(face, point, alongM, walk, photo ?? undefined)
     onDone()
   }
 
@@ -52,6 +53,16 @@ export function ParkFlow({ face, point, walk, locating, onCancel, onDone }: Prop
         <p>
           Move by <b>{fmtWhen(preview.deadline)}</b>
           {preview.deadline && ` · ${fmtRunway((preview.deadline.getTime() - openedAt) / 3600_000)} from now`}
+        </p>
+      )}
+      {face.rules.some((r) => r.spans) && (
+        <p className="hint">
+          Part of this curb has{' '}
+          {face.rules
+            .filter((r) => r.spans)
+            .map(fmtRule)
+            .join('; ')}
+          . Tap exactly where the car is.
         </p>
       )}
       <p className="hint">Not right? Tap the correct block on the map.</p>
