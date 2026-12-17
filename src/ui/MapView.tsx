@@ -191,6 +191,7 @@ export function MapView({
           'icon-image': 'chevron',
           'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 17, 1],
           'icon-rotation-alignment': 'map',
+          'icon-offset': ARROW_OFFSET,
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
@@ -369,6 +370,7 @@ export function MapView({
           'icon-image': 'chevron',
           'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 17, 1],
           'icon-rotation-alignment': 'map',
+          'icon-offset': ARROW_OFFSET,
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
@@ -476,6 +478,20 @@ export function MapView({
     </>
   )
 }
+
+/**
+ * Arrows sit on the route line, which is offset to the right of travel: in the icon's frame +y is to the right,
+ * and icon-offset is scaled by icon-size, so these give 1.5 px at z14 and 4 px at z17.
+ */
+const ARROW_OFFSET: maplibregl.ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  14,
+  ['literal', [0, 2.5]],
+  17,
+  ['literal', [0, 4]],
+]
 
 const HOME_ICON = <House size={18} strokeWidth={2.4} />
 const CAR_ICON = <Car size={20} strokeWidth={2.4} />
