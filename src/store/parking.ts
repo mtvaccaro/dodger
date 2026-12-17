@@ -21,6 +21,8 @@ export type ParkedCar = {
   walkMinutes: number
   runwayHours: number
   hasPhoto: boolean
+  /** How good the spot was, out of 100 (shown out of 10). Missing on spots saved before scores existed. */
+  score?: number
 }
 
 export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }

@@ -6,7 +6,7 @@ import type { Route, RouteStop } from '../engine/router.ts'
 import { band } from '../engine/grade.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
-import { loadPrebaked, useParking } from '../store/parking.ts'
+import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { MUTED, SCORE_COLOR, ZONE_COLOR } from './colors.ts'
 import { blockFaceGeoJSON, faceMidpoint } from './dataset.ts'
@@ -42,8 +42,12 @@ export function Home() {
   const openPrebaked = async (which: 'A' | 'B') => {
     const pre = await loadPrebaked()
     const current = useParking.getState().car
-    if (pre && current && pre.carId === current.id) setRoute(pre[which])
-    else setError('No saved route for this car yet.')
+    if (!pre || !current || pre.carId !== current.id) return setError('No saved route for this car yet.')
+    if (pre[which].path) return setRoute(pre[which])
+    // Saved before drives had step-by-step legs: plan it again from the car, for the same time, and keep that.
+    const fresh = await plan(prefs, { start: current.at, startAt: pre.startAt, mode: which === 'A' ? 'max' : 'quick' })
+    await savePrebaked({ ...pre, [which]: fresh })
+    setRoute(fresh)
   }
   const [linkedRoute] = useState<'A' | 'B' | null>(() => {
     const which = new URLSearchParams(location.search).get('route')
@@ -88,6 +92,7 @@ export function Home() {
   const showList = !!guide && guide.route === route && guide.list
   const setStep = (i: number) => route && setGuide({ route, at: i, list: false })
   const current = steps[at]
+  const scoreByFace = useMemo(() => new Map(steps.flatMap((st) => st.sides.map((x) => [x.faceId, x.score]))), [steps])
   // The next few stops fade out with distance; past those, nothing is drawn until you get closer.
   const upcoming = useMemo(() => {
     const m = new Map<string, { score: number; fade: number }>()
@@ -233,6 +238,7 @@ export function Home() {
             alongM={parkingAlongM}
             walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
             locating={parking.locating}
+            routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
             onCancel={() => setParking(null)}
             onDone={() => {
               setParking(null)

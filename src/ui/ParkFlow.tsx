@@ -11,12 +11,14 @@ type Props = {
   alongM: number | undefined
   walk: WalkInfo | undefined
   locating: boolean
+  /** The spot's score from the drive, if this block was a stop on it. */
+  routeScore?: number
   onCancel: () => void
   onDone: () => void
 }
 
 /** Confirm the block the car is on, optionally attach a sign photo, and save. */
-export function ParkFlow({ face, point, alongM, walk, locating, onCancel, onDone }: Props) {
+export function ParkFlow({ face, point, alongM, walk, locating, routeScore, onCancel, onDone }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [openedAt] = useState(() => Date.now())
@@ -33,7 +35,7 @@ export function ParkFlow({ face, point, alongM, walk, locating, onCancel, onDone
 
   const save = async () => {
     setSaving(true)
-    await parkCar(face, point, alongM, walk, photo ?? undefined)
+    await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore)
     onDone()
   }
 

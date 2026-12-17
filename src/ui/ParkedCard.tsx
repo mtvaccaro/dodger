@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import type { BlockFace } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
+import { band, fmtScore } from '../engine/grade.ts'
+import { SCORE_COLOR } from './colors.ts'
 import { fmtRunway, fmtWhen } from './format.ts'
 import { enableNotifications, notificationsSupported, scheduleInApp } from './notify.ts'
 import { exportIcs, markSuspended, remindersFor } from './parkActions.ts'
@@ -47,7 +49,14 @@ export function ParkedCard({ car, face, onOpenRoute }: Props) {
 
   return (
     <>
-      <h2>🚗 {face?.name ?? 'Parked'}</h2>
+      <div className="step-title">
+        <h2>🚗 {face?.name ?? 'Parked'}</h2>
+        {car.score != null && (
+          <span className="grade big" style={{ background: SCORE_COLOR[band(car.score)] }} title="Spot score">
+            {fmtScore(car.score)}
+          </span>
+        )}
+      </div>
       <p className="hint">{car.place}</p>
       <p className={late ? 'warn big-line' : 'big-line'}>
         {car.deadline

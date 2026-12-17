@@ -7,7 +7,12 @@ export type MoveLog = {
   deadline: Date | null
   walkMinutes: number
   ticket: boolean
+  /** Spot score out of 100; absent on moves saved before scores existed. */
+  score?: number
 }
+
+/** Three or more spots in a row at 9+ ("hot") or under 7 ("cold"), counting back from the latest. */
+export type ScoreRun = { kind: 'hot' | 'cold'; count: number }
 
 export type Stats = {
   /** Moves in a row, most recent first, without a ticket. */
@@ -20,6 +25,12 @@ export type Stats = {
   mvpBlocks: { faceId: string; place: string; times: number; score: number }[]
   totalMoves: number
   tickets: number
+  /** Average spot score over moves that ended in the last 7 days. */
+  weekScore: number | null
+  bestScore: number | null
+  run: ScoreRun | null
+  /** Latest scores, oldest first, for a sparkline-style row. */
+  recentScores: number[]
 }
 
 /** Cap each stay's weight so one month-long stay doesn't swamp the MVP ranking. */
@@ -48,7 +59,26 @@ export function computeStats(history: MoveLog[], now = new Date()): Stats {
   }
   const mvpBlocks = [...byFace.values()].sort((a, b) => b.score - a.score || b.times - a.times).slice(0, 3)
 
+  const scored = moves.filter((m) => m.score != null)
+  const week = scored.filter((m) => now.getTime() - m.leftAt.getTime() <= 7 * 86400_000)
+  let run: ScoreRun | null = null
+  const latest = scored.at(-1)?.score
+  if (latest != null && (latest >= 90 || latest < 70)) {
+    const kind = latest >= 90 ? 'hot' : 'cold'
+    let count = 0
+    for (let i = scored.length - 1; i >= 0; i--) {
+      const s = scored[i].score!
+      if (kind === 'hot' ? s >= 90 : s < 70) count++
+      else break
+    }
+    if (count >= 3) run = { kind, count }
+  }
+
   return {
+    weekScore: week.length ? week.reduce((a, m) => a + m.score!, 0) / week.length : null,
+    bestScore: scored.length ? Math.max(...scored.map((m) => m.score!)) : null,
+    run,
+    recentScores: scored.slice(-10).map((m) => m.score!),
     streakMoves,
     streakWeeks,
     avgWalkMinutes: walks.length ? walks.reduce((a, b) => a + b, 0) / walks.length : null,

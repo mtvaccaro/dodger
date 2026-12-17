@@ -1,3 +1,5 @@
+import { band, fmtScore } from '../engine/grade.ts'
+import { SCORE_COLOR } from './colors.ts'
 import { fmtRunway } from './format.ts'
 import { useStats } from './useStats.ts'
 
@@ -6,7 +8,7 @@ export function StreakChip({ onClick }: { onClick: () => void }) {
   if (!s.totalMoves) return null
   return (
     <button className="chip" onClick={onClick}>
-      🔥 {s.streakMoves}-move zero-ticket streak
+      {s.run ? runText(s.run) : `🔥 ${s.streakMoves}-move zero-ticket streak`}
     </button>
   )
 }
@@ -25,7 +27,19 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
         <p className="hint">Stats start after your first move. Tap “I moved the car” when you leave a spot.</p>
       ) : (
         <>
+          {s.run && <p className="milestone">{runText(s.run)}</p>}
+          {s.recentScores.length > 0 && (
+            <div className="score-row" aria-label="Recent spot scores, oldest first">
+              {s.recentScores.map((x, i) => (
+                <span key={i} className="grade" style={{ background: SCORE_COLOR[band(x)] }}>
+                  {fmtScore(x)}
+                </span>
+              ))}
+            </div>
+          )}
           <div className="tiles">
+            <Tile value={s.weekScore == null ? '—' : fmtScore(s.weekScore)} label="average spot this week" />
+            <Tile value={s.bestScore == null ? '—' : fmtScore(s.bestScore)} label="best spot" />
             <Tile
               value={`${s.streakMoves}`}
               label={`zero-ticket moves${s.streakWeeks ? ` · ${s.streakWeeks} wk` : ''}`}
@@ -68,4 +82,8 @@ function Tile({ value, label }: { value: string; label: string }) {
       <small>{label}</small>
     </div>
   )
+}
+
+function runText(r: { kind: 'hot' | 'cold'; count: number }): string {
+  return r.kind === 'hot' ? `🔥 ${r.count} spots of 9+ in a row` : `🥶 ${r.count} spots under 7 in a row`
 }

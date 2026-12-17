@@ -46,4 +46,22 @@ describe('computeStats', () => {
     expect(s.mvpBlocks.map((b) => b.faceId)).toEqual(['1R', '2L'])
     expect(s.mvpBlocks[0].times).toBe(2)
   })
+
+  it('averages this week’s spot scores and spots hot and cold runs', () => {
+    const scoredMove = (from: number, to: number, score: number) => ({ ...move('1R', from, to), score })
+    const cold = computeStats(
+      [scoredMove(1, 2, 95), scoredMove(2, 3, 65), scoredMove(3, 4, 62), scoredMove(4, 5, 68)],
+      day(6),
+    )
+    expect(cold.run).toEqual({ kind: 'cold', count: 3 })
+    expect(cold.bestScore).toBe(95)
+    expect(cold.weekScore).toBeCloseTo((95 + 65 + 62 + 68) / 4)
+    const hot = computeStats(
+      [scoredMove(1, 2, 70), scoredMove(2, 3, 91), scoredMove(3, 4, 93), scoredMove(4, 5, 100)],
+      day(20),
+    )
+    expect(hot.run).toEqual({ kind: 'hot', count: 3 })
+    expect(hot.weekScore).toBeNull()
+    expect(computeStats([scoredMove(1, 2, 80)]).run).toBeNull()
+  })
 })

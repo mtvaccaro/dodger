@@ -498,3 +498,9 @@ button.ghost.small {
   font-size: 14px;
   color: #c4b5fd;
 }
+
+.score-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

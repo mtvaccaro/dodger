@@ -2,6 +2,7 @@ import { Calendar } from '../engine/calendar.ts'
 import type { LngLat } from '../engine/geo.ts'
 import { remindersToIcs } from '../engine/ics.ts'
 import { reminderSchedule } from '../engine/reminders.ts'
+import { FULL_RUNWAY_HOURS, gradeScore } from '../engine/grade.ts'
 import { nextTicketable } from '../engine/runway.ts'
 import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace } from '../engine/types.ts'
@@ -33,9 +34,12 @@ export async function parkCar(
   alongM: number | undefined,
   walk: WalkInfo | undefined,
   photo?: Blob,
+  /** The spot's score from the drive, when parking from one. */
+  routeScore?: number,
 ) {
   const now = new Date()
   const { deadline, kind } = deadlineFor(face, now, undefined, alongM)
+  const runwayHours = deadline ? (deadline.getTime() - now.getTime()) / 3600_000 : Infinity
   const car: ParkedCar = {
     id: `${now.getTime()}`,
     at,
@@ -46,8 +50,18 @@ export async function parkCar(
     deadline,
     deadlineKind: kind,
     walkMinutes: walk?.minutes ?? 0,
-    runwayHours: deadline ? (deadline.getTime() - now.getTime()) / 3600_000 : Infinity,
+    runwayHours,
     hasPhoto: false,
+    // Outside a drive there's no "best on offer" to compare with, so runway is scored against 5 days.
+    score:
+      routeScore ??
+      gradeScore({
+        runwayHours,
+        bestRunwayHours: FULL_RUNWAY_HOURS,
+        walkMinutes: walk?.minutes ?? 0,
+        zones: usePrefs.getState().zones,
+        partialCurb: face.rules.some((r) => r.spans),
+      }),
   }
   await useParking.getState().park(car, photo)
   await afterDeadlineChange(car)
