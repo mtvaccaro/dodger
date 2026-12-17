@@ -12,26 +12,28 @@ export function loadDataset(): Promise<Dataset> {
   return pending
 }
 
-/** Block-faces as GeoJSON lines; `offset` puts each line on its own curb (MapLibre offsets to the right of travel). */
-export function blockFaceGeoJSON(ds: Dataset): FeatureCollection<LineString> {
-  return {
-    type: 'FeatureCollection',
-    features: ds.blockFaces.map((b) => ({
+export type FaceStyle = { color: string; width?: number; opacity?: number; label?: string }
+
+/**
+ * Block-faces as GeoJSON lines, styled by `style` (return null to hide a face).
+ * `offset` puts each line on its own curb: MapLibre offsets to the right of the line's direction.
+ */
+export function blockFaceGeoJSON(ds: Dataset, style: (id: string) => FaceStyle | null): FeatureCollection<LineString> {
+  const features: FeatureCollection<LineString>['features'] = []
+  for (const b of ds.blockFaces) {
+    const s = style(b.id)
+    if (!s) continue
+    features.push({
       type: 'Feature',
-      id: Number(b.id.slice(0, -1)) * 2 + (b.side === 'R' ? 1 : 0),
       properties: {
         id: b.id,
-        name: b.name,
-        from: b.from,
-        to: b.to,
-        side: b.side,
         offset: b.side === 'R' ? 1 : -1,
-        status: b.disqualified === 'noData' ? 'noData' : b.disqualified ? 'disqualified' : 'viable',
-        reason: b.disqualified ?? '',
-        usableM: b.usableM,
-        signs: b.signCount,
+        color: s.color,
+        width: s.width ?? 1,
+        opacity: s.opacity ?? 1,
       },
       geometry: { type: 'LineString', coordinates: ds.segments[b.segment].nodes.map((i) => ds.nodes[i]) },
-    })),
+    })
   }
+  return { type: 'FeatureCollection', features }
 }
