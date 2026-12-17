@@ -77,6 +77,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 .badge-v{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums}
 .badge-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:420px){.hero-badge{gap:8px;padding:7px 14px;font-size:13px}.badge-k{font-size:10px;letter-spacing:.06em}}
+/* On the smallest phones the label and date are what matter; the holiday name would be cut to a few letters. */
+@media(max-width:360px){.badge-n{display:none}}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 10px var(--success);flex:none}
 .display-headline{font-size:var(--text-display);font-weight:800;letter-spacing:-.035em;line-height:1.02}
 .cycling-word{display:inline-block}
@@ -566,7 +568,7 @@ section{padding:clamp(72px,10vw,140px) 0}
   if (next) {
     const [y, m, dd] = next.split('-').map(Number)
     const label = new Date(y, m - 1, dd).toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'})
-    $('badgeK').textContent = 'No ASP'
+    $('badgeK').textContent = 'Next suspension'
     $('badgeV').textContent = label
     $('badgeN').textContent = susp[next]
   }
