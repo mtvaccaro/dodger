@@ -2,6 +2,7 @@ import { Car, House, MapPin } from 'lucide-react'
 import { createRoot, type Root } from 'react-dom/client'
 import { PAINT_COLOR } from './colors.ts'
 import { zoneGlow, type ZoneRing } from './zoneRings.ts'
+import { STREET_LABELS, styleStreetLabels } from './streetLabels.ts'
 import type { FeatureCollection, LineString, Polygon } from 'geojson'
 import * as maplibregl from 'maplibre-gl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -92,6 +93,8 @@ export function MapView({
     })
     if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = m
     m.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'bottom-right')
+    // Restyle street names as soon as the style is parsed, so the basemap's own never flash up first.
+    m.once('styledata', () => styleStreetLabels(m))
     m.on('load', () => {
       m.addSource('faces', { type: 'geojson', data: EMPTY })
       m.addSource('route', { type: 'geojson', data: EMPTY, lineMetrics: true })
@@ -199,6 +202,7 @@ export function MapView({
           'icon-ignore-placement': true,
         },
       })
+      if (m.getLayer(STREET_LABELS)) m.moveLayer(STREET_LABELS)
       setMap(m)
     })
     m.on('click', (e) => {
@@ -379,6 +383,7 @@ export function MapView({
         },
       })
     })
+    if (map.getLayer(STREET_LABELS)) map.moveLayer(STREET_LABELS)
   }, [map, fullRoute])
 
   // The walk zones as one smooth radial gradient under the streets: an image laid on the map around home.
