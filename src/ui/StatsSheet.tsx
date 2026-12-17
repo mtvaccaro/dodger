@@ -1,3 +1,4 @@
+import { Flame, Snowflake } from 'lucide-react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import { fmtRunway } from './format.ts'
@@ -8,7 +9,8 @@ export function StreakChip({ onClick }: { onClick: () => void }) {
   if (!s.totalMoves) return null
   return (
     <button className="chip" onClick={onClick}>
-      {s.run ? runText(s.run) : `🔥 ${s.streakMoves}-move zero-ticket streak`}
+      {s.run?.kind === 'cold' ? <Snowflake size={16} /> : <Flame size={16} />}
+      {s.run ? runText(s.run) : `${s.streakMoves}-move zero-ticket streak`}
     </button>
   )
 }
@@ -90,5 +92,5 @@ function Tile({ value, label }: { value: string; label: string }) {
 }
 
 function runText(r: { kind: 'hot' | 'cold'; count: number }): string {
-  return r.kind === 'hot' ? `🔥 ${r.count} spots of 9+ in a row` : `🥶 ${r.count} spots under 7 in a row`
+  return r.kind === 'hot' ? `${r.count} spots of 9+ in a row` : `${r.count} spots under 7 in a row`
 }

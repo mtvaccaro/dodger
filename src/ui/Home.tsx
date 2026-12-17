@@ -1,3 +1,4 @@
+import { ChartNoAxesColumn, Settings } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
@@ -123,7 +124,7 @@ export function Home() {
       const b = byId.get(id)!
       if (parking)
         return id === parking.faceId
-          ? { color: '#60a5fa', width: 3 }
+          ? { color: '#ffffff', width: 3 }
           : b.disqualified
             ? null
             : { color: MUTED, opacity: 0.6 }
@@ -131,8 +132,7 @@ export function Home() {
       if (b.disqualified) return b.disqualified === 'noData' ? null : { color: MUTED, opacity: 0.5 }
       if (route) {
         const s = stopById.get(id)
-        if (current?.stops.some((x) => x.faceId === id)) return { color: '#ffffff', width: 3.2 }
-        // Guided drive: nothing beyond the next few stops, to keep the driver's map quiet.
+        // Guided drive: no curbs at all; the card's left and right boxes say what to look for.
         if (route.path) return null
         if (!s) return { color: MUTED, opacity: 0.25 }
         return { color: MUTED, width: id === selected ? 2.4 : 1, opacity: 0.35 }
@@ -140,7 +140,7 @@ export function Home() {
       // Outside a drive, curbs stay quiet: the rings around home say how far, the streets just where you can park.
       return id === selected ? { color: ZONE_COLOR[w.zone], width: 2.4 } : { color: MUTED, width: 1, opacity: 0.35 }
     })
-  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current])
+  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking])
 
   // The leg to drive now and the route beyond it, bright with arrows, fading out before it overlaps itself.
   // Older saved routes lack legs: show all of it.
@@ -221,7 +221,7 @@ export function Home() {
       if (lastReroute.current && haversineMeters(lastReroute.current, me) < 40) return
       lastReroute.current = me
       setRerouting(true)
-      plan(prefs, { start: me, startAt: new Date(), ...request, skipFaces: checkedSoFar(at) })
+      plan(prefs, { ...request, start: me, startAt: new Date(), skipFaces: checkedSoFar(at) })
         .then((r) => setRoute(r))
         .catch(() => {})
         .finally(() => setRerouting(false))
@@ -235,9 +235,9 @@ export function Home() {
     setExtending(true)
     setError(null)
     plan(prefs, {
+      ...request,
       start: me ?? route.polyline.at(-1)!,
       startAt: new Date(),
-      ...request,
       skipFaces: checkedSoFar(steps.length),
     })
       .then((r) => setRoute(r))
@@ -261,14 +261,14 @@ export function Home() {
   }, [routeLine, route, prefs.home, car])
 
   const findParking = async (req: FindRequest) => {
-    const { mode, target, atMoveTime, near } = req
+    const { mode, target, near } = req
     setBusy(true)
     setError(null)
     try {
-      // A preview for the morning starts at the car; driving now starts where you are.
-      const later = atMoveTime && car?.deadline
-      const start = later ? car.at : ((await currentPosition()) ?? car?.at ?? prefs.home!)
-      const startAt = later ? new Date(car.deadline!.getTime() - 45 * 60_000) : new Date()
+      // A preview for later starts at the car (or home); driving now starts where you are.
+      const later = req.startAt != null
+      const start = later ? (car?.at ?? prefs.home!) : ((await currentPosition()) ?? car?.at ?? prefs.home!)
+      const startAt = req.startAt ?? new Date()
       setRoute(await plan(prefs, { start, startAt, mode, target, near }))
       setRequest(later ? null : req)
       checked.current = new Set()
@@ -347,17 +347,21 @@ export function Home() {
         </div>
       )}
       <div className="topbar" hidden={!!route}>
-        <span>Dodger</span>
-        <span>
-          <button className="ghost" onClick={() => setShowStats(true)} aria-label="Stats">
-            📊
+        <span className="wordmark">
+          <span className="bullet">D</span>
+          Dodger
+        </span>
+        <span className="actions">
+          <button className="round-btn" onClick={() => setShowStats(true)} aria-label="Stats">
+            <ChartNoAxesColumn size={20} />
           </button>
-          <button className="ghost" onClick={() => prefs.set({ onboarded: false })} aria-label="Settings">
-            ⚙︎
+          <button className="round-btn" onClick={() => prefs.set({ onboarded: false })} aria-label="Settings">
+            <Settings size={20} />
           </button>
         </span>
       </div>
       <Sheet
+        fixed={!!route && !parking && !selected && !showStats}
         screen={
           showStats
             ? 'stats'
@@ -455,14 +459,15 @@ export function Home() {
         ) : (
           <>
             <StreakChip onClick={() => setShowStats(true)} />
-            <h2>Find a spot</h2>
-            <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
-              {busy ? 'Planning…' : 'Start driving'}
-            </button>
-            {error && <p className="warn">{error}</p>}
-            <div className="divider" />
-            <p className="label">Already parked?</p>
-            <button onClick={() => startParking()}>Save where I parked</button>
+            <div className="home-actions">
+              <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
+                {busy ? 'Planning…' : 'Find a spot'}
+              </button>
+              {error && <p className="warn">{error}</p>}
+              <button className="ghost small" onClick={() => startParking()}>
+                Already parked? Save the spot
+              </button>
+            </div>
           </>
         )}
       </Sheet>

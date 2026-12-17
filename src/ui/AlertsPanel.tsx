@@ -1,3 +1,4 @@
+import { CalendarPlus, Check } from 'lucide-react'
 import { useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
@@ -76,7 +77,15 @@ export function AlertsPanel({ car, onBack }: { car: ParkedCar; onBack: () => voi
                 </button>
               ))}
             <button onClick={() => exportIcs(car)} disabled={!car.deadline}>
-              {state.calendar ? 'Added to calendar ✓' : 'Add to my calendar'}
+              {state.calendar ? (
+                <>
+                  <Check size={18} /> Added to calendar
+                </>
+              ) : (
+                <>
+                  <CalendarPlus size={18} /> Add to my calendar
+                </>
+              )}
             </button>
           </div>
           <p className="hint">

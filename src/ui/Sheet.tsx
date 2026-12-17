@@ -10,13 +10,15 @@ type Props = {
   screen: string
   /** How much of the map the sheet covers, for fitting the route above it. */
   onInset?: (px: number) => void
+  /** No handle and no sliding: a card that stays put (driving, where it's already compact). */
+  fixed?: boolean
 }
 
 /** Bottom sheet that slides down to a small tab (drag or tap the handle) so the map can be seen. */
-export function Sheet({ children, screen, onInset }: Props) {
+export function Sheet({ children, screen, onInset, fixed }: Props) {
   const el = useRef<HTMLDivElement>(null)
   const [downFor, setDownFor] = useState<string | null>(null)
-  const down = downFor === screen
+  const down = !fixed && downFor === screen
   const [drag, setDrag] = useState<{ startY: number; dy: number } | null>(null)
 
   const inset = useRef(onInset)
@@ -46,23 +48,25 @@ export function Sheet({ children, screen, onInset }: Props) {
   return (
     <div
       ref={el}
-      className={`sheet${down ? ' down' : ''}`}
+      className={`sheet${down ? ' down' : ''}${fixed ? ' fixed' : ''}`}
       style={{ transform: `translateY(calc(${base} + ${dy}px))`, transition: drag ? 'none' : undefined }}
     >
-      <button
-        className="grabber"
-        aria-label={down ? 'Show panel' : 'Hide panel'}
-        aria-expanded={!down}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          setDrag({ startY: e.clientY, dy: 0 })
-        }}
-        onPointerMove={(e) => drag && setDrag({ ...drag, dy: e.clientY - drag.startY })}
-        onPointerUp={end}
-        onPointerCancel={() => setDrag(null)}
-      >
-        <span />
-      </button>
+      {!fixed && (
+        <button
+          className="grabber"
+          aria-label={down ? 'Show panel' : 'Hide panel'}
+          aria-expanded={!down}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            setDrag({ startY: e.clientY, dy: 0 })
+          }}
+          onPointerMove={(e) => drag && setDrag({ ...drag, dy: e.clientY - drag.startY })}
+          onPointerUp={end}
+          onPointerCancel={() => setDrag(null)}
+        >
+          <span />
+        </button>
+      )}
       {children}
     </div>
   )

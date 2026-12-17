@@ -6,7 +6,7 @@ import { ZONE_COLOR } from './colors.ts'
 export type ZoneRing = { zone: Zone; innerM: number; outerM: number; color: string; opacity: number }
 
 /** How see-through each band is: subtle, a little stronger close to home. */
-const OPACITY: Record<string, number> = { green: 0.22, yellow: 0.17, red: 0.13 }
+const OPACITY: Record<string, number> = { green: 0.13, yellow: 0.09, red: 0.06 }
 
 /** Longest walk the zone editor offers, in minutes. */
 export const MAX_ZONE_MIN = 25

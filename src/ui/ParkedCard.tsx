@@ -1,3 +1,4 @@
+import { Bell, BellOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -5,9 +6,8 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
-import { BellIcon } from './BellIcon.tsx'
 import { SCORE_COLOR } from './colors.ts'
-import { fmtAgo, fmtRule, fmtRunway, fmtTime, fmtWhen } from './format.ts'
+import { fmtAgo, fmtRule, fmtTime, fmtWhen } from './format.ts'
 import { scheduleInApp } from './notify.ts'
 import { useAlertState } from './useAlertState.ts'
 import { markSuspended, remindersFor } from './parkActions.ts'
@@ -31,9 +31,6 @@ type Props = {
 /** The parked car at a glance: where, for how long, the next sweep, and one way forward. */
 export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: Props) {
   const leave = useParking((s) => s.leave)
-  const history = useParking((s) => s.history)
-  const timed = history.flatMap((m) => (m.searchMinutes != null ? [m.searchMinutes] : []))
-  const fastestBefore = timed.length ? Math.min(...timed) : null
   const cal = useCalendar()
   const alerts = useAlertState(car)
   const [asking, setAsking] = useState(false)
@@ -77,73 +74,59 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
     <>
       <div className="card-head">
         <div>
-          <h2>🚗 {face?.name ?? 'Parked'}</h2>
+          <h2>
+            {face?.name ?? 'Parked'}
+            {/* A label, not a control: flat, small, square-cornered. */}
+            {car.score != null && (
+              <span className="score-tag" title="Spot score">
+                <i style={{ background: SCORE_COLOR[band(car.score)] }} />
+                {fmtScore(car.score)}
+              </span>
+            )}
+          </h2>
           <p className="hint">
             {face ? `${face.from} → ${face.to}` : car.place}
             {side && ` · ${side} side`}
           </p>
         </div>
-        {car.score != null && (
-          <span className="grade" style={{ background: SCORE_COLOR[band(car.score)] }} title="Spot score">
-            {fmtScore(car.score)}
-          </span>
-        )}
         <button
           className={`icon-btn${alerts.on && !alerts.delivered ? ' attention' : ''}`}
           onClick={onAlerts}
           aria-label={alerts.on ? 'Alerts on. Manage alerts' : 'Alerts off. Manage alerts'}
         >
-          <BellIcon off={!alerts.on} />
+          {alerts.on ? <Bell size={22} /> : <BellOff size={22} />}
         </button>
       </div>
 
-      <dl className="facts">
-        <div>
-          <dt>Parked</dt>
-          <dd>
-            {fmtAgo(now - car.parkedAt.getTime())} <small>since {fmtWhen(car.parkedAt)}</small>
-          </dd>
-        </div>
-        {car.searchMinutes != null && (
+      {/* The countdown leads; the rule behind it sits under it as labeled facts. */}
+      <div className={late ? 'countdown late' : 'countdown'}>
+        <span className="eyebrow">{late ? 'Move now' : 'Move in'}</span>
+        <span className="countdown-big">
+          {late ? 'Ticketable' : car.deadline ? <Runway hours={hoursLeft} /> : '45+ days'}
+        </span>
+        <dl className="countdown-facts">
+          {car.deadline && !deadlineIsSweep && (
+            <div>
+              <dt>{otherRule ? fmtRule(otherRule) : 'Ticketable'}</dt>
+              <dd>{fmtWhen(car.deadline)}</dd>
+            </div>
+          )}
           <div>
-            <dt>Found in</dt>
+            <dt>Street sweeping</dt>
             <dd>
-              {car.searchMinutes} min{' '}
-              {fastestBefore != null && car.searchMinutes < fastestBefore && <small>🏁 your fastest yet</small>}
+              {sweep.next
+                ? `${fmtWhen(sweep.next.start)}–${fmtTime(sweep.next.end)}`
+                : face?.disqualified === 'noData'
+                  ? 'No sign data. Check the signs.'
+                  : 'None in 45 days'}
             </dd>
           </div>
-        )}
-        <div>
-          <dt>Street sweeping</dt>
-          <dd className={late && deadlineIsSweep ? 'warn' : ''}>
-            {sweep.next ? (
-              <>
-                {fmtWhen(sweep.next.start)}–{fmtTime(sweep.next.end)}
-                <small>
-                  {' '}
-                  ·{' '}
-                  {late && deadlineIsSweep
-                    ? 'move now'
-                    : `in ${fmtRunway((sweep.next.start.getTime() - now) / 3600_000)}`}
-                </small>
-              </>
-            ) : face?.disqualified === 'noData' ? (
-              'No sign data for this curb. Check the signs.'
-            ) : (
-              'None in the next 45 days'
-            )}
-          </dd>
-        </div>
-        {car.deadline && !deadlineIsSweep && (
           <div>
-            <dt>Move by</dt>
-            <dd className="warn">
-              {late ? `Ticketable since ${fmtWhen(car.deadline)}` : fmtWhen(car.deadline)}
-              {otherRule && <small> · {fmtRule(otherRule)}</small>}
-            </dd>
+            <dt>Parked</dt>
+            <dd>{fmtAgo(now - car.parkedAt.getTime())} ago</dd>
           </div>
-        )}
-      </dl>
+        </dl>
+      </div>
 
       {sweep.skipped.length > 0 && (
         <p className="note">
@@ -176,13 +159,40 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
         </div>
       )}
 
-      <button className="primary big" onClick={onFind} disabled={busy}>
+      <button className="primary parked-go" onClick={onFind} disabled={busy}>
         {busy ? 'Planning…' : 'Find a spot'}
       </button>
       {error && <p className="warn">{error}</p>}
       <button className="ghost small" onClick={() => setAsking(true)}>
         I moved the car
       </button>
+    </>
+  )
+}
+
+/** "5d 11h" with the units set small, so the numbers carry the line. */
+function Runway({ hours }: { hours: number }) {
+  const h = Math.max(0, hours)
+  const d = Math.floor(h / 24)
+  const r = Math.round(h % 24)
+  if (h < 1)
+    return (
+      <>
+        {Math.max(1, Math.round(h * 60))}
+        <small>min</small>
+      </>
+    )
+  return d > 0 ? (
+    <>
+      {d}
+      <small>d</small>
+      {r}
+      <small>h</small>
+    </>
+  ) : (
+    <>
+      {Math.round(h)}
+      <small>h</small>
     </>
   )
 }

@@ -1,8 +1,10 @@
+import { Car, House, MapPin } from 'lucide-react'
+import { createRoot, type Root } from 'react-dom/client'
 import { PAINT_COLOR } from './colors.ts'
 import { zoneGlow, type ZoneRing } from './zoneRings.ts'
 import type { FeatureCollection, LineString, Polygon } from 'geojson'
 import * as maplibregl from 'maplibre-gl'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
 
@@ -128,7 +130,7 @@ export function MapView({
         filter: isLeg,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#020617',
+          'line-color': '#000',
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 6, 17, 11],
           'line-offset': routeOffset,
         },
@@ -140,7 +142,7 @@ export function MapView({
         filter: ['!=', ['get', 'kind'], 'next'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'kind'], 'done', '#64748b', '#38bdf8'],
+          'line-color': ['match', ['get', 'kind'], 'done', '#4a4a4a', '#3d8bff'],
           'line-width': [
             'interpolate',
             ['linear'],
@@ -168,9 +170,9 @@ export function MapView({
             ['linear'],
             ['line-progress'],
             0,
-            'rgba(56,189,248,0.7)',
+            'rgba(61,139,255,0.7)',
             1,
-            'rgba(56,189,248,0)',
+            'rgba(61,139,255,0)',
           ],
           'line-offset': routeOffset,
         },
@@ -336,7 +338,7 @@ export function MapView({
         filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#020617',
+          'line-color': '#000',
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 17, 13],
           'line-offset': offset,
         },
@@ -348,7 +350,7 @@ export function MapView({
         filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': `hsl(199 89% ${48 + 14 * t}%)`,
+          'line-color': `hsl(216 100% ${62 + 14 * t}%)`,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3.5, 17, 7],
           'line-offset': offset,
         },
@@ -452,10 +454,10 @@ export function MapView({
     map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 16.5 })
   }, [map, frameKey, bottomInset, route])
 
-  useMarker(map, home, 'marker-home', '⌂')
-  useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', '🚗')
-  useMarker(map, me, 'marker-me', '')
-  useMarker(map, dest, 'marker-dest', '📍')
+  useMarker(map, home, 'marker-home', HOME_ICON)
+  useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', CAR_ICON)
+  useMarker(map, me, 'marker-me', null)
+  useMarker(map, dest, 'marker-dest', PIN_ICON)
 
   return (
     <>
@@ -469,19 +471,31 @@ export function MapView({
   )
 }
 
-function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, className: string, glyph: string) {
+const HOME_ICON = <House size={18} strokeWidth={2.4} />
+const CAR_ICON = <Car size={20} strokeWidth={2.4} />
+const PIN_ICON = <MapPin size={18} strokeWidth={2.4} />
+
+/** A map marker with an icon rendered into it once. */
+function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, className: string, glyph: ReactNode) {
   const marker = useRef<maplibregl.Marker | null>(null)
+  const root = useRef<Root | null>(null)
   useEffect(() => {
     if (!map) return
     if (!at) {
       marker.current?.remove()
       marker.current = null
+      const r = root.current
+      root.current = null
+      if (r) queueMicrotask(() => r.unmount())
       return
     }
     if (!marker.current) {
       const el = document.createElement('div')
       el.className = `marker ${className}`
-      el.textContent = glyph
+      if (glyph) {
+        root.current = createRoot(el)
+        root.current.render(glyph)
+      }
       marker.current = new maplibregl.Marker({ element: el }).setLngLat(at).addTo(map)
     } else {
       marker.current.setLngLat(at)

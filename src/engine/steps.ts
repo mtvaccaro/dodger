@@ -12,7 +12,11 @@ import type { ZoneLimits } from './zones.ts'
  */
 type CurbAt = { side: 'left' | 'right'; faceId: string | null }
 export type Curb =
-  | (CurbAt & { state: 'best' | 'look' | 'worse'; score: number })
+  | (CurbAt & {
+      state: 'best' | 'look' | 'worse'
+      score: number
+      /** Next ticketable time on this curb. */ until?: Date | null
+    })
   | (CurbAt & { state: 'out'; why: LeftOut })
   | (CurbAt & { state: 'cant'; why: 'oncoming' | 'rightOnly' | 'noCurb' })
 
@@ -167,7 +171,10 @@ function curbsFor(
   const scored = new Map(sides.map((x) => [x.side, x]))
   const curb = (side: 'left' | 'right'): Curb => {
     const hit = scored.get(side)
-    if (hit) return { side, faceId: hit.faceId, state: 'look', score: hit.score }
+    if (hit) {
+      const until = stops.find((x) => x.faceId === hit.faceId)?.nextTicket ?? null
+      return { side, faceId: hit.faceId, state: 'look', score: hit.score, until }
+    }
     if (seg === undefined) return { side, faceId: null, state: 'cant', why: 'noCurb' }
     // Right curb is the face on the right of the direction the segment is drawn in, when driving that way.
     const letter = (side === 'right') === (dir === 1) ? 'R' : 'L'
@@ -178,7 +185,7 @@ function curbsFor(
     if (seen.has(id)) return { side, faceId: id, state: 'out', why: { why: 'checked' } }
     // Legal, but in a later pass than this stop's: a fallback if the good side is full.
     const later = passing.get(id)
-    if (later) return { side, faceId: id, state: 'look', score: scoreOf(later) }
+    if (later) return { side, faceId: id, state: 'look', score: scoreOf(later), until: later.nextTicket }
     const why = route.leftOut?.[id]
     return why ? { side, faceId: id, state: 'out', why } : { side, faceId: id, state: 'out', why: { why: 'checked' } }
   }

@@ -31,9 +31,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Tap a square to mark it; tap it again to clear it.
   const count = page.locator('.paint-count > :first-child')
   const before = await count.textContent()
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45)
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.22)
   await expect(count).not.toHaveText(before!)
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45)
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.22)
   await expect(count).toHaveText(before!)
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
   await page.getByRole('radio', { name: 'By walk time' }).click()
@@ -42,15 +42,16 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it.
-  await page.getByRole('button', { name: 'Start driving' }).click()
+  await page.getByRole('button', { name: 'Find a spot' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'Skip this block' }).click()
+  // Stops advance as you drive past them; the list jumps to any of them.
+  await page.getByRole('button', { name: /^Stop 1\b/ }).click()
+  await page.locator('.stops li').nth(1).click()
   await expect(page.getByRole('button', { name: /^Stop 2\b/ })).toBeVisible()
-  await page.getByRole('button', { name: /^Stop 2\b/ }).click()
-  await expect(page.locator('.stops li.current')).toContainText('2')
   // The drive is a short stretch; from its last stop, plan the next one.
+  await page.getByRole('button', { name: /^Stop 2\b/ }).click()
   await page.locator('.stops li').last().click()
-  await page.getByRole('button', { name: /Extend the route/ }).click()
+  await page.getByRole('button', { name: 'Extend route' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   // The whole drive, on and off.
   await page.getByRole('switch', { name: 'Full route' }).click()
@@ -64,17 +65,17 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Save spot' }).click()
   // Wait for the parked card, not the "Move by" preview on the confirmation sheet.
   await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
-  await expect(page.locator('.facts')).toContainText('Street sweeping')
+  await expect(page.locator('.countdown')).toContainText(/Move in|Good for/)
   await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
 
   // Find a spot goes straight to a drive; Options in the drive changes the choices and plans again.
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'Options', exact: true }).click()
+  await page.getByRole('button', { name: 'Route options' }).click()
   await page.getByRole('radio', { name: /Close to home/ }).click()
   await page.getByRole('button', { name: 'New route' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'End', exact: true }).click()
+  await page.getByRole('button', { name: 'End drive' }).click()
 
   // Alerts: reminders export as a calendar file with one alerting event per remaining stage.
   await page.getByRole('button', { name: /Manage alerts/ }).click()
@@ -84,7 +85,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
     const ics = readFileSync((await download.path())!, 'utf8')
     expect(ics).toContain('BEGIN:VCALENDAR')
     expect(ics.match(/BEGIN:VALARM/g)?.length).toBeGreaterThanOrEqual(1)
-    await expect(page.getByRole('button', { name: 'Added to calendar ✓' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Added to calendar' })).toBeVisible()
   }
   await page.getByRole('button', { name: 'Done' }).click()
 
@@ -123,11 +124,11 @@ test('works offline after the first visit', async ({ page, context }) => {
     ),
   )
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Start driving' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
   await page.waitForTimeout(2000) // let the controlled page cache map tiles
 
   await context.setOffline(true)
   await page.reload()
-  await page.getByRole('button', { name: 'Start driving' }).click()
+  await page.getByRole('button', { name: 'Find a spot' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
 })

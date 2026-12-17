@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { nyDay, nyInstant } from '../engine/time.ts'
 import type { LngLat } from '../engine/geo.ts'
@@ -8,7 +9,8 @@ import type { RouteMode } from './planner.ts'
 export type FindRequest = {
   mode: RouteMode
   target: Date | null
-  atMoveTime: boolean
+  /** When the drive starts; null for now. */
+  startAt: Date | null
   /** Park near this instead of home. */
   near?: LngLat | null
 }
@@ -31,9 +33,9 @@ type Props = {
 }
 
 const GOALS: { mode: RouteMode; title: string; hint: string }[] = [
-  { mode: 'max', title: 'Longest stay', hint: 'The spot that stays legal longest, even if the walk is longer.' },
-  { mode: 'quick', title: 'Close to home', hint: 'The closest spot that’s good for at least a day.' },
-  { mode: 'target', title: 'Good until…', hint: 'The closest spot that’s legal until the day you pick.' },
+  { mode: 'max', title: 'Longest stay', hint: 'Stays legal the longest, even if it’s farther.' },
+  { mode: 'quick', title: 'Close to home', hint: 'The closest spot good for a day or more.' },
+  { mode: 'target', title: 'Good until…', hint: 'The closest spot legal until a day you pick.' },
 ]
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' })
@@ -55,10 +57,19 @@ export function FindSpot({
   const [mode, setMode] = useState<RouteMode>(initial?.mode ?? 'max')
   const [dayOffset, setDayOffset] = useState(2)
   const [time, setTime] = useState('09:00')
-  const [atMoveTime, setAtMoveTime] = useState(initial?.atMoveTime ?? false)
   const [openedAt] = useState(() => Date.now())
   const moveTime = car?.deadline ? new Date(car.deadline.getTime() - 45 * 60_000) : null
-  const canWait = !!moveTime && moveTime.getTime() > openedAt + 30 * 60_000
+  // When you're driving: now, or a day (0 today … 6) and a time.
+  const [whenDay, setWhenDay] = useState<number | null>(initial?.startAt ? dayOffsetOf(initial.startAt) : null)
+  const [whenTime, setWhenTime] = useState(initial?.startAt ? hhmm(initial.startAt) : '08:00')
+  const startAt = () => {
+    if (whenDay == null) return null
+    const d = nyDay(new Date(), whenDay)
+    const [h, m] = whenTime.split(':').map(Number)
+    return nyInstant(d.year, d.month, d.day, h * 60 + m)
+  }
+  const moveDay = moveTime && moveTime.getTime() > openedAt + 30 * 60_000 ? dayOffsetOf(moveTime) : null
+  const atMove = moveTime != null && whenDay === moveDay && whenTime === hhmm(moveTime)
 
   const target = () => {
     const d = nyDay(new Date(), dayOffset)
@@ -97,7 +108,8 @@ export function FindSpot({
       </div>
       {nearMode === 'other' && (
         <p className={near ? 'hint' : 'note'}>
-          {near ? '📍 Set. Tap the map again to move it.' : 'Tap the map where you’re headed.'}
+          <MapPin size={16} />
+          {near ? 'Set. Tap the map again to move it.' : 'Tap the map where you’re headed.'}
         </p>
       )}
       <p className="label">What matters most?</p>
@@ -136,28 +148,48 @@ export function FindSpot({
           </label>
         </div>
       )}
-      {canWait && (
+      <p className="label">When are you driving?</p>
+      <div className="chips" role="radiogroup" aria-label="When are you driving?">
+        <button
+          role="radio"
+          aria-checked={whenDay == null}
+          className={whenDay == null ? 'day on' : 'day'}
+          onClick={() => setWhenDay(null)}
+        >
+          Now
+        </button>
+        {moveDay != null && moveTime && (
+          <button
+            role="radio"
+            aria-checked={atMove}
+            className={atMove ? 'day on' : 'day'}
+            onClick={() => {
+              setWhenDay(moveDay)
+              setWhenTime(hhmm(moveTime))
+            }}
+          >
+            Move time · {fmtWhen(moveTime)}
+          </button>
+        )}
+        {[0, 1, 2, 3, 4, 5, 6].map((o) => (
+          <button
+            key={o}
+            role="radio"
+            aria-checked={whenDay === o && !atMove}
+            className={whenDay === o && !atMove ? 'day on' : 'day'}
+            onClick={() => setWhenDay(o)}
+          >
+            {o === 0 ? 'Today' : o === 1 ? 'Tomorrow' : WEEKDAY.format(new Date(openedAt + o * 86400_000))}
+          </button>
+        ))}
+      </div>
+      {whenDay != null && (
         <>
-          <p className="label">When are you driving?</p>
-          <div className="segmented" role="radiogroup" aria-label="When are you driving?">
-            <button
-              role="radio"
-              aria-checked={!atMoveTime}
-              className={!atMoveTime ? 'on' : ''}
-              onClick={() => setAtMoveTime(false)}
-            >
-              Now
-            </button>
-            <button
-              role="radio"
-              aria-checked={atMoveTime}
-              className={atMoveTime ? 'on' : ''}
-              onClick={() => setAtMoveTime(true)}
-            >
-              {fmtWhen(moveTime)}
-            </button>
-          </div>
-          {atMoveTime && <p className="hint">A preview from your car, 45 min before you have to move.</p>}
+          <label className="field">
+            at
+            <input type="time" value={whenTime} onChange={(e) => setWhenTime(e.target.value)} />
+          </label>
+          <p className="hint">A preview from {car ? 'your car' : 'home'} at that time.</p>
         </>
       )}
       {children}
@@ -168,7 +200,7 @@ export function FindSpot({
           onPlan({
             mode,
             target: mode === 'target' ? target() : null,
-            atMoveTime: canWait && atMoveTime,
+            startAt: startAt(),
             near: nearMode === 'other' ? near : null,
           })
         }
@@ -178,4 +210,23 @@ export function FindSpot({
       {error && <p className="warn">{error}</p>}
     </>
   )
+}
+
+/** "HH:MM" in New York, for a time input. */
+function hhmm(d: Date): string {
+  const p = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/New_York',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(d)
+  return p
+}
+/** How many days from today (in New York) a moment falls, 0 for today. */
+function dayOffsetOf(d: Date): number {
+  const key = (x: { year: number; month: number; day: number }) => x.year * 10000 + x.month * 100 + x.day
+  const target = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(d).split('-').map(Number)
+  const want = target[0] * 10000 + target[1] * 100 + target[2]
+  for (let k = 0; k < 7; k++) if (key(nyDay(new Date(), k)) === want) return k
+  return 0
 }

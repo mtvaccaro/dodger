@@ -90,4 +90,4 @@ export function currentPosition(timeoutMs = 5000): Promise<LngLat | null> {
 }
 
 /** What a one-tap start uses: park near home, longest stay, driving now. */
-export const DEFAULT_FIND: FindRequest = { mode: 'max', target: null, atMoveTime: false, near: null }
+export const DEFAULT_FIND: FindRequest = { mode: 'max', target: null, startAt: null, near: null }

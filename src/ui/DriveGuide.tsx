@@ -1,3 +1,4 @@
+import { Clock, Footprints, SlidersHorizontal, X } from 'lucide-react'
 import type { Curb, DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
@@ -96,49 +97,65 @@ export function DriveGuide({
   const move = maneuvers(s, progressM ?? null)
   const here = move.arrived
   const note = milestone(steps, at)
+  const curbs = s.curbs ?? legacyCurbs(s)
+  // Each curb has its own next sweep; when both are worth a look and they differ, show both.
+  const untils = curbs.map((c) => ('until' in c ? c.until : undefined))
+  const split =
+    untils[0] !== undefined && untils[1] !== undefined && untils[0]?.getTime() !== untils[1]?.getTime()
+      ? (untils as (Date | null)[])
+      : null
   // Kept to what a driver can take in at a glance: the turn, where to look, how good it is, and two big buttons.
   return (
     <div className="driving">
-      <div className="row-between">
-        <button className="ghost small" onClick={() => onShowList(true)}>
+      <div className="drive-head">
+        <button className="stop-count" onClick={() => onShowList(true)}>
           Stop {s.n}
-          {steps.length > at + 1 && ` · ${steps.length - at - 1} more planned`}
+          <span> of {steps.length}</span>
         </button>
         {onOptions && (
-          <button className="ghost small" onClick={onOptions}>
-            Options
+          <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
+            <SlidersHorizontal size={18} />
           </button>
         )}
-        <button className="ghost small" onClick={onEnd}>
-          End
+        <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
+          <X size={18} />
         </button>
       </div>
       {notice && <p className="drive-notice">{notice}</p>}
       <div className="maneuver">
-        <span className="turn-icon" aria-hidden>
-          {here ? '👀' : TURN_ICON[move.main.turn ?? 'start']}
-        </span>
-        <div>
-          <div className="maneuver-main">
-            {here ? 'Look for a spot on' : verb(move.main.turn)} <b>{move.main.street}</b>
-          </div>
-          {move.then && (
-            <div className="maneuver-then">
-              then {move.then.turn === 'straight' ? 'straight onto' : `${move.then.turn} onto`} {move.then.street}
-            </div>
-          )}
+        <div className="maneuver-text">
+          <span className="maneuver-verb">{here ? 'Look for a spot on' : verb(move.main.turn)}</span>
+          <span className="maneuver-street">{move.main.street}</span>
+          <span className="maneuver-sub">
+            {move.then
+              ? `Then ${move.then.turn === 'straight' ? 'straight' : move.then.turn} onto ${move.then.street}`
+              : capitalize(blockLabel(face))}
+          </span>
+        </div>
+        <div className={here ? 'sides now' : 'sides'}>
+          {curbs.map((c) => (
+            <CurbBox key={c.side} curb={c} />
+          ))}
         </div>
       </div>
-      <p className="step-block">
-        Check {face.name} {blockLabel(face)}
-      </p>
-      <div className={here ? 'sides now' : 'sides'}>
-        {(s.curbs ?? legacyCurbs(s)).map((c) => (
-          <CurbBox key={c.side} curb={c} />
-        ))}
-      </div>
-      <p className="until">
-        Good until <b>{s.nextTicket ? fmtWhen(s.nextTicket) : '45+ days'}</b> · {fmtWalk(s.walkMinutes)}
+      <p className="drive-meta">
+        {split ? (
+          <>
+            <span>
+              <Clock size={14} /> ← <b>{fmtUntil(split[0])}</b>
+            </span>
+            <span>
+              <b>{fmtUntil(split[1])}</b> →
+            </span>
+          </>
+        ) : (
+          <span>
+            <Clock size={14} /> Until <b>{fmtUntil(s.nextTicket)}</b>
+          </span>
+        )}
+        <span>
+          <Footprints size={14} /> <b>{fmtWalk(s.walkMinutes)}</b>
+        </span>
       </p>
       {stretch && <p className="warn">Park {fmtStretchEnd(stretch, face)}.</p>}
       {swept && <p className="badge swept">Just swept: stay in the car until {fmtTime(swept)}</p>}
@@ -147,24 +164,20 @@ export function DriveGuide({
         <button className="primary" onClick={() => onPark(face.id)}>
           Parked here
         </button>
-        {/* Driving past the block moves on by itself; this is for when you know it's full. */}
-        {!last ? (
-          <button className="ghost small" onClick={() => onStep(at + 1)}>
-            Skip this block
+        {/* Driving past a block moves on by itself; at the end, plan more. */}
+        {last && onMore && (
+          <button disabled={extending} onClick={onMore}>
+            {extending ? 'Extending…' : 'Extend route'}
           </button>
-        ) : (
-          onMore && (
-            <button disabled={extending} onClick={onMore}>
-              {extending ? 'Extending the route…' : 'No luck yet? Extend the route'}
-            </button>
-          )
         )}
       </div>
     </div>
   )
 }
 
-const TURN_ICON: Record<Turn | 'start', string> = { left: '↰', right: '↱', straight: '↑', uturn: '↶', start: '●' }
+const fmtUntil = (d: Date | null) => (d ? fmtWhen(d) : '45+ days')
+
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 function verb(turn: Turn | null): string {
   if (!turn) return 'Start on'
@@ -246,7 +259,7 @@ function curbText(c: Curb): { main: string; hint: string } {
   }
   if (c.state === 'cant') {
     if (c.why === 'oncoming') return { main: 'Oncoming', hint: 'Two-way street' }
-    if (c.why === 'rightOnly') return { main: 'Right side only', hint: 'Change in ⚙ Settings' }
+    if (c.why === 'rightOnly') return { main: 'Right side only', hint: 'Change in Settings' }
     return { main: 'No curb', hint: 'Nothing to park on' }
   }
   if (c.state !== 'out') return { main: '', hint: '' }
@@ -268,11 +281,10 @@ function CurbBox({ curb: c }: { curb: Curb }) {
       className={`side-box ${c.state}`}
       style={c.state === 'best' || c.state === 'look' ? { borderColor: color } : undefined}
     >
-      <span className="side-label">{c.side === 'left' ? '← Left' : 'Right →'}</span>
-      <span className={scored ? 'side-score' : 'side-why'} style={scored ? { color } : undefined}>
+      <span className="side-label">{c.side === 'left' ? '← L' : 'R →'}</span>
+      <span className={scored ? 'side-score' : 'side-why'} style={scored ? { color } : undefined} title={hint}>
         {main}
       </span>
-      <span className="side-hint">{hint}</span>
     </div>
   )
 }
