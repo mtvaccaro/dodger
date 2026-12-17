@@ -2,7 +2,8 @@ import type { DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
-import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import type { Turn } from '../engine/line.ts'
+import { fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 
 type Props = {
   steps: DriveStep[]
@@ -13,10 +14,12 @@ type Props = {
   onShowList: (v: boolean) => void
   onPark: (faceId: string) => void
   onEnd: () => void
+  /** How far along the drive you are, from GPS, when you're on the route. */
+  progressM?: number | null
 }
 
 /** The drive, one block at a time: where to go next, which curb to look at, and what to do if it's full. */
-export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPark, onEnd }: Props) {
+export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPark, onEnd, progressM }: Props) {
   if (!steps.length)
     return (
       <>
@@ -69,77 +72,102 @@ export function DriveGuide({ steps, at, byId, showList, onStep, onShowList, onPa
   const stretch = s.stops.find((x) => x.stretch)?.stretch
   const swept = s.stops.find((x) => x.justSweptUntil)?.justSweptUntil
   const last = at === steps.length - 1
+  const move = maneuvers(s, progressM ?? null)
+  const here = move.arrived
+  const note = milestone(steps, at)
+  // Kept to what a driver can take in at a glance: the turn, where to look, how good it is, and two big buttons.
   return (
-    <>
+    <div className="driving">
       <div className="row-between">
-        <span className="step-count">
-          Stop {s.n} of {steps.length}
-        </span>
+        <button className="ghost small" onClick={() => onShowList(true)}>
+          Stop {s.n}
+          {steps.length > at + 1 && ` · ${steps.length - at - 1} more planned`}
+        </button>
         <button className="ghost small" onClick={onEnd}>
-          End drive
+          End
         </button>
       </div>
-      <p className="hint">{howToGetThere(s, at > 0 ? steps[at - 1].via.at(-1) : undefined, face.name)}</p>
-      <div className="step-title">
-        <h2 className="step-street">{face.name}</h2>
-        <span className="grade big" style={{ background: SCORE_COLOR[band(s.score)] }}>
-          {fmtScore(s.score)}
+      <div className="maneuver">
+        <span className="turn-icon" aria-hidden>
+          {here ? '👀' : TURN_ICON[move.main.turn ?? 'start']}
         </span>
+        <div>
+          <div className="maneuver-main">
+            {here ? 'Look for a spot on' : verb(move.main.turn)} <b>{move.main.street}</b>
+          </div>
+          {move.then && (
+            <div className="maneuver-then">
+              then {move.then.turn === 'straight' ? 'straight onto' : `${move.then.turn} onto`} {move.then.street}
+            </div>
+          )}
+        </div>
       </div>
-      <p className="step-block">{blockLabel(face)}</p>
-      <p className="look">
-        {s.sides.length > 1
-          ? `👀 Look on both sides: ${s.sides.map((x) => `${x.side} ${fmtScore(x.score)}`).join(', ')}`
-          : `${s.sides[0].side === 'right' ? '👉' : '👈'} Look on your ${s.sides[0].side}`}
+      <p className="step-block">
+        Check {face.name} {blockLabel(face)}
       </p>
-      <p>
-        {s.nextTicket ? (
-          <>
-            If there's a spot, it's good until <b>{fmtWhen(s.nextTicket)}</b>
-          </>
-        ) : (
-          <>
-            If there's a spot, it's good for <b>45+ days</b>
-          </>
-        )}
-        <span className="hint">
-          {' '}
-          ({fmtRunway(s.runwayHours)}) · {fmtWalk(s.walkMinutes)} home
-        </span>
+      <div className={here ? 'sides now' : 'sides'}>
+        {[...s.sides]
+          .sort((a, b) => (a.side === 'left' ? -1 : 1) - (b.side === 'left' ? -1 : 1))
+          .map((x) => (
+            <span key={x.faceId} className="side">
+              {x.side === 'left' ? '← Left' : 'Right →'}
+              <span className="grade big" style={{ background: SCORE_COLOR[band(x.score)] }}>
+                {fmtScore(x.score)}
+              </span>
+            </span>
+          ))}
+      </div>
+      <p className="until">
+        Good until <b>{s.nextTicket ? fmtWhen(s.nextTicket) : '45+ days'}</b> · {fmtWalk(s.walkMinutes)}
       </p>
-      {stretch && (
-        <p className="warn">
-          Park {fmtStretchEnd(stretch, face)}: part of this curb has {stretch.avoided.map(fmtRule).join('; ')}.
-        </p>
-      )}
+      {stretch && <p className="warn">Park {fmtStretchEnd(stretch, face)}.</p>}
       {swept && <p className="badge swept">Just swept: stay in the car until {fmtTime(swept)}</p>}
-      {milestone(steps, at) && <p className="milestone">{milestone(steps, at)}</p>}
-      <div className="row">
+      {note && <p className="milestone">{note}</p>}
+      <div className="row drive-buttons">
         <button disabled={last} onClick={() => onStep(at + 1)}>
           {last ? 'Last stop' : 'Full, next block'}
         </button>
         <button className="primary" onClick={() => onPark(face.id)}>
-          I parked here
+          Parked here
         </button>
       </div>
-      <div className="row-between">
-        <button className="ghost small" disabled={at === 0} onClick={() => onStep(at - 1)}>
-          ← Previous
-        </button>
-        <button className="ghost small" onClick={() => onShowList(true)}>
-          All stops
-        </button>
-      </div>
-    </>
+    </div>
   )
 }
 
-/** "Take 7th Avenue → Union Street, then turn onto", "Turn onto", "Keep going on" or "Start on". */
-function howToGetThere(s: DriveStep, prevStreet: string | undefined, street: string): string {
-  const before = s.via.slice(0, -1).filter((v) => v !== prevStreet || s.via[0] !== v)
-  if (before.length) return `Take ${before.join(' → ')}, then turn onto`
-  if (!prevStreet) return 'Start on'
-  return prevStreet === street ? 'Keep going on' : 'Turn onto'
+const TURN_ICON: Record<Turn | 'start', string> = { left: '↰', right: '↱', straight: '↑', uturn: '↶', start: '●' }
+
+function verb(turn: Turn | null): string {
+  if (!turn) return 'Start on'
+  if (turn === 'straight') return 'Keep going on'
+  if (turn === 'uturn') return 'U-turn onto'
+  return `Turn ${turn} onto`
+}
+
+/** The next turn to make, and the one after it if there is one before the block to check. */
+function maneuvers(
+  s: DriveStep,
+  progressM: number | null,
+): {
+  main: { street: string; turn: Turn | null }
+  then?: { street: string; turn: Turn }
+  /** On the block to check. */
+  arrived: boolean
+} {
+  let items = s.via.map((street, i) => ({ street, turn: s.turns?.[i] ?? null, m: s.viaM?.[i] ?? 0 }))
+  // Turns already made drop off as GPS shows you past them (a few meters early, to read ahead of the corner).
+  if (progressM != null && s.viaM?.length) {
+    if (progressM >= s.blockM - 5) return { main: items.at(-1)!, arrived: true }
+    const passed = items.filter((x) => x.m <= progressM + 5).length
+    // On the right street but blocks away from the one to check.
+    if (passed >= items.length) return { main: { ...items.at(-1)!, turn: 'straight' }, arrived: false }
+    if (passed > 0) items = items.slice(passed)
+  }
+  // Carrying on along the street you're already on isn't an instruction, unless it's the whole leg.
+  if (items.length > 1 && items[0].turn === 'straight') items.shift()
+  const [main, then] = items
+  if (!main) return { main: { street: '', turn: null }, arrived: false }
+  return { main, then: then && then.turn ? { street: then.street, turn: then.turn } : undefined, arrived: false }
 }
 
 /** "between 6th Avenue and 7th Avenue", or "by Carlton Avenue" when one end has no cross street. */

@@ -100,35 +100,44 @@ export function facesCovered(ds: Dataset, seg: number, dir: 1 | -1, rightSidePre
   return [`${seg}${dir === 1 ? 'R' : 'L'}`]
 }
 
-function dijkstra(g: DriveGraph, source: number) {
-  const dist = new Map<number, number>([[source, 0]])
-  const via = new Map<number, Edge>()
-  const heap = new MinHeap<number>()
-  heap.push(0, source)
-  while (heap.size) {
-    const [d, u] = heap.pop()!
-    if (d > (dist.get(u) ?? Infinity)) continue
-    for (const e of g.get(u) ?? []) {
-      const nd = d + e.m
-      if (nd < (dist.get(e.to) ?? Infinity)) {
-        dist.set(e.to, nd)
-        via.set(e.to, e)
-        heap.push(nd, e.to)
-      }
-    }
-  }
-  return { dist, via }
-}
+/** Turning around on the same block costs this much extra: worth it only at a dead end, never to save a loop. */
+export const UTURN_PENALTY_M = 400
 
-function pathTo(via: Map<number, Edge>, source: number, target: number): Edge[] {
-  const path: Edge[] = []
-  for (let n = target; n !== source;) {
-    const e = via.get(n)
-    if (!e) return []
-    path.push(e)
-    n = e.from
+const edgeKey = (e: Edge) => e.seg * 2 + (e.dir === 1 ? 0 : 1)
+const isUturn = (a: Edge, b: Edge) => a.seg === b.seg && a.dir !== b.dir
+
+/**
+ * Shortest drives from `source`, arriving there along `last`. Searched over directed blocks rather than
+ * intersections so a U-turn can be charged for. `dist` is the cost of having driven to the end of each block.
+ */
+function dijkstra(g: DriveGraph, source: number, last: Edge | null) {
+  const dist = new Map<number, number>()
+  const prev = new Map<number, Edge | null>()
+  const heap = new MinHeap<Edge>()
+  const relax = (e: Edge, d: number, from: Edge | null) => {
+    if (d >= (dist.get(edgeKey(e)) ?? Infinity)) return
+    dist.set(edgeKey(e), d)
+    prev.set(edgeKey(e), from)
+    heap.push(d, e)
   }
-  return path.reverse()
+  for (const e of g.get(source) ?? []) relax(e, e.m + (last && isUturn(last, e) ? UTURN_PENALTY_M : 0), null)
+  while (heap.size) {
+    const [d, e] = heap.pop()!
+    if (d > dist.get(edgeKey(e))!) continue
+    for (const n of g.get(e.to) ?? []) relax(n, d + n.m + (isUturn(e, n) ? UTURN_PENALTY_M : 0), e)
+  }
+  /** Cost to reach the start of `e`, ready to drive it (including any U-turn onto it). */
+  const toStart = (e: Edge) => {
+    const d = dist.get(edgeKey(e))
+    return d === undefined ? undefined : d - e.m
+  }
+  /** The blocks to drive before `e`. */
+  const pathBefore = (e: Edge): Edge[] => {
+    const out: Edge[] = []
+    for (let p = prev.get(edgeKey(e)); p; p = prev.get(edgeKey(p))) out.push(p)
+    return out.reverse()
+  }
+  return { toStart, pathBefore }
 }
 
 const DAY_FMT = new Intl.DateTimeFormat('en-US', {
@@ -293,12 +302,12 @@ export function planRoute(
     for (;;) {
       const remaining = [...pass].filter((f) => !covered.has(f))
       if (!remaining.length || totalM >= params.maxRouteM) break
-      const { dist, via } = dijkstra(graph, at)
+      const { toStart, pathBefore } = dijkstra(graph, at, driven.at(-1) ?? null)
       let pick: Edge | null = null
       let pickScore = Infinity
       for (const f of remaining) {
         for (const e of coverers.get(f) ?? []) {
-          const d = dist.get(e.from)
+          const d = toStart(e)
           if (d === undefined) continue
           // Prefer near edges; break ties toward edges that sweep more of this pass and quieter blocks.
           const gain = facesCovered(ds, e.seg, e.dir, params.rightSidePreferred).filter(
@@ -316,7 +325,7 @@ export function planRoute(
         for (const f of remaining) covered.add(f)
         break
       }
-      for (const e of pathTo(via, at, pick.from)) drive(e, pass)
+      for (const e of pathBefore(pick)) drive(e, pass)
       drive(pick, pass)
     }
   }

@@ -23,6 +23,8 @@ type Props = {
   frame?: LngLat[]
   /** Highlight the car (the parked-car card is showing). */
   carActive?: boolean
+  /** While driving: keep these points in view with the map turned to this heading. */
+  follow?: { bearing: number; points: LngLat[] } | null
   onMapClick?: (p: LngLat) => void
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
@@ -36,6 +38,7 @@ export function MapView({
   me,
   frame,
   carActive,
+  follow,
   onMapClick,
   onFaceClick,
 }: Props) {
@@ -170,13 +173,55 @@ export function MapView({
     // Fit the leg to drive now when there is one, else the whole route.
     const legs = route.features.filter((f) => f.properties?.kind === 'leg')
     const coords = (legs.length ? legs : route.features).flatMap((f) => f.geometry.coordinates)
-    if (!map || coords.length < 2) return
+    if (!map || coords.length < 2 || follow) return
     const bounds = coords.reduce(
       (b, c) => b.extend(c as [number, number]),
       new maplibregl.LngLatBounds(coords[0] as [number, number], coords[0] as [number, number]),
     )
     map.fitBounds(bounds, { padding: { top: 70, bottom: bottomInset + 20, left: 30, right: 30 }, maxZoom: 17 })
+    // follow takes over the camera while driving; see below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, route, bottomInset])
+
+  // Following the drive. A pan or zoom by hand pauses it until Recenter (or 20 s).
+  const [pausedAt, setPausedAt] = useState(0)
+  useEffect(() => {
+    if (!map) return
+    const pause = (e: { originalEvent?: unknown }) => e.originalEvent && setPausedAt(Date.now())
+    map.on('dragstart', pause)
+    map.on('zoomstart', pause)
+    map.on('rotatestart', pause)
+    return () => {
+      map.off('dragstart', pause)
+      map.off('zoomstart', pause)
+      map.off('rotatestart', pause)
+    }
+  }, [map])
+  useEffect(() => {
+    if (!pausedAt) return
+    const id = setTimeout(() => setPausedAt(0), 20_000)
+    return () => clearTimeout(id)
+  }, [pausedAt])
+  useEffect(() => {
+    if (!map) return
+    if (!follow) {
+      if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 400 })
+      return
+    }
+    if (pausedAt || !follow.points.length) return
+    const pts = follow.points
+    const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]))
+    const cam = map.cameraForBounds(bounds, {
+      bearing: follow.bearing,
+      padding: { top: 60, bottom: bottomInset + 40, left: 40, right: 40 },
+      maxZoom: 17.5,
+    })
+    // A single point (or a fit that fails) has no size to fit: center on it instead.
+    const c = cam?.center ? maplibregl.LngLat.convert(cam.center) : null
+    if (cam && c && Number.isFinite(c.lng) && Number.isFinite(c.lat) && Number.isFinite(cam.zoom ?? NaN))
+      map.easeTo({ ...cam, bearing: follow.bearing, pitch: 0, duration: 800 })
+    else map.easeTo({ center: pts[0], zoom: 17, bearing: follow.bearing, pitch: 0, duration: 800 })
+  }, [map, follow, bottomInset, pausedAt])
 
   const frameKey = frame?.map((p) => p.join(',')).join(' ') ?? ''
   useEffect(() => {
@@ -191,7 +236,16 @@ export function MapView({
   useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', '🚗')
   useMarker(map, me, 'marker-me', '')
 
-  return <div ref={container} className="map" />
+  return (
+    <>
+      <div ref={container} className="map" />
+      {follow && pausedAt > 0 && (
+        <button className="recenter" style={{ bottom: bottomInset + 16 }} onClick={() => setPausedAt(0)}>
+          Recenter
+        </button>
+      )}
+    </>
+  )
 }
 
 function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, className: string, glyph: string) {

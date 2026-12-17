@@ -1,10 +1,11 @@
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { haversineMeters, type LngLat } from '../engine/geo.ts'
+import type { LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { band } from '../engine/grade.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
+import { bearingAt, locateOnLine, sliceLine } from '../engine/line.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -125,6 +126,8 @@ export function Home() {
         if (current?.stops.some((x) => x.faceId === id)) return { color: '#ffffff', width: 3.2 }
         const ahead = upcoming.get(id)
         if (ahead) return { color: SCORE_COLOR[band(ahead.score)], width: 2, opacity: ahead.fade }
+        // Guided drive: nothing beyond the next few stops, to keep the driver's map quiet.
+        if (route.path) return null
         if (!s) return { color: MUTED, opacity: 0.25 }
         return { color: MUTED, width: id === selected ? 2.4 : 1, opacity: 0.35 }
       }
@@ -152,15 +155,25 @@ export function Home() {
       .flatMap((st, i) => line('next', sliceLine(route.polyline, st.fromM, st.toM), FADE[i]))
     return {
       type: 'FeatureCollection',
-      features: [
-        ...line('done', sliceLine(route.polyline, 0, current.fromM)),
-        ...ahead.reverse(),
-        ...line('leg', sliceLine(route.polyline, current.fromM, current.toM)),
-      ],
+      features: [...ahead.reverse(), ...line('leg', sliceLine(route.polyline, current.fromM, current.toM))],
     }
   }, [route, current, steps, at])
 
   const me = useMyPosition(!!route)
+
+  // Heading-up camera on the stretch ahead: from where you are (once you're on the route) to the end of this leg.
+  const follow = useMemo(() => {
+    if (!route?.path || !current) return null
+    const hit = me ? locateOnLine(route.polyline, me, current.fromM - 50) : null
+    const onRoute = !!hit && hit.offM < 40
+    const fromM = onRoute ? Math.min(Math.max(current.fromM, hit.alongM), current.toM) : current.fromM
+    const ahead = sliceLine(route.polyline, fromM, Math.max(current.toM, fromM + 120))
+    return {
+      bearing: bearingAt(route.polyline, Math.min(fromM + 5, current.toM)),
+      points: me && onRoute ? [me, ...ahead] : ahead,
+      progressM: onRoute ? hit.alongM : null,
+    }
+  }, [route, current, me])
 
   useEffect(() => {
     if (import.meta.env.DEV)
@@ -197,8 +210,9 @@ export function Home() {
     <div className="app">
       <MapView
         home={prefs.home}
-        car={car?.at}
+        car={route ? null : car?.at}
         me={me}
+        follow={follow}
         frame={car && prefs.home && !route && !parking && !selected && !panel ? [prefs.home, car.at] : undefined}
         carActive={!!car && !route && !parking && !selected}
         faces={faces}
@@ -223,7 +237,7 @@ export function Home() {
           </button>
         </div>
       )}
-      <div className="topbar">
+      <div className="topbar" hidden={!!route}>
         <span>Dodger</span>
         <span>
           <button className="ghost" onClick={() => setShowStats(true)} aria-label="Stats">
@@ -286,6 +300,7 @@ export function Home() {
             onShowList={(list) => setGuide({ route, at, list })}
             onPark={(faceId) => void startParking(undefined, faceId)}
             onEnd={() => setRoute(null)}
+            progressM={follow?.progressM}
           />
         ) : car ? (
           panel === 'find' ? (
@@ -364,29 +379,8 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
 }
 
 /** The part of a polyline between `fromM` and `toM` meters from its start. */
-function sliceLine(line: LngLat[], fromM: number, toM: number): LngLat[] {
-  const out: LngLat[] = []
-  let walked = 0
-  const lerp = (a: LngLat, b: LngLat, t: number): LngLat => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1]
-    const b = line[i]
-    const d = haversineMeters(a, b)
-    const lo = walked
-    const hi = walked + d
-    walked = hi
-    if (hi < fromM || d === 0) continue
-    if (!out.length) out.push(lerp(a, b, Math.max(0, (fromM - lo) / d)))
-    if (hi >= toM) {
-      out.push(lerp(a, b, (toM - lo) / d))
-      break
-    }
-    out.push(b)
-  }
-  return out
-}
-
-const FADE = [0.55, 0.3, 0.14]
+/** Opacity of the legs after the current one; nothing further is drawn while driving. */
+const FADE = [0.45, 0.18]
 
 /**
  * While a drive is open, move the guide forward once GPS shows the car has driven past the current block: the next
@@ -415,30 +409,6 @@ function useFollowDrive(route: Route | null, steps: DriveStep[], at: number, set
     )
     return () => navigator.geolocation.clearWatch(id)
   }, [route])
-}
-
-/** Where `p` falls along a polyline, searching from `minM` on: meters along, and meters off the line. */
-function locateOnLine(line: LngLat[], p: LngLat, minM: number): { alongM: number; offM: number } | null {
-  let walked = 0
-  let best: { alongM: number; offM: number } | null = null
-  const kx = 111_320 * Math.cos((p[1] * Math.PI) / 180)
-  const ky = 110_540
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1]
-    const b = line[i]
-    const d = haversineMeters(a, b)
-    if (walked + d >= minM && d > 0) {
-      const ax = (a[0] - p[0]) * kx
-      const ay = (a[1] - p[1]) * ky
-      const bx = (b[0] - p[0]) * kx
-      const by = (b[1] - p[1]) * ky
-      const t = Math.max(0, Math.min(1, -(ax * (bx - ax) + ay * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
-      const off = Math.hypot(ax + t * (bx - ax), ay + t * (by - ay))
-      if (!best || off < best.offM - 1) best = { alongM: walked + t * d, offM: off }
-    }
-    walked += d
-  }
-  return best
 }
 
 /** Where you are while a drive is open, for the blue dot. */

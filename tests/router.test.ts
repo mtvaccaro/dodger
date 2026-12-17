@@ -132,6 +132,17 @@ describe('driveSteps', async () => {
     for (const s of steps) {
       expect(s.via.at(-1)).toBe(ds.segments[route.path![s.edge].seg].name)
       for (const stop of s.stops) expect(stop.faceId.startsWith(String(route.path![s.edge].seg))).toBe(true)
+      expect(s.turns).toHaveLength(s.via.length)
+      expect(s.blockM).toBe(route.path![s.edge].startM)
     }
+  })
+
+  it('goes around the block instead of making U-turns', () => {
+    // Every curb on the two-way grid: checking both sides of a street means driving it both ways.
+    const ds = gridDataset({})
+    const walk = computeWalkZones(ds, ds.nodes[4], { green: 5, yellow: 9, red: 14 })
+    const path = planRoute(ds, walk, cal, params(ds)).path!
+    const uturns = path.filter((b, i) => i > 0 && path[i - 1].seg === b.seg && path[i - 1].dir !== b.dir)
+    expect(uturns).toEqual([])
   })
 })
