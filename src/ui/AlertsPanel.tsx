@@ -1,4 +1,5 @@
-import { CalendarPlus, Check } from 'lucide-react'
+import { Callout } from './Callout.tsx'
+import { BellOff, CalendarPlus, Check } from 'lucide-react'
 import { useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
@@ -92,7 +93,11 @@ export function AlertsPanel({ car, onBack }: { car: ParkedCar; onBack: () => voi
             Notifications only arrive while Dodger is open. Your calendar alerts work with it closed; add them again if
             your move time changes.
           </p>
-          {!state.delivered && <p className="warn">Nothing will remind you yet. Turn one of these on.</p>}
+          {!state.delivered && (
+            <Callout tone="warn" icon={BellOff} title="Nothing will remind you yet">
+              Turn on notifications or add the reminders to your calendar.
+            </Callout>
+          )}
         </>
       )}
     </>

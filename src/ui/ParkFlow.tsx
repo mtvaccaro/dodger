@@ -1,4 +1,5 @@
-import { Camera, Check } from 'lucide-react'
+import { Callout } from './Callout.tsx'
+import { Camera, Check, FileQuestion, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
@@ -68,10 +69,14 @@ export function ParkFlow({
         </div>
       </div>
       {face.disqualified && face.disqualified !== 'noData' && (
-        <p className="warn">Dodger thinks this curb isn't legal parking ({face.disqualified}). Check the signs.</p>
+        <Callout tone="alert" icon={TriangleAlert} title="This curb may not be legal parking">
+          Dodger has it as {face.disqualified}. Check the signs before you leave the car.
+        </Callout>
       )}
       {face.disqualified === 'noData' && (
-        <p className="warn">No sign data for this curb. Check the signs; no deadline will be set.</p>
+        <Callout tone="warn" icon={FileQuestion} title="No sign data for this curb">
+          Check the signs yourself. Dodger won't set a move time or remind you.
+        </Callout>
       )}
       {preview && !face.disqualified && (
         <dl className="countdown-facts flat">

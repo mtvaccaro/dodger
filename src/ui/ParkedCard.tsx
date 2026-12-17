@@ -1,4 +1,5 @@
-import { Bell, BellOff } from 'lucide-react'
+import { Callout } from './Callout.tsx'
+import { Bell, BellOff, CalendarCheck, CircleAlert, Snowflake } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -129,7 +130,7 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
       </div>
 
       {sweep.skipped.length > 0 && (
-        <p className="note">
+        <Callout tone="good" icon={CalendarCheck} title="Sweeping is suspended, so you can stay put">
           No sweeping{' '}
           {sweep.skipped.map((s, i) => (
             <span key={s.start.toISOString()}>
@@ -137,12 +138,12 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
               {fmtWhen(s.start)} ({s.reason})
             </span>
           ))}
-          : alternate side parking is suspended, so you can stay put.
-        </p>
+          .
+        </Callout>
       )}
       {showSnowCheck && (
-        <div className="banner">
-          Snow or an emergency can call off tomorrow's sweep. Check{' '}
+        <Callout tone="warn" icon={Snowflake} title="Tomorrow's sweep might be called off">
+          Snow or an emergency can suspend it. Check{' '}
           <a href={ASP_X} target="_blank" rel="noreferrer">
             @NYCASP
           </a>{' '}
@@ -156,13 +157,13 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
               It's suspended. Update my spot
             </button>
           )}
-        </div>
+        </Callout>
       )}
 
       <button className="primary parked-go" onClick={onFind} disabled={busy}>
         {busy ? 'Planning…' : 'Find a spot'}
       </button>
-      {error && <p className="warn">{error}</p>}
+      {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
       <button className="ghost small" onClick={() => setAsking(true)}>
         I moved the car
       </button>

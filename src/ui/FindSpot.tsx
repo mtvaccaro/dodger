@@ -1,4 +1,5 @@
-import { MapPin } from 'lucide-react'
+import { Callout } from './Callout.tsx'
+import { CircleAlert, MapPin } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { nyDay, nyInstant } from '../engine/time.ts'
 import type { LngLat } from '../engine/geo.ts'
@@ -207,7 +208,7 @@ export function FindSpot({
       >
         {busy ? 'Planning…' : 'New route'}
       </button>
-      {error && <p className="warn">{error}</p>}
+      {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
     </>
   )
 }

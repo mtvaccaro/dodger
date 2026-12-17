@@ -1,3 +1,5 @@
+import { Callout } from './Callout.tsx'
+import { Ban, CircleAlert, MapPinned, Sparkles } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
 import { ChartNoAxesColumn, Settings } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
@@ -411,7 +413,11 @@ export function Home() {
               {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb · {fmtWalk(info.minutes)}
             </p>
             {stop && <StopDetail stop={stop} face={face} />}
-            {face.disqualified && <p className="warn">Not offered: {face.disqualified}</p>}
+            {face.disqualified && (
+              <Callout tone="alert" icon={Ban} title="Not offered">
+                {face.disqualified}
+              </Callout>
+            )}
             <button onClick={() => setSelected(null)}>Back</button>
           </>
         ) : route && panel === 'options' ? (
@@ -473,7 +479,7 @@ export function Home() {
               <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
                 {busy ? 'Planning…' : 'Find a spot'}
               </button>
-              {error && <p className="warn">{error}</p>}
+              {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
               <button className="ghost small" onClick={() => startParking()}>
                 Already parked? Save the spot
               </button>
@@ -489,13 +495,14 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
   return (
     <>
       {stop.stretch && (
-        <p className="warn">
-          Park {fmtStretchEnd(stop.stretch, face)}. Part of this curb has {stop.stretch.avoided.map(fmtRule).join('; ')}
-          .
-        </p>
+        <Callout tone="warn" icon={MapPinned} title={`Park ${fmtStretchEnd(stop.stretch, face)}`}>
+          The rest of this curb has {stop.stretch.avoided.map(fmtRule).join('; ')}.
+        </Callout>
       )}
       {stop.justSweptUntil && (
-        <p className="badge swept">Just Swept — stay in car until {fmtTime(stop.justSweptUntil)}</p>
+        <Callout tone="good" icon={Sparkles} title="Just swept">
+          Stay in the car until {fmtTime(stop.justSweptUntil)}, then it's good.
+        </Callout>
       )}
       <p>
         Next ticket <b>{fmtWhen(stop.nextTicket)}</b> · runway {fmtRunway(stop.runwayHours)}

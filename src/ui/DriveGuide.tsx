@@ -1,10 +1,11 @@
-import { Clock, Footprints, SlidersHorizontal, X } from 'lucide-react'
+import { Callout } from './Callout.tsx'
+import { Clock, Footprints, MapPinned, Sparkles, SlidersHorizontal, TrendingDown, X } from 'lucide-react'
 import type { Curb, DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import type { Turn } from '../engine/line.ts'
-import { fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 
 type Props = {
   steps: DriveStep[]
@@ -157,9 +158,17 @@ export function DriveGuide({
           <Footprints size={14} /> <b>{fmtWalk(s.walkMinutes)}</b>
         </span>
       </p>
-      {stretch && <p className="warn">Park {fmtStretchEnd(stretch, face)}.</p>}
-      {swept && <p className="badge swept">Just swept: stay in the car until {fmtTime(swept)}</p>}
-      {note && <p className="milestone">{note}</p>}
+      {stretch && (
+        <Callout tone="warn" icon={MapPinned} title={`Park ${fmtStretchEnd(stretch, face)}`}>
+          The rest of this curb has {stretch.avoided.map(fmtRule).join('; ')}.
+        </Callout>
+      )}
+      {swept && (
+        <Callout tone="good" icon={Sparkles} title="Just swept">
+          Stay in the car until {fmtTime(swept)}, then it's good.
+        </Callout>
+      )}
+      {note && <Callout tone="info" icon={TrendingDown} title={note} />}
       <div className="drive-buttons">
         <button className="primary" onClick={() => onPark(face.id)}>
           Parked here
