@@ -27,6 +27,7 @@ import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { currentPosition, DEFAULT_FIND, plan } from './planner.ts'
 import { PlaceSearch } from './PlaceSearch.tsx'
+import { Logo } from './Logo.tsx'
 import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
@@ -377,7 +378,7 @@ export function Home() {
       )}
       <div className="topbar" hidden={!!route}>
         <span className="wordmark">
-          <span className="bullet">D</span>
+          <Logo />
           Dodger
         </span>
         <span className="actions">

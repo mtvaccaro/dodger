@@ -80,18 +80,13 @@ svg.lucide {
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-size: 21px;
-  font-weight: 700;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 800;
   letter-spacing: -0.04em;
 }
-.wordmark .bullet {
-  width: 26px;
-  height: 26px;
-  font-size: 15px;
-  background: var(--signal);
-  color: #000;
-  letter-spacing: 0;
+.wordmark .logo {
+  flex: none;
 }
 .round-btn {
   width: 38px;
