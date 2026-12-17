@@ -7,6 +7,7 @@ import { PAINT_COLOR, ZONE_COLOR } from './colors.ts'
 import { cellIndex, cellOf, cellRing, gridFor, MARK_AREAS, type PaintedCells, resolveCells } from '../engine/cells.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
+import { PlaceSearch } from './PlaceSearch.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
 import { MAX_ZONE_MIN, reachTable, zoneRings } from './zoneRings.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
@@ -18,6 +19,9 @@ export function Onboarding() {
   const ds = useDataset()
   const [step, setStep] = useState<Step>('home')
   const [home, setHome] = useState<LngLat | null>(prefs.home)
+  /** What search found for home, until the pin is moved by hand. */
+  const [homeLabel, setHomeLabel] = useState<string | null>(null)
+  const [focus, setFocus] = useState<LngLat | null>(null)
   const [zones, setZones] = useState<ZoneLimits>(prefs.zones ?? DEFAULT_ZONES)
   const [carSize, setCarSize] = useState<CarSize>(prefs.carSize)
   const [rightSide, setRightSide] = useState(prefs.rightSidePreferred)
@@ -102,7 +106,15 @@ export function Onboarding() {
         rings={step === 'car' && table ? zoneRings(table, zones) : undefined}
         onPaint={painting ? paint : undefined}
         squares={squares}
-        onMapClick={step === 'home' ? setHome : undefined}
+        focus={focus}
+        onMapClick={
+          step === 'home'
+            ? (p) => {
+                setHome(p)
+                setHomeLabel(null)
+              }
+            : undefined
+        }
       />
       {step === 'zones' && tool === 'rings' && map && home && table && (
         <ZoneEditor map={map} home={home} zones={zones} table={table} onChange={setZones} />
@@ -114,7 +126,20 @@ export function Onboarding() {
         {step === 'home' && (
           <>
             <h2>Where do you live?</h2>
-            <p className="hint">Tap the map to drop your home pin. Walk times are measured along streets from here.</p>
+            <PlaceSearch
+              placeholder="Your address or cross streets"
+              value={homeLabel ?? undefined}
+              onPick={(p) => {
+                setHome(p.at)
+                setHomeLabel(p.title)
+                setFocus(p.at)
+              }}
+            />
+            <p className="hint">
+              {home
+                ? 'Tap the map to move the pin to your door. Walk times are measured along streets from here.'
+                : 'Or tap the map to drop your home pin. Walk times are measured along streets from here.'}
+            </p>
             <button className="primary" disabled={!home} onClick={() => setStep('zones')}>
               Next
             </button>

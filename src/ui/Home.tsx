@@ -26,6 +26,8 @@ import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { currentPosition, DEFAULT_FIND, plan } from './planner.ts'
+import { PlaceSearch } from './PlaceSearch.tsx'
+import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
@@ -49,6 +51,13 @@ export function Home() {
   const [searchStartedAt, setSearchStartedAt] = useState<number | null>(null)
   const [nearMode, setNearMode] = useState<'home' | 'other'>('home')
   const [near, setNear] = useState<LngLat | null>(null)
+  const [nearLabel, setNearLabel] = useState<string | null>(null)
+  const [focus, setFocus] = useState<LngLat | null>(null)
+  /** Somewhere else to park near: from search (with its name) or a tap on the map. */
+  const pickNear = (p: LngLat, label: string | null = null) => {
+    setNear(p)
+    setNearLabel(label)
+  }
   const [error, setError] = useState<string | null>(null)
   const car = useParking((s) => s.car)
   const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
@@ -292,6 +301,13 @@ export function Home() {
     }
   }
 
+  /** Straight into a drive that parks near a place picked in search. */
+  const findNear = (p: Place) => {
+    setNearMode('other')
+    pickNear(p.at, p.title)
+    void findParking({ ...DEFAULT_FIND, near: p.at })
+  }
+
   /** Straight into a drive with the usual choices; Options in the drive changes them. */
   const startDefault = () => {
     setNearMode('home')
@@ -327,8 +343,9 @@ export function Home() {
         route={full ? undefined : routeLine}
         bottomInset={sheetH}
         dest={nearMode === 'other' ? near : null}
-        onFaceClick={(id, p) => (parking ? pickForParking(p, id) : choosingNear ? setNear(p) : setSelected(id))}
-        onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? setNear(p) : setSelected(null))}
+        focus={focus}
+        onFaceClick={(id, p) => (parking ? pickForParking(p, id) : choosingNear ? pickNear(p) : setSelected(id))}
+        onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? pickNear(p) : setSelected(null))}
       />
       {route?.path && current && !parking && (
         <button
@@ -425,6 +442,11 @@ export function Home() {
             near={near}
             nearMode={nearMode}
             onNearMode={setNearMode}
+            nearLabel={nearLabel}
+            onNearPick={(p) => {
+              pickNear(p.at, p.title)
+              setFocus(p.at)
+            }}
             car={car}
             busy={busy}
             disabled={!ds}
@@ -477,8 +499,9 @@ export function Home() {
             <StreakChip onClick={() => setShowStats(true)} />
             <div className="home-actions">
               <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
-                {busy ? 'Planning…' : 'Find a spot'}
+                {busy ? 'Planning…' : 'Find a spot near home'}
               </button>
+              <PlaceSearch placeholder="Or park near somewhere else" onPick={findNear} />
               {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
               <button className="ghost small" onClick={() => startParking()}>
                 Already parked? Save the spot

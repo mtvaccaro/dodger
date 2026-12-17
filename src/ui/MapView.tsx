@@ -46,6 +46,8 @@ type Props = {
   dest?: LngLat | null
   /** While driving: keep these points in view with the map turned to this heading. */
   follow?: { bearing: number; points: LngLat[] } | null
+  /** Fly here whenever it changes, such as a place picked in search. */
+  focus?: LngLat | null
   onMapClick?: (p: LngLat) => void
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
@@ -67,6 +69,7 @@ export function MapView({
   onPaint,
   squares,
   follow,
+  focus,
   onMapClick,
   onFaceClick,
 }: Props) {
@@ -458,6 +461,16 @@ export function MapView({
     // Markers are ~34 px; pad so neither sits under the header or the bottom card.
     map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 16.5 })
   }, [map, frameKey, bottomInset, route])
+
+  const focusKey = focus?.join(',') ?? ''
+  useEffect(() => {
+    if (!map || !focusKey) return
+    const center = focusKey.split(',').map(Number) as LngLat
+    // Shift up by half the sheet so the point lands in the middle of the map you can see.
+    map.easeTo({ center, zoom: Math.max(map.getZoom(), 16), offset: [0, -bottomInset / 2], duration: 700 })
+    // bottomInset changing on its own shouldn't fly the map again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, focusKey])
 
   useMarker(map, home, 'marker-home', HOME_ICON)
   useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', CAR_ICON)

@@ -5,6 +5,8 @@ import { nyDay, nyInstant } from '../engine/time.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { fmtWhen } from './format.ts'
+import type { Place } from '../engine/places.ts'
+import { PlaceSearch } from './PlaceSearch.tsx'
 import type { RouteMode } from './planner.ts'
 
 export type FindRequest = {
@@ -29,6 +31,10 @@ type Props = {
   near: LngLat | null
   nearMode: 'home' | 'other'
   onNearMode: (m: 'home' | 'other') => void
+  /** A place picked in search to park near. */
+  onNearPick: (p: Place) => void
+  /** What search found for `near`, until it's moved by hand. */
+  nearLabel?: string | null
   /** The choices behind the drive in progress, to start from. */
   initial?: FindRequest | null
 }
@@ -53,6 +59,8 @@ export function FindSpot({
   near,
   nearMode,
   onNearMode,
+  onNearPick,
+  nearLabel,
   initial,
 }: Props) {
   const [mode, setMode] = useState<RouteMode>(initial?.mode ?? 'max')
@@ -108,10 +116,17 @@ export function FindSpot({
         ))}
       </div>
       {nearMode === 'other' && (
-        <p className={near ? 'hint' : 'note'}>
-          <MapPin size={16} />
-          {near ? 'Set. Tap the map again to move it.' : 'Tap the map where you’re headed.'}
-        </p>
+        <>
+          <PlaceSearch
+            placeholder="Address, place or cross streets"
+            value={nearLabel ?? undefined}
+            onPick={onNearPick}
+          />
+          <p className="hint near-hint">
+            <MapPin size={14} aria-hidden />
+            {near ? 'Tap the map to move the pin.' : 'Or tap the map where you’re headed.'}
+          </p>
+        </>
       )}
       <p className="label">What matters most?</p>
       <div className="choices" role="radiogroup" aria-label="What matters most?">
@@ -123,7 +138,7 @@ export function FindSpot({
             className={mode === g.mode ? 'choice on' : 'choice'}
             onClick={() => setMode(g.mode)}
           >
-            <b>{g.title}</b>
+            <b>{g.mode === 'quick' && nearMode === 'other' ? 'Close to there' : g.title}</b>
             <small>{g.hint}</small>
           </button>
         ))}

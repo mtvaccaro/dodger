@@ -32,3 +32,4 @@ All times are computed in `America/New_York`.
 - DOT sign coordinates sit on the street centerline, so the curb comes from the sign's `side_of_street`, not geometry.
 - MapLibre finds its worker through a computed URL Vite can't see; `src/ui/MapView.tsx` bundles it with `?worker&url` and calls `setWorkerUrl`. Without that, the production map is blank.
 - `src/engine/calendarData.ts` covers ASP suspensions through 2027 and the 2026–27 school year. Add the next year's dates from the DOT and DOE PDFs when they're published.
+- Address search (`src/ui/geocode.ts`) calls NYC GeoSearch for addresses and Photon for places, straight from the browser with no key. Neither knows cross streets, so "7th Ave & Union" is matched on the device from the dataset's street names (`src/engine/places.ts`), which also works offline.
