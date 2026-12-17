@@ -23,6 +23,8 @@ type Props = {
   car?: LngLat | null
   /** Where you are, shown during a drive. */
   me?: LngLat | null
+  /** Your direction of travel in degrees from north, when known; turns the car marker to face it. */
+  meHeading?: number | null
   /** Points to keep in view when there's no route, e.g. home and the parked car. */
   frame?: LngLat[]
   /** Highlight the car (the parked-car card is showing). */
@@ -55,6 +57,7 @@ export function MapView({
   home,
   car,
   me,
+  meHeading,
   frame,
   carActive,
   dest,
@@ -142,7 +145,7 @@ export function MapView({
         filter: ['!=', ['get', 'kind'], 'next'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'kind'], 'done', '#4a4a4a', '#3d8bff'],
+          'line-color': ['match', ['get', 'kind'], 'done', '#4a4a4a', '#fccc0a'],
           'line-width': [
             'interpolate',
             ['linear'],
@@ -170,9 +173,9 @@ export function MapView({
             ['linear'],
             ['line-progress'],
             0,
-            'rgba(61,139,255,0.7)',
+            'rgba(252,204,10,0.7)',
             1,
-            'rgba(61,139,255,0)',
+            'rgba(252,204,10,0)',
           ],
           'line-offset': routeOffset,
         },
@@ -350,7 +353,7 @@ export function MapView({
         filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': `hsl(216 100% ${62 + 14 * t}%)`,
+          'line-color': `hsl(48 97% ${51 + 22 * t}%)`,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3.5, 17, 7],
           'line-offset': offset,
         },
@@ -456,7 +459,10 @@ export function MapView({
 
   useMarker(map, home, 'marker-home', HOME_ICON)
   useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', CAR_ICON)
-  useMarker(map, me, 'marker-me', null)
+  const meMarker = useMarker(map, me, 'marker-me', ME_ICON)
+  useEffect(() => {
+    meMarker.current?.setRotationAlignment('map').setRotation(meHeading ?? 0)
+  }, [meMarker, me, meHeading])
   useMarker(map, dest, 'marker-dest', PIN_ICON)
 
   return (
@@ -474,6 +480,14 @@ export function MapView({
 const HOME_ICON = <House size={18} strokeWidth={2.4} />
 const CAR_ICON = <Car size={20} strokeWidth={2.4} />
 const PIN_ICON = <MapPin size={18} strokeWidth={2.4} />
+/** A car seen from above, nose up, so turning the marker points it where you're driving. */
+const ME_ICON = (
+  <svg width="18" height="26" viewBox="0 0 18 26" aria-hidden>
+    <rect x="1" y="1" width="16" height="24" rx="6" fill="#000" />
+    <path d="M4 8.5 Q9 5.5 14 8.5 L13 11 Q9 9.6 5 11 Z" fill="#fccc0a" />
+    <path d="M5 19 Q9 20.2 13 19 L13.5 21.5 Q9 23 4.5 21.5 Z" fill="#fccc0a" opacity="0.7" />
+  </svg>
+)
 
 /** A map marker with an icon rendered into it once. */
 function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, className: string, glyph: ReactNode) {
@@ -508,15 +522,16 @@ function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, cl
     },
     [],
   )
+  return marker
 }
 
-/** A white chevron pointing along +x, drawn at 2x for the route's direction arrows. */
+/** A black chevron pointing along +x, drawn at 2x for the route's direction arrows. */
 function chevron(): ImageData {
   const size = 24
   const c = document.createElement('canvas')
   c.width = c.height = size
   const g = c.getContext('2d')!
-  g.strokeStyle = '#ffffff'
+  g.strokeStyle = '#000000'
   g.lineWidth = 3.5
   g.lineCap = 'round'
   g.lineJoin = 'round'

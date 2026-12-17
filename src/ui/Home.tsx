@@ -199,6 +199,14 @@ export function Home() {
       points: me && onRoute ? [me, ...ahead] : ahead,
       progressM: onRoute ? hit.alongM : null,
       offRoute: !!me && !onRoute,
+      // On the route, the car sits on the road and points along it.
+      car:
+        me && onRoute
+          ? {
+              at: sliceLine(route.polyline, hit.alongM, hit.alongM + 1)[0],
+              heading: bearingAt(route.polyline, hit.alongM),
+            }
+          : null,
     }
   }, [route, current, me])
 
@@ -299,7 +307,8 @@ export function Home() {
       <MapView
         home={prefs.home}
         car={route ? null : car?.at}
-        me={me}
+        me={follow?.car?.at ?? me}
+        meHeading={follow?.car?.heading ?? null}
         follow={full ? null : follow}
         frame={
           full

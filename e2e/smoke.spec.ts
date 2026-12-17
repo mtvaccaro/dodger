@@ -61,7 +61,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 
   // Park where GPS says the car is.
   await page.getByRole('button', { name: 'Parked here' }).click()
-  await expect(page.getByRole('heading', { name: /Parked on/ })).toBeVisible()
+  await expect(page.getByText('Save this spot')).toBeVisible()
   await page.getByRole('button', { name: 'Save spot' }).click()
   // Wait for the parked card, not the "Move by" preview on the confirmation sheet.
   await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()

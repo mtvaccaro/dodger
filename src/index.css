@@ -372,10 +372,41 @@ button.on {
   align-items: center;
   font-size: 15px;
 }
+.toggle {
+  justify-content: space-between;
+  min-height: 40px;
+}
+/* Checkboxes render as switches, trailing, like iOS settings rows. */
 .toggle input {
-  width: 22px;
-  height: 22px;
-  accent-color: #fff;
+  order: 2;
+  flex: none;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line-2);
+  transition: background 0.15s;
+  cursor: pointer;
+}
+.toggle input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.toggle input:checked {
+  background: var(--green);
+}
+.toggle input:checked::after {
+  transform: translateX(16px);
 }
 .field {
   display: flex;
@@ -513,12 +544,16 @@ button.on {
     0 0 0 10px rgb(252 204 10 / 0.3);
 }
 .marker-me {
-  width: 18px;
-  height: 18px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  background: var(--info);
-  border: 3px solid #fff;
-  box-shadow: 0 0 0 7px rgb(61 139 255 / 0.25);
+  background: var(--signal);
+  border: 2.5px solid #000;
+  box-shadow:
+    0 0 0 2.5px #fff,
+    0 4px 14px #000a;
 }
 .maplibregl-popup-content {
   color: #000;
@@ -934,15 +969,15 @@ button.on {
   background: repeating-linear-gradient(135deg, #111 0 8px, #1a1a1a 8px 16px);
   opacity: 0.6;
 }
-.sides.now .side-box:is(.best, .look) {
-  box-shadow: 0 0 0 3px rgb(252 204 10 / 0.3);
-}
+
 .drive-meta {
   display: flex;
   gap: 16px;
   margin-top: -4px !important;
   font-size: 14px;
   color: var(--text-2);
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 .drive-meta span {
   display: inline-flex;
@@ -986,10 +1021,11 @@ button.on {
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 42px;
+  min-height: 34px;
+  gap: 8px;
+  font-size: 13px;
   border-radius: 999px;
-  padding: 0 14px 0 12px;
+  padding: 0 12px 0 8px;
   background: #141414e6;
   border: 1px solid var(--line-2);
   backdrop-filter: blur(12px);
@@ -1219,4 +1255,41 @@ button.on {
 }
 .parked-go + .ghost.small {
   margin-top: -4px;
+}
+
+.sheet .step-title h2 {
+  font-size: 22px;
+}
+.hint.small {
+  font-size: 13px;
+}
+.countdown-facts.flat {
+  margin-top: 4px;
+}
+.photo-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px dashed var(--line-2);
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.photo-btn input {
+  display: none;
+}
+.row > button {
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  padding: 0 12px;
+  gap: 6px;
+}
+
+.drive-meta > span {
+  white-space: nowrap;
 }

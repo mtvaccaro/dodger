@@ -101,3 +101,12 @@ Dataset IDs and field names are confirmed against the live Socrata metadata duri
 - Spot-check 5–10 real blocks near home against the signs on the street or Street View.
 - Playwright at a 375×812 viewport: onboarding → route generated → Parked Here → `.ics` downloads with three alarms → stats update.
 - Run on a real phone over the local network (`vite --host`), install as a PWA, and confirm it opens offline with the dataset.
+
+## Ideas for later
+
+Not scheduled. Gamification belongs on a home or profile page, not on the functional screens (drive, parked card), which stay focused on getting parked and moving in time.
+
+- Home or profile page where streaks and stats live.
+- Favorite or most-parked block.
+- Heatmap of where you park.
+- Fastest find and time-to-park history (removed from the parked card).

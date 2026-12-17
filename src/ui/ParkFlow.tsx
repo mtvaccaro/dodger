@@ -1,3 +1,4 @@
+import { Camera, Check } from 'lucide-react'
 import { useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
@@ -56,10 +57,16 @@ export function ParkFlow({
 
   return (
     <>
-      <h2>Parked on {face.name}</h2>
-      <p className="hint">
-        {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb{walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
-      </p>
+      <div className="card-head">
+        <div>
+          <p className="eyebrow">Save this spot</p>
+          <h2>{face.name}</h2>
+          <p className="hint">
+            {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb
+            {walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
+          </p>
+        </div>
+      </div>
       {face.disqualified && face.disqualified !== 'noData' && (
         <p className="warn">Dodger thinks this curb isn't legal parking ({face.disqualified}). Check the signs.</p>
       )}
@@ -67,10 +74,16 @@ export function ParkFlow({
         <p className="warn">No sign data for this curb. Check the signs; no deadline will be set.</p>
       )}
       {preview && !face.disqualified && (
-        <p>
-          Move by <b>{fmtWhen(preview.deadline)}</b>
-          {preview.deadline && ` · ${fmtRunway((preview.deadline.getTime() - openedAt) / 3600_000)} from now`}
-        </p>
+        <dl className="countdown-facts flat">
+          <div>
+            <dt>Move in</dt>
+            <dd>{preview.deadline ? fmtRunway((preview.deadline.getTime() - openedAt) / 3600_000) : '45+ days'}</dd>
+          </div>
+          <div>
+            <dt>Move by</dt>
+            <dd>{preview.deadline ? fmtWhen(preview.deadline) : '—'}</dd>
+          </div>
+        </dl>
       )}
       {face.rules.some((r) => r.spans) && (
         <p className="hint">
@@ -82,9 +95,10 @@ export function ParkFlow({
           . Tap exactly where the car is.
         </p>
       )}
-      <p className="hint">Not right? Tap the correct block on the map.</p>
-      <label className="field">
-        Photo of the sign pole (optional)
+      <p className="hint small">Wrong block? Tap the right one on the map.</p>
+      <label className="photo-btn">
+        {photo ? <Check size={18} /> : <Camera size={18} />}
+        {photo ? 'Sign photo added' : 'Add a photo of the sign'}
         <input
           type="file"
           accept="image/*"
