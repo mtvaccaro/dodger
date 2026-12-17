@@ -4,6 +4,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { mockGps } from './scripts/dev/mockGps.ts'
 
 export default defineConfig({
+  // The app lives at /app/; the landing page (site/) is copied to the site root by `npm run build`.
+  base: '/app/',
+  build: { outDir: 'dist/app' },
   plugins: [
     react(),
     mockGps(),
@@ -18,7 +21,8 @@ export default defineConfig({
         background_color: '#000000',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: '/app/',
+        scope: '/app/',
         icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {

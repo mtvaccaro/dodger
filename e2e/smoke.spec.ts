@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await expect(page.getByRole('heading', { name: 'Where do you live?' })).toBeVisible()
 
   // Drop the home pin in the middle of the map.
@@ -84,7 +84,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 })
 
 test('works offline after the first visit', async ({ page, context }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })

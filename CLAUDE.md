@@ -13,11 +13,12 @@ The milestone plan lives in `docs/plan.md`.
 - `src/ui/` React screens and components. `src/store/` Zustand stores; preferences in localStorage, routes/history/photos in IndexedDB.
 - `tests/` Vitest tests for the engine; `tests/fixture.ts` is a 3x3 street grid for router and zone tests.
 - `e2e/` Playwright smoke tests.
+- `site/` the landing page, served at `/`. `npm run build` copies it into `dist/`; the app itself builds to `dist/app/` and is served at `/app/`. `site/sw.js` retires the service worker from when the app lived at `/`.
 
 ## Commands
 
-- `npm run dev` dev server (exposed on the LAN for phone testing)
-- `/gps.html` on the dev server: fake GPS. Click or drag a pin, or drive the app's current route; the app (any tab, or a phone on the LAN) follows it until "Use real GPS". Relay in `scripts/dev/mockGps.ts`, app side in `src/dev/mockGps.ts`; neither ships in a build.
+- `npm run dev` dev server at `/app/` (exposed on the LAN for phone testing)
+- `/app/gps.html` on the dev server: fake GPS. Click or drag a pin, or drive the app's current route; the app (any tab, or a phone on the LAN) follows it until "Use real GPS". Relay in `scripts/dev/mockGps.ts`, app side in `src/dev/mockGps.ts`; neither ships in a build.
 - `npm test` Vitest (engine and pipeline)
 - `npm run e2e` Playwright smoke tests against a production build at iPhone size, including an offline reload
 - `npm run lint` oxlint
