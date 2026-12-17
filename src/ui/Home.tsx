@@ -9,16 +9,18 @@ import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { MUTED, SCORE_COLOR, ZONE_COLOR } from './colors.ts'
-import { blockFaceGeoJSON, faceMidpoint } from './dataset.ts'
+import { blockFaceGeoJSON, curbCompass, faceMidpoint } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
 import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
+import { AlertsPanel } from './AlertsPanel.tsx'
+import { FindSpot, type FindRequest } from './FindSpot.tsx'
 import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
-import { currentPosition, plan, type RouteMode } from './planner.ts'
+import { currentPosition, plan } from './planner.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
@@ -27,8 +29,8 @@ export function Home() {
   const ds = useDataset()
   const walk = useWalkZones(ds, prefs.home, prefs.zones)
   const [selected, setSelected] = useState<string | null>(null)
-  const [mode, setMode] = useState<RouteMode>('max')
-  const [target, setTarget] = useState('')
+  /** Extra screens over the parked car. */
+  const [panel, setPanel] = useState<'find' | 'alerts' | null>(null)
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -170,13 +172,16 @@ export function Home() {
       })
   }, [routeLine, route, prefs.home, car])
 
-  const findParking = async () => {
+  const findParking = async ({ mode, target, atMoveTime }: FindRequest) => {
     setBusy(true)
     setError(null)
     try {
-      const start = (await currentPosition()) ?? prefs.home!
-      const t = mode === 'target' && target ? new Date(target) : null
-      setRoute(await plan(prefs, { start, startAt: new Date(), mode, target: t }))
+      // A preview for the morning starts at the car; driving now starts where you are.
+      const later = atMoveTime && car?.deadline
+      const start = later ? car.at : ((await currentPosition()) ?? car?.at ?? prefs.home!)
+      const startAt = later ? new Date(car.deadline!.getTime() - 45 * 60_000) : new Date()
+      setRoute(await plan(prefs, { start, startAt, mode, target }))
+      setPanel(null)
     } catch (e) {
       setError(String(e))
     } finally {
@@ -194,6 +199,8 @@ export function Home() {
         home={prefs.home}
         car={car?.at}
         me={me}
+        frame={car && prefs.home && !route && !parking && !selected && !panel ? [prefs.home, car.at] : undefined}
+        carActive={!!car && !route && !parking && !selected}
         faces={faces}
         route={routeLine}
         bottomInset={sheetH}
@@ -238,7 +245,7 @@ export function Home() {
                 : route
                   ? `route:${showList ? 'list' : at}`
                   : car
-                    ? 'car'
+                    ? `car:${panel ?? ''}`
                     : 'home'
         }
         onInset={setSheetH}
@@ -281,74 +288,52 @@ export function Home() {
             onEnd={() => setRoute(null)}
           />
         ) : car ? (
-          <ParkedCard car={car} face={byId.get(car.faceId)} onOpenRoute={openPrebaked} />
+          panel === 'find' ? (
+            <FindSpot
+              car={car}
+              busy={busy}
+              disabled={!ds}
+              error={error}
+              onPlan={findParking}
+              onBack={() => setPanel(null)}
+            />
+          ) : panel === 'alerts' ? (
+            <AlertsPanel car={car} onBack={() => setPanel(null)} />
+          ) : (
+            <ParkedCard
+              car={car}
+              face={byId.get(car.faceId)}
+              side={ds && byId.get(car.faceId) ? curbCompass(ds, byId.get(car.faceId)!) : null}
+              onFind={() => setPanel('find')}
+              onAlerts={() => setPanel('alerts')}
+            />
+          )
         ) : (
           <>
             <StreakChip onClick={() => setShowStats(true)} />
-            <h2>Find a spot</h2>
-            <p className="hint">One drive past the best legal curbs near home. Take the first open one.</p>
-            <p className="label">How long should the car stay put?</p>
-            <div className="segmented" role="radiogroup" aria-label="How long should the car stay put?">
-              {(
-                [
-                  ['max', 'Longest'],
-                  ['quick', '1 day+'],
-                  ['target', 'Until…'],
-                ] as const
-              ).map(([m, label]) => (
-                <button
-                  key={m}
-                  role="radio"
-                  aria-checked={mode === m}
-                  className={mode === m ? 'on' : ''}
-                  onClick={() => setMode(m)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="hint">
-              {mode === 'max'
-                ? 'Spots that stay legal longest come first.'
-                : mode === 'quick'
-                  ? 'Only spots legal for at least 24 hours, closest to home first.'
-                  : 'Only spots legal until the time you pick, closest to home first.'}
-            </p>
-            {mode === 'target' && (
-              <label className="field">
-                Stay until
-                <input type="datetime-local" value={target} onChange={(e) => setTarget(e.target.value)} />
-              </label>
-            )}
-            <div className="legend" aria-label="Map colors">
-              <span>
-                <i style={{ background: ZONE_COLOR.green }} />≤ {prefs.zones.green} min walk
-              </span>
-              <span>
-                <i style={{ background: ZONE_COLOR.yellow }} />≤ {prefs.zones.yellow} min
-              </span>
-              {prefs.expandRed && (
+            <FindSpot busy={busy} disabled={!ds} error={error} onPlan={findParking}>
+              <div className="legend" aria-label="Map colors">
                 <span>
-                  <i style={{ background: ZONE_COLOR.red }} />≤ {prefs.zones.red} min
+                  <i style={{ background: ZONE_COLOR.green }} />≤ {prefs.zones.green} min walk
                 </span>
-              )}
-            </div>
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={prefs.expandRed}
-                onChange={(e) => prefs.set({ expandRed: e.target.checked })}
-              />
-              Also search farther blocks (up to {prefs.zones.red} min walk)
-            </label>
-            <button
-              className="primary big"
-              disabled={busy || !ds || (mode === 'target' && !target)}
-              onClick={findParking}
-            >
-              {busy ? 'Planning…' : 'Plan my drive'}
-            </button>
-            {error && <p className="warn">{error}</p>}
+                <span>
+                  <i style={{ background: ZONE_COLOR.yellow }} />≤ {prefs.zones.yellow} min
+                </span>
+                {prefs.expandRed && (
+                  <span>
+                    <i style={{ background: ZONE_COLOR.red }} />≤ {prefs.zones.red} min
+                  </span>
+                )}
+              </div>
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={prefs.expandRed}
+                  onChange={(e) => prefs.set({ expandRed: e.target.checked })}
+                />
+                Also search farther blocks (up to {prefs.zones.red} min walk)
+              </label>
+            </FindSpot>
             <div className="divider" />
             <p className="label">Already parked?</p>
             <button onClick={() => startParking()}>Save where I parked</button>

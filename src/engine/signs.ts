@@ -16,6 +16,18 @@ const MONTHS = [
   'DECEMBER',
 ]
 const ALL_DAYS: Weekday[] = [0, 1, 2, 3, 4, 5, 6]
+const ABBR: Record<string, string> = {
+  MON: 'MONDAY',
+  TUE: 'TUESDAY',
+  TUES: 'TUESDAY',
+  WED: 'WEDNESDAY',
+  THU: 'THURSDAY',
+  THUR: 'THURSDAY',
+  THURS: 'THURSDAY',
+  FRI: 'FRIDAY',
+  SAT: 'SATURDAY',
+  SUN: 'SUNDAY',
+}
 const EXCEPT_SUNDAY: Weekday[] = [1, 2, 3, 4, 5, 6]
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5]
 
@@ -85,13 +97,17 @@ function dayRange(a: string, b: string): Weekday[] {
 
 /** Remove parenthetical notes and arrows that would confuse tokenizing. */
 function clean(description: string): string {
-  return description
-    .toUpperCase()
-    .replace(/\(SUPERSEDES[^)]*\)/g, ' ')
-    .replace(/\(USE[^)]*\)/g, ' ')
-    .replace(/<->|-->|<--|->|<-/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return (
+    description
+      .toUpperCase()
+      .replace(/\(SUPERSEDES[^)]*\)/g, ' ')
+      .replace(/\(USE[^)]*\)/g, ' ')
+      .replace(/<->|-->|<--|->|<-/g, ' ')
+      // Abbreviated day names ("TUES & FRI").
+      .replace(/\b(MON|TUES?|WED|THU|THURS?|FRI|SAT|SUN)\b\.?/g, (d) => ABBR[d.replace('.', '')])
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
 }
 
 /**

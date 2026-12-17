@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Calendar } from '../src/engine/calendar.ts'
-import { activeCleaningEnd, nextTicketable } from '../src/engine/runway.ts'
+import { activeCleaningEnd, nextTicketable, sweepOutlook } from '../src/engine/runway.ts'
 import { parseSign } from '../src/engine/signs.ts'
 import { nyInstant } from '../src/engine/time.ts'
 import type { Rule } from '../src/engine/types.ts'
@@ -135,5 +135,36 @@ describe('partial rules with gaps', async () => {
     const rules = [meter, loading] as unknown as import('../src/engine/types.ts').Rule[]
     const s = bestStretch(rules, 210, 6.4, (rs) => (rs.length ? 0 : Infinity))
     expect(s.rules.length).toBeGreaterThan(0)
+  })
+})
+
+describe('sweepOutlook', () => {
+  const fri = rules('NO PARKING (SANITATION BROOM SYMBOL) FRIDAY 11:30AM-1PM')
+  const tueFri = rules('NO PARKING (SANITATION BROOM SYMBOL) TUES & FRI 8:30AM-10AM')
+
+  it('lists the Christmas and New Year sweeps called off before the next one', () => {
+    const o = sweepOutlook(fri, ny(2026, 12, 21, 9), cal)
+    expect(o.next?.start.toISOString()).toBe(ny(2027, 1, 8, 11, 30).toISOString())
+    expect(o.skipped.map((s) => s.reason)).toEqual(['Christmas Day', "New Year's Day"])
+  })
+
+  it('has nothing skipped in an ordinary week', () => {
+    const o = sweepOutlook(tueFri, ny(2026, 12, 14, 12), cal)
+    expect(o.next?.start.toISOString()).toBe(ny(2026, 12, 15, 8, 30).toISOString())
+    expect(o.skipped).toEqual([])
+  })
+
+  it('counts a suspension you added', () => {
+    const snow = new Calendar({ schoolHolidays: true, edits: { addSuspensions: ['2026-12-15'] } })
+    const o = sweepOutlook(tueFri, ny(2026, 12, 14, 12), snow)
+    expect(o.skipped.map((s) => s.reason)).toEqual(['Suspended'])
+    expect(o.next?.start.toISOString()).toBe(ny(2026, 12, 18, 8, 30).toISOString())
+  })
+
+  it('is empty for a curb with no street cleaning', () => {
+    expect(sweepOutlook(rules('NO PARKING 7AM-7PM EXCEPT SUNDAY'), ny(2026, 12, 14, 12), cal)).toEqual({
+      next: null,
+      skipped: [],
+    })
   })
 })

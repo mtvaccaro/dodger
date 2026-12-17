@@ -31,16 +31,25 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Save spot' }).click()
   // Wait for the parked card, not the "Move by" preview on the confirmation sheet.
   await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
-  await expect(page.locator('.big-line')).toHaveText(/Move by|No restriction|No sign data/)
+  await expect(page.locator('.facts')).toContainText('Street sweeping')
+  await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
 
-  // Reminders export as a calendar file with one alerting event per remaining stage.
-  const reminderButton = page.getByRole('button', { name: 'Add reminders to calendar' })
-  if (await reminderButton.isVisible()) {
-    const [download] = await Promise.all([page.waitForEvent('download'), reminderButton.click()])
+  // Find a spot asks what to optimize for before planning.
+  await page.getByRole('button', { name: 'Find a spot' }).click()
+  await expect(page.getByRole('radio', { name: /Longest stay/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+
+  // Alerts: reminders export as a calendar file with one alerting event per remaining stage.
+  await page.getByRole('button', { name: /Manage alerts/ }).click()
+  const calendar = page.getByRole('button', { name: 'Add to my calendar' })
+  if (await calendar.isEnabled()) {
+    const [download] = await Promise.all([page.waitForEvent('download'), calendar.click()])
     const ics = readFileSync((await download.path())!, 'utf8')
     expect(ics).toContain('BEGIN:VCALENDAR')
     expect(ics.match(/BEGIN:VALARM/g)?.length).toBeGreaterThanOrEqual(1)
+    await expect(page.getByRole('button', { name: 'Added to calendar ✓' })).toBeVisible()
   }
+  await page.getByRole('button', { name: 'Done' }).click()
 
   // The parked car survives a reload (IndexedDB).
   await page.reload()

@@ -8,7 +8,8 @@ export const HORIZON_DAYS = 45
 export type Ticketable = { at: Date; rule: Rule }
 
 /** Whether a rule is in force on a given New York day, after holidays and school calendars. */
-export function ruleActiveOn(rule: Rule, day: NyDay, cal: Calendar): boolean {
+/** `posted`: ignore ASP suspensions, i.e. would the sign apply that day going by the schedule alone. */
+export function ruleActiveOn(rule: Rule, day: NyDay, cal: Calendar, posted = false): boolean {
   if (!rule.days.includes(day.weekday as Rule['days'][number])) return false
   if (rule.months) {
     const [a, b] = rule.months
@@ -16,7 +17,7 @@ export function ruleActiveOn(rule: Rule, day: NyDay, cal: Calendar): boolean {
     if (!inRange) return false
   }
   if (rule.schoolDays && !cal.isSchoolDay(day)) return false
-  if (rule.kind === 'cleaning') return !cal.isAspSuspended(day)
+  if (rule.kind === 'cleaning') return posted || !cal.isAspSuspended(day)
   // On major legal holidays only rules in force seven days a week still apply.
   if (cal.isMajorHoliday(day) && rule.days.length < 7) return false
   return true
@@ -66,4 +67,34 @@ export function activeCleaningEnd(rules: Rule[], at: Date, cal: Calendar): Date 
 export function runwayHours(rules: Rule[], from: Date, cal: Calendar): number {
   const t = nextTicketable(rules, from, cal)
   return t ? (t.at.getTime() - from.getTime()) / 3600_000 : Infinity
+}
+
+export type Sweep = { start: Date; end: Date }
+/** A street cleaning window that was called off, and why ("Christmas Day", or "Suspended" for one you added). */
+export type SkippedSweep = Sweep & { reason: string }
+
+/**
+ * The curb's next street cleaning from `from`, and the cleanings called off before it (Sundays aside). A
+ * suspension in that list is why the car can stay longer than the posted schedule suggests.
+ */
+export function sweepOutlook(
+  rules: Rule[],
+  from: Date,
+  cal: Calendar,
+  days = HORIZON_DAYS,
+): { next: Sweep | null; skipped: SkippedSweep[] } {
+  const cleaning = rules.filter((r) => r.kind === 'cleaning' && !r.anytime).sort((a, b) => a.start - b.start)
+  const skipped: SkippedSweep[] = []
+  for (let offset = 0; offset <= days; offset++) {
+    const day = nyDay(from, offset)
+    for (const rule of cleaning) {
+      const [start, end] = windowOn(rule, day)
+      if (end <= from) continue
+      if (ruleActiveOn(rule, day, cal)) return { next: { start, end }, skipped }
+      // Would it have applied if street cleaning weren't suspended that day?
+      if (ruleActiveOn(rule, day, cal, true) && day.weekday !== 0)
+        skipped.push({ start, end, reason: cal.holidayName(day) ?? 'Suspended' })
+    }
+  }
+  return { next: null, skipped }
 }

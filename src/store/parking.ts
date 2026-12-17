@@ -23,6 +23,10 @@ export type ParkedCar = {
   hasPhoto: boolean
   /** How good the spot was, out of 100 (shown out of 10). Missing on spots saved before scores existed. */
   score?: number
+  /** Reminders turned off for this spot. */
+  alertsOff?: boolean
+  /** The deadline (ISO) whose reminders were last added to the calendar, to spot a stale export. */
+  calendarFor?: string
 }
 
 export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }

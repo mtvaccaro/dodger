@@ -80,11 +80,21 @@ export async function afterDeadlineChange(car: ParkedCar) {
   await savePrebaked({ carId: car.id, startAt, A, B })
 }
 
-export const remindersFor = (car: ParkedCar) =>
-  car.deadline ? reminderSchedule(car.deadline, car.place, routeUrl('A')) : []
+export function remindersFor(car: ParkedCar) {
+  if (!car.deadline || car.alertsOff) return []
+  const kinds = usePrefs.getState().alerts
+  return reminderSchedule(car.deadline, car.place, routeUrl('A')).filter((r) => kinds[r.kind])
+}
+
+/** Re-arm in-app reminders after the alert settings change. */
+export function refreshReminders() {
+  const car = useParking.getState().car
+  scheduleInApp(car ? remindersFor(car) : [])
+}
 
 export function exportIcs(car: ParkedCar) {
   downloadIcs(remindersToIcs(remindersFor(car), `dodger-${car.id}`), 'dodger-move-reminders.ics')
+  useParking.getState().updateCar({ calendarFor: car.deadline?.toISOString() })
 }
 
 /**

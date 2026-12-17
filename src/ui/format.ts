@@ -87,3 +87,12 @@ function dayRanges(days: number[]): string {
     .map((r) => (r.length >= 3 ? `${WEEKDAY[r[0]]}–${WEEKDAY[r.at(-1)!]}` : r.map((d) => WEEKDAY[d]).join(', ')))
     .join(', ')
 }
+
+/** "35 min", "5 h", "2 d 3 h" */
+export function fmtAgo(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60_000))
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 48) return `${h} h`
+  return `${Math.floor(h / 24)} d ${h % 24} h`
+}

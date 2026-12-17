@@ -19,6 +19,10 @@ type Props = {
   car?: LngLat | null
   /** Where you are, shown during a drive. */
   me?: LngLat | null
+  /** Points to keep in view when there's no route, e.g. home and the parked car. */
+  frame?: LngLat[]
+  /** Highlight the car (the parked-car card is showing). */
+  carActive?: boolean
   onMapClick?: (p: LngLat) => void
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
@@ -30,6 +34,8 @@ export function MapView({
   home,
   car,
   me,
+  frame,
+  carActive,
   onMapClick,
   onFaceClick,
 }: Props) {
@@ -172,8 +178,17 @@ export function MapView({
     map.fitBounds(bounds, { padding: { top: 70, bottom: bottomInset + 20, left: 30, right: 30 }, maxZoom: 17 })
   }, [map, route, bottomInset])
 
+  const frameKey = frame?.map((p) => p.join(',')).join(' ') ?? ''
+  useEffect(() => {
+    if (!map || !frameKey || route.features.length) return
+    const pts = frameKey.split(' ').map((p) => p.split(',').map(Number) as LngLat)
+    const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]))
+    // Markers are ~34 px; pad so neither sits under the header or the bottom card.
+    map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 16.5 })
+  }, [map, frameKey, bottomInset, route])
+
   useMarker(map, home, 'marker-home', '⌂')
-  useMarker(map, car, 'marker-car', '🚗')
+  useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', '🚗')
   useMarker(map, me, 'marker-me', '')
 
   return <div ref={container} className="map" />
@@ -193,7 +208,10 @@ function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, cl
       el.className = `marker ${className}`
       el.textContent = glyph
       marker.current = new maplibregl.Marker({ element: el }).setLngLat(at).addTo(map)
-    } else marker.current.setLngLat(at)
+    } else {
+      marker.current.setLngLat(at)
+      marker.current.getElement().className = `marker ${className}`
+    }
   }, [map, at, className, glyph])
   useEffect(
     () => () => {

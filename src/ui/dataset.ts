@@ -40,6 +40,19 @@ export function blockFaceGeoJSON(ds: Dataset, style: (id: string) => FaceStyle |
 }
 
 /** Halfway along a block-face's street segment, for placing a label on it. */
+/** Which side of the street a curb is on, by compass: "north side". */
+export function curbCompass(ds: Dataset, face: { segment: number; side: 'L' | 'R' }): string {
+  const sg = ds.segments[face.segment]
+  const a = ds.nodes[sg.nodes[0]]
+  const b = ds.nodes[sg.nodes.at(-1)!]
+  const dx = (b[0] - a[0]) * 84_300
+  const dy = (b[1] - a[1]) * 110_540
+  // The left-hand normal of the direction of travel, flipped for the right curb.
+  const k = face.side === 'L' ? 1 : -1
+  const [nx, ny] = [-dy * k, dx * k]
+  return Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? 'east' : 'west') : ny > 0 ? 'north' : 'south'
+}
+
 export function faceMidpoint(ds: Dataset, segmentId: number): LngLat {
   const pts = ds.segments[segmentId].nodes.map((n) => ds.nodes[n])
   const len = (a: LngLat, b: LngLat) => Math.hypot((b[0] - a[0]) * 0.76, b[1] - a[1])

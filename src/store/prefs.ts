@@ -17,7 +17,11 @@ export type Prefs = {
   calendarEdits: CalendarEdits
   /** Show the Red "Desperation" zone on the map and route. */
   expandRed: boolean
+  /** Which move reminders to send, for every spot. */
+  alerts: AlertKinds
 }
+
+export type AlertKinds = { nightBefore: boolean; soon: boolean; now: boolean }
 
 type Actions = { set: (patch: Partial<Prefs>) => void; reset: () => void }
 
@@ -30,6 +34,7 @@ const DEFAULTS: Prefs = {
   schoolHolidays: true,
   calendarEdits: {},
   expandRed: false,
+  alerts: { nightBefore: true, soon: true, now: true },
 }
 
 /** Preferences live in localStorage under "dodger.prefs". */

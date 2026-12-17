@@ -92,3 +92,10 @@ describe('parseSign', () => {
       expect(parseSign(s).status).toBe('ignored')
   })
 })
+
+describe('abbreviated days', () => {
+  it('reads TUES & FRI as Tuesday and Friday', () => {
+    const r = parseSign('NO PARKING (SANITATION BROOM SYMBOL) TUES & FRI 8:30AM-10AM')
+    expect(r.status === 'rules' && r.rules[0].days).toEqual([2, 5])
+  })
+})
