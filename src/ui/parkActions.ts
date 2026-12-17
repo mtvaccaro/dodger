@@ -1,0 +1,83 @@
+import { Calendar } from '../engine/calendar.ts'
+import type { LngLat } from '../engine/geo.ts'
+import { remindersToIcs } from '../engine/ics.ts'
+import { reminderSchedule } from '../engine/reminders.ts'
+import { nextTicketable } from '../engine/runway.ts'
+import type { BlockFace } from '../engine/types.ts'
+import type { WalkInfo } from '../engine/zones.ts'
+import { usePrefs, type Prefs } from '../store/prefs.ts'
+import { savePrebaked, useParking, type ParkedCar } from '../store/parking.ts'
+import { downloadIcs, scheduleInApp } from './notify.ts'
+import { plan } from './planner.ts'
+
+export const faceLabel = (f: BlockFace) => `${f.name}, ${f.from} → ${f.to} (${f.side === 'L' ? 'left' : 'right'} curb)`
+
+const calendarFor = (p: Prefs) => new Calendar({ schoolHolidays: p.schoolHolidays, edits: p.calendarEdits })
+
+export function routeUrl(which: 'A' | 'B') {
+  return `${location.origin}${import.meta.env.BASE_URL}?route=${which}`
+}
+
+/** Work out the deadline for a face from now. */
+export function deadlineFor(face: BlockFace, from = new Date(), prefs = usePrefs.getState()) {
+  const t = nextTicketable(face.rules, from, calendarFor(prefs))
+  return { deadline: t?.at ?? null, kind: t?.rule.kind ?? null }
+}
+
+/** Save the parked car, then pre-bake both morning routes and schedule reminders. */
+export async function parkCar(face: BlockFace, at: LngLat, walk: WalkInfo | undefined, photo?: Blob) {
+  const now = new Date()
+  const { deadline, kind } = deadlineFor(face, now)
+  const car: ParkedCar = {
+    id: `${now.getTime()}`,
+    at,
+    faceId: face.id,
+    place: faceLabel(face),
+    parkedAt: now,
+    deadline,
+    deadlineKind: kind,
+    walkMinutes: walk?.minutes ?? 0,
+    runwayHours: deadline ? (deadline.getTime() - now.getTime()) / 3600_000 : Infinity,
+    hasPhoto: false,
+  }
+  await useParking.getState().park(car, photo)
+  await afterDeadlineChange(car)
+}
+
+/** Recompute everything that hangs off the deadline: pre-baked routes and in-app reminders. */
+export async function afterDeadlineChange(car: ParkedCar) {
+  scheduleInApp(remindersFor(car))
+  if (!car.deadline) return
+  const prefs = usePrefs.getState()
+  const startAt = new Date(Math.max(Date.now(), car.deadline.getTime() - 45 * 60_000))
+  const [A, B] = await Promise.all([
+    plan(prefs, { start: car.at, startAt, mode: 'max' }),
+    plan(prefs, { start: car.at, startAt, mode: 'quick' }),
+  ])
+  await savePrebaked({ carId: car.id, startAt, A, B })
+}
+
+export const remindersFor = (car: ParkedCar) =>
+  car.deadline ? reminderSchedule(car.deadline, car.place, routeUrl('A')) : []
+
+export function exportIcs(car: ParkedCar) {
+  downloadIcs(remindersToIcs(remindersFor(car), `dodger-${car.id}`), 'dodger-move-reminders.ics')
+}
+
+/**
+ * The deadline's street cleaning was called off (snow, emergency): record the suspension and move the deadline
+ * to the next rule after it.
+ */
+export async function markSuspended(car: ParkedCar, face: BlockFace) {
+  if (!car.deadline) return
+  const prefs = usePrefs.getState()
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(car.deadline)
+  const edits = {
+    ...prefs.calendarEdits,
+    addSuspensions: [...new Set([...(prefs.calendarEdits.addSuspensions ?? []), day])],
+  }
+  prefs.set({ calendarEdits: edits })
+  const { deadline, kind } = deadlineFor(face, new Date(), { ...prefs, calendarEdits: edits })
+  useParking.getState().updateCar({ deadline, deadlineKind: kind })
+  await afterDeadlineChange({ ...car, deadline, deadlineKind: kind })
+}

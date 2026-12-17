@@ -259,3 +259,54 @@ button.ghost.small {
   color: #d1d5db;
   font-variant-numeric: tabular-nums;
 }
+
+.big-line {
+  font-size: 18px;
+  font-weight: 700;
+}
+.big-line small {
+  font-weight: 400;
+  color: #9ca3af;
+  font-size: 14px;
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #422006;
+  color: #fde68a;
+  font-size: 14px;
+}
+.banner a {
+  color: #fbbf24;
+  font-weight: 700;
+}
+.banner button {
+  padding: 0;
+  min-height: 32px;
+  color: #fde68a;
+  text-decoration: underline;
+}
+.prompt {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(env(safe-area-inset-top) + 56px);
+  z-index: 3;
+  padding: 12px;
+  border-radius: 14px;
+  background: #1e3a8a;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.prompt span {
+  flex: 1;
+  font-weight: 600;
+}
+.prompt button {
+  min-height: 40px;
+}

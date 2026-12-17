@@ -1,0 +1,71 @@
+import { del, get, set } from 'idb-keyval'
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { LngLat } from '../engine/geo.ts'
+import type { Route } from '../engine/router.ts'
+import type { RuleKind } from '../engine/types.ts'
+import { idbStorage } from './idbStorage.ts'
+
+export type ParkedCar = {
+  id: string
+  at: LngLat
+  faceId: string
+  /** "Union Street, 6th Avenue → 7th Avenue (right curb)" */
+  place: string
+  parkedAt: Date
+  /** When the car becomes ticketable; null = nothing within the 45-day horizon. */
+  deadline: Date | null
+  deadlineKind: RuleKind | null
+  walkMinutes: number
+  runwayHours: number
+  hasPhoto: boolean
+}
+
+export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }
+
+type State = {
+  car: ParkedCar | null
+  history: MoveRecord[]
+  park: (car: ParkedCar, photo?: Blob) => Promise<void>
+  updateCar: (patch: Partial<ParkedCar>) => void
+  leave: (ticket: boolean) => void
+}
+
+/** The parked car and move history, in IndexedDB under "dodger.parking". */
+export const useParking = create<State>()(
+  persist(
+    (setState, getState) => ({
+      car: null,
+      history: [],
+      park: async (car, photo) => {
+        if (photo) await set(`photo:${car.id}`, photo)
+        setState({ car: { ...car, hasPhoto: !!photo } })
+      },
+      updateCar: (patch) => {
+        const car = getState().car
+        if (car) setState({ car: { ...car, ...patch } })
+      },
+      leave: (ticket) => {
+        const car = getState().car
+        if (!car) return
+        setState({ car: null, history: [...getState().history, { ...car, leftAt: new Date(), ticket }] })
+        void del(PREBAKED_KEY)
+      },
+    }),
+    {
+      name: 'dodger.parking',
+      version: 1,
+      storage: idbStorage(),
+      partialize: ({ car, history }) => ({ car, history }) as State,
+    },
+  ),
+)
+
+export const photoFor = (carId: string) => get<Blob>(`photo:${carId}`)
+
+/** Routes computed when the car was parked, for the morning of the next move. */
+export type Prebaked = { carId: string; startAt: Date; A: Route; B: Route }
+
+const PREBAKED_KEY = 'dodger.prebaked'
+export const savePrebaked = (p: Prebaked) => set(PREBAKED_KEY, p)
+export const loadPrebaked = () => get<Prebaked>(PREBAKED_KEY)

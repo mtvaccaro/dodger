@@ -34,7 +34,14 @@ describe('facesCovered', () => {
 describe('planRoute', () => {
   it('never drives a one-way street backwards', () => {
     // Every street one-way, circulating like Park Slope: A east, B west, C west, 1 Ave south, 2 Ave north, 3 Ave north.
-    const ds = gridDataset({ oneway: Object.fromEntries(['0-1', '1-2', '3-4', '4-5', '6-7', '7-8', '0-3', '3-6', '1-4', '4-7', '2-5', '5-8'].map((k) => [k, 1 as const])) })
+    const ds = gridDataset({
+      oneway: Object.fromEntries(
+        ['0-1', '1-2', '3-4', '4-5', '6-7', '7-8', '0-3', '3-6', '1-4', '4-7', '2-5', '5-8'].map((k) => [
+          k,
+          1 as const,
+        ]),
+      ),
+    })
     const flip = (id: number) => (ds.segments[id].nodes = [...ds.segments[id].nodes].reverse())
     for (const id of [2, 3, 4, 5, 6, 7]) flip(id) // B St, C St west; 1 Ave south
     const walk = computeWalkZones(ds, ds.nodes[4], { green: 5, yellow: 9, red: 14 })

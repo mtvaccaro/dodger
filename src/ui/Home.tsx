@@ -1,12 +1,18 @@
 import type { FeatureCollection, LineString } from 'geojson'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
+import { nearestFace } from '../engine/snap.ts'
+import { loadPrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { MUTED, ZONE_COLOR } from './colors.ts'
 import { blockFaceGeoJSON } from './dataset.ts'
 import { fmtRunway, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
+import { ParkedCard } from './ParkedCard.tsx'
+import { ParkFlow } from './ParkFlow.tsx'
 import { currentPosition, plan, type RouteMode } from './planner.ts'
+import { useAutoPark } from './useAutoPark.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
 const BUCKET_STYLE = [
@@ -25,6 +31,46 @@ export function Home() {
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const car = useParking((s) => s.car)
+  const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
+    null,
+  )
+  const auto = useAutoPark(!car && !parking)
+
+  // Opening a reminder link (?route=A or ?route=B) shows the route pre-baked when the car was parked.
+  const openPrebaked = async (which: 'A' | 'B') => {
+    const pre = await loadPrebaked()
+    const current = useParking.getState().car
+    if (pre && current && pre.carId === current.id) setRoute(pre[which])
+    else setError('No saved route for this car yet.')
+  }
+  const [linkedRoute] = useState<'A' | 'B' | null>(() => {
+    const which = new URLSearchParams(location.search).get('route')
+    return which === 'A' || which === 'B' ? which : null
+  })
+  useEffect(() => {
+    if (!linkedRoute) return
+    // Wait for the parking store to load from IndexedDB before matching the route to the car.
+    const go = () => {
+      history.replaceState(null, '', location.pathname)
+      void openPrebaked(linkedRoute)
+    }
+    if (useParking.persist.hasHydrated()) go()
+    else return useParking.persist.onFinishHydration(go)
+    // openPrebaked only reads stores; run once per link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedRoute])
+
+  const startParking = async (at?: LngLat) => {
+    setParking({ point: null, faceId: null, locating: !at })
+    const p = at ?? (await currentPosition())
+    const hit = p && ds ? nearestFace(ds, p) : null
+    setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
+  }
+  const pickForParking = (p: LngLat, faceId?: string) => {
+    const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
+    if (id) setParking({ point: p, faceId: id, locating: false })
+  }
 
   const byId = useMemo(() => new Map(ds?.blockFaces.map((b) => [b.id, b]) ?? []), [ds])
   const stopById = useMemo(() => new Map(route?.stops.map((s) => [s.faceId, s]) ?? []), [route])
@@ -34,6 +80,12 @@ export function Home() {
     return blockFaceGeoJSON(ds, (id) => {
       const w = walk.get(id)!
       const b = byId.get(id)!
+      if (parking)
+        return id === parking.faceId
+          ? { color: '#60a5fa', width: 3 }
+          : b.disqualified
+            ? null
+            : { color: MUTED, opacity: 0.6 }
       if (w.zone === 'out' || (w.zone === 'red' && !prefs.expandRed)) return null
       if (b.disqualified) return b.disqualified === 'noData' ? null : { color: MUTED, opacity: 0.5 }
       if (route) {
@@ -44,7 +96,7 @@ export function Home() {
       }
       return { color: ZONE_COLOR[w.zone], width: id === selected ? 2.4 : 1 }
     })
-  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected])
+  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking])
 
   const routeLine = useMemo<FeatureCollection<LineString> | undefined>(
     () =>
@@ -81,11 +133,28 @@ export function Home() {
     <div className="app">
       <MapView
         home={prefs.home}
+        car={car?.at}
         faces={faces}
         route={routeLine}
-        onFaceClick={setSelected}
-        onMapClick={() => setSelected(null)}
+        onFaceClick={(id, p) => (parking ? pickForParking(p, id) : setSelected(id))}
+        onMapClick={(p) => (parking ? pickForParking(p) : setSelected(null))}
       />
+      {auto.prompt && (
+        <div className="prompt">
+          <span>Parked here?</span>
+          <button onClick={auto.dismiss}>No</button>
+          <button
+            className="primary"
+            onClick={() => {
+              const p = auto.prompt!
+              auto.dismiss()
+              void startParking(p)
+            }}
+          >
+            Yes
+          </button>
+        </div>
+      )}
       <div className="topbar">
         <span>Dodger</span>
         <button className="ghost" onClick={() => prefs.set({ onboarded: false })} aria-label="Settings">
@@ -93,7 +162,19 @@ export function Home() {
         </button>
       </div>
       <div className="sheet">
-        {face && info ? (
+        {parking ? (
+          <ParkFlow
+            face={parking.faceId ? (byId.get(parking.faceId) ?? null) : null}
+            point={parking.point}
+            walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
+            locating={parking.locating}
+            onCancel={() => setParking(null)}
+            onDone={() => {
+              setParking(null)
+              setRoute(null)
+            }}
+          />
+        ) : face && info ? (
           <>
             <h2>{face.name}</h2>
             <p className="hint">
@@ -104,7 +185,16 @@ export function Home() {
             <button onClick={() => setSelected(null)}>Back</button>
           </>
         ) : route ? (
-          <RouteSheet route={route} byId={byId} onPick={setSelected} onClear={() => setRoute(null)} />
+          <>
+            <RouteSheet route={route} byId={byId} onPick={setSelected} onClear={() => setRoute(null)} />
+            {!car && (
+              <button className="primary big" onClick={() => startParking()}>
+                Parked here
+              </button>
+            )}
+          </>
+        ) : car ? (
+          <ParkedCard car={car} face={byId.get(car.faceId)} onOpenRoute={openPrebaked} />
         ) : (
           <>
             <div className="segmented" role="radiogroup" aria-label="Route mode">
@@ -140,6 +230,7 @@ export function Home() {
               {busy ? 'Planning…' : 'Find parking'}
             </button>
             {error && <p className="warn">{error}</p>}
+            <button onClick={() => startParking()}>Parked here</button>
             <button className={prefs.expandRed ? 'on' : ''} onClick={() => prefs.set({ expandRed: !prefs.expandRed })}>
               {prefs.expandRed ? 'Hide Desperation Zone' : 'Expand to Desperation Zone'}
             </button>
