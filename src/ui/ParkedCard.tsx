@@ -77,10 +77,19 @@ export function ParkedCard({ car, face, onOpenRoute }: Props) {
         </div>
       )}
       {car.deadline && (
-        <div className="row">
-          <button onClick={() => onOpenRoute('A')}>Route A · max runway</button>
-          <button onClick={() => onOpenRoute('B')}>Route B · ≥ 24 h</button>
-        </div>
+        <>
+          <p className="label">Find your next spot</p>
+          <p className="hint">
+            Search drives that start from your car,
+            {car.deadline.getTime() - 45 * 60_000 > now
+              ? ` planned for ${fmtWhen(new Date(car.deadline.getTime() - 45 * 60_000))}, 45 min before you have to move.`
+              : ' planned for right now.'}
+          </p>
+          <div className="row">
+            <button onClick={() => onOpenRoute('A')}>Longest stay</button>
+            <button onClick={() => onOpenRoute('B')}>1 day+</button>
+          </div>
+        </>
       )}
       {car.deadline && (
         <div className="row">

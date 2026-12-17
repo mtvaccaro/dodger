@@ -16,7 +16,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Plan a Max Runway sweep from the simulated GPS position.
-  await page.getByRole('button', { name: 'Find parking' }).click()
+  await page.getByRole('button', { name: 'Plan my drive' }).click()
   await expect(page.getByText(/best block-faces/)).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('.stops li').first()).toContainText('B1')
 
@@ -72,11 +72,11 @@ test('works offline after the first visit', async ({ page, context }) => {
     ),
   )
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Find parking' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Plan my drive' })).toBeVisible()
   await page.waitForTimeout(2000) // let the controlled page cache map tiles
 
   await context.setOffline(true)
   await page.reload()
-  await page.getByRole('button', { name: 'Find parking' }).click()
+  await page.getByRole('button', { name: 'Plan my drive' }).click()
   await expect(page.getByText(/best block-faces/)).toBeVisible({ timeout: 15_000 })
 })

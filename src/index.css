@@ -360,3 +360,31 @@ button.ghost.small {
 .mvp li small {
   color: #9ca3af;
 }
+
+.sheet .label {
+  margin: 4px 0 0;
+  font-weight: 600;
+  font-size: 15px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: #9ca3af;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.divider {
+  border-top: 1px solid var(--line);
+  margin: 6px 0 2px;
+}

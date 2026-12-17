@@ -207,12 +207,15 @@ export function Home() {
         ) : (
           <>
             <StreakChip onClick={() => setShowStats(true)} />
-            <div className="segmented" role="radiogroup" aria-label="Route mode">
+            <h2>Find a spot</h2>
+            <p className="hint">One drive past the best legal curbs near home. Take the first open one.</p>
+            <p className="label">How long should the car stay put?</p>
+            <div className="segmented" role="radiogroup" aria-label="How long should the car stay put?">
               {(
                 [
-                  ['max', 'Max runway'],
-                  ['quick', '≥ 24 h'],
-                  ['target', 'Move by…'],
+                  ['max', 'Longest'],
+                  ['quick', '1 day+'],
+                  ['target', 'Until…'],
                 ] as const
               ).map(([m, label]) => (
                 <button
@@ -226,24 +229,51 @@ export function Home() {
                 </button>
               ))}
             </div>
+            <p className="hint">
+              {mode === 'max'
+                ? 'Spots that stay legal longest come first.'
+                : mode === 'quick'
+                  ? 'Only spots legal for at least 24 hours, closest to home first.'
+                  : 'Only spots legal until the time you pick, closest to home first.'}
+            </p>
             {mode === 'target' && (
               <label className="field">
-                Move-by time
+                Stay until
                 <input type="datetime-local" value={target} onChange={(e) => setTarget(e.target.value)} />
               </label>
             )}
+            <div className="legend" aria-label="Map colors">
+              <span>
+                <i style={{ background: ZONE_COLOR.green }} />≤ {prefs.zones.green} min walk
+              </span>
+              <span>
+                <i style={{ background: ZONE_COLOR.yellow }} />≤ {prefs.zones.yellow} min
+              </span>
+              {prefs.expandRed && (
+                <span>
+                  <i style={{ background: ZONE_COLOR.red }} />≤ {prefs.zones.red} min
+                </span>
+              )}
+            </div>
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={prefs.expandRed}
+                onChange={(e) => prefs.set({ expandRed: e.target.checked })}
+              />
+              Also search farther blocks (up to {prefs.zones.red} min walk)
+            </label>
             <button
               className="primary big"
               disabled={busy || !ds || (mode === 'target' && !target)}
               onClick={findParking}
             >
-              {busy ? 'Planning…' : 'Find parking'}
+              {busy ? 'Planning…' : 'Plan my drive'}
             </button>
             {error && <p className="warn">{error}</p>}
-            <button onClick={() => startParking()}>Parked here</button>
-            <button className={prefs.expandRed ? 'on' : ''} onClick={() => prefs.set({ expandRed: !prefs.expandRed })}>
-              {prefs.expandRed ? 'Hide Desperation Zone' : 'Expand to Desperation Zone'}
-            </button>
+            <div className="divider" />
+            <p className="label">Already parked?</p>
+            <button onClick={() => startParking()}>Save where I parked</button>
           </>
         )}
       </div>
