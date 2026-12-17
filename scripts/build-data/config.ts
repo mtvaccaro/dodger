@@ -8,6 +8,7 @@ export const BOUNDARY: LngLat[] = [
   [-73.9704228, 40.6726464], // Plaza St W & Prospect Park West
   [-73.9801325, 40.6611752], // Prospect Park West & 15th St (Bartel-Pritchard Sq)
   [-73.9916587, 40.6667075], // 4th Ave & 15th St
+  [-73.9839, 40.67615], // 4th Ave & Carroll St, where 4th Avenue bends
 ]
 
 /** Grow the polygon by this much so both curbs of the edge streets are included. */

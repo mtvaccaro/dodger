@@ -12,6 +12,14 @@ const CORNER_CLEAR_M = 2 * 6 // crosswalk and corner clearance at each end
 const CITIBIKE_M_PER_DOCK = 0.8
 const MIN_USABLE_M = 6 // shorter than one parked car
 const NO_ARROW_ZONE_M = 5 // half-width assumed for an anytime sign with no arrow
+/** The streets that form the boundary; their curbs on both sides count as Park Slope. */
+const EDGE_STREETS = new Set([
+  '4th Avenue',
+  'Flatbush Avenue',
+  'Plaza Street West',
+  'Prospect Park West',
+  '15th Street',
+])
 const WHOLE_FACE_SHARE = 0.85 // a rule covering this much of a face is treated as covering all of it
 
 /** Normalize NYC DOT and OSM street names to one form: "5 AVENUE" and "5th Avenue" -> "5 AVE". */
@@ -392,8 +400,13 @@ export function compile(raw: {
   const blockFaces: BlockFace[] = []
   for (const sg of segments) {
     if (sg.oneway === null || !sg.name) continue
-    const mid = nodes[sg.nodes[Math.floor(sg.nodes.length / 2)]]
-    if (!pointInPolygon(mid, area)) continue
+    // Halfway along the street, not its middle node: a two-node block's "middle node" is an end, which let
+    // Gowanus blocks touching 4th Avenue in.
+    const mid = halfway(sg.nodes.map((n) => nodes[n]))
+    // The margin around the boundary is for the boundary streets' own curbs (both sides of 4th Avenue, say), not
+    // for side streets on the far side of them.
+    const inside = pointInPolygon(mid, BOUNDARY) || (EDGE_STREETS.has(sg.name) && pointInPolygon(mid, area))
+    if (!inside) continue
     for (const side of ['L', 'R'] as const) {
       const a = acc.get(`${sg.id}${side}`) ?? emptyAcc()
       const curbM = Math.max(0, sg.lengthM - CORNER_CLEAR_M)
@@ -467,4 +480,19 @@ export function mergeSpans(spans: [number, number][], length: number): [number, 
     else out.push([lo, hi])
   }
   return out
+}
+
+/** The point halfway along a polyline. */
+export function halfway(pts: LngLat[]): LngLat {
+  const len = (a: LngLat, b: LngLat) => Math.hypot((b[0] - a[0]) * KX, (b[1] - a[1]) * KY)
+  let left = pts.slice(1).reduce((t, p, i) => t + len(pts[i], p), 0) / 2
+  for (let i = 1; i < pts.length; i++) {
+    const l = len(pts[i - 1], pts[i])
+    if (l >= left && l > 0) {
+      const t = left / l
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]
+    }
+    left -= l
+  }
+  return pts[0]
 }
