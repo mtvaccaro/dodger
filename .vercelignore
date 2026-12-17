@@ -1,0 +1,6 @@
+data/raw
+e2e-tmp
+test-results
+playwright-report
+docs/handoff.md
+node_modules
