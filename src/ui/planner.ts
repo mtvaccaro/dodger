@@ -1,3 +1,4 @@
+import { MARK_AREAS } from '../engine/cells.ts'
 import type { FindRequest } from './FindSpot.tsx'
 import { CAR_CURB_M } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
@@ -66,7 +67,7 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
     id: nextId++,
     home: input.near ?? prefs.home,
     zones: prefs.zones,
-    paintedCells: prefs.paintedCells,
+    paintedCells: MARK_AREAS ? prefs.paintedCells : {},
     schoolHolidays: prefs.schoolHolidays,
     calendarEdits: prefs.calendarEdits,
     params: routeParams(prefs, input),

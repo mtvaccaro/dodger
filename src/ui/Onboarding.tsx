@@ -4,7 +4,7 @@ import type { LngLat } from '../engine/geo.ts'
 import { type BlockPaint, DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { PAINT_COLOR, ZONE_COLOR } from './colors.ts'
-import { cellIndex, cellOf, cellRing, gridFor, type PaintedCells, resolveCells } from '../engine/cells.ts'
+import { cellIndex, cellOf, cellRing, gridFor, MARK_AREAS, type PaintedCells, resolveCells } from '../engine/cells.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
@@ -123,24 +123,26 @@ export function Onboarding() {
         {step === 'zones' && (
           <>
             <h2>How far will you walk?</h2>
-            <div className="segmented" role="radiogroup" aria-label="Zone tool">
-              {(
-                [
-                  ['rings', 'By walk time'],
-                  ['paint', 'Mark areas'],
-                ] as const
-              ).map(([t, label]) => (
-                <button
-                  key={t}
-                  role="radio"
-                  aria-checked={tool === t}
-                  className={tool === t ? 'on' : ''}
-                  onClick={() => setTool(t)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {MARK_AREAS && (
+              <div className="segmented" role="radiogroup" aria-label="Zone tool">
+                {(
+                  [
+                    ['rings', 'By walk time'],
+                    ['paint', 'Mark areas'],
+                  ] as const
+                ).map(([t, label]) => (
+                  <button
+                    key={t}
+                    role="radio"
+                    aria-checked={tool === t}
+                    className={tool === t ? 'on' : ''}
+                    onClick={() => setTool(t)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {tool === 'paint' ? (
               <>
                 <p className="hint">

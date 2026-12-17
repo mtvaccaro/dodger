@@ -17,6 +17,12 @@ const M_PER_DEG_LAT = 110_540
 const mPerDegLng = (lat: number) => 111_320 * Math.cos((lat * Math.PI) / 180)
 
 /** The grid for a dataset: turned to the avenues' bearing, anchored at the dataset's southwest corner. */
+/**
+ * Marked squares are switched off for now: they made far blocks score and search as if close. While off, routes and
+ * zones use walk time alone, Settings hides the tool, and any saved marks are kept but ignored.
+ */
+export const MARK_AREAS = false
+
 export function gridFor(ds: Dataset): Grid {
   const bearings: number[] = []
   for (const s of ds.segments) {

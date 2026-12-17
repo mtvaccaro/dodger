@@ -1,3 +1,4 @@
+import { MARK_AREAS } from '../engine/cells.ts'
 import { ChartNoAxesColumn, Settings } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace } from '../engine/types.ts'
@@ -29,7 +30,7 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 export function Home() {
   const prefs = usePrefs()
   const ds = useDataset()
-  const walk = useWalkZones(ds, prefs.home, prefs.zones, prefs.paintedCells)
+  const walk = useWalkZones(ds, prefs.home, prefs.zones, MARK_AREAS ? prefs.paintedCells : {})
   const [selected, setSelected] = useState<string | null>(null)
   /** Extra screens over the parked car. */
   const [panel, setPanel] = useState<'options' | 'alerts' | null>(null)
