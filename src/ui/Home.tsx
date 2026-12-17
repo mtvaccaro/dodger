@@ -31,7 +31,7 @@ export function Home() {
   const walk = useWalkZones(ds, prefs.home, prefs.zones, prefs.paintedCells)
   const [selected, setSelected] = useState<string | null>(null)
   /** Extra screens over the parked car. */
-  const [panel, setPanel] = useState<'find' | 'alerts' | null>(null)
+  const [panel, setPanel] = useState<'options' | 'alerts' | null>(null)
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
   /** What the current drive was planned for; null for a preview, which never reroutes. */
@@ -281,9 +281,14 @@ export function Home() {
     }
   }
 
+  /** Straight into a drive with the usual choices; Options in the drive changes them. */
+  const startDefault = () => {
+    setNearMode('home')
+    void findParking(DEFAULT_FIND)
+  }
+
   // Find a spot is open with "Somewhere else" picked: a tap on the map sets where you're headed.
-  const choosingNear =
-    nearMode === 'other' && !route && !parking && !showStats && !selected && (car ? panel === 'find' : true)
+  const choosingNear = nearMode === 'other' && !!route && panel === 'options' && !parking && !showStats && !selected
 
   const face = selected ? byId.get(selected) : null
   const stop = selected ? stopById.get(selected) : null
@@ -395,6 +400,28 @@ export function Home() {
             {face.disqualified && <p className="warn">Not offered: {face.disqualified}</p>}
             <button onClick={() => setSelected(null)}>Back</button>
           </>
+        ) : route && panel === 'options' ? (
+          <FindSpot
+            near={near}
+            nearMode={nearMode}
+            onNearMode={setNearMode}
+            car={car}
+            busy={busy}
+            disabled={!ds}
+            error={error}
+            onPlan={findParking}
+            onBack={() => setPanel(null)}
+            initial={request}
+          >
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={prefs.expandRed}
+                onChange={(e) => prefs.set({ expandRed: e.target.checked })}
+              />
+              Also search farther blocks (up to {prefs.zones.red} min walk)
+            </label>
+          </FindSpot>
         ) : route ? (
           <DriveGuide
             steps={steps}
@@ -405,37 +432,21 @@ export function Home() {
             onShowList={(list) => setGuide({ route, at, list })}
             onPark={(faceId) => void startParking(undefined, faceId)}
             onEnd={() => setRoute(null)}
+            onOptions={() => setPanel('options')}
             progressM={follow?.progressM}
             onMore={request ? extendRoute : undefined}
             extending={extending}
             notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : null}
           />
         ) : car ? (
-          panel === 'find' ? (
-            <FindSpot
-              near={near}
-              nearMode={nearMode}
-              onNearMode={setNearMode}
-              car={car}
-              busy={busy}
-              disabled={!ds}
-              error={error}
-              onPlan={findParking}
-              onBack={() => setPanel(null)}
-              optionsOpen
-            />
-          ) : panel === 'alerts' ? (
+          panel === 'alerts' ? (
             <AlertsPanel car={car} onBack={() => setPanel(null)} />
           ) : (
             <ParkedCard
               car={car}
               face={byId.get(car.faceId)}
               side={ds && byId.get(car.faceId) ? curbCompass(ds, byId.get(car.faceId)!) : null}
-              onFind={() => {
-                setNearMode('home')
-                void findParking(DEFAULT_FIND)
-              }}
-              onFindOptions={() => setPanel('find')}
+              onFind={startDefault}
               busy={busy}
               error={error}
               onAlerts={() => setPanel('alerts')}
@@ -444,37 +455,11 @@ export function Home() {
         ) : (
           <>
             <StreakChip onClick={() => setShowStats(true)} />
-            <FindSpot
-              near={near}
-              nearMode={nearMode}
-              onNearMode={setNearMode}
-              busy={busy}
-              disabled={!ds}
-              error={error}
-              onPlan={findParking}
-            >
-              <div className="legend" aria-label="Map colors">
-                <span>
-                  <i style={{ background: ZONE_COLOR.green }} />≤ {prefs.zones.green} min walk
-                </span>
-                <span>
-                  <i style={{ background: ZONE_COLOR.yellow }} />≤ {prefs.zones.yellow} min
-                </span>
-                {prefs.expandRed && (
-                  <span>
-                    <i style={{ background: ZONE_COLOR.red }} />≤ {prefs.zones.red} min
-                  </span>
-                )}
-              </div>
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={prefs.expandRed}
-                  onChange={(e) => prefs.set({ expandRed: e.target.checked })}
-                />
-                Also search farther blocks (up to {prefs.zones.red} min walk)
-              </label>
-            </FindSpot>
+            <h2>Find a spot</h2>
+            <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
+              {busy ? 'Planning…' : 'Start driving'}
+            </button>
+            {error && <p className="warn">{error}</p>}
             <div className="divider" />
             <p className="label">Already parked?</p>
             <button onClick={() => startParking()}>Save where I parked</button>

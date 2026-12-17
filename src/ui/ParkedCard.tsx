@@ -23,15 +23,13 @@ type Props = {
   side: string | null
   /** Start a drive with the usual choices. */
   onFind: () => void
-  /** Pick other choices first. */
-  onFindOptions: () => void
   busy?: boolean
   error?: string | null
   onAlerts: () => void
 }
 
 /** The parked car at a glance: where, for how long, the next sweep, and one way forward. */
-export function ParkedCard({ car, face, side, onFind, onFindOptions, busy, error, onAlerts }: Props) {
+export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: Props) {
   const leave = useParking((s) => s.leave)
   const history = useParking((s) => s.history)
   const timed = history.flatMap((m) => (m.searchMinutes != null ? [m.searchMinutes] : []))
@@ -182,9 +180,6 @@ export function ParkedCard({ car, face, side, onFind, onFindOptions, busy, error
         {busy ? 'Planning…' : 'Find a spot'}
       </button>
       {error && <p className="warn">{error}</p>}
-      <button className="ghost small" onClick={onFindOptions}>
-        Other options (park near somewhere else, good until…, later)
-      </button>
       <button className="ghost small" onClick={() => setAsking(true)}>
         I moved the car
       </button>

@@ -14,6 +14,8 @@ type Props = {
   onShowList: (v: boolean) => void
   onPark: (faceId: string) => void
   onEnd: () => void
+  /** Change where to park near, what matters most, or when, and plan again. */
+  onOptions?: () => void
   /** How far along the drive you are, from GPS, when you're on the route. */
   progressM?: number | null
   /** e.g. "Off the route" */
@@ -33,6 +35,7 @@ export function DriveGuide({
   onShowList,
   onPark,
   onEnd,
+  onOptions,
   progressM,
   notice,
   onMore,
@@ -101,6 +104,11 @@ export function DriveGuide({
           Stop {s.n}
           {steps.length > at + 1 && ` · ${steps.length - at - 1} more planned`}
         </button>
+        {onOptions && (
+          <button className="ghost small" onClick={onOptions}>
+            Options
+          </button>
+        )}
         <button className="ghost small" onClick={onEnd}>
           End
         </button>

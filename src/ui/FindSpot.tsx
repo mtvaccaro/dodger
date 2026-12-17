@@ -26,8 +26,8 @@ type Props = {
   near: LngLat | null
   nearMode: 'home' | 'other'
   onNearMode: (m: 'home' | 'other') => void
-  /** Show the options unfolded (opened on purpose from the parked card). */
-  optionsOpen?: boolean
+  /** The choices behind the drive in progress, to start from. */
+  initial?: FindRequest | null
 }
 
 const GOALS: { mode: RouteMode; title: string; hint: string }[] = [
@@ -38,7 +38,7 @@ const GOALS: { mode: RouteMode; title: string; hint: string }[] = [
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' })
 
-/** What to optimize the drive for, and when it starts. */
+/** Opened from a drive: change what it optimizes for, where it parks near, or when, and plan again. */
 export function FindSpot({
   car,
   busy,
@@ -50,12 +50,12 @@ export function FindSpot({
   near,
   nearMode,
   onNearMode,
-  optionsOpen,
+  initial,
 }: Props) {
-  const [mode, setMode] = useState<RouteMode>('max')
+  const [mode, setMode] = useState<RouteMode>(initial?.mode ?? 'max')
   const [dayOffset, setDayOffset] = useState(2)
   const [time, setTime] = useState('09:00')
-  const [atMoveTime, setAtMoveTime] = useState(false)
+  const [atMoveTime, setAtMoveTime] = useState(initial?.atMoveTime ?? false)
   const [openedAt] = useState(() => Date.now())
   const moveTime = car?.deadline ? new Date(car.deadline.getTime() - 45 * 60_000) : null
   const canWait = !!moveTime && moveTime.getTime() > openedAt + 30 * 60_000
@@ -66,22 +66,101 @@ export function FindSpot({
     return nyInstant(d.year, d.month, d.day, h * 60 + m)
   }
 
-  const summary = [
-    nearMode === 'other' ? 'Somewhere else' : 'Near home',
-    GOALS.find((g) => g.mode === mode)!.title,
-    canWait && atMoveTime ? fmtWhen(moveTime) : 'Now',
-  ].join(' · ')
-
   return (
     <>
       <div className="step-title">
-        <h2>Find a spot</h2>
+        <h2>Route options</h2>
         {onBack && (
           <button className="ghost small" onClick={onBack}>
             Back
           </button>
         )}
       </div>
+      <p className="label">Park near</p>
+      <div className="segmented" role="radiogroup" aria-label="Park near">
+        {(
+          [
+            ['home', 'Home'],
+            ['other', 'Somewhere else'],
+          ] as const
+        ).map(([m, label]) => (
+          <button
+            key={m}
+            role="radio"
+            aria-checked={nearMode === m}
+            className={nearMode === m ? 'on' : ''}
+            onClick={() => onNearMode(m)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {nearMode === 'other' && (
+        <p className={near ? 'hint' : 'note'}>
+          {near ? '📍 Set. Tap the map again to move it.' : 'Tap the map where you’re headed.'}
+        </p>
+      )}
+      <p className="label">What matters most?</p>
+      <div className="choices" role="radiogroup" aria-label="What matters most?">
+        {GOALS.map((g) => (
+          <button
+            key={g.mode}
+            role="radio"
+            aria-checked={mode === g.mode}
+            className={mode === g.mode ? 'choice on' : 'choice'}
+            onClick={() => setMode(g.mode)}
+          >
+            <b>{g.title}</b>
+            <small>{g.hint}</small>
+          </button>
+        ))}
+      </div>
+      {mode === 'target' && (
+        <div className="until">
+          <div className="chips" role="radiogroup" aria-label="Good until">
+            {[1, 2, 3, 4, 5, 6, 7].map((o) => (
+              <button
+                key={o}
+                role="radio"
+                aria-checked={dayOffset === o}
+                className={dayOffset === o ? 'day on' : 'day'}
+                onClick={() => setDayOffset(o)}
+              >
+                {o === 1 ? 'Tomorrow' : WEEKDAY.format(new Date(openedAt + o * 86400_000))}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            at
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </label>
+        </div>
+      )}
+      {canWait && (
+        <>
+          <p className="label">When are you driving?</p>
+          <div className="segmented" role="radiogroup" aria-label="When are you driving?">
+            <button
+              role="radio"
+              aria-checked={!atMoveTime}
+              className={!atMoveTime ? 'on' : ''}
+              onClick={() => setAtMoveTime(false)}
+            >
+              Now
+            </button>
+            <button
+              role="radio"
+              aria-checked={atMoveTime}
+              className={atMoveTime ? 'on' : ''}
+              onClick={() => setAtMoveTime(true)}
+            >
+              {fmtWhen(moveTime)}
+            </button>
+          </div>
+          {atMoveTime && <p className="hint">A preview from your car, 45 min before you have to move.</p>}
+        </>
+      )}
+      {children}
       <button
         className="primary big"
         disabled={busy || disabled || (nearMode === 'other' && !near)}
@@ -94,97 +173,9 @@ export function FindSpot({
           })
         }
       >
-        {busy ? 'Planning…' : 'Start driving'}
+        {busy ? 'Planning…' : 'New route'}
       </button>
       {error && <p className="warn">{error}</p>}
-      <details className="find-options" open={optionsOpen}>
-        <summary>{summary}</summary>
-        <p className="label">Park near</p>
-        <div className="segmented" role="radiogroup" aria-label="Park near">
-          {(
-            [
-              ['home', 'Home'],
-              ['other', 'Somewhere else'],
-            ] as const
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              role="radio"
-              aria-checked={nearMode === m}
-              className={nearMode === m ? 'on' : ''}
-              onClick={() => onNearMode(m)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {nearMode === 'other' && (
-          <p className={near ? 'hint' : 'note'}>
-            {near ? '📍 Set. Tap the map again to move it.' : 'Tap the map where you’re headed.'}
-          </p>
-        )}
-        <p className="label">What matters most?</p>
-        <div className="choices" role="radiogroup" aria-label="What matters most?">
-          {GOALS.map((g) => (
-            <button
-              key={g.mode}
-              role="radio"
-              aria-checked={mode === g.mode}
-              className={mode === g.mode ? 'choice on' : 'choice'}
-              onClick={() => setMode(g.mode)}
-            >
-              <b>{g.title}</b>
-              <small>{g.hint}</small>
-            </button>
-          ))}
-        </div>
-        {mode === 'target' && (
-          <div className="until">
-            <div className="chips" role="radiogroup" aria-label="Good until">
-              {[1, 2, 3, 4, 5, 6, 7].map((o) => (
-                <button
-                  key={o}
-                  role="radio"
-                  aria-checked={dayOffset === o}
-                  className={dayOffset === o ? 'day on' : 'day'}
-                  onClick={() => setDayOffset(o)}
-                >
-                  {o === 1 ? 'Tomorrow' : WEEKDAY.format(new Date(openedAt + o * 86400_000))}
-                </button>
-              ))}
-            </div>
-            <label className="field">
-              at
-              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            </label>
-          </div>
-        )}
-        {canWait && (
-          <>
-            <p className="label">When are you driving?</p>
-            <div className="segmented" role="radiogroup" aria-label="When are you driving?">
-              <button
-                role="radio"
-                aria-checked={!atMoveTime}
-                className={!atMoveTime ? 'on' : ''}
-                onClick={() => setAtMoveTime(false)}
-              >
-                Now
-              </button>
-              <button
-                role="radio"
-                aria-checked={atMoveTime}
-                className={atMoveTime ? 'on' : ''}
-                onClick={() => setAtMoveTime(true)}
-              >
-                {fmtWhen(moveTime)}
-              </button>
-            </div>
-            {atMoveTime && <p className="hint">A preview from your car, 45 min before you have to move.</p>}
-          </>
-        )}
-        {children}
-      </details>
     </>
   )
 }

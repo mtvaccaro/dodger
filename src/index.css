@@ -895,23 +895,3 @@ button.ghost.small {
     opacity: 0;
   }
 }
-.find-options {
-  margin-top: 10px;
-}
-.find-options > summary {
-  cursor: pointer;
-  color: var(--muted, #94a3b8);
-  font-size: 0.9rem;
-  padding: 6px 0;
-  list-style: none;
-}
-.find-options > summary::before {
-  content: '⚙ ';
-}
-.find-options > summary::after {
-  content: ' · change';
-  color: #93c5fd;
-}
-.find-options[open] > summary::after {
-  content: ' · hide';
-}

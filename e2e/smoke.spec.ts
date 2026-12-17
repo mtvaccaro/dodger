@@ -67,11 +67,12 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.locator('.facts')).toContainText('Street sweeping')
   await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
 
-  // Other options open the choices, unfolded; Find a spot itself goes straight to a drive.
-  await page.getByRole('button', { name: /Other options/ }).click()
-  await expect(page.getByRole('radio', { name: /Longest stay/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Back' }).click()
+  // Find a spot goes straight to a drive; Options in the drive changes the choices and plans again.
   await page.getByRole('button', { name: 'Find a spot' }).click()
+  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'Options', exact: true }).click()
+  await page.getByRole('radio', { name: /Close to home/ }).click()
+  await page.getByRole('button', { name: 'New route' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'End', exact: true }).click()
 
