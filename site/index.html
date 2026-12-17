@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dodger</title>
-<meta name="claude:search" content="Landing page for Dodger, a phone app for alternate side street parking in Park Slope, Brooklyn. It describes the routine of double-parking and moving the car for street sweeping, then shows how the app plans a drive past the curb that stays legal longest and reminds you when to move. Black and white with subway-yellow glow, real app screenshots in phone frames, grain and scrolling rows.">
+<meta name="claude:search" content="Landing page for Dodger, a phone app for alternate side street parking in Park Slope, Brooklyn. It explains that Dodger plans one driving route past the blocks near home (or any place you pick) that stay legal longest, best first, so the first open space is the best one available, then reminds you before the next street sweeping. Black and white with subway-yellow glow, real app screenshots in phone frames.">
 <script>document.documentElement.classList.add('js')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,7 +35,6 @@ h2{font-size:var(--text-h2);font-weight:700;letter-spacing:-.04em;line-height:1.
 h3{font-size:clamp(17px,1.6vw,20px);font-weight:700;letter-spacing:-.02em;line-height:1.3}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px)}
 section{padding:clamp(72px,10vw,140px) 0}
-.section-label{font-family:var(--font-sans);font-weight:700;font-size:12px;text-transform:uppercase;color:var(--accent);letter-spacing:.08em;display:block;margin-bottom:16px}
 .hl-muted{color:var(--text-muted)}.hl-bright{color:var(--text-primary)}
 .lead{color:var(--text-body);font-size:18px;max-width:36em;margin-top:20px}
 .head{max-width:760px}
@@ -234,6 +233,26 @@ section{padding:clamp(72px,10vw,140px) 0}
 .pill{margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--accent);border:1px solid var(--border-accent);border-radius:var(--r-pill);padding:3px 10px;white-space:nowrap}
 @media(max-width:960px){.plans{grid-template-columns:minmax(0,1fr)}.plan{max-width:560px}}
 
+/* steps, goals, comparison */
+.bul.step{background:var(--accent)}
+.feat h3{display:flex;align-items:center;gap:10px}
+.feat h3 .bul{width:26px;height:26px;font-size:13px}
+.goals-h{font-size:18px;margin:4px 0 6px}
+.rem{margin-top:36px;max-width:560px}
+.vs{margin-top:56px;border-radius:var(--r-lg);overflow:hidden;background:var(--bg-card);box-shadow:inset 0 1px 0 rgba(255,248,230,.08),0 4px 24px rgba(0,0,0,.45)}
+.vs-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.vs-row>*{padding:18px 24px;margin:0;font-size:16px;line-height:1.5}
+#vs .vs-row>*{border-top:1px solid var(--border-subtle)}
+.vs-row>:first-child{color:var(--text-body)}
+.vs-row>:last-child{background:rgba(252,204,10,.07);color:var(--text-primary)}
+.vs-head>*{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.vs-head>:first-child{color:var(--text-muted)}
+.vs-head>:last-child{color:var(--accent)}
+@media(max-width:620px){.vs-row>*{padding:14px;font-size:14.5px}}
+.nums4{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;margin-top:56px}
+@media(max-width:900px){.nums4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#data .srcs{justify-content:flex-start;padding:0;margin:56px 0 0;max-width:none}
+
 /* faq */
 .faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(32px,6vw,90px)}
 .faq details{border-bottom:1px solid var(--border-subtle)}
@@ -281,9 +300,9 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <a class="mark" href="#top"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger</a>
     <div class="links">
-      <a href="#routine">The routine</a>
-      <a href="#features">How it works</a>
-      <a href="#engine">The route</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#smart-routing">Smart routing</a>
+      <a href="#reminders">Reminders</a>
       <a href="#faq">FAQ</a>
       <a class="btn btn-primary btn-sm" href="/app/">Try Dodger</a>
     </div>
@@ -295,16 +314,16 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <div class="hero-badge reveal"><span class="dot"></span><span id="badge">Now covering Park Slope, Flatbush Ave to 15th St</span></div>
     <h1 class="display-headline reveal">
-      <span class="hl-muted">Dodge the broom.</span><br>
-      <span class="hl-muted">Dodge </span><span class="hl-bright cycling-word hl-highlight">the ticket.</span>
+      <span class="hl-bright">Park close to home.</span><br>
+      <span class="hl-muted">Stay </span><span class="hl-bright hl-highlight">for days.</span>
     </h1>
-    <p class="lead reveal">Dodger reads every street-sweeping sign and takes you to the spot that stays legal longest, close to home.</p>
+    <p class="lead reveal">Dodger plans one driving route past the blocks near home where your car stays legal longest, best first. Follow it, take the first open space, and Dodger reminds you before the next street sweeping.</p>
     <div class="ctas reveal">
       <a class="btn btn-primary" href="/app/">Try Dodger
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <a class="btn btn-secondary" href="#features">See how it works</a>
+      <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
     </div>
-    <p class="fine reveal">Free in Brooklyn. Works even in a dead zone.</p>
+    <p class="fine reveal">Free in Park Slope, Brooklyn. Works without signal.</p>
 
     <div class="stage">
       <div class="phone back2 reveal"><div class="screen"><div class="isl"></div><img src="screens/2-zones.jpg" alt="Dodger walk zones: rings at 5, 9 and 14 minutes around a home pin" width="500" height="852"></div></div>
@@ -332,82 +351,76 @@ section{padding:clamp(72px,10vw,140px) 0}
   </div>
 </header>
 
-<div class="strip">
-  <p class="cap">Built on the city's own data</p>
-  <div class="srcs" id="logos"></div>
-</div>
 
-<section id="routine">
+<section id="how-it-works">
   <div class="wrap">
     <div class="head reveal">
-      <h2><span class="hl-muted">Sound familiar?</span> <span class="hl-bright">Twice a week, every week.</span></h2>
-      <p class="lead">Park on the street in Brooklyn and part of your week belongs to the sweeper.</p>
-    </div>
-  </div>
-  <div class="rows reveal">
-    <div class="wrap"><div class="scenes" id="scenes"></div></div>
-  </div>
-</section>
-
-<section id="features" style="padding-top:0">
-  <div class="wrap">
-    <div class="head reveal">
-      <h2><span class="hl-muted">Stop circling.</span> <span class="hl-bright">Drive one route and park.</span></h2>
-      <p class="lead">Dodger plans one drive to the spots closest to home that you won't have to move again tomorrow. Once you park, it tells you when to move.</p>
+      <h2><span class="hl-muted">Pick a place.</span> <span class="hl-bright">Follow one route. Park.</span></h2>
+      <p class="lead">Dodger plans a single drive past the best blocks for you, in order. The first open space you pass is the best one you can get right now.</p>
     </div>
     <div class="feats">
       <article class="card feat reveal">
+        <div class="media"><div class="mini" style="--y:18%"><div><img src="screens/2-zones.jpg" alt="Walk zones: rings at 5, 9 and 14 minutes around a home pin"></div></div></div>
+        <div class="txt">
+          <h3><span class="bul step">1</span>Choose where to park near</h3>
+          <p>Home by default, or tap anywhere on the map. Drag the walk-time rings to set how far you're willing to walk.</p>
+        </div>
+      </article>
+      <article class="card feat reveal">
         <div class="media"><div class="mini" style="--y:44.5%"><div><img src="screens/6-drive.jpg" alt="Drive screen: stop 1 of 13, turn right onto Berkeley Place, curb scores and park-here advice"></div></div></div>
         <div class="txt">
-          <h3>One drive to a spot that lasts</h3>
-          <p>One loop past the open blocks near home that you won't have to leave tomorrow.</p>
+          <h3><span class="bul step">2</span>Follow the route</h3>
+          <p>Tap Find a spot. Turn-by-turn directions take you past the best blocks first and tell you which curb to watch.</p>
         </div>
       </article>
       <article class="card feat reveal">
         <div class="media"><div class="mini" style="--y:42%"><div><img src="screens/10-parked.jpg" alt="Parked screen: move in 4 days 8 hours"></div></div></div>
         <div class="txt">
-          <h3>Know exactly when to move</h3>
-          <p>A countdown to your next sweep, with holidays and suspensions already counted.</p>
-        </div>
-      </article>
-      <article class="card feat reveal">
-        <div class="media"><div class="mini" style="--y:12%"><div><img src="screens/11-alerts.jpg" alt="Alerts screen: reminders the night before at 8 PM, 45 minutes before and 10 minutes before"></div></div></div>
-        <div class="txt">
-          <h3>A heads-up before the broom</h3>
-          <p>Calendar alarms the night before, 45 minutes out and 10 minutes out.</p>
+          <h3><span class="bul step">3</span>Park and get reminded</h3>
+          <p>Dodger counts down to your next sweep and alerts you before it, so you move once, on time.</p>
         </div>
       </article>
     </div>
   </div>
 </section>
 
-<section id="engine">
+<section id="smart-routing">
   <div class="wrap">
     <div class="head reveal">
-      <h2><span class="hl-muted">Close to home.</span> <span class="hl-bright">Good for days.</span></h2>
-      <p class="lead">Tap Find a spot and Dodger weighs every block near you by how close it is to your door and how long you can leave the car there. Then it drives you past the best ones first.</p>
+      <h2><span class="hl-muted">The best spot is</span> <span class="hl-bright">close to home and legal the longest.</span></h2>
+      <p class="lead">Dodger scores every block side near you on two things: the walk to where you're going, and how long the car can stay before the next sweep. The route passes the highest scores first.</p>
     </div>
     <div class="eng">
       <div class="card rank reveal">
-        <h3>You tap Find a spot. Dodger weighs every block near you:</h3>
+        <h3>Example: you tap Find a spot on a Thursday night</h3>
         <ol class="rk" id="rank"></ol>
-        <p class="rk-cap">Your drive goes past the top spots in order. Example ranking for a Thursday night.</p>
+        <p class="rk-cap">Your route passes these blocks in this order.</p>
       </div>
-      <ul class="smarts" id="smarts"></ul>
+      <div>
+        <h3 class="goals-h reveal">You choose what matters today</h3>
+        <ul class="smarts" id="smarts"></ul>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="stats" aria-label="By the numbers">
+<section id="compare" style="padding-top:0">
+  <div class="wrap">
+    <div class="head reveal">
+      <h2><span class="hl-muted">Less time circling.</span> <span class="hl-bright">Fewer moves. Fewer tickets.</span></h2>
+    </div>
+    <div class="vs reveal">
+      <div class="vs-row vs-head"><span>Without Dodger</span><span>With Dodger</span></div>
+      <div id="vs"></div>
+    </div>
+  </div>
+</section>
+
+<section class="stats" id="reminders" aria-label="Reminders">
   <div class="split">
     <div class="l">
-      <h2 class="reveal"><span class="hl-muted">Every sign in Park Slope,</span> <span class="hl-bright">already read for you.</span></h2>
-      <div class="nums">
-        <div class="num reveal"><b data-countup="2820">2,820</b><span>parking signs, each placed on the right side of the street</span></div>
-        <div class="num reveal"><b data-countup="700">700</b><span>block sides scored for every hour of the week</span></div>
-        <div class="num reveal"><b data-countup="600">600</b><span>hydrants mapped, so you never pull up to a fake spot</span></div>
-        <div class="num reveal"><b data-countup="36">36</b><span>miles of curb you can legally park on</span></div>
-      </div>
+      <h2 class="reveal"><span class="hl-muted">Once you park,</span> <span class="hl-bright">Dodger tells you when to move.</span></h2>
+      <ul class="smarts rem" id="rem"></ul>
     </div>
     <div class="r">
       <div class="big-pain reveal">$59,345</div>
@@ -418,31 +431,19 @@ section{padding:clamp(72px,10vw,140px) 0}
   </div>
 </section>
 
-<section id="hood">
+<section id="data">
   <div class="wrap">
     <div class="head reveal">
-      <h2><span class="hl-muted">What Brooklyn lifers know by heart,</span> <span class="hl-bright">for every block.</span></h2>
-      <p class="lead">Lifers know which blocks sweep Tuesday and which hydrant eats half a space. Dodger knows it for every block it covers.</p>
+      <h2><span class="hl-muted">Every sign in Park Slope,</span> <span class="hl-bright">already read for you.</span></h2>
+      <p class="lead">Dodger is built from the city's own records of parking signs, hydrants and the ASP calendar, with each rule matched to the curb it covers.</p>
     </div>
-    <div class="arch">
-      <div class="card reveal">
-        <h3>Every sign, on the right side</h3>
-        <p>Dodger matches each city sign to the side of the street it covers, so the rules you see are the rules for your curb.</p>
-      </div>
-      <div class="core reveal" aria-hidden="true"><div class="ring"><svg class="disc" viewBox="0 0 32 32"><use href="#dodger-mark"/></svg></div></div>
-      <div class="card reveal">
-        <h3>Only space you can actually use</h3>
-        <p>Hydrants, bike docks and no-standing zones are taken out, so a block never looks roomier than it is.</p>
-      </div>
-      <div class="card reveal">
-        <h3>Knows every holiday</h3>
-        <p>Every alternate side suspension through 2027 is built in. Snow day? Add it in settings and your countdown updates.</p>
-      </div>
-      <div class="card reveal">
-        <h3>Works without signal</h3>
-        <p>Routes and countdowns keep working in a garage or a dead zone.</p>
-      </div>
+    <div class="nums nums4">
+      <div class="num reveal"><b data-countup="2820">2,820</b><span>parking signs, each placed on the right side of the street</span></div>
+      <div class="num reveal"><b data-countup="700">700</b><span>block sides scored for every hour of the week</span></div>
+      <div class="num reveal"><b data-countup="600">600</b><span>hydrants mapped, so a block never looks roomier than it is</span></div>
+      <div class="num reveal"><b data-countup="36">36</b><span>miles of curb you can legally park on</span></div>
     </div>
+    <div class="srcs reveal" id="logos"></div>
   </div>
 </section>
 
@@ -459,8 +460,8 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <div class="cta-band reveal">
       <div class="hero-orb"></div>
-      <h2><span class="hl-muted">The broom always comes back.</span><br><span class="hl-bright">Dodge it.</span></h2>
-      <p>Open Dodger on your phone, tap Share, then Add to Home Screen. Drop your home pin and you're set up in about a minute.</p>
+      <h2><span class="hl-muted">Peace of mind is</span><br><span class="hl-bright">one route away.</span></h2>
+      <p>Park near home, stay for days, and let Dodger keep track of the sweeper for you. Free in Park Slope.</p>
       <a class="btn btn-primary" id="open" href="/app/">Try Dodger
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     </div>
@@ -474,7 +475,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         <span class="mark"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger</span>
         <p>Dodge the broom, dodge the ticket. Built in Brooklyn.</p>
       </div>
-      <div><h4>Product</h4><ul><li><a href="#features">How it works</a></li><li><a href="#faq">FAQ</a></li></ul></div>
+      <div><h4>Product</h4><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#faq">FAQ</a></li></ul></div>
       <div><h4>ASP status</h4><ul><li><a href="https://portal.311.nyc.gov/">NYC 311</a></li><li><a href="https://x.com/NYCASP">@NYCASP</a></li></ul></div>
     </div>
     <div class="fbot">
@@ -495,21 +496,6 @@ section{padding:clamp(72px,10vw,140px) 0}
   const logos = ['NYC DOT Parking Signs', 'NYC Open Data', 'MapPLUTO', 'Citi Bike', 'OpenStreetMap', 'NYC DOT ASP Calendar', 'NYC Public Schools Calendar', 'OpenFreeMap']
   $('logos').innerHTML = logos.map(l => `<span>${esc(l)}</span>`).join('')
 
-  const scenes = [
-    ['Tue · 9:24 AM', "You're double-parked on 5th Street, hazards on, watching the mirror for the sweeper."],
-    ['Tue · 11:05 AM', 'Third lap around Seventh Avenue, looking for anything legal past tomorrow.'],
-    ['Thu · 11:31 AM', "The other side opens up, and you're boxed in by a double-parked Subaru."],
-    ['Thu · 11:52 AM', 'The sweeper came at 11:40. The ticket came at 11:52.'],
-    ['Sun · 8:10 PM', 'You moved it Tuesday. Now you have to move it again Thursday.'],
-    ['Mon · 7:02 AM', "Is ASP even on today? You're checking @NYCASP from the shower."],
-    ['Fri · 6:45 PM', 'The only open spot is eleven blocks from home. Uphill. With groceries.'],
-    ['Wed · 12:10 PM', '$65 under the wiper, because the sign two cars back said Wednesday.'],
-    ['Thu · 9:55 AM', 'You drop off the 10 AM call to go move the car.'],
-    ['Feb · snow week', 'Suspended, back on, suspended again. Nobody on the block knows which.'],
-  ]
-  const card = ([t, p]) => `<div class="card scene"><span class="t">${esc(t)}</span><p>${esc(p)}</p></div>`
-  const row = list => dup(`<div class="marquee-group">${list.map(card).join('')}</div>`)
-  $('scenes').innerHTML = [0, 1, 3, 5, 6, 8].map(i => card(scenes[i])).join('')
 
 
   const rank = [
@@ -522,20 +508,40 @@ section{padding:clamp(72px,10vw,140px) 0}
   $('rank').innerHTML = rank.map(([c, n, m, sc, col]) => `<li class="${c}"><div><b>${esc(n)}</b><span>${esc(m)}</span></div><span class="sc" style="color:${col};border-color:${col}">${esc(sc)}</span></li>`).join('')
 
   const smarts = [
-    ['1', 'var(--g)', 'Park once, stay for days', "Dodger checks the blocks you can stay on longest before the ones you'd have to leave tomorrow, closest to home first."],
-    ['2', 'var(--y)', 'Grab the block the sweeper just cleared', "If sweeping on a nearby block ends within 20 minutes, Dodger sends you there before other blocks at the same distance. Wait in the car until the time it shows, then the spot is yours."],
-    ['3', 'var(--o)', 'Tells you which end to park on', 'Some blocks have two rules, like a loading zone at one end. Dodger points you to the end you can stay at.'],
-    ['4', '#3d8bff', 'More good blocks per minute of driving', "Dodger can't see open spaces, so it does the next best thing: it orders the drive so you pass as many good blocks as possible, as early as possible. Still nothing? Extend the route and it picks up from where you are, skipping blocks you've already passed."],
+    ['1', 'var(--g)', 'Longest stay', 'The spot that stays legal longest, even if the walk is a little longer. Park once and forget it for days.'],
+    ['2', 'var(--y)', 'Close to home', 'The closest spot that is good for at least a day.'],
+    ['3', 'var(--o)', 'Good until a day you pick', "Away until Sunday? Get the closest spot that's legal until then."],
+    ['4', '#3d8bff', 'Your walk, your limit', 'Drag the walk-time rings to set how far is too far. Dodger tries the closest rings first.'],
   ]
   $('smarts').innerHTML = smarts.map(([n, c, t, p]) => `<li class="reveal"><span class="bul" style="background:${c}">${n}</span><div><h3>${esc(t)}</h3><p>${esc(p)}</p></div></li>`).join('')
+
+  const check0 = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.3l3 3 6-6.6" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  const rem = [
+    ['A countdown to your next move', 'Every alternate side suspension through 2027 is built in, so the countdown skips holidays for you.'],
+    ['Alerts before every sweep', 'At 8 PM the night before, 45 minutes out and 10 minutes out.'],
+    ['Your next route, ready to go', 'The 45-minute alert comes with your next route already planned. Open it and drive.'],
+  ]
+  $('rem').innerHTML = rem.map(([t, p]) => `<li class="reveal"><span class="bul step">${check0}</span><div><h3>${esc(t)}</h3><p>${esc(p)}</p></div></li>`).join('')
+
+  const vs = [
+    ['Circle the blocks around home, hoping something opens up.', 'Drive one route that passes the best blocks first.'],
+    ['Take any space, then move it again the next morning.', 'Park on a block that stays legal for days.'],
+    ["Read signs from the driver's seat and hope you have the right side.", 'Every sign already matched to its side of the street.'],
+    ['Check @NYCASP and set your own alarms.', 'Holidays counted, with alerts before every sweep.'],
+    ['$65 under the wiper when you forget.', 'An alert the night before, and again 45 minutes out.'],
+  ]
+  $('vs').innerHTML = vs.map(([a, b]) => `<div class="vs-row"><p>${esc(a)}</p><p>${esc(b)}</p></div>`).join('')
 
   const check = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="#fccc0a" stroke-width="1.4"/><path d="M4.8 8.2l2.1 2.1 4.3-4.6" stroke="#fccc0a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   const li = a => a.map(x => `<li>${check}<span>${esc(x)}</span></li>`).join('')
 
   const qs = [
+    ['Does Dodger know which spaces are open?', "No. Nobody has live data on open street spaces. Dodger orders the route so you pass the best blocks first, so the first open space you find is the best one available. If the route ends with nothing, extend it and Dodger picks up from where you are, skipping blocks you've already passed."],
+    ['Can I park near somewhere other than home?', "Yes. Home is the default. In Find a spot, tap anywhere on the map to park near that place instead."],
+    ['How does it decide which blocks are best?', 'Each block side is weighed on the walk to your destination and how long you can stay before the next sweep. Choose Longest stay, Close to home, or Good until a day you pick, and the route changes to match. Hydrants, bus stops and no-standing zones are left out.'],
     ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign in Park Slope, matched to the curb each one faces. The sign on the pole always wins, so give it a glance when you park."],
     ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls a snow suspension, add the date in settings and every countdown adjusts.'],
-    ['I live in Gowanus. When is it my turn?', 'Neighboring areas come next, starting with Gowanus, Prospect Heights, Windsor Terrace and Carroll Gardens. The city publishes the same sign data for every borough.'],
+    ['Does it work without signal?', 'Yes. Routes and countdowns keep working in a garage or a dead zone.'],
   ]
   $('qs').innerHTML = qs.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')
 
@@ -582,17 +588,6 @@ section{padding:clamp(72px,10vw,140px) 0}
     counter.observe(el)
   })
 
-  const words = ['the ticket.', 'the double-park.', 'the third lap.']
-  let idx = 0
-  const cw = document.querySelector('.cycling-word')
-  if (cw && !matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
-    cw.style.cssText = 'opacity:0;transform:translateY(-8px);transition:opacity 300ms ease,transform 300ms ease'
-    setTimeout(() => {
-      idx = (idx + 1) % words.length; cw.textContent = words[idx]
-      cw.style.cssText = 'opacity:0;transform:translateY(10px);transition:none'
-      requestAnimationFrame(() => { cw.style.cssText = 'opacity:1;transform:translateY(0);transition:opacity 350ms ease,transform 350ms ease' })
-    }, 320)
-  }, 2600)
 }
 </script>
 </body>
