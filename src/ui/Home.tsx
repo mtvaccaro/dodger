@@ -21,7 +21,7 @@ import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
-import { currentPosition, plan } from './planner.ts'
+import { currentPosition, DEFAULT_FIND, plan } from './planner.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
@@ -422,6 +422,7 @@ export function Home() {
               error={error}
               onPlan={findParking}
               onBack={() => setPanel(null)}
+              optionsOpen
             />
           ) : panel === 'alerts' ? (
             <AlertsPanel car={car} onBack={() => setPanel(null)} />
@@ -430,7 +431,13 @@ export function Home() {
               car={car}
               face={byId.get(car.faceId)}
               side={ds && byId.get(car.faceId) ? curbCompass(ds, byId.get(car.faceId)!) : null}
-              onFind={() => setPanel('find')}
+              onFind={() => {
+                setNearMode('home')
+                void findParking(DEFAULT_FIND)
+              }}
+              onFindOptions={() => setPanel('find')}
+              busy={busy}
+              error={error}
               onAlerts={() => setPanel('alerts')}
             />
           )

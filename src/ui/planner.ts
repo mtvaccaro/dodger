@@ -1,3 +1,4 @@
+import type { FindRequest } from './FindSpot.tsx'
 import { CAR_CURB_M } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
 import { DEFAULT_ROUTE, type Route, type RouteParams } from '../engine/router.ts'
@@ -87,3 +88,6 @@ export function currentPosition(timeoutMs = 5000): Promise<LngLat | null> {
     ),
   )
 }
+
+/** What a one-tap start uses: park near home, longest stay, driving now. */
+export const DEFAULT_FIND: FindRequest = { mode: 'max', target: null, atMoveTime: false, near: null }

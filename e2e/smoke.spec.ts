@@ -42,7 +42,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it.
-  await page.getByRole('button', { name: 'Plan my drive' }).click()
+  await page.getByRole('button', { name: 'Start driving' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Skip this block' }).click()
   await expect(page.getByRole('button', { name: /^Stop 2\b/ })).toBeVisible()
@@ -67,10 +67,13 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.locator('.facts')).toContainText('Street sweeping')
   await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
 
-  // Find a spot asks what to optimize for before planning.
-  await page.getByRole('button', { name: 'Find a spot' }).click()
+  // Other options open the choices, unfolded; Find a spot itself goes straight to a drive.
+  await page.getByRole('button', { name: /Other options/ }).click()
   await expect(page.getByRole('radio', { name: /Longest stay/ })).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
+  await page.getByRole('button', { name: 'Find a spot' }).click()
+  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'End', exact: true }).click()
 
   // Alerts: reminders export as a calendar file with one alerting event per remaining stage.
   await page.getByRole('button', { name: /Manage alerts/ }).click()
@@ -119,11 +122,11 @@ test('works offline after the first visit', async ({ page, context }) => {
     ),
   )
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Plan my drive' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start driving' })).toBeVisible()
   await page.waitForTimeout(2000) // let the controlled page cache map tiles
 
   await context.setOffline(true)
   await page.reload()
-  await page.getByRole('button', { name: 'Plan my drive' }).click()
+  await page.getByRole('button', { name: 'Start driving' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
 })
