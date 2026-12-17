@@ -403,27 +403,6 @@ button.on {
   border-radius: 12px;
   padding: 12px;
 }
-.slider {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 8px;
-  font-size: 15px;
-}
-.slider input {
-  grid-column: 1 / -1;
-  width: 100%;
-  accent-color: #fff;
-}
-.slider i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 4px;
-}
-.slider .value {
-  color: var(--text-2);
-}
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -442,13 +421,6 @@ button.on {
   border-radius: 50%;
   display: inline-block;
 }
-.fine-tune summary {
-  color: var(--text-2);
-  font-weight: 700;
-  cursor: pointer;
-  margin: 6px 0;
-}
-
 /* Bullets: round badges with a bold number, like a subway line's. */
 .bullet,
 .grade {

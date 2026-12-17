@@ -9,7 +9,7 @@ import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
-import { MAX_ZONE_MIN, reachTable, zoneRings } from './zoneRings.ts'
+import { reachTable, zoneRings } from './zoneRings.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
 type Step = 'home' | 'zones' | 'car'
@@ -230,33 +230,6 @@ export function Onboarding() {
                     <i style={{ background: ZONE_COLOR.red }} />≤ {zones.red} min
                   </span>
                 </div>
-                <details className="fine-tune">
-                  <summary>Fine-tune</summary>
-                  <ZoneSlider
-                    label="Green · auto-take"
-                    color={ZONE_COLOR.green}
-                    value={zones.green}
-                    min={2}
-                    max={zones.yellow - 1}
-                    onChange={(green) => setZones({ ...zones, green })}
-                  />
-                  <ZoneSlider
-                    label="Yellow · try my luck"
-                    color={ZONE_COLOR.yellow}
-                    value={zones.yellow}
-                    min={zones.green + 1}
-                    max={zones.red - 1}
-                    onChange={(yellow) => setZones({ ...zones, yellow })}
-                  />
-                  <ZoneSlider
-                    label="Red · desperation only"
-                    color={ZONE_COLOR.red}
-                    value={zones.red}
-                    min={zones.yellow + 1}
-                    max={MAX_ZONE_MIN}
-                    onChange={(red) => setZones({ ...zones, red })}
-                  />
-                </details>
               </>
             )}
             <div className="row">
@@ -301,30 +274,5 @@ export function Onboarding() {
         )}
       </div>
     </div>
-  )
-}
-
-function ZoneSlider(props: {
-  label: string
-  color: string
-  value: number
-  min: number
-  max: number
-  onChange: (v: number) => void
-}) {
-  return (
-    <label className="slider">
-      <span>
-        <i style={{ background: props.color }} /> {props.label}
-      </span>
-      <span className="value">≤ {props.value} min</span>
-      <input
-        type="range"
-        min={props.min}
-        max={props.max}
-        value={props.value}
-        onChange={(e) => props.onChange(Number(e.target.value))}
-      />
-    </label>
   )
 }
