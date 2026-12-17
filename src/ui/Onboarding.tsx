@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { CAR_LABEL, type CarSize } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
-import { type BlockPaint, DEFAULT_ZONES, type ZoneLimits, zoneFor } from '../engine/zones.ts'
+import { type BlockPaint, DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { MUTED, PAINT_COLOR, ZONE_COLOR } from './colors.ts'
-import { blockFaceGeoJSON } from './dataset.ts'
+import { PAINT_COLOR, ZONE_COLOR } from './colors.ts'
 import { cellIndex, cellOf, cellRing, gridFor, type PaintedCells, resolveCells } from '../engine/cells.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
@@ -42,7 +41,7 @@ export function Onboarding() {
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const painting = step === 'zones' && tool === 'paint'
 
-  // Paint mode: the squares, over the curbs faint in their walk zone's color.
+  // Mark mode: just the squares on the plain map.
   const squares = useMemo(() => {
     if (!painting || !grid || !index) return undefined
     return {
@@ -54,13 +53,6 @@ export function Onboarding() {
       })),
     }
   }, [painting, grid, index, cells])
-  const faces = useMemo(() => {
-    if (!painting || !ds || !walk) return undefined
-    return blockFaceGeoJSON(ds, (id) => {
-      const z = zoneFor(walk.get(id)!.minutes, zones)
-      return { color: z === 'out' ? MUTED : ZONE_COLOR[z], opacity: z === 'out' ? 0.3 : 0.4 }
-    })
-  }, [painting, ds, walk, zones])
   /** Tap a square to paint it, tap it again to clear it; drag to do a run of them the same way. */
   const paint = (p: LngLat, start: boolean) => {
     if (!grid || !index) return
@@ -108,7 +100,6 @@ export function Onboarding() {
         home={home}
         onMap={setMap}
         rings={step === 'car' && table ? zoneRings(table, zones) : undefined}
-        faces={faces}
         onPaint={painting ? paint : undefined}
         squares={squares}
         onMapClick={step === 'home' ? setHome : undefined}
