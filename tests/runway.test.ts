@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { Calendar } from '../src/engine/calendar.ts'
+import { activeCleaningEnd, nextTicketable } from '../src/engine/runway.ts'
+import { parseSign } from '../src/engine/signs.ts'
+import { nyInstant } from '../src/engine/time.ts'
+import type { Rule } from '../src/engine/types.ts'
+
+const rules = (...signs: string[]): Rule[] =>
+  signs.flatMap((s) => {
+    const r = parseSign(s)
+    if (r.status !== 'rules') throw new Error(s)
+    return r.rules
+  })
+const ny = (y: number, m: number, d: number, h: number, min = 0) => nyInstant(y, m, d, h * 60 + min)
+const cal = new Calendar({ schoolHolidays: true })
+const next = (r: Rule[], from: Date, c = cal) => nextTicketable(r, from, c)?.at.toISOString()
+
+describe('nextTicketable', () => {
+  const tue = rules('NO PARKING (SANITATION BROOM SYMBOL) TUESDAY 9AM-10:30AM')
+  const fri = rules('NO PARKING (SANITATION BROOM SYMBOL) FRIDAY 11:30AM-1PM')
+
+  it('finds the next weekly cleaning', () => {
+    expect(next(tue, ny(2026, 12, 21, 10))).toBe(ny(2026, 12, 22, 9).toISOString())
+  })
+
+  it('returns now when a window is already in force', () => {
+    const now = ny(2026, 12, 22, 9, 30)
+    expect(next(tue, now)).toBe(now.toISOString())
+  })
+
+  it('bridges Christmas and New Year suspensions on a Friday block', () => {
+    // Fri Dec 25 2026 and Fri Jan 1 2027 are both suspended, so the next cleaning is Fri Jan 8.
+    expect(next(fri, ny(2026, 12, 24, 14))).toBe(ny(2027, 1, 8, 11, 30).toISOString())
+  })
+
+  it('honors user-added snow suspensions', () => {
+    const snow = new Calendar({ schoolHolidays: true, edits: { addSuspensions: ['2026-12-22'] } })
+    expect(next(tue, ny(2026, 12, 21, 10), snow)).toBe(ny(2026, 12, 29, 9).toISOString())
+  })
+
+  it('skips school-day rules during winter recess only when the toggle is on', () => {
+    const school = rules('NO STANDING SCHOOL DAYS 7AM-4PM')
+    const from = ny(2026, 12, 23, 17)
+    expect(next(school, from)).toBe(ny(2027, 1, 4, 7).toISOString())
+    expect(next(school, from, new Calendar({ schoolHolidays: false }))).toBe(ny(2026, 12, 24, 7).toISOString())
+  })
+
+  it('treats meters as off on Sundays and major holidays', () => {
+    const meter = rules('2 HMP 8AM-7PM EXCEPT SUNDAY')
+    expect(next(meter, ny(2026, 12, 26, 20))).toBe(ny(2026, 12, 28, 8).toISOString())
+    // Thanksgiving 2027 is Thu Nov 25 (major), so Wed evening runs to Fri 8 AM.
+    expect(next(meter, ny(2027, 11, 24, 20))).toBe(ny(2027, 11, 26, 8).toISOString())
+  })
+
+  it('keeps cleaning off on Sundays even when the sign says Monday-Saturday', () => {
+    const daily = rules('NO PARKING (SANITATION BROOM SYMBOL) 7:30AM-8AM EXCEPT SUNDAY')
+    expect(next(daily, ny(2027, 1, 9, 9))).toBe(ny(2027, 1, 11, 7, 30).toISOString())
+  })
+
+  it('handles overnight cleaning windows', () => {
+    const night = rules('NO PARKING (SANITATION BROOM SYMBOL) MOON & STARS (SYMBOLS) TUESDAY FRIDAY 3AM-6AM')
+    expect(next(night, ny(2027, 1, 11, 23))).toBe(ny(2027, 1, 12, 3).toISOString())
+  })
+
+  it('stays correct across the March DST change', () => {
+    const mon = rules('NO PARKING (SANITATION BROOM SYMBOL) MONDAY 8:30AM-10AM')
+    // DST begins Sun Mar 14 2027; Mon 8:30 EDT is 12:30 UTC.
+    expect(next(mon, ny(2027, 3, 13, 12))).toBe('2027-03-15T12:30:00.000Z')
+  })
+
+  it('picks the earliest of several rules', () => {
+    const r = rules('NO PARKING (SANITATION BROOM SYMBOL) THURSDAY 11:30AM-1PM', '2 HMP 9AM-7PM EXCEPT SUNDAY')
+    expect(nextTicketable(r, ny(2027, 1, 13, 20), cal)?.rule.kind).toBe('meter')
+  })
+
+  it('returns null for a face with no time rules', () => {
+    expect(nextTicketable([], ny(2027, 1, 13, 20), cal)).toBeNull()
+  })
+})
+
+describe('activeCleaningEnd', () => {
+  it('reports when the current cleaning window ends', () => {
+    const tue = rules('NO PARKING (SANITATION BROOM SYMBOL) TUESDAY 9AM-10:30AM')
+    expect(activeCleaningEnd(tue, ny(2027, 1, 12, 10, 15), cal)?.toISOString()).toBe(
+      ny(2027, 1, 12, 10, 30).toISOString(),
+    )
+    expect(activeCleaningEnd(tue, ny(2027, 1, 12, 11), cal)).toBeNull()
+  })
+})
