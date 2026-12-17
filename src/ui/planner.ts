@@ -65,7 +65,7 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
     id: nextId++,
     home: input.near ?? prefs.home,
     zones: prefs.zones,
-    painted: prefs.painted,
+    paintedCells: prefs.paintedCells,
     schoolHolidays: prefs.schoolHolidays,
     calendarEdits: prefs.calendarEdits,
     params: routeParams(prefs, input),

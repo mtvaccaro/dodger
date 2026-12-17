@@ -28,7 +28,7 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 export function Home() {
   const prefs = usePrefs()
   const ds = useDataset()
-  const walk = useWalkZones(ds, prefs.home, prefs.zones, prefs.painted)
+  const walk = useWalkZones(ds, prefs.home, prefs.zones, prefs.paintedCells)
   const [selected, setSelected] = useState<string | null>(null)
   /** Extra screens over the parked car. */
   const [panel, setPanel] = useState<'find' | 'alerts' | null>(null)

@@ -877,3 +877,21 @@ button.ghost.small {
 .paint-count button {
   white-space: nowrap;
 }
+/* A ring that bursts out where a square was marked or cleared. */
+.paint-pop {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 3px solid;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 5;
+  animation: paint-pop 0.45s ease-out forwards;
+}
+@keyframes paint-pop {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}

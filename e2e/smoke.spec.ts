@@ -18,9 +18,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(green).toHaveAttribute('aria-valuenow', '6')
   await page.keyboard.press('ArrowLeft')
   await expect(green).toHaveAttribute('aria-valuenow', '5')
-  // Exceptions: swipe along the streets to paint blocks "Always OK".
-  await page.getByRole('radio', { name: 'Paint blocks' }).click()
-  // It starts from a suggested painting (busy avenues out, the park edge in).
+  // Exceptions: drag across squares to mark them.
+  await page.getByRole('radio', { name: 'Mark areas' }).click()
+  // It starts from suggested squares (busy avenues out, the park edge in).
   await expect(page.locator('.paint-count')).toContainText('Suggested')
   await expect(page.locator('.paint-count')).toContainText(/never/)
   await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 3)
@@ -28,6 +28,13 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   for (let i = 1; i <= 20; i++) await page.mouse.move(box.x + box.width * (0.15 + 0.035 * i), box.y + box.height / 3)
   await page.mouse.up()
   await expect(page.getByRole('button', { name: 'Back to suggested' })).toBeVisible()
+  // Tap a square to mark it; tap it again to clear it.
+  const count = page.locator('.paint-count > :first-child')
+  const before = await count.textContent()
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45)
+  await expect(count).not.toHaveText(before!)
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45)
+  await expect(count).toHaveText(before!)
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
   await page.getByRole('radio', { name: 'By walk time' }).click()
   await page.getByRole('button', { name: 'Next' }).click()

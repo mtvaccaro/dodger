@@ -1,14 +1,15 @@
 import type { CalendarEdits } from '../engine/calendar.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { Route, RouteParams } from '../engine/router.ts'
-import type { PaintedBlocks, ZoneLimits } from '../engine/zones.ts'
+import type { PaintedCells } from '../engine/cells.ts'
+import type { ZoneLimits } from '../engine/zones.ts'
 
 export type PlanRequest = {
   id: number
   home: LngLat
   zones: ZoneLimits
-  /** null: the suggested painting. */
-  painted: PaintedBlocks | null
+  /** Painted squares; null: the suggested ones. */
+  paintedCells: PaintedCells | null
   schoolHolidays: boolean
   calendarEdits: CalendarEdits
   params: RouteParams

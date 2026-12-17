@@ -82,27 +82,6 @@ export type BlockPaint = 'always' | 'never'
 export type PaintedBlocks = Record<number, BlockPaint>
 
 /**
- * A starting point before you paint anything: the busy truck avenues are out, and Prospect Park West (park on one side,
- * no driveways, low turnover) is always fine. Yours to repaint.
- */
-const SUGGESTED: Record<string, BlockPaint> = {
-  '4th Avenue': 'never',
-  'Flatbush Avenue': 'never',
-  'Prospect Park West': 'always',
-}
-export function suggestedPaint(ds: Dataset): PaintedBlocks {
-  const out: PaintedBlocks = {}
-  ds.segments.forEach((sg, i) => {
-    const p = SUGGESTED[sg.name]
-    if (p) out[i] = p
-  })
-  return out
-}
-/** Your painting, or the suggested one if you've never painted. */
-export const resolvePaint = (ds: Dataset, painted: PaintedBlocks | null | undefined): PaintedBlocks =>
-  painted ?? suggestedPaint(ds)
-
-/**
  * `minutes` is the real walk; `zone` comes from it unless the block is painted. `effort` is the walk as scores should
  * see it: a block painted "always" scores as if it were inside green.
  */
@@ -114,9 +93,8 @@ export function computeWalkZones(
   home: LngLat,
   limits: ZoneLimits,
   graph = buildWalkGraph(ds),
-  painted: PaintedBlocks | null = {},
+  painted: PaintedBlocks = {},
 ) {
-  painted = resolvePaint(ds, painted)
   const dist = walkDistances(graph, nearestNode(ds, home))
   const out = new Map<string, WalkInfo>()
   for (const f of ds.blockFaces) {

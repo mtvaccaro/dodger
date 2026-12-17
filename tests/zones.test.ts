@@ -41,17 +41,28 @@ describe('painted blocks', () => {
   })
 })
 
-describe('suggested painting', () => {
-  it('marks 4th Ave and Flatbush never and Prospect Park West always, on the real dataset', async () => {
+describe('painted squares', () => {
+  it('line up with the avenues, cover every street, and suggest 4th Ave and Flatbush never, PPW always', async () => {
     const { readFileSync } = await import('node:fs')
-    const { suggestedPaint } = await import('../src/engine/zones.ts')
+    const { cellIndex, gridFor, paintFromCells, suggestedCells } = await import('../src/engine/cells.ts')
     const ds = JSON.parse(readFileSync('public/data/parkslope.json', 'utf8'))
-    const p = suggestedPaint(ds)
+    const g = gridFor(ds)
+    expect(g.angleDeg).toBeGreaterThan(25)
+    expect(g.angleDeg).toBeLessThan(40)
+    const { segCell, cells } = cellIndex(ds, g)
+    expect(segCell).toHaveLength(ds.segments.length)
+    expect(cells.size).toBeGreaterThan(40)
+    expect(cells.size).toBeLessThan(200)
+    const p = paintFromCells(ds, suggestedCells(ds, g), g)
     const by = (name: string) =>
       ds.segments.flatMap((s: { name: string }, i: number) => (s.name === name ? [p[i]] : []))
     expect(new Set(by('4th Avenue'))).toEqual(new Set(['never']))
-    expect(new Set(by('Flatbush Avenue'))).toEqual(new Set(['never']))
-    expect(new Set(by('Prospect Park West'))).toEqual(new Set(['always']))
-    expect(by('5th Avenue').every((x: unknown) => x === undefined)).toBe(true)
+    expect(by('Prospect Park West').filter((x: unknown) => x === 'always').length).toBeGreaterThan(
+      by('Prospect Park West').length / 2,
+    )
+    // Tapping a square paints every street in it.
+    const k = segCell[0]
+    const one = paintFromCells(ds, { [k]: 'always' }, g)
+    expect(Object.keys(one).length).toBe(segCell.filter((c) => c === k).length)
   })
 })

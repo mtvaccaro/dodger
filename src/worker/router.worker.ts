@@ -1,3 +1,4 @@
+import { paintedBlocksFor } from '../engine/cells.ts'
 /// <reference lib="webworker" />
 import { Calendar } from '../engine/calendar.ts'
 import { buildDriveGraph, planRoute, type DriveGraph } from '../engine/router.ts'
@@ -20,10 +21,10 @@ self.onmessage = async (e: MessageEvent<PlanRequest>) => {
   try {
     const t0 = performance.now()
     const { ds, walkGraph, driveGraph } = await load()
-    const key = JSON.stringify([req.home, req.zones, req.painted])
+    const key = JSON.stringify([req.home, req.zones, req.paintedCells])
     let walk = zoneCache.get(key)
     if (!walk) {
-      walk = computeWalkZones(ds, req.home, req.zones, walkGraph, req.painted)
+      walk = computeWalkZones(ds, req.home, req.zones, walkGraph, paintedBlocksFor(ds, req.paintedCells))
       zoneCache.set(key, walk)
     }
     const cal = new Calendar({ schoolHolidays: req.schoolHolidays, edits: req.calendarEdits })

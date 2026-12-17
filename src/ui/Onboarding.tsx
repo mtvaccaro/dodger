@@ -1,17 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CAR_LABEL, type CarSize } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
-import {
-  type BlockPaint,
-  DEFAULT_ZONES,
-  type PaintedBlocks,
-  resolvePaint,
-  type ZoneLimits,
-  zoneFor,
-} from '../engine/zones.ts'
+import { type BlockPaint, DEFAULT_ZONES, type ZoneLimits, zoneFor } from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { MUTED, PAINT_COLOR, ZONE_COLOR } from './colors.ts'
 import { blockFaceGeoJSON } from './dataset.ts'
+import { cellIndex, cellOf, cellRing, gridFor, type PaintedCells, resolveCells } from '../engine/cells.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
@@ -29,12 +23,18 @@ export function Onboarding() {
   const [carSize, setCarSize] = useState<CarSize>(prefs.carSize)
   const [rightSide, setRightSide] = useState(prefs.rightSidePreferred)
   const [school, setSchool] = useState(prefs.schoolHolidays)
-  // null: the suggested painting, until you change a block.
-  const [paintedPref, setPainted] = useState<PaintedBlocks | null>(prefs.painted ?? null)
-  const painted = useMemo(() => (ds ? resolvePaint(ds, paintedPref) : {}), [ds, paintedPref])
+  // null: the suggested squares, until you tap one.
+  const [cellsPref, setCells] = useState<PaintedCells | null>(prefs.paintedCells ?? null)
+  const grid = useMemo(() => (ds ? gridFor(ds) : null), [ds])
+  const index = useMemo(() => (ds && grid ? cellIndex(ds, grid) : null), [ds, grid])
+  const cells = useMemo(() => (ds ? resolveCells(ds, cellsPref) : {}), [ds, cellsPref])
   /** Zones step: size the rings, or paint exceptions block by block. */
   const [tool, setTool] = useState<'rings' | 'paint'>('rings')
-  const [brush, setBrush] = useState<BlockPaint | 'erase'>('always')
+  const [brush, setBrush] = useState<BlockPaint>('always')
+  /** The stroke under way: marking squares with the brush, or clearing them; pending until it reaches one. */
+  const stroke = useRef<'paint' | 'clear' | 'pending'>('pending')
+  const [pops, setPops] = useState<{ id: number; x: number; y: number; color: string }[]>([])
+  const popId = useRef(0)
 
   // Walk times don't depend on the zone limits, so this stays put while the rings are being resized.
   const walk = useWalkZones(ds, home, DEFAULT_ZONES)
@@ -42,29 +42,50 @@ export function Onboarding() {
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const painting = step === 'zones' && tool === 'paint'
 
-  // Paint mode: every curb, faint in its walk zone's color; painted blocks bold.
+  // Paint mode: the squares, over the curbs faint in their walk zone's color.
+  const squares = useMemo(() => {
+    if (!painting || !grid || !index) return undefined
+    return {
+      type: 'FeatureCollection' as const,
+      features: [...index.cells].map((key) => ({
+        type: 'Feature' as const,
+        properties: { key, state: cells[key] ?? '' },
+        geometry: { type: 'Polygon' as const, coordinates: [cellRing(grid, key)] },
+      })),
+    }
+  }, [painting, grid, index, cells])
   const faces = useMemo(() => {
     if (!painting || !ds || !walk) return undefined
     return blockFaceGeoJSON(ds, (id) => {
-      const p = painted[parseInt(id)]
-      if (p === 'always') return { color: PAINT_COLOR.always, width: 2.6 }
-      if (p === 'never') return { color: PAINT_COLOR.never, width: 2.6 }
       const z = zoneFor(walk.get(id)!.minutes, zones)
-      return { color: z === 'out' ? MUTED : ZONE_COLOR[z], opacity: z === 'out' ? 0.35 : 0.45 }
+      return { color: z === 'out' ? MUTED : ZONE_COLOR[z], opacity: z === 'out' ? 0.3 : 0.4 }
     })
-  }, [painting, ds, walk, painted, zones])
-  const paint = (faceId: string) => {
-    const seg = parseInt(faceId)
-    setPainted((pref) => {
-      const cur = ds ? resolvePaint(ds, pref) : {}
-      if ((cur[seg] ?? 'erase') === brush) return pref
-      const next = { ...cur }
-      if (brush === 'erase') delete next[seg]
-      else next[seg] = brush
-      return next
-    })
+  }, [painting, ds, walk, zones])
+  /** Tap a square to paint it, tap it again to clear it; drag to do a run of them the same way. */
+  const paint = (p: LngLat, start: boolean) => {
+    if (!grid || !index) return
+    if (start) stroke.current = 'pending'
+    const key = cellOf(grid, p)
+    if (!index.cells.has(key)) return
+    // The first square a stroke reaches decides it: a marked one starts clearing, an empty one starts marking.
+    if (stroke.current === 'pending') stroke.current = cells[key] ? 'clear' : 'paint'
+    const mode = stroke.current
+    const want = mode === 'clear' ? undefined : brush
+    if (cells[key] === want) return
+    const next = { ...cells }
+    if (want) next[key] = want
+    else delete next[key]
+    setCells(next)
+    // A little pop where it changed, and a tick on phones that can.
+    if (map) {
+      const c = map.project(p)
+      const id = ++popId.current
+      setPops((ps) => [...ps, { id, x: c.x, y: c.y, color: want ? PAINT_COLOR[want] : '#ffffff' }])
+      setTimeout(() => setPops((ps) => ps.filter((q) => q.id !== id)), 450)
+    }
+    navigator.vibrate?.(want ? 12 : 6)
   }
-  const counts = Object.values(painted).reduce((n, p) => ({ ...n, [p]: n[p] + 1 }), { always: 0, never: 0 } as Record<
+  const counts = Object.values(cells).reduce((n, v) => ({ ...n, [v]: n[v] + 1 }), { always: 0, never: 0 } as Record<
     BlockPaint,
     number
   >)
@@ -73,7 +94,7 @@ export function Onboarding() {
     prefs.set({
       home,
       zones,
-      painted: paintedPref,
+      paintedCells: cellsPref,
       carSize,
       rightSidePreferred: rightSide,
       schoolHolidays: school,
@@ -89,11 +110,15 @@ export function Onboarding() {
         rings={step === 'car' && table ? zoneRings(table, zones) : undefined}
         faces={faces}
         onPaint={painting ? paint : undefined}
+        squares={squares}
         onMapClick={step === 'home' ? setHome : undefined}
       />
       {step === 'zones' && tool === 'rings' && map && home && table && (
         <ZoneEditor map={map} home={home} zones={zones} table={table} onChange={setZones} />
       )}
+      {pops.map((q) => (
+        <span key={q.id} className="paint-pop" style={{ left: q.x, top: q.y, borderColor: q.color }} />
+      ))}
       <div className="sheet">
         {step === 'home' && (
           <>
@@ -111,7 +136,7 @@ export function Onboarding() {
               {(
                 [
                   ['rings', 'By walk time'],
-                  ['paint', 'Paint blocks'],
+                  ['paint', 'Mark areas'],
                 ] as const
               ).map(([t, label]) => (
                 <button
@@ -128,15 +153,14 @@ export function Onboarding() {
             {tool === 'paint' ? (
               <>
                 <p className="hint">
-                  Starts with 4th Ave and Flatbush as never and Prospect Park West as always OK. Swipe along streets to
-                  paint whole blocks. Two fingers move the map. Painted blocks win over walk time.
+                  Tap a square to mark it, tap again to clear it, or drag across a few. Two fingers move the map. Marked
+                  squares win over walk time.
                 </p>
                 <div className="segmented brushes" role="radiogroup" aria-label="Brush">
                   {(
                     [
                       ['always', 'Always OK'],
                       ['never', 'Never'],
-                      ['erase', 'Erase'],
                     ] as const
                   ).map(([b, label]) => (
                     <button
@@ -146,7 +170,7 @@ export function Onboarding() {
                       className={brush === b ? 'on' : ''}
                       onClick={() => setBrush(b)}
                     >
-                      {b !== 'erase' && <i style={{ background: PAINT_COLOR[b] }} />}
+                      <i style={{ background: PAINT_COLOR[b] }} />
                       {label}
                     </button>
                   ))}
@@ -154,18 +178,18 @@ export function Onboarding() {
                 <p className="hint paint-count">
                   <span>
                     {counts.always + counts.never === 0
-                      ? 'Nothing painted yet.'
-                      : `${counts.always} block${counts.always === 1 ? '' : 's'} always OK · ${counts.never} never`}
+                      ? 'Nothing marked.'
+                      : `${counts.always} square${counts.always === 1 ? '' : 's'} always OK · ${counts.never} never`}
                   </span>
-                  {paintedPref === null ? (
-                    <span>Suggested</span>
+                  {cellsPref === null ? (
+                    <span>Suggested: 4th Ave and Flatbush never, Prospect Park West always</span>
                   ) : (
-                    <button className="ghost small" onClick={() => setPainted(null)}>
+                    <button className="ghost small" onClick={() => setCells(null)}>
                       Back to suggested
                     </button>
                   )}
                   {counts.always + counts.never > 0 && (
-                    <button className="ghost small" onClick={() => setPainted({})}>
+                    <button className="ghost small" onClick={() => setCells({})}>
                       Clear all
                     </button>
                   )}

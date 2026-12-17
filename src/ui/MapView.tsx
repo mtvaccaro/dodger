@@ -1,5 +1,6 @@
+import { PAINT_COLOR } from './colors.ts'
 import { zoneGlow, type ZoneRing } from './zoneRings.ts'
-import type { FeatureCollection, LineString } from 'geojson'
+import type { FeatureCollection, LineString, Polygon } from 'geojson'
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -28,7 +29,9 @@ type Props = {
    * Paint mode: one finger (or the mouse) swiped across the map calls this for each block-face it passes; two fingers
    * still pan and zoom.
    */
-  onPaint?: (faceId: string) => void
+  onPaint?: (p: LngLat, start: boolean) => void
+  /** Paint squares (Settings): polygons with a `state` of 'always', 'never' or ''. */
+  squares?: FeatureCollection<Polygon>
   /** Hands over the map once it's loaded, for overlays drawn in screen space. */
   onMap?: (map: maplibregl.Map) => void
   /** The whole drive ahead in layers, later over earlier; replaces the route line while shown. */
@@ -57,6 +60,7 @@ export function MapView({
   fullRoute,
   onMap,
   onPaint,
+  squares,
   follow,
   onMapClick,
   onFaceClick,
@@ -224,28 +228,19 @@ export function MapView({
     const el = map.getCanvasContainer()
     const touches = new Set<number>()
     let stroke = false
-    const hit = (e: PointerEvent) => {
+    const hit = (e: PointerEvent, start: boolean) => {
       const r = el.getBoundingClientRect()
-      const x = e.clientX - r.left
-      const y = e.clientY - r.top
-      const f = map.queryRenderedFeatures(
-        [
-          [x - 10, y - 10],
-          [x + 10, y + 10],
-        ],
-        { layers: ['faces'] },
-      )[0]
-      const id = f?.properties?.id as string | undefined
-      if (id) paintRef.current?.(id)
+      const p = map.unproject([e.clientX - r.left, e.clientY - r.top])
+      paintRef.current?.([p.lng, p.lat], start)
     }
     const down = (e: PointerEvent) => {
       touches.add(e.pointerId)
       // A second finger means pan or zoom, not paint.
       stroke = touches.size === 1
-      if (stroke) hit(e)
+      if (stroke) hit(e, true)
     }
     const move = (e: PointerEvent) => {
-      if (stroke && touches.size === 1 && (e.buttons || e.pointerType === 'touch')) hit(e)
+      if (stroke && touches.size === 1 && (e.buttons || e.pointerType === 'touch')) hit(e, false)
     }
     const up = (e: PointerEvent) => {
       touches.delete(e.pointerId)
@@ -263,6 +258,53 @@ export function MapView({
       map.dragPan.enable()
     }
   }, [map, painting])
+
+  // Paint squares: a soft fill in the paint color, a faint outline on the empty ones so you can see where to tap.
+  useEffect(() => {
+    if (!map) return
+    const src = map.getSource('squares') as maplibregl.GeoJSONSource | undefined
+    if (!squares) {
+      for (const id of ['squares-fill', 'squares-line']) if (map.getLayer(id)) map.removeLayer(id)
+      if (src) map.removeSource('squares')
+      return
+    }
+    if (src) {
+      src.setData(squares)
+      return
+    }
+    map.addSource('squares', { type: 'geojson', data: squares })
+    const color: maplibregl.ExpressionSpecification = [
+      'match',
+      ['get', 'state'],
+      'always',
+      PAINT_COLOR.always,
+      'never',
+      PAINT_COLOR.never,
+      '#ffffff',
+    ]
+    map.addLayer(
+      {
+        id: 'squares-fill',
+        type: 'fill',
+        source: 'squares',
+        paint: { 'fill-color': color, 'fill-opacity': ['match', ['get', 'state'], '', 0.03, 0.32] },
+      },
+      'faces',
+    )
+    map.addLayer(
+      {
+        id: 'squares-line',
+        type: 'line',
+        source: 'squares',
+        paint: {
+          'line-color': color,
+          'line-opacity': ['match', ['get', 'state'], '', 0.18, 0.9],
+          'line-width': ['match', ['get', 'state'], '', 1, 2],
+        },
+      },
+      'faces',
+    )
+  }, [map, squares])
 
   // The full route, one casing-and-line pair per layer: a later pass gets its own dark edge over an earlier one, so it
   // reads as crossing above it, like an overpass.

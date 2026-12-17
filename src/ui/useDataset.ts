@@ -1,14 +1,9 @@
+import { paintedBlocksFor, type PaintedCells } from '../engine/cells.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { Calendar } from '../engine/calendar.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { Dataset } from '../engine/types.ts'
-import {
-  buildWalkGraph,
-  computeWalkZones,
-  type PaintedBlocks,
-  type WalkInfo,
-  type ZoneLimits,
-} from '../engine/zones.ts'
+import { buildWalkGraph, computeWalkZones, type WalkInfo, type ZoneLimits } from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { loadDataset } from './dataset.ts'
 
@@ -24,18 +19,16 @@ export function useDataset(): Dataset | null {
   return ds
 }
 
-const NO_PAINT: PaintedBlocks = {}
-
 export function useWalkZones(
   ds: Dataset | null,
   home: LngLat | null,
   zones: ZoneLimits,
-  painted: PaintedBlocks | null = NO_PAINT,
+  paintedCells: PaintedCells | null = null,
 ): Map<string, WalkInfo> | null {
   const graph = useMemo(() => (ds ? buildWalkGraph(ds) : null), [ds])
   return useMemo(
-    () => (ds && graph && home ? computeWalkZones(ds, home, zones, graph, painted) : null),
-    [ds, graph, home, zones, painted],
+    () => (ds && graph && home ? computeWalkZones(ds, home, zones, graph, paintedBlocksFor(ds, paintedCells)) : null),
+    [ds, graph, home, zones, paintedCells],
   )
 }
 
