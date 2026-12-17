@@ -373,7 +373,8 @@ export function compile(raw: {
           )[0].kind
         : 'noStanding'
       const disqualified: DisqualifyReason | null =
-        a.signs === 0 ? 'noData' : usableM < MIN_USABLE_M ? (a.zones.length ? reason : 'noStanding') : null
+        // No time-based rule matched (only a partial no-standing zone, say): regulations are unknown, so never offer it.
+        a.signs === 0 || a.rules.length === 0 ? 'noData' : usableM < MIN_USABLE_M ? (a.zones.length ? reason : 'noStanding') : null
       blockFaces.push({
         id: `${sg.id}${side}`,
         segment: sg.id,

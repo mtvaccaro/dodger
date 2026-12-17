@@ -45,7 +45,7 @@ export type Segment = {
   oneway: 1 | -1 | 0 | null
 }
 
-/** Why a block-face is never offered. noData = no regulation signs were matched to it. */
+/** Why a block-face is never offered. noData = no time-based regulation sign was matched to it. */
 export type DisqualifyReason = 'noStanding' | 'noStopping' | 'noParking' | 'reserved' | 'commercial' | 'noData'
 
 export type BlockFace = {
