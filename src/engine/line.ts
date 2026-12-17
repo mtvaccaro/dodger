@@ -113,3 +113,18 @@ export function clearUntil(line: LngLat[], fromM: number, maxM: number, nearM = 
   }
   return Math.min(maxM, walked)
 }
+
+/**
+ * Split the line from `fromM` into layers that never overlap themselves: each ends where the line would run into its
+ * own earlier part, and the next starts there. Drawn in order, later layers pass over earlier ones.
+ */
+export function overpassLayers(line: LngLat[], fromM: number, toM: number, minM = 60): [number, number][] {
+  const out: [number, number][] = []
+  let at = fromM
+  while (at < toM - 1) {
+    const end = Math.max(at + minM, clearUntil(line, at, toM))
+    out.push([at, Math.min(end, toM)])
+    at = end
+  }
+  return out
+}

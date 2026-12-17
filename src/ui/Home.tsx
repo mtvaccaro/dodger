@@ -1,10 +1,11 @@
+import { zoneRings } from './zoneRings.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
-import { bearingAt, clearUntil, locateOnLine, sliceLine } from '../engine/line.ts'
+import { bearingAt, clearUntil, locateOnLine, overpassLayers, sliceLine } from '../engine/line.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -36,6 +37,8 @@ export function Home() {
   /** What the current drive was planned for; null for a preview, which never reroutes. */
   const [request, setRequest] = useState<FindRequest | null>(null)
   const [rerouting, setRerouting] = useState(false)
+  /** Show the whole drive ahead instead of just the next stretch. */
+  const [showFull, setShowFull] = useState(false)
   /** When the current drive started, to time how long finding a spot takes. */
   const [searchStartedAt, setSearchStartedAt] = useState<number | null>(null)
   const [nearMode, setNearMode] = useState<'home' | 'other'>('home')
@@ -106,6 +109,11 @@ export function Home() {
   useFollowDrive(route, steps, at, setStep)
   const [sheetH, setSheetH] = useState(0)
 
+  const rings = useMemo(
+    () => (ds && walk && prefs.home ? zoneRings(ds, walk, prefs.home, prefs.zones) : undefined),
+    [ds, walk, prefs.home, prefs.zones],
+  )
+
   const faces = useMemo(() => {
     if (!ds || !walk) return undefined
     return blockFaceGeoJSON(ds, (id) => {
@@ -127,7 +135,8 @@ export function Home() {
         if (!s) return { color: MUTED, opacity: 0.25 }
         return { color: MUTED, width: id === selected ? 2.4 : 1, opacity: 0.35 }
       }
-      return { color: ZONE_COLOR[w.zone], width: id === selected ? 2.4 : 1 }
+      // Outside a drive, curbs stay quiet: the rings around home say how far, the streets just where you can park.
+      return id === selected ? { color: ZONE_COLOR[w.zone], width: 2.4 } : { color: MUTED, width: 1, opacity: 0.35 }
     })
   }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, current])
 
@@ -159,6 +168,22 @@ export function Home() {
   }, [route, current])
 
   const me = useMyPosition(!!route)
+
+  // The whole drive from the current stop on, in layers that pass over each other where it doubles back.
+  const full = useMemo(() => {
+    if (!showFull || !route?.path || !current) return null
+    const layers = overpassLayers(route.polyline, current.fromM, route.totalM).map(([a, b]) =>
+      sliceLine(route.polyline, a, b),
+    )
+    const pts = layers.flat()
+    const lngs = pts.map((p) => p[0])
+    const lats = pts.map((p) => p[1])
+    const box: LngLat[] = [
+      [Math.min(...lngs), Math.min(...lats)],
+      [Math.max(...lngs), Math.max(...lats)],
+    ]
+    return { layers, box }
+  }, [showFull, route, current])
 
   // Heading-up camera on the stretch ahead: from where you are (once you're on the route) to the end of this leg.
   const follow = useMemo(() => {
@@ -247,16 +272,29 @@ export function Home() {
         home={prefs.home}
         car={route ? null : car?.at}
         me={me}
-        follow={follow}
-        frame={car && prefs.home && !route && !parking && !selected && !panel ? [prefs.home, car.at] : undefined}
+        follow={full ? null : follow}
+        frame={
+          full
+            ? full.box
+            : car && prefs.home && !route && !parking && !selected && !panel
+              ? [prefs.home, car.at]
+              : undefined
+        }
+        fullRoute={full?.layers}
         carActive={!!car && !route && !parking && !selected}
         faces={faces}
-        route={routeLine}
+        rings={!route && !parking ? rings : undefined}
+        route={full ? undefined : routeLine}
         bottomInset={sheetH}
         dest={nearMode === 'other' ? near : null}
         onFaceClick={(id, p) => (parking ? pickForParking(p, id) : choosingNear ? setNear(p) : setSelected(id))}
         onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? setNear(p) : setSelected(null))}
       />
+      {route?.path && current && !parking && (
+        <button className="map-toggle" aria-pressed={showFull} onClick={() => setShowFull((v) => !v)}>
+          {showFull ? 'Next stretch' : 'Full route'}
+        </button>
+      )}
       {auto.prompt && (
         <div className="prompt">
           <span>Parked here?</span>

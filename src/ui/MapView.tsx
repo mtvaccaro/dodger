@@ -1,3 +1,4 @@
+import { zoneGlow, type ZoneRing } from './zoneRings.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import * as maplibregl from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
@@ -23,6 +24,10 @@ type Props = {
   frame?: LngLat[]
   /** Highlight the car (the parked-car card is showing). */
   carActive?: boolean
+  /** The whole drive ahead in layers, later over earlier; replaces the route line while shown. */
+  fullRoute?: LngLat[][] | null
+  /** Soft walk-zone rings around home, largest first; empty to hide them. */
+  rings?: ZoneRing[]
   /** Where you're headed, when parking near somewhere other than home. */
   dest?: LngLat | null
   /** While driving: keep these points in view with the map turned to this heading. */
@@ -41,6 +46,8 @@ export function MapView({
   frame,
   carActive,
   dest,
+  rings,
+  fullRoute,
   follow,
   onMapClick,
   onFaceClick,
@@ -192,6 +199,88 @@ export function MapView({
   useEffect(() => {
     ;(map?.getSource('faces') as maplibregl.GeoJSONSource | undefined)?.setData(faces)
   }, [map, faces])
+
+  // The full route, one casing-and-line pair per layer: a later pass gets its own dark edge over an earlier one, so it
+  // reads as crossing above it, like an overpass.
+  useEffect(() => {
+    if (!map) return
+    for (const l of map.getStyle().layers ?? []) if (l.id.startsWith('full-')) map.removeLayer(l.id)
+    if (map.getSource('full')) map.removeSource('full')
+    if (!fullRoute?.length) return
+    map.addSource('full', {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: fullRoute.map((coordinates, level) => ({
+          type: 'Feature',
+          properties: { level },
+          geometry: { type: 'LineString', coordinates },
+        })),
+      },
+    })
+    const offset: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 14, 1.5, 17, 4]
+    fullRoute.forEach((_, level) => {
+      const filter: maplibregl.FilterSpecification = ['==', ['get', 'level'], level]
+      // Later layers a touch brighter, so the order reads at a glance too.
+      const t = fullRoute.length > 1 ? level / (fullRoute.length - 1) : 1
+      map.addLayer({
+        id: `full-casing-${level}`,
+        type: 'line',
+        source: 'full',
+        filter,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#020617',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 17, 13],
+          'line-offset': offset,
+        },
+      })
+      map.addLayer({
+        id: `full-line-${level}`,
+        type: 'line',
+        source: 'full',
+        filter,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': `hsl(199 89% ${48 + 14 * t}%)`,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3.5, 17, 7],
+          'line-offset': offset,
+        },
+      })
+      map.addLayer({
+        id: `full-arrows-${level}`,
+        type: 'symbol',
+        source: 'full',
+        filter,
+        layout: {
+          'symbol-placement': 'line',
+          'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 14, 50, 17, 90],
+          'icon-image': 'chevron',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 17, 1],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      })
+    })
+  }, [map, fullRoute])
+
+  // The walk zones as one smooth radial gradient under the streets: an image laid on the map around home.
+  useEffect(() => {
+    if (!map) return
+    const glow = home && rings?.length ? zoneGlow(home, rings) : null
+    const src = map.getSource('rings') as maplibregl.ImageSource | undefined
+    if (!glow) {
+      if (map.getLayer('rings')) map.setLayoutProperty('rings', 'visibility', 'none')
+      return
+    }
+    if (src) src.updateImage(glow)
+    else {
+      map.addSource('rings', { type: 'image', ...glow })
+      map.addLayer({ id: 'rings', type: 'raster', source: 'rings', paint: { 'raster-fade-duration': 0 } }, 'faces')
+    }
+    map.setLayoutProperty('rings', 'visibility', 'visible')
+  }, [map, home, rings])
 
   useEffect(() => {
     ;(map?.getSource('route') as maplibregl.GeoJSONSource | undefined)?.setData(route)

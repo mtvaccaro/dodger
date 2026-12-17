@@ -53,3 +53,26 @@ describe('clearUntil', async () => {
     expect(clearUntil(sq, 0, 150)).toBeCloseTo(150, 0)
   })
 })
+
+describe('overpassLayers', async () => {
+  const { overpassLayers } = await import('../src/engine/line.ts')
+  const DX = 100 / (111_320 * Math.cos((40.67 * Math.PI) / 180))
+  const DY = 100 / 110_540
+  it('starts a new layer where the line comes back over itself, and covers it all', () => {
+    // Around a 100 m square twice: the second lap lies on the first.
+    const sq: [number, number][] = [
+      [-73.98, 40.67],
+      [-73.98 + DX, 40.67],
+      [-73.98 + DX, 40.67 + DY],
+      [-73.98, 40.67 + DY],
+      [-73.98, 40.67],
+      [-73.98 + DX, 40.67],
+      [-73.98 + DX, 40.67 + DY],
+    ]
+    const layers = overpassLayers(sq, 0, 600)
+    expect(layers.length).toBeGreaterThan(1)
+    expect(layers[0][0]).toBe(0)
+    expect(layers.at(-1)![1]).toBe(600)
+    for (let i = 1; i < layers.length; i++) expect(layers[i][0]).toBe(layers[i - 1][1])
+  })
+})
