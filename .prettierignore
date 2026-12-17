@@ -1,0 +1,7 @@
+public/data/
+data/
+dist/
+dev-dist/
+package-lock.json
+test-results/
+playwright-report/
