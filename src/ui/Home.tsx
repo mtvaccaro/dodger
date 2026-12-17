@@ -1,6 +1,6 @@
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
@@ -12,6 +12,7 @@ import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './
 import { MapView, type StopPin } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { ParkFlow } from './ParkFlow.tsx'
+import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { currentPosition, plan, type RouteMode } from './planner.ts'
 import { useAutoPark } from './useAutoPark.ts'
@@ -97,11 +98,7 @@ export function Home() {
         : undefined,
     [ds, ordered, byId],
   )
-  const sheet = useRef<HTMLDivElement>(null)
   const [sheetH, setSheetH] = useState(0)
-  useLayoutEffect(() => {
-    if (sheet.current) setSheetH(sheet.current.offsetHeight)
-  }, [route])
 
   const faces = useMemo(() => {
     if (!ds || !walk) return undefined
@@ -196,7 +193,22 @@ export function Home() {
           </button>
         </span>
       </div>
-      <div className="sheet" ref={sheet}>
+      <Sheet
+        screen={
+          showStats
+            ? 'stats'
+            : parking
+              ? 'park'
+              : selected
+                ? `face:${selected}`
+                : route
+                  ? 'route'
+                  : car
+                    ? 'car'
+                    : 'home'
+        }
+        onInset={setSheetH}
+      >
         {showStats ? (
           <StatsSheet onClose={() => setShowStats(false)} />
         ) : parking ? (
@@ -313,7 +325,7 @@ export function Home() {
             <button onClick={() => startParking()}>Save where I parked</button>
           </>
         )}
-      </div>
+      </Sheet>
     </div>
   )
 }

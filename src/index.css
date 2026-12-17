@@ -414,3 +414,33 @@ button.ghost.small {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+.sheet {
+  padding-top: 4px;
+  transition: transform 0.25s ease;
+  max-height: 85dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.sheet.down {
+  overflow: hidden;
+}
+.grabber {
+  min-height: 0;
+  align-self: stretch;
+  height: 24px;
+  margin: 0 -16px -6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+}
+.grabber span {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: #4b5563;
+}
