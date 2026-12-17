@@ -1,4 +1,4 @@
-import { zoneRings } from './zoneRings.ts'
+import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -112,7 +112,7 @@ export function Home() {
   const [sheetH, setSheetH] = useState(0)
 
   const rings = useMemo(
-    () => (ds && walk && prefs.home ? zoneRings(ds, walk, prefs.home, prefs.zones) : undefined),
+    () => (ds && walk && prefs.home ? zoneRings(reachTable(ds, walk, prefs.home), prefs.zones) : undefined),
     [ds, walk, prefs.home, prefs.zones],
   )
 

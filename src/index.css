@@ -785,3 +785,71 @@ button.ghost.small {
 .map-toggle[aria-checked='true'] .switch::after {
   transform: translateX(14px);
 }
+
+/* Settings: size the walk zones on the map. */
+.zone-editor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  touch-action: none;
+}
+.zone-edge {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 6;
+  opacity: 0.55;
+}
+.zone-edge.green {
+  stroke: #22c55e;
+}
+.zone-edge.yellow {
+  stroke: #eab308;
+}
+.zone-edge.red {
+  stroke: #ef4444;
+}
+.zone-edge.on {
+  stroke-dasharray: none;
+  stroke-width: 2.5;
+  opacity: 0.9;
+}
+.zone-handle {
+  cursor: grab;
+  outline: none;
+}
+.zone-handle .hit {
+  fill: transparent;
+}
+.zone-handle .dot {
+  stroke: #0b1220;
+  stroke-width: 3;
+}
+.zone-handle.green .dot {
+  fill: #22c55e;
+}
+.zone-handle.yellow .dot {
+  fill: #eab308;
+}
+.zone-handle.red .dot {
+  fill: #ef4444;
+}
+.zone-handle.on .dot,
+.zone-handle:focus-visible .dot {
+  stroke: #fff;
+}
+.zone-handle text {
+  fill: #f9fafb;
+  font-size: 13px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #0b1220;
+  stroke-width: 4px;
+  pointer-events: none;
+}
+.fine-tune summary {
+  color: #93c5fd;
+  cursor: pointer;
+  margin: 6px 0;
+}

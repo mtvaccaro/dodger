@@ -24,6 +24,8 @@ type Props = {
   frame?: LngLat[]
   /** Highlight the car (the parked-car card is showing). */
   carActive?: boolean
+  /** Hands over the map once it's loaded, for overlays drawn in screen space. */
+  onMap?: (map: maplibregl.Map) => void
   /** The whole drive ahead in layers, later over earlier; replaces the route line while shown. */
   fullRoute?: LngLat[][] | null
   /** Soft walk-zone rings around home, largest first; empty to hide them. */
@@ -48,6 +50,7 @@ export function MapView({
   dest,
   rings,
   fullRoute,
+  onMap,
   follow,
   onMapClick,
   onFaceClick,
@@ -199,6 +202,10 @@ export function MapView({
   useEffect(() => {
     ;(map?.getSource('faces') as maplibregl.GeoJSONSource | undefined)?.setData(faces)
   }, [map, faces])
+
+  useEffect(() => {
+    if (map) onMap?.(map)
+  }, [map, onMap])
 
   // The full route, one casing-and-line pair per layer: a later pass gets its own dark edge over an earlier one, so it
   // reads as crossing above it, like an overpass.

@@ -11,6 +11,13 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3)
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('heading', { name: 'How far will you walk?' })).toBeVisible()
+  // The zones are rings on the map; each handle also takes the arrow keys.
+  const green = page.getByRole('slider', { name: 'Green walk' })
+  await green.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(green).toHaveAttribute('aria-valuenow', '6')
+  await page.keyboard.press('ArrowLeft')
+  await expect(green).toHaveAttribute('aria-valuenow', '5')
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('radio', { name: 'SUV' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
