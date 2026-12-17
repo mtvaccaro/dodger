@@ -1,0 +1,416 @@
+import { haversineMeters, type LngLat } from '../../src/engine/geo.ts'
+import { parseSign } from '../../src/engine/signs.ts'
+import type { BlockFace, Dataset, DisqualifyReason, Rule, Segment, Side } from '../../src/engine/types.ts'
+import { BOUNDARY, EDGE_BUFFER_METERS, PAD_METERS } from './config.ts'
+import type { OsmElement, PlutoLot, RawSign } from './fetch.ts'
+import { bbox, pointInPolygon, statePlaneToLngLat } from './geo.ts'
+
+const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street)$/
+const WALK_ONLY = /^(footway|pedestrian|path|steps)$/
+const HYDRANT_CLEAR_M = 2 * 4.572 // no parking within 15 ft on either side
+const CORNER_CLEAR_M = 2 * 6 // crosswalk and corner clearance at each end
+const CITIBIKE_M_PER_DOCK = 0.8
+const MIN_USABLE_M = 6 // shorter than one parked car
+const NO_ARROW_ZONE_M = 5 // half-width assumed for an anytime sign with no arrow
+
+/** Normalize NYC DOT and OSM street names to one form: "5 AVENUE" and "5th Avenue" -> "5 AVE". */
+export function normName(name: string): string {
+  return name
+    .toUpperCase()
+    .replace(/['.]/g, '')
+    .replace(/\bSAINT\b/g, 'ST')
+    .replace(/\b(\d+)(ST|ND|RD|TH)\b/g, '$1')
+    .replace(/\bAVENUE\b/g, 'AVE')
+    .replace(/\bSTREET\b/g, 'ST')
+    .replace(/\bPLACE\b/g, 'PL')
+    .replace(/\bWEST\b/g, 'W')
+    .replace(/\bEAST\b/g, 'E')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// Local planar projection in meters around Park Slope; good to well under 1% at this scale.
+const LAT0 = 40.672
+const KX = 111_320 * Math.cos((LAT0 * Math.PI) / 180)
+const KY = 110_540
+const toXY = (p: LngLat): [number, number] => [p[0] * KX, p[1] * KY]
+
+type Snap = { seg: number; dist: number; side: Side; along: number; dir: [number, number]; offset: [number, number] }
+
+const COMPASS: Record<string, [number, number]> = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] }
+
+/** Which way along the segment a sign's arrow points: toward the segment's end (fwd), start (back), both, or none. */
+function arrowOf(sign: RawSign, dir: [number, number]): 'both' | 'fwd' | 'back' | 'none' {
+  const text = sign.sign_description ?? ''
+  if (/<->/.test(text)) return 'both'
+  const compass = sign.arrow_direction?.[0]
+  const c = compass ? COMPASS[compass] : undefined
+  if (c) return c[0] * dir[0] + c[1] * dir[1] >= 0 ? 'fwd' : 'back'
+  if (/-->|<--|ARROW/.test(text)) return 'both' // arrow without a recorded direction: assume the whole span between neighbors
+  return 'none'
+}
+
+/** Grow a convex polygon outward from its centroid by `m` meters. */
+function buffer(poly: LngLat[], m: number): LngLat[] {
+  const c = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0])
+  return poly.map((p) => {
+    const dx = (p[0] - c[0]) * KX
+    const dy = (p[1] - c[1]) * KY
+    const len = Math.hypot(dx, dy)
+    const k = (len + m) / len
+    return [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k] as LngLat
+  })
+}
+
+/**
+ * OSM often splits one block into several ways (a lane or tag change mid-block). Join drivable pieces that meet
+ * end to end with nothing else at the joint, the same name and the same one-way rule, then renumber ids.
+ */
+function mergeContinuations(segments: Segment[]) {
+  const live = new Set(segments.filter((sg) => sg.oneway !== null).map((sg) => sg.id))
+  const ends = new Map<number, Set<number>>()
+  const touch = (node: number, id: number) => {
+    if (!ends.has(node)) ends.set(node, new Set())
+    ends.get(node)!.add(id)
+  }
+  for (const sg of segments) if (sg.oneway !== null) for (const n of sg.nodes) touch(n, sg.id)
+
+  let merged = true
+  while (merged) {
+    merged = false
+    for (const id of live) {
+      const a = segments[id]
+      const joint = a.nodes.at(-1)!
+      const at = [...ends.get(joint)!].filter((x) => x !== id)
+      if (at.length !== 1) continue
+      const b = segments[at[0]]
+      if (!live.has(b.id) || b.name !== a.name || b.oneway !== a.oneway) continue
+      let bNodes: number[]
+      if (b.nodes[0] === joint) bNodes = b.nodes
+      else if (a.oneway === 0 && b.nodes.at(-1) === joint) bNodes = [...b.nodes].reverse()
+      else continue
+      if (bNodes.at(-1) === a.nodes[0]) continue // closed loop
+      a.nodes = [...a.nodes, ...bNodes.slice(1)]
+      a.lengthM = Math.round((a.lengthM + b.lengthM) * 10) / 10
+      for (const n of b.nodes) {
+        ends.get(n)!.delete(b.id)
+        touch(n, a.id)
+      }
+      live.delete(b.id)
+      b.oneway = null
+      b.nodes = []
+      merged = true
+    }
+  }
+  const kept = segments.filter((sg) => sg.nodes.length >= 2)
+  segments.length = 0
+  kept.forEach((sg, i) => segments.push({ ...sg, id: i }))
+}
+
+export function compile(raw: {
+  signs: RawSign[]
+  hydrants: Record<string, string>[]
+  pluto: PlutoLot[]
+  citibike: { lat: number; lon: number; capacity: number }[]
+  osm: OsmElement[]
+}) {
+  const area = buffer(BOUNDARY, EDGE_BUFFER_METERS)
+  const [w, s, e, n] = bbox(BOUNDARY, PAD_METERS)
+  const inPad = (p: LngLat) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n
+
+  // ---- OSM -> segments ----------------------------------------------------
+  const osmNodes = new Map<number, LngLat>()
+  for (const el of raw.osm) if (el.type === 'node') osmNodes.set(el.id, [el.lon, el.lat])
+  const ways = raw.osm.filter(
+    (el): el is Extract<OsmElement, { type: 'way' }> =>
+      el.type === 'way' && !!el.tags?.highway && (DRIVABLE.test(el.tags.highway) || WALK_ONLY.test(el.tags.highway)),
+  )
+  const driveUse = new Map<number, number>()
+  for (const wy of ways) {
+    if (!DRIVABLE.test(wy.tags!.highway)) continue
+    for (const id of new Set(wy.nodes)) driveUse.set(id, (driveUse.get(id) ?? 0) + 1)
+  }
+
+  const nodeIndex = new Map<number, number>()
+  const nodes: LngLat[] = []
+  const idx = (osmId: number) => {
+    let i = nodeIndex.get(osmId)
+    if (i === undefined) {
+      i = nodes.length
+      nodeIndex.set(osmId, i)
+      const p = osmNodes.get(osmId)!
+      nodes.push([Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6])
+    }
+    return i
+  }
+
+  const segments: Segment[] = []
+  for (const wy of ways) {
+    const tags = wy.tags!
+    const drivable = DRIVABLE.test(tags.highway)
+    const oneway: Segment['oneway'] = !drivable
+      ? null
+      : tags.oneway === 'yes' || tags.oneway === '1'
+        ? 1
+        : tags.oneway === '-1'
+          ? -1
+          : 0
+    let run: number[] = [wy.nodes[0]]
+    const flush = () => {
+      if (run.length < 2) return
+      const pts = run.map((id) => osmNodes.get(id)!)
+      const mid = pts[Math.floor(pts.length / 2)]
+      if (!inPad(mid)) return
+      let len = 0
+      for (let i = 1; i < pts.length; i++) len += haversineMeters(pts[i - 1], pts[i])
+      // Store reversed one-ways (-1) forward so every one-way segment runs in its legal direction.
+      const ordered = oneway === -1 ? [...run].reverse() : run
+      segments.push({
+        id: segments.length,
+        name: tags.name ?? '',
+        nodes: ordered.map(idx),
+        lengthM: Math.round(len * 10) / 10,
+        oneway: oneway === -1 ? 1 : oneway,
+      })
+    }
+    for (let i = 1; i < wy.nodes.length; i++) {
+      run.push(wy.nodes[i])
+      const isLast = i === wy.nodes.length - 1
+      // Drivable ways split at drivable intersections; walk-only ways stay whole.
+      if (!isLast && drivable && (driveUse.get(wy.nodes[i]) ?? 0) > 1) {
+        flush()
+        run = [wy.nodes[i]]
+      }
+    }
+    flush()
+  }
+
+  mergeContinuations(segments)
+
+  // ---- snapping ------------------------------------------------------------
+  const segXY = segments.map((sg) => sg.nodes.map((i) => toXY(nodes[i])))
+  const byName = new Map<string, number[]>()
+  for (const sg of segments) {
+    if (sg.oneway === null || !sg.name) continue
+    const k = normName(sg.name)
+    byName.set(k, [...(byName.get(k) ?? []), sg.id])
+  }
+  const allDrivable = segments.filter((sg) => sg.oneway !== null && sg.name).map((sg) => sg.id)
+
+  /** Nearest point on each candidate segment within maxDist, closest first. */
+  function snapAll(p: LngLat, candidates: number[], maxDist: number): Snap[] {
+    const [px, py] = toXY(p)
+    const out: Snap[] = []
+    for (const id of candidates) {
+      let best: Snap | null = null
+      const pts = segXY[id]
+      let walked = 0
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1]
+        const [bx, by] = pts[i]
+        const dx = bx - ax
+        const dy = by - ay
+        const l2 = dx * dx + dy * dy
+        const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2))
+        const d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+        if (d <= maxDist && (!best || d < best.dist)) {
+          const cross = dx * (py - ay) - dy * (px - ax)
+          best = {
+            seg: id,
+            dist: d,
+            side: cross > 0 ? 'L' : 'R',
+            along: walked + t * Math.sqrt(l2),
+            dir: [dx, dy],
+            offset: [ax + t * dx - px, ay + t * dy - py],
+          }
+        }
+        walked += Math.sqrt(l2)
+      }
+      if (best) out.push(best)
+    }
+    return out.sort((a, b) => a.dist - b.dist)
+  }
+  const snap = (p: LngLat, candidates: number[], maxDist: number) => snapAll(p, candidates, maxDist)[0] ?? null
+
+  /**
+   * DOT sign coordinates sit on the street centerline, so the curb comes from the sign's compass side.
+   * On divided roads (two one-way carriageways) prefer the carriageway lying in that compass direction.
+   */
+  function snapSign(p: LngLat, street: string | undefined, compass: string | undefined): Snap | null {
+    const c = compass ? COMPASS[compass] : undefined
+    const named = street ? snapAll(p, byName.get(normName(street)) ?? [], 30) : []
+    const hits = named.length ? named : snapAll(p, allDrivable, 12)
+    if (!hits.length) return null
+    if (!c) return hits[0]
+    const toward = hits.filter((h) => h.dist > 3 && h.offset[0] * c[0] + h.offset[1] * c[1] > 0)
+    const pick = hits[0].dist <= 3 || !toward.length ? hits[0] : toward[0]
+    // Left normal of the travel direction is (-dy, dx).
+    const leftDot = -pick.dir[1] * c[0] + pick.dir[0] * c[1]
+    return { ...pick, side: leftDot > 0 ? 'L' : 'R' }
+  }
+  const snapNamed = (p: LngLat, street: string | undefined, maxNamed: number, maxAny: number) =>
+    (street && snap(p, byName.get(normName(street)) ?? [], maxNamed)) || snap(p, allDrivable, maxAny)
+
+  // ---- block-faces ---------------------------------------------------------
+  type Zone = { along: number; arrow: 'both' | 'fwd' | 'back' | 'none'; kind: DisqualifyReason }
+  type Acc = {
+    rules: Rule[]
+    signs: number
+    hydrants: number
+    bikeM: number
+    units: number
+    positions: number[]
+    zones: Zone[]
+  }
+  const emptyAcc = (): Acc => ({ rules: [], signs: 0, hydrants: 0, bikeM: 0, units: 0, positions: [], zones: [] })
+  const acc = new Map<string, Acc>()
+  const face = (seg: number, side: Side) => {
+    const k = `${seg}${side}`
+    let a = acc.get(k)
+    if (!a) acc.set(k, (a = emptyAcc()))
+    return a
+  }
+
+  const stats = { signsInside: 0, signsSnapped: 0, signsUnparsed: 0, unparsed: new Map<string, number>() }
+  for (const sign of raw.signs) {
+    if (!sign.sign_x_coord || !sign.sign_y_coord) continue
+    const p = statePlaneToLngLat(Number(sign.sign_x_coord), Number(sign.sign_y_coord))
+    if (!pointInPolygon(p, area)) continue
+    stats.signsInside++
+    const parsed = parseSign(sign.sign_description)
+    if (parsed.status === 'unparsed') {
+      stats.signsUnparsed++
+      stats.unparsed.set(sign.sign_description ?? '', (stats.unparsed.get(sign.sign_description ?? '') ?? 0) + 1)
+      continue
+    }
+    if (parsed.status === 'ignored') continue
+    const hit = snapSign(p, sign.on_street, sign.side_of_street)
+    if (!hit) continue
+    stats.signsSnapped++
+    const f = face(hit.seg, hit.side)
+    f.signs++
+    f.positions.push(hit.along)
+    for (const r of parsed.rules) {
+      if (r.anytime) {
+        f.zones.push({ along: hit.along, arrow: arrowOf(sign, hit.dir), kind: r.kind as DisqualifyReason })
+      } else if (!f.rules.some((x) => JSON.stringify(x) === JSON.stringify(r))) {
+        f.rules.push(r)
+      }
+    }
+  }
+
+  for (const h of raw.hydrants) {
+    const p: LngLat = [Number(h.longitude), Number(h.latitude)]
+    if (!pointInPolygon(p, area)) continue
+    const hit = snap(p, allDrivable, 20)
+    if (hit) face(hit.seg, hit.side).hydrants++
+  }
+  for (const st of raw.citibike) {
+    const p: LngLat = [st.lon, st.lat]
+    if (!pointInPolygon(p, area)) continue
+    const hit = snap(p, allDrivable, 15)
+    if (hit) face(hit.seg, hit.side).bikeM += st.capacity * CITIBIKE_M_PER_DOCK + 3
+  }
+  for (const lot of raw.pluto) {
+    if (!lot.latitude || !lot.longitude || !lot.unitsres) continue
+    const p: LngLat = [Number(lot.longitude), Number(lot.latitude)]
+    if (!pointInPolygon(p, area)) continue
+    const street = lot.address?.replace(/^[\d-]+[A-Z]?\s+/, '')
+    const hit = snapNamed(p, street, 60, 0)
+    if (hit) face(hit.seg, hit.side).units += Number(lot.unitsres)
+  }
+
+  /** Total length of the face covered by anytime prohibitions, using each sign's arrow to reach the next sign. */
+  function coveredM(a: Acc, length: number): number {
+    const stops = [...new Set(a.positions.map((x) => Math.round(x * 10) / 10))].sort((x, y) => x - y)
+    const prev = (x: number) => [...stops].reverse().find((y) => y < x - 1) ?? 0
+    const next = (x: number) => stops.find((y) => y > x + 1) ?? length
+    const spans: [number, number][] = a.zones.map((z) =>
+      z.arrow === 'both'
+        ? [prev(z.along), next(z.along)]
+        : z.arrow === 'fwd'
+          ? [z.along, next(z.along)]
+          : z.arrow === 'back'
+            ? [prev(z.along), z.along]
+            : [z.along - NO_ARROW_ZONE_M, z.along + NO_ARROW_ZONE_M],
+    )
+    spans.sort((x, y) => x[0] - y[0])
+    let total = 0
+    let end = -Infinity
+    for (const [lo0, hi0] of spans) {
+      const lo = Math.max(lo0, end, 0)
+      const hi = Math.min(hi0, length)
+      if (hi > lo) total += hi - lo
+      end = Math.max(end, hi0)
+    }
+    return total
+  }
+
+  // Cross-street names at each end of a segment, for labels like "Union St (5th Ave – 6th Ave)".
+  const namesAt = new Map<number, Set<string>>()
+  for (const sg of segments) {
+    if (sg.oneway === null || !sg.name) continue
+    for (const end of [sg.nodes[0], sg.nodes.at(-1)!]) {
+      if (!namesAt.has(end)) namesAt.set(end, new Set())
+      namesAt.get(end)!.add(sg.name)
+    }
+  }
+  const crossName = (node: number, self: string) => [...(namesAt.get(node) ?? [])].find((x) => x !== self) ?? ''
+
+  const blockFaces: BlockFace[] = []
+  for (const sg of segments) {
+    if (sg.oneway === null || !sg.name) continue
+    const mid = nodes[sg.nodes[Math.floor(sg.nodes.length / 2)]]
+    if (!pointInPolygon(mid, area)) continue
+    for (const side of ['L', 'R'] as const) {
+      const a = acc.get(`${sg.id}${side}`) ?? emptyAcc()
+      const curbM = Math.max(0, sg.lengthM - CORNER_CLEAR_M)
+      const usableM = Math.max(0, curbM - a.hydrants * HYDRANT_CLEAR_M - a.bikeM - coveredM(a, sg.lengthM))
+      // The prohibition that covers the most signs names the reason when too little curb is left.
+      const reason = a.zones.length
+        ? [...a.zones].sort(
+            (x, y) => a.zones.filter((z) => z.kind === y.kind).length - a.zones.filter((z) => z.kind === x.kind).length,
+          )[0].kind
+        : 'noStanding'
+      const disqualified: DisqualifyReason | null =
+        a.signs === 0 ? 'noData' : usableM < MIN_USABLE_M ? (a.zones.length ? reason : 'noStanding') : null
+      blockFaces.push({
+        id: `${sg.id}${side}`,
+        segment: sg.id,
+        side,
+        name: sg.name,
+        from: crossName(sg.nodes[0], sg.name),
+        to: crossName(sg.nodes.at(-1)!, sg.name),
+        curbM: Math.round(curbM),
+        usableM: Math.round(usableM),
+        hydrants: a.hydrants,
+        density: sg.lengthM > 0 ? Math.round((a.units / sg.lengthM) * 100 * 10) / 10 : 0,
+        rules: a.rules,
+        disqualified,
+        signCount: a.signs,
+      })
+    }
+  }
+
+  // Drop nodes no segment uses, then renumber.
+  const used = new Set(segments.flatMap((sg) => sg.nodes))
+  const remap = new Map<number, number>()
+  const keptNodes: LngLat[] = []
+  nodes.forEach((p, i) => {
+    if (used.has(i)) {
+      remap.set(i, keptNodes.length)
+      keptNodes.push(p)
+    }
+  })
+  for (const sg of segments) sg.nodes = sg.nodes.map((i) => remap.get(i)!)
+
+  const dataset: Dataset = {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    boundary: BOUNDARY,
+    nodes: keptNodes,
+    segments,
+    blockFaces,
+  }
+  return { dataset, stats }
+}

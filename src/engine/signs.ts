@@ -1,0 +1,167 @@
+import type { ParsedSign, Rule, RuleKind, Weekday } from './types.ts'
+
+const DAY_NAMES = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'] as const
+const MONTHS = [
+  'JANUARY',
+  'FEBRUARY',
+  'MARCH',
+  'APRIL',
+  'MAY',
+  'JUNE',
+  'JULY',
+  'AUGUST',
+  'SEPTEMBER',
+  'OCTOBER',
+  'NOVEMBER',
+  'DECEMBER',
+]
+const ALL_DAYS: Weekday[] = [0, 1, 2, 3, 4, 5, 6]
+const EXCEPT_SUNDAY: Weekday[] = [1, 2, 3, 4, 5, 6]
+const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5]
+
+/** Informational signs that carry no curb rule of their own. */
+const IGNORE = [
+  /PAY-BY-CELL/,
+  /\bPANEL\b/,
+  /METERS ARE NOT IN EFFECT/,
+  /\(INFORMATION/,
+  /INFORMATION SIGN/,
+  /REAL TIME PUBLIC INFORMATION/,
+  /CURBSIDE EV CHARGING SIGN/,
+  /^SIGN NOT REQUIRED/,
+]
+
+function classify(text: string): RuleKind | 'busStop' | null {
+  if (/SANITATION BROOM/.test(text)) return 'cleaning'
+  if (/BUS STOP/.test(text)) return 'busStop'
+  if (/COMMERCIAL|LOADING ONLY|TRUCK LOADING/.test(text)) return 'commercial'
+  if (
+    /\bAVO\b|AMBULANCE|CARSHARE PARKING ONLY|ELECTRIC VEHICLE CHARGING ONLY|FIRE ZONE|HIDDEN DRIVEWAY|FARMERS MARKET|AUTHORIZED VEHICLES/.test(
+      text,
+    )
+  )
+    return 'reserved'
+  if (/\bHMP\b|HOUR METERED|METERED PARKING/.test(text)) return 'meter'
+  if (/NO STOPPING/.test(text)) return 'noStopping'
+  if (/NO STANDING/.test(text)) return 'noStanding'
+  if (/NO PARKING/.test(text)) return 'noParking'
+  return null
+}
+
+function parseClock(t: string): number | null {
+  if (t === 'NOON') return 12 * 60
+  if (t === 'MIDNIGHT') return 0
+  const m = /^(\d{1,2})(?::(\d{2}))?(AM|PM)$/.exec(t)
+  if (!m) return null
+  let h = Number(m[1]) % 12
+  if (m[3] === 'PM') h += 12
+  return h * 60 + Number(m[2] ?? 0)
+}
+
+const CLOCK = String.raw`(?:\d{1,2}(?::\d{2})?\s?(?:AM|PM)|NOON|MIDNIGHT)`
+const TOKEN = new RegExp(
+  [
+    String.raw`(?<range>${CLOCK})\s*-\s*(?<rangeEnd>${CLOCK})`,
+    String.raw`(?<dayRange>(?:${DAY_NAMES.join('|')}))\s*-\s*(?<dayRangeEnd>(?:${DAY_NAMES.join('|')}))`,
+    String.raw`(?<monthRange>(?:${MONTHS.join('|')}))\s*-\s*(?<monthRangeEnd>(?:${MONTHS.join('|')}))`,
+    String.raw`(?<except>EXCEPT\s+(?:${DAY_NAMES.join('|')})(?:\s*(?:&|AND|,)?\s*(?:${DAY_NAMES.join('|')}))*)`,
+    String.raw`(?<allDays>ALL DAYS|7 DAYS)`,
+    String.raw`(?<school>SCHOOL DAYS)`,
+    String.raw`(?<anytime>ANYTIME|AT ALL TIMES)`,
+    String.raw`(?<day>${DAY_NAMES.join('|')})`,
+  ].join('|'),
+  'g',
+)
+
+function dayRange(a: string, b: string): Weekday[] {
+  const i = DAY_NAMES.indexOf(a as (typeof DAY_NAMES)[number])
+  const j = DAY_NAMES.indexOf(b as (typeof DAY_NAMES)[number])
+  const out: Weekday[] = []
+  for (let d = i; ; d = (d + 1) % 7) {
+    out.push(d as Weekday)
+    if (d === j) return out
+  }
+}
+
+/** Remove parenthetical notes and arrows that would confuse tokenizing. */
+function clean(description: string): string {
+  return description
+    .toUpperCase()
+    .replace(/\(SUPERSEDES[^)]*\)/g, ' ')
+    .replace(/\(USE[^)]*\)/g, ' ')
+    .replace(/<->|-->|<--|->|<-/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Parse an NYC DOT sign description into curb rules.
+ * Each time range takes the days listed before it; "EXCEPT <day>", "ALL DAYS" and "SCHOOL DAYS"
+ * apply to every range on the sign that has no days of its own.
+ */
+export function parseSign(description: string | undefined): ParsedSign {
+  if (!description) return { status: 'unparsed' }
+  const text = clean(description)
+  if (IGNORE.some((re) => re.test(text))) return { status: 'ignored' }
+
+  const cls = classify(text)
+  if (!cls) return { status: 'unparsed' }
+  const kind: RuleKind = cls === 'busStop' ? 'noStanding' : cls
+
+  if (cls === 'busStop' || /ANYTIME|AT ALL TIMES/.test(text) || (cls === 'reserved' && !new RegExp(CLOCK).test(text))) {
+    return { status: 'rules', rules: [{ kind, anytime: true, days: ALL_DAYS, start: 0, end: 0 }] }
+  }
+
+  const rules: Rule[] = []
+  let pendingDays: Weekday[] = []
+  let defaultDays: Weekday[] | null = null
+  let school = false
+  let months: [number, number] | undefined
+  const undated: Rule[] = []
+
+  for (const m of text.matchAll(TOKEN)) {
+    const g = m.groups!
+    if (g.range) {
+      const start = parseClock(g.range.replace(/\s/g, ''))
+      const end = parseClock(g.rangeEnd.replace(/\s/g, ''))
+      if (start == null || end == null) return { status: 'unparsed' }
+      const rule: Rule = { kind, anytime: false, days: pendingDays, start, end }
+      if (pendingDays.length === 0) undated.push(rule)
+      rules.push(rule)
+      pendingDays = []
+    } else if (g.dayRange) {
+      pendingDays = [...pendingDays, ...dayRange(g.dayRange, g.dayRangeEnd)]
+    } else if (g.monthRange) {
+      months = [MONTHS.indexOf(g.monthRange) + 1, MONTHS.indexOf(g.monthRangeEnd) + 1]
+    } else if (g.except) {
+      const excluded = DAY_NAMES.map((d, i) => (g.except.includes(d) ? i : -1)).filter((i) => i >= 0)
+      defaultDays = ALL_DAYS.filter((d) => !excluded.includes(d))
+    } else if (g.allDays) {
+      defaultDays = ALL_DAYS
+    } else if (g.school) {
+      school = true
+      defaultDays = WEEKDAYS
+    } else if (g.day) {
+      pendingDays = [...pendingDays, DAY_NAMES.indexOf(g.day as (typeof DAY_NAMES)[number]) as Weekday]
+    }
+  }
+
+  // Days written after the last time range ("8AM-6PM MONDAY") belong to the ranges without days.
+  if (pendingDays.length) for (const r of undated) r.days = pendingDays
+  for (const r of undated)
+    if (r.days.length === 0) r.days = defaultDays ?? (kind === 'cleaning' ? EXCEPT_SUNDAY : ALL_DAYS)
+  if (rules.length === 0) {
+    // A prohibition with no times on it ("NO STANDING TEMPORARY CONSTRUCTION REGULATION") applies at all times.
+    if (kind === 'noStanding' || kind === 'noStopping' || kind === 'noParking')
+      return { status: 'rules', rules: [{ kind, anytime: true, days: ALL_DAYS, start: 0, end: 0 }] }
+    return { status: 'unparsed' }
+  }
+  for (const r of rules) {
+    r.days = [...new Set(r.days)].sort() as Weekday[]
+    if (school) r.schoolDays = true
+    if (months) r.months = months
+  }
+  return { status: 'rules', rules }
+}
+
+export { EXCEPT_SUNDAY, ALL_DAYS, WEEKDAYS }
