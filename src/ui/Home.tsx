@@ -128,7 +128,7 @@ export function Home() {
           : b.disqualified
             ? null
             : { color: MUTED, opacity: 0.6 }
-      if (w.zone === 'out' || (w.zone === 'red' && !prefs.expandRed)) return null
+      if (w.zone === 'out' || (w.zone === 'red' && !prefs.expandRed && w.paint !== 'always')) return null
       if (b.disqualified) return b.disqualified === 'noData' ? null : { color: MUTED, opacity: 0.5 }
       if (route) {
         const s = stopById.get(id)

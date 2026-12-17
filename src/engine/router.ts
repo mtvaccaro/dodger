@@ -194,7 +194,8 @@ export function bucketFaces(
       leftOut[face.id] = { why: 'painted' }
       continue
     }
-    if (!w || w.zone === 'out' || (w.zone === 'red' && !p.includeRed)) {
+    // Red is searched only when asked for, except blocks you marked Always OK.
+    if (!w || w.zone === 'out' || (w.zone === 'red' && !p.includeRed && w.paint !== 'always')) {
       leftOut[face.id] = { why: 'far' }
       continue
     }
@@ -260,7 +261,7 @@ export function planRoute(
   const info = new Map(scored.map((s) => [s.face.id, s]))
 
   // Pass order: Just Swept faces lead their zone; then bucket by bucket, Green → Yellow → Red.
-  const zones: Zone[] = params.includeRed ? ['green', 'yellow', 'red'] : ['green', 'yellow']
+  const zones: Zone[] = ['green', 'yellow', 'red']
   const passes: Set<string>[] = []
   for (const b of buckets) {
     for (const z of zones) {
