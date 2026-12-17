@@ -20,10 +20,10 @@ self.onmessage = async (e: MessageEvent<PlanRequest>) => {
   try {
     const t0 = performance.now()
     const { ds, walkGraph, driveGraph } = await load()
-    const key = JSON.stringify([req.home, req.zones])
+    const key = JSON.stringify([req.home, req.zones, req.painted])
     let walk = zoneCache.get(key)
     if (!walk) {
-      walk = computeWalkZones(ds, req.home, req.zones, walkGraph)
+      walk = computeWalkZones(ds, req.home, req.zones, walkGraph, req.painted)
       zoneCache.set(key, walk)
     }
     const cal = new Calendar({ schoolHolidays: req.schoolHolidays, edits: req.calendarEdits })

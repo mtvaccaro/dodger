@@ -16,3 +16,6 @@ export const SCORE_COLOR: Record<number, string> = {
   6: '#fb923c',
   5: '#ef4444',
 }
+
+/** Blocks painted by hand in Settings: always fine (bright green) or never (purple, apart from the zone colors). */
+export const PAINT_COLOR = { always: '#4ade80', never: '#a855f7' } as const

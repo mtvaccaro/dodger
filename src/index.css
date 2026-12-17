@@ -853,3 +853,27 @@ button.ghost.small {
   cursor: pointer;
   margin: 6px 0;
 }
+.brushes i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.brushes button {
+  white-space: nowrap;
+  padding-inline: 8px;
+}
+.paint-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+.paint-count > :first-child {
+  flex-basis: 100%;
+}
+.paint-count button {
+  white-space: nowrap;
+}

@@ -3,12 +3,14 @@ import { persist } from 'zustand/middleware'
 import type { CalendarEdits } from '../engine/calendar.ts'
 import type { CarSize } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
-import { DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
+import { DEFAULT_ZONES, type PaintedBlocks, type ZoneLimits } from '../engine/zones.ts'
 
 export type Prefs = {
   onboarded: boolean
   home: LngLat | null
   zones: ZoneLimits
+  /** null until you paint: the suggested painting applies (see suggestedPaint). Blocks painted "always" or "never", by street segment, overriding walk time. */
+  painted: PaintedBlocks | null
   carSize: CarSize
   /** Prefer the right-hand curb on one-way streets (easier parallel parking for some drivers). */
   rightSidePreferred: boolean
@@ -29,6 +31,7 @@ const DEFAULTS: Prefs = {
   onboarded: false,
   home: null,
   zones: DEFAULT_ZONES,
+  painted: null,
   carSize: 'sedan',
   rightSidePreferred: false,
   schoolHolidays: true,

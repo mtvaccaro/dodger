@@ -65,7 +65,7 @@ export function driveSteps(route: Route, ds: Dataset, zones: ZoneLimits, max = 4
     gradeScore({
       runwayHours: st.runwayHours,
       bestRunwayHours,
-      walkMinutes: st.walkMinutes,
+      walkMinutes: st.walkEffort ?? st.walkMinutes,
       zones,
       partialCurb: !!st.stretch,
     })

@@ -24,6 +24,11 @@ type Props = {
   frame?: LngLat[]
   /** Highlight the car (the parked-car card is showing). */
   carActive?: boolean
+  /**
+   * Paint mode: one finger (or the mouse) swiped across the map calls this for each block-face it passes; two fingers
+   * still pan and zoom.
+   */
+  onPaint?: (faceId: string) => void
   /** Hands over the map once it's loaded, for overlays drawn in screen space. */
   onMap?: (map: maplibregl.Map) => void
   /** The whole drive ahead in layers, later over earlier; replaces the route line while shown. */
@@ -51,6 +56,7 @@ export function MapView({
   rings,
   fullRoute,
   onMap,
+  onPaint,
   follow,
   onMapClick,
   onFaceClick,
@@ -206,6 +212,57 @@ export function MapView({
   useEffect(() => {
     if (map) onMap?.(map)
   }, [map, onMap])
+
+  const paintRef = useRef(onPaint)
+  useEffect(() => {
+    paintRef.current = onPaint
+  })
+  const painting = !!onPaint
+  useEffect(() => {
+    if (!map || !painting) return
+    map.dragPan.disable()
+    const el = map.getCanvasContainer()
+    const touches = new Set<number>()
+    let stroke = false
+    const hit = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect()
+      const x = e.clientX - r.left
+      const y = e.clientY - r.top
+      const f = map.queryRenderedFeatures(
+        [
+          [x - 10, y - 10],
+          [x + 10, y + 10],
+        ],
+        { layers: ['faces'] },
+      )[0]
+      const id = f?.properties?.id as string | undefined
+      if (id) paintRef.current?.(id)
+    }
+    const down = (e: PointerEvent) => {
+      touches.add(e.pointerId)
+      // A second finger means pan or zoom, not paint.
+      stroke = touches.size === 1
+      if (stroke) hit(e)
+    }
+    const move = (e: PointerEvent) => {
+      if (stroke && touches.size === 1 && (e.buttons || e.pointerType === 'touch')) hit(e)
+    }
+    const up = (e: PointerEvent) => {
+      touches.delete(e.pointerId)
+      if (!touches.size) stroke = false
+    }
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      map.dragPan.enable()
+    }
+  }, [map, painting])
 
   // The full route, one casing-and-line pair per layer: a later pass gets its own dark edge over an earlier one, so it
   // reads as crossing above it, like an overpass.

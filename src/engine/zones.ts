@@ -76,15 +76,55 @@ export function zoneFor(minutes: number, limits: ZoneLimits): Zone {
   return 'out'
 }
 
-export type WalkInfo = { minutes: number; zone: Zone }
+/** A block painted by hand: always fine to park on, or never, whatever the walk. */
+export type BlockPaint = 'always' | 'never'
+/** Painted blocks by street segment id; both curbs of a block take its paint. */
+export type PaintedBlocks = Record<number, BlockPaint>
+
+/**
+ * A starting point before you paint anything: the busy truck avenues are out, and Prospect Park West (park on one side,
+ * no driveways, low turnover) is always fine. Yours to repaint.
+ */
+const SUGGESTED: Record<string, BlockPaint> = {
+  '4th Avenue': 'never',
+  'Flatbush Avenue': 'never',
+  'Prospect Park West': 'always',
+}
+export function suggestedPaint(ds: Dataset): PaintedBlocks {
+  const out: PaintedBlocks = {}
+  ds.segments.forEach((sg, i) => {
+    const p = SUGGESTED[sg.name]
+    if (p) out[i] = p
+  })
+  return out
+}
+/** Your painting, or the suggested one if you've never painted. */
+export const resolvePaint = (ds: Dataset, painted: PaintedBlocks | null | undefined): PaintedBlocks =>
+  painted ?? suggestedPaint(ds)
+
+/**
+ * `minutes` is the real walk; `zone` comes from it unless the block is painted. `effort` is the walk as scores should
+ * see it: a block painted "always" scores as if it were inside green.
+ */
+export type WalkInfo = { minutes: number; zone: Zone; effort: number; paint?: BlockPaint }
 
 /** Walk time and zone for every block-face, from a home pin. */
-export function computeWalkZones(ds: Dataset, home: LngLat, limits: ZoneLimits, graph = buildWalkGraph(ds)) {
+export function computeWalkZones(
+  ds: Dataset,
+  home: LngLat,
+  limits: ZoneLimits,
+  graph = buildWalkGraph(ds),
+  painted: PaintedBlocks | null = {},
+) {
+  painted = resolvePaint(ds, painted)
   const dist = walkDistances(graph, nearestNode(ds, home))
   const out = new Map<string, WalkInfo>()
   for (const f of ds.blockFaces) {
     const minutes = faceWalkMinutes(ds, f, dist)
-    out.set(f.id, { minutes, zone: zoneFor(minutes, limits) })
+    const paint = painted[f.segment]
+    if (paint === 'always') out.set(f.id, { minutes, zone: 'green', effort: Math.min(minutes, limits.green), paint })
+    else if (paint === 'never') out.set(f.id, { minutes, zone: 'out', effort: minutes, paint })
+    else out.set(f.id, { minutes, zone: zoneFor(minutes, limits), effort: minutes })
   }
   return out
 }

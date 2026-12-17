@@ -246,6 +246,7 @@ function curbText(c: Curb): { main: string; hint: string } {
   if (w.why === 'noParking') return { main: RULE_LABEL[w.rule] ?? 'No parking', hint: 'Not allowed' }
   if (w.why === 'tooShort') return { main: 'Too short', hint: 'For your car' }
   if (w.why === 'far') return { main: 'Too far', hint: 'To walk home' }
+  if (w.why === 'painted') return { main: 'Never', hint: 'You ruled it out' }
   if (w.why === 'until') return { main: w.at ? `Till ${fmtWhen(w.at)}` : 'Short stay', hint: 'Not long enough' }
   return { main: 'Checked', hint: 'Already passed' }
 }

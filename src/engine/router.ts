@@ -41,6 +41,8 @@ export type RouteStop = {
   nextTicket: Date | null
   runwayHours: number
   walkMinutes: number
+  /** The walk as scores see it (a block painted "always" counts as green). Older saved routes lack it. */
+  walkEffort?: number
   /** Set when the face's street cleaning is ending soon: stay in the car until this time, then it's legal. */
   justSweptUntil?: Date
   /** Meters driven from the start when the driver reaches this face. */
@@ -83,6 +85,8 @@ export type LeftOut =
   | { why: 'far' }
   | { why: 'until'; at: Date | null }
   | { why: 'checked' }
+  /** You painted the block "never". */
+  | { why: 'painted' }
 
 type Edge = { seg: number; dir: 1 | -1; from: number; to: number; m: number }
 
@@ -184,6 +188,10 @@ export function bucketFaces(
     }
     if (face.usableM < p.carCurbM) {
       leftOut[face.id] = { why: 'tooShort' }
+      continue
+    }
+    if (w?.paint === 'never') {
+      leftOut[face.id] = { why: 'painted' }
       continue
     }
     if (!w || w.zone === 'out' || (w.zone === 'red' && !p.includeRed)) {
@@ -314,6 +322,7 @@ export function planRoute(
         nextTicket: s.next,
         runwayHours: s.runwayHours,
         walkMinutes: s.walk.minutes,
+        walkEffort: s.walk.effort,
         justSweptUntil: s.justSweptUntil,
         atM: totalM + e.m / 2,
         edge: driven.length - 1,

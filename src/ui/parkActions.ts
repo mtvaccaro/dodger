@@ -61,7 +61,7 @@ export async function parkCar(
       gradeScore({
         runwayHours,
         bestRunwayHours: FULL_RUNWAY_HOURS,
-        walkMinutes: walk?.minutes ?? 0,
+        walkMinutes: walk?.effort ?? walk?.minutes ?? 0,
         zones: usePrefs.getState().zones,
         partialCurb: face.rules.some((r) => r.spans),
       }),

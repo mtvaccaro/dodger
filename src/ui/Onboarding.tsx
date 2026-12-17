@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react'
 import { CAR_LABEL, type CarSize } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
-import { DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
+import {
+  type BlockPaint,
+  DEFAULT_ZONES,
+  type PaintedBlocks,
+  resolvePaint,
+  type ZoneLimits,
+  zoneFor,
+} from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { ZONE_COLOR } from './colors.ts'
+import { MUTED, PAINT_COLOR, ZONE_COLOR } from './colors.ts'
+import { blockFaceGeoJSON } from './dataset.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
@@ -21,14 +29,56 @@ export function Onboarding() {
   const [carSize, setCarSize] = useState<CarSize>(prefs.carSize)
   const [rightSide, setRightSide] = useState(prefs.rightSidePreferred)
   const [school, setSchool] = useState(prefs.schoolHolidays)
+  // null: the suggested painting, until you change a block.
+  const [paintedPref, setPainted] = useState<PaintedBlocks | null>(prefs.painted ?? null)
+  const painted = useMemo(() => (ds ? resolvePaint(ds, paintedPref) : {}), [ds, paintedPref])
+  /** Zones step: size the rings, or paint exceptions block by block. */
+  const [tool, setTool] = useState<'rings' | 'paint'>('rings')
+  const [brush, setBrush] = useState<BlockPaint | 'erase'>('always')
 
   // Walk times don't depend on the zone limits, so this stays put while the rings are being resized.
   const walk = useWalkZones(ds, home, DEFAULT_ZONES)
   const table = useMemo(() => (ds && walk && home ? reachTable(ds, walk, home) : null), [ds, walk, home])
   const [map, setMap] = useState<maplibregl.Map | null>(null)
+  const painting = step === 'zones' && tool === 'paint'
+
+  // Paint mode: every curb, faint in its walk zone's color; painted blocks bold.
+  const faces = useMemo(() => {
+    if (!painting || !ds || !walk) return undefined
+    return blockFaceGeoJSON(ds, (id) => {
+      const p = painted[parseInt(id)]
+      if (p === 'always') return { color: PAINT_COLOR.always, width: 2.6 }
+      if (p === 'never') return { color: PAINT_COLOR.never, width: 2.6 }
+      const z = zoneFor(walk.get(id)!.minutes, zones)
+      return { color: z === 'out' ? MUTED : ZONE_COLOR[z], opacity: z === 'out' ? 0.35 : 0.45 }
+    })
+  }, [painting, ds, walk, painted, zones])
+  const paint = (faceId: string) => {
+    const seg = parseInt(faceId)
+    setPainted((pref) => {
+      const cur = ds ? resolvePaint(ds, pref) : {}
+      if ((cur[seg] ?? 'erase') === brush) return pref
+      const next = { ...cur }
+      if (brush === 'erase') delete next[seg]
+      else next[seg] = brush
+      return next
+    })
+  }
+  const counts = Object.values(painted).reduce((n, p) => ({ ...n, [p]: n[p] + 1 }), { always: 0, never: 0 } as Record<
+    BlockPaint,
+    number
+  >)
 
   const finish = () => {
-    prefs.set({ home, zones, carSize, rightSidePreferred: rightSide, schoolHolidays: school, onboarded: true })
+    prefs.set({
+      home,
+      zones,
+      painted: paintedPref,
+      carSize,
+      rightSidePreferred: rightSide,
+      schoolHolidays: school,
+      onboarded: true,
+    })
   }
 
   return (
@@ -37,9 +87,11 @@ export function Onboarding() {
         home={home}
         onMap={setMap}
         rings={step === 'car' && table ? zoneRings(table, zones) : undefined}
+        faces={faces}
+        onPaint={painting ? paint : undefined}
         onMapClick={step === 'home' ? setHome : undefined}
       />
-      {step === 'zones' && map && home && table && (
+      {step === 'zones' && tool === 'rings' && map && home && table && (
         <ZoneEditor map={map} home={home} zones={zones} table={table} onChange={setZones} />
       )}
       <div className="sheet">
@@ -55,48 +107,116 @@ export function Onboarding() {
         {step === 'zones' && (
           <>
             <h2>How far will you walk?</h2>
-            <p className="hint">
-              Drag a ring, or pinch near it, to set how far each zone reaches. Green is a spot you'd always take; red,
-              only when nothing closer turns up.
-            </p>
-            <div className="legend zone-values">
-              <span>
-                <i style={{ background: ZONE_COLOR.green }} />≤ {zones.green} min
-              </span>
-              <span>
-                <i style={{ background: ZONE_COLOR.yellow }} />≤ {zones.yellow} min
-              </span>
-              <span>
-                <i style={{ background: ZONE_COLOR.red }} />≤ {zones.red} min
-              </span>
+            <div className="segmented" role="radiogroup" aria-label="Zone tool">
+              {(
+                [
+                  ['rings', 'By walk time'],
+                  ['paint', 'Paint blocks'],
+                ] as const
+              ).map(([t, label]) => (
+                <button
+                  key={t}
+                  role="radio"
+                  aria-checked={tool === t}
+                  className={tool === t ? 'on' : ''}
+                  onClick={() => setTool(t)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <details className="fine-tune">
-              <summary>Fine-tune</summary>
-              <ZoneSlider
-                label="Green · auto-take"
-                color={ZONE_COLOR.green}
-                value={zones.green}
-                min={2}
-                max={zones.yellow - 1}
-                onChange={(green) => setZones({ ...zones, green })}
-              />
-              <ZoneSlider
-                label="Yellow · try my luck"
-                color={ZONE_COLOR.yellow}
-                value={zones.yellow}
-                min={zones.green + 1}
-                max={zones.red - 1}
-                onChange={(yellow) => setZones({ ...zones, yellow })}
-              />
-              <ZoneSlider
-                label="Red · desperation only"
-                color={ZONE_COLOR.red}
-                value={zones.red}
-                min={zones.yellow + 1}
-                max={MAX_ZONE_MIN}
-                onChange={(red) => setZones({ ...zones, red })}
-              />
-            </details>
+            {tool === 'paint' ? (
+              <>
+                <p className="hint">
+                  Starts with 4th Ave and Flatbush as never and Prospect Park West as always OK. Swipe along streets to
+                  paint whole blocks. Two fingers move the map. Painted blocks win over walk time.
+                </p>
+                <div className="segmented brushes" role="radiogroup" aria-label="Brush">
+                  {(
+                    [
+                      ['always', 'Always OK'],
+                      ['never', 'Never'],
+                      ['erase', 'Erase'],
+                    ] as const
+                  ).map(([b, label]) => (
+                    <button
+                      key={b}
+                      role="radio"
+                      aria-checked={brush === b}
+                      className={brush === b ? 'on' : ''}
+                      onClick={() => setBrush(b)}
+                    >
+                      {b !== 'erase' && <i style={{ background: PAINT_COLOR[b] }} />}
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="hint paint-count">
+                  <span>
+                    {counts.always + counts.never === 0
+                      ? 'Nothing painted yet.'
+                      : `${counts.always} block${counts.always === 1 ? '' : 's'} always OK · ${counts.never} never`}
+                  </span>
+                  {paintedPref === null ? (
+                    <span>Suggested</span>
+                  ) : (
+                    <button className="ghost small" onClick={() => setPainted(null)}>
+                      Back to suggested
+                    </button>
+                  )}
+                  {counts.always + counts.never > 0 && (
+                    <button className="ghost small" onClick={() => setPainted({})}>
+                      Clear all
+                    </button>
+                  )}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="hint">
+                  Drag a ring, or pinch near it, to set how far each zone reaches. Green is a spot you'd always take;
+                  red, only when nothing closer turns up.
+                </p>
+                <div className="legend zone-values">
+                  <span>
+                    <i style={{ background: ZONE_COLOR.green }} />≤ {zones.green} min
+                  </span>
+                  <span>
+                    <i style={{ background: ZONE_COLOR.yellow }} />≤ {zones.yellow} min
+                  </span>
+                  <span>
+                    <i style={{ background: ZONE_COLOR.red }} />≤ {zones.red} min
+                  </span>
+                </div>
+                <details className="fine-tune">
+                  <summary>Fine-tune</summary>
+                  <ZoneSlider
+                    label="Green · auto-take"
+                    color={ZONE_COLOR.green}
+                    value={zones.green}
+                    min={2}
+                    max={zones.yellow - 1}
+                    onChange={(green) => setZones({ ...zones, green })}
+                  />
+                  <ZoneSlider
+                    label="Yellow · try my luck"
+                    color={ZONE_COLOR.yellow}
+                    value={zones.yellow}
+                    min={zones.green + 1}
+                    max={zones.red - 1}
+                    onChange={(yellow) => setZones({ ...zones, yellow })}
+                  />
+                  <ZoneSlider
+                    label="Red · desperation only"
+                    color={ZONE_COLOR.red}
+                    value={zones.red}
+                    min={zones.yellow + 1}
+                    max={MAX_ZONE_MIN}
+                    onChange={(red) => setZones({ ...zones, red })}
+                  />
+                </details>
+              </>
+            )}
             <div className="row">
               <button onClick={() => setStep('home')}>Back</button>
               <button className="primary" onClick={() => setStep('car')}>
