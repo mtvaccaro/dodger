@@ -1392,3 +1392,286 @@ button.on {
   gap: 6px;
   font-size: 13px;
 }
+
+/* Victory Lap: the drive replayed after saving a spot (src/ui/VictoryLap.tsx), in a card over the page. */
+.lap-note {
+  max-width: 340px;
+  padding: 24px 20px 20px;
+  text-align: center;
+}
+.lap-note-check {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #000;
+  background: var(--signal);
+}
+.lap-note h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.lap-note .hint {
+  margin: 4px 0 0;
+}
+.lap-note-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin: 18px 0 16px;
+  text-align: left;
+}
+.lap-note-facts div {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.lap-note-facts dt {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.lap-note-facts dd {
+  margin: 2px 0 0;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+}
+.lap-note .primary {
+  width: 100%;
+}
+.lap-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 16px);
+  background: #000000a6;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: lap-fade 0.25s ease-out;
+}
+.lap {
+  width: 100%;
+  max-width: 400px;
+  max-height: 100%;
+  overflow: auto;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 24px 60px #000c;
+  animation: lap-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.1);
+}
+@keyframes lap-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lap-pop {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+}
+.lap-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 14px 0 20px;
+}
+.lap-top .lap-title {
+  flex: 1;
+}
+.lap-mute {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 0;
+}
+.lap.landed {
+  animation: lap-thump 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes lap-thump {
+  30% {
+    transform: scale(1.025);
+  }
+}
+.lap-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--signal);
+}
+.lap-count {
+  color: var(--text-2);
+  font-size: 15px;
+}
+.lap-count b {
+  color: var(--signal);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.lap-canvas {
+  display: block;
+  width: 100%;
+  height: min(70vh, 560px);
+}
+.lap-count b {
+  display: inline-block;
+  animation: lap-bump 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.4);
+}
+@keyframes lap-bump {
+  from {
+    transform: scale(1.6);
+  }
+}
+.lap {
+  position: relative;
+}
+.lap-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 64px 20px 20px;
+  background: linear-gradient(#0b0b0b00, var(--surface) 52px);
+  visibility: hidden;
+}
+.lap-body.in {
+  visibility: visible;
+}
+.lap-body.in > * {
+  animation: lap-rise 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+.lap-body.in > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+.lap-body.in > :nth-child(3) {
+  animation-delay: 0.24s;
+}
+.lap-body.in > :nth-child(4) {
+  animation-delay: 0.36s;
+}
+@keyframes lap-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.lap-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lap-hero h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.lap-hero .hint {
+  margin: 2px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lap-hero > div:last-child {
+  min-width: 0;
+}
+.lap-score {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+}
+.lap-score svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.lap-ring-bg,
+.lap-ring {
+  fill: none;
+  stroke-width: 6;
+}
+.lap-ring-bg {
+  stroke: var(--surface-3);
+}
+.lap-ring {
+  stroke: var(--signal);
+  stroke-linecap: round;
+}
+.lap-score b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.lap-facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 1.45fr;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+.lap-facts div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.lap-facts b {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lap-facts span {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.lap-streak {
+  margin: 0 0 12px;
+  color: var(--signal);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lap-actions {
+  display: flex;
+  gap: 8px;
+}
+.lap-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  flex: none;
+}
+.lap-actions .primary {
+  flex: 1;
+}
+.lap-actions .lap-share.wide {
+  width: auto;
+  flex: 0 1 auto;
+  padding: 0 14px;
+  gap: 8px;
+  white-space: nowrap;
+}
+.lap-actions .lap-share.making {
+  background: linear-gradient(90deg, #fccc0a33 var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
+}
+.lap-actions .lap-share.ready {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: #000;
+  font-weight: 700;
+  animation: lap-bump 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.4);
+}

@@ -30,6 +30,10 @@ import { PlaceSearch } from './PlaceSearch.tsx'
 import { Logo } from './Logo.tsx'
 import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
+import { VictoryLap } from './VictoryLap.tsx'
+import { buildLap, type Lap } from '../engine/lap.ts'
+import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
+import type { ParkedCar } from '../store/parking.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
 export function Home() {
@@ -61,6 +65,9 @@ export function Home() {
   }
   const [error, setError] = useState<string | null>(null)
   const car = useParking((s) => s.car)
+  const moves = useParking((s) => s.history)
+  /** The victory lap after saving a spot from a drive: the drive replayed, then the score and how long you're good for. */
+  const [lap, setLap] = useState<{ lap: Lap; car: ParkedCar } | null>(null)
   const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
     null,
   )
@@ -322,8 +329,39 @@ export function Home() {
   const stop = selected ? stopById.get(selected) : null
   const info = selected ? walk?.get(selected) : null
 
+  // Dev only: `?lap` plans a real drive from home and plays the Victory Lap as if you'd parked at its fourth stop;
+  // `?lap=hard` parks at the last stop after a 47-minute search with a poor score, to see the calm version.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !ds || !new URLSearchParams(location.search).has('lap')) return
+    const start = prefs.home ?? PARK_SLOPE_CENTER
+    void plan(prefs, { ...DEFAULT_FIND, start, startAt: new Date() }).then((r) => {
+      const hard = new URLSearchParams(location.search).get('lap') === 'hard'
+      const stop = r.stops[hard ? r.stops.length - 1 : Math.min(3, r.stops.length - 1)]
+      const face = stop && byId.get(stop.faceId)
+      if (!face) return
+      const at = faceMidpoint(ds, face.segment)
+      const fake: ParkedCar = {
+        id: 'lap-demo',
+        at,
+        faceId: face.id,
+        place: `${face.name}, ${face.from} → ${face.to}`,
+        parkedAt: new Date(),
+        deadline: stop.nextTicket,
+        deadlineKind: null,
+        walkMinutes: stop.walkMinutes,
+        runwayHours: stop.runwayHours,
+        hasPhoto: false,
+        score: hard ? 44 : 87,
+        searchMinutes: hard ? 47 : 6,
+      }
+      setLap({ lap: buildLap(r, at, byId), car: fake })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds])
+
   return (
     <div className="app">
+      {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
       <MapView
         home={prefs.home}
         car={route ? null : car?.at}
@@ -420,6 +458,9 @@ export function Home() {
             searchStartedAt={route && request ? searchStartedAt : null}
             onCancel={() => setParking(null)}
             onDone={() => {
+              const parked = useParking.getState().car
+              if (route && parked && route.polyline.length > 1)
+                setLap({ lap: buildLap(route, parked.at, byId), car: parked })
               setParking(null)
               setRoute(null)
             }}

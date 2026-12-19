@@ -6,6 +6,7 @@ import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
 import { fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
 import { deadlineFor, parkCar } from './parkActions.ts'
+import { unlockLapSound } from './lapSound.ts'
 
 type Props = {
   face: BlockFace | null
@@ -48,6 +49,8 @@ export function ParkFlow({
     )
 
   const save = async () => {
+    // The Victory Lap plays sound after the save; iOS only allows starting audio from this tap.
+    unlockLapSound()
     setSaving(true)
     // A search over two hours means the drive was left open, not that it took that long.
     const took = searchStartedAt ? (Date.now() - searchStartedAt) / 60_000 : null
