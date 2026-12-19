@@ -224,15 +224,34 @@ describe('metered curbs', () => {
     expect(planRoute(ds, walk, cal, p(nyInstant(2027, 1, 26, 7 * 60 + 30))).stops).toEqual([])
   })
 
-  it('heads for a free curb before the metered ones around it', () => {
-    // 11R (3 Ave, far corner) is the only free curb; without meters in the way the nearest curbs come first.
-    const freeOne = grid((id) => id !== '11R')
-    const walk = computeWalkZones(freeOne, freeOne.nodes[0], zones)
-    const p = params(freeOne, { minRunwayHours: 12, includeMetered: true })
-    const atM = (r: ReturnType<typeof planRoute>) => r.stops.find((s) => s.faceId === '11R')!.atM
-    expect(atM(planRoute(freeOne, walk, cal, p))).toBeLessThanOrEqual(400)
-    const allMetered = grid(() => true)
-    expect(atM(planRoute(allMetered, walk, cal, p))).toBeGreaterThan(400)
+  // Segments: 0-1 A St, 2-3 B St, 4-5 C St, 6-7 1 Ave, 8-9 2 Ave, 10-11 3 Ave. Node 0 is the destination's corner.
+  it('checks a metered curb first when it saves real time over the likely free spot', () => {
+    // The drive starts at the far corner (node 8). A St and 1 Ave by the destination are metered; the free curbs are
+    // on C St and 3 Ave, three or four blocks' walk away.
+    const free = new Set(['4L', '4R', '5L', '5R', '10L', '10R', '11L', '11R'])
+    const ds = grid((id) => !free.has(id))
+    const walk = computeWalkZones(ds, ds.nodes[0], zones)
+    const p = params(ds, { start: ds.nodes[8], minRunwayHours: 12, includeMetered: true })
+    const stops = planRoute(ds, walk, cal, p).stops
+    const at = (id: string) => stops.findIndex((s) => s.faceId === id)
+    expect(stops[at('0L')].meter?.savesMinutes).toBeGreaterThanOrEqual(5)
+    // Straight to the meters by the destination; 3 Ave's free curbs only after.
+    expect(at('0L')).toBeLessThan(at('10R'))
+    expect(at('0L')).toBeLessThan(at('11R'))
+  })
+
+  it('leaves the free curbs first when a meter saves little', () => {
+    // Free curbs on 1 Ave, right by the destination: the meters on A St save a minute or two, so the drive is the
+    // same as without them, with meters only after.
+    const free = new Set(['6L', '6R', '7L', '7R'])
+    const ds = grid((id) => !free.has(id))
+    const walk = computeWalkZones(ds, ds.nodes[0], zones)
+    const p = params(ds, { start: ds.nodes[8], minRunwayHours: 12 })
+    const withMeters = planRoute(ds, walk, cal, { ...p, includeMetered: true })
+    const without = planRoute(ds, walk, cal, p)
+    expect(Math.max(...withMeters.stops.map((s) => s.meter?.savesMinutes ?? 0))).toBeLessThan(5)
+    const atM = (r: ReturnType<typeof planRoute>) => [...free].map((f) => r.stops.find((s) => s.faceId === f)!.atM)
+    expect(atM(withMeters)).toEqual(atM(without))
   })
 
   it('scores a metered curb below a free one across the street', () => {

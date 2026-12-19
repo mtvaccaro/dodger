@@ -23,8 +23,9 @@ export type RouteParams = {
   skipFaces?: string[]
   /**
    * Also offer metered curbs, for a short stop you'll pay for. A curb whose only problem is a meter is offered if it
-   * stays legal for METERED_MIN_HOURS besides the meter, marked with `meter`, put in a last "Metered" bucket, and
-   * checked after the free curbs in its zone.
+   * stays legal for METERED_MIN_HOURS besides the meter, marked with `meter`, and put in a "Metered" bucket. Where it
+   * saves real time over the free curbs you'd likely end up on, it's checked alongside the best of them; otherwise
+   * after the free curbs in its zone.
    */
   includeMetered?: boolean
 }
@@ -32,8 +33,17 @@ export type RouteParams = {
 /** A metered curb is a short stop: it only has to stay legal (meters aside) this long. */
 export const METERED_MIN_HOURS = 2
 
+/** Minutes a metered curb has to save over the likely free spot to be checked alongside the best free curbs. */
+export const METER_WORTH_MIN = 5
+/** Rough driving pace on brownstone blocks, stop signs and double-parkers included. */
+const DRIVE_M_PER_MIN = 250
+/** You may not find room at the first free curbs, so a metered curb is weighed against the third-best. */
+const FREE_ODDS = 3
+
 /** A metered curb offered as a paid, short-term spot. */
 export type MeterInfo = {
+  /** Minutes saved (driving there, plus walking there and back) over the likely free spot; null when nothing's free. */
+  savesMinutes?: number | null
   /** The curb's meter rules, for the hours. */
   rules: Rule[]
   /** The next time payment is due (now, if `payFrom` is at or before the start) and when that stretch ends. */
@@ -306,8 +316,55 @@ export function planRoute(
   for (const id of skip) all.leftOut[id] = { why: 'checked' }
   const info = new Map(scored.map((s) => [s.face.id, s]))
 
-  // Pass order: Just Swept faces lead their zone; then bucket by bucket, Green → Yellow → Red. Metered curbs
-  // follow the last free pass in their zone, so a free curb a similar walk away always comes first.
+  // Required directed edges, indexed by the faces they cover.
+  const coverers = new Map<string, Edge[]>()
+  for (const edges of graph.values())
+    for (const e of edges)
+      for (const f of facesCovered(ds, e.seg, e.dir, params.rightSidePreferred)) {
+        if (!info.has(f)) continue
+        if (!coverers.has(f)) coverers.set(f, [])
+        coverers.get(f)!.push(e)
+      }
+
+  // Start at the nearest end of a drivable segment.
+  let at = -1
+  let bestD = Infinity
+  for (const n of graph.keys()) {
+    const d = haversineMeters(params.start, ds.nodes[n])
+    if (d < bestD) {
+      bestD = d
+      at = n
+    }
+  }
+
+  // Weigh each metered curb by the time it saves: the drive to it plus the walk there and back, against the free curb
+  // you'd likely end up on (the third-best of the best free bucket). One that saves enough is checked with them.
+  const fromStart = dijkstra(graph, at, null)
+  const costOf = (s: (typeof scored)[number]) => {
+    let drive = Infinity
+    for (const e of coverers.get(s.face.id) ?? []) drive = Math.min(drive, (fromStart.toStart(e) ?? Infinity) + e.m / 2)
+    return drive / DRIVE_M_PER_MIN + 2 * s.walk.minutes
+  }
+  const firstFree = Math.min(...scored.filter((s) => !s.meter).map((s) => bucketOf.get(s.face.id)!))
+  const freeCosts = scored
+    .filter((s) => !s.meter && bucketOf.get(s.face.id) === firstFree)
+    .map(costOf)
+    .sort((a, b) => a - b)
+  const likelyFree = freeCosts.length ? freeCosts[Math.min(FREE_ODDS, freeCosts.length) - 1] : Infinity
+  const worthIt = new Set<string>()
+  for (const s of scored) {
+    if (!s.meter) continue
+    const saves = likelyFree - costOf(s)
+    s.meter.savesMinutes = Number.isFinite(saves)
+      ? Math.max(0, Math.round(saves))
+      : Number.isFinite(likelyFree)
+        ? 0
+        : null
+    if (Number.isFinite(likelyFree) && saves >= METER_WORTH_MIN) worthIt.add(s.face.id)
+  }
+
+  // Pass order: Just Swept faces lead their zone; then bucket by bucket, Green → Yellow → Red. A metered curb that
+  // saves real time is checked first in its zone, ahead of the free curbs; the rest follow the last free pass there.
   const zones: Zone[] = ['green', 'yellow', 'red']
   const passes: Set<string>[] = []
   const passZone: Zone[] = []
@@ -333,31 +390,17 @@ export function planRoute(
     passZone.splice(zi, 0, s.walk.zone)
   }
   for (const z of zones) {
-    const metered = scored.filter((s) => s.meter && s.walk.zone === z)
+    const metered = scored.filter((s) => s.meter && s.walk.zone === z && !worthIt.has(s.face.id))
     if (!metered.length) continue
     passes.splice(passZone.lastIndexOf(z) + 1 || passes.length, 0, new Set(metered.map((s) => s.face.id)))
     passZone.splice(passZone.lastIndexOf(z) + 1 || passZone.length, 0, z)
   }
-
-  // Required directed edges, indexed by the faces they cover.
-  const coverers = new Map<string, Edge[]>()
-  for (const edges of graph.values())
-    for (const e of edges)
-      for (const f of facesCovered(ds, e.seg, e.dir, params.rightSidePreferred)) {
-        if (!info.has(f)) continue
-        if (!coverers.has(f)) coverers.set(f, [])
-        coverers.get(f)!.push(e)
-      }
-
-  // Start at the nearest end of a drivable segment.
-  let at = -1
-  let bestD = Infinity
-  for (const n of graph.keys()) {
-    const d = haversineMeters(params.start, ds.nodes[n])
-    if (d < bestD) {
-      bestD = d
-      at = n
-    }
+  for (const z of zones) {
+    const worth = scored.filter((s) => worthIt.has(s.face.id) && s.walk.zone === z)
+    if (!worth.length) continue
+    const i = passZone.indexOf(z)
+    passes.splice(i < 0 ? passes.length : i, 0, new Set(worth.map((s) => s.face.id)))
+    passZone.splice(i < 0 ? passZone.length : i, 0, z)
   }
 
   const covered = new Set<string>()
