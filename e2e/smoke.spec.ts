@@ -48,6 +48,11 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Parked here' }).click()
   await expect(page.getByText('Save this spot')).toBeVisible()
   await page.getByRole('button', { name: 'Save spot' }).click()
+  // Parking from a drive plays the Victory Lap over the page; Done closes it.
+  const lap = page.getByRole('dialog', { name: 'Victory Lap' })
+  await expect(lap).toBeVisible()
+  await lap.getByRole('button', { name: 'Done' }).click()
+  await expect(lap).toBeHidden()
   // Wait for the parked card, not the "Move by" preview on the confirmation sheet.
   await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
   await expect(page.locator('.countdown')).toContainText(/Move in|Good for/)

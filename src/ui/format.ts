@@ -23,6 +23,13 @@ export function fmtWhen(d: Date | null, now = new Date()): string {
 
 export const fmtTime = (d: Date) => TIME.format(d)
 
+const SHORT_DATE = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric' })
+/** fmtWhen for tight spaces: "Thu 11:30 AM" within a week, otherwise just "Jan 7". */
+export function fmtWhenShort(d: Date | null, now = new Date()): string {
+  if (!d) return '45+ days'
+  return d.getTime() - now.getTime() < 6.5 * 86400_000 ? DAY_TIME.format(d) : SHORT_DATE.format(d)
+}
+
 export function fmtRunway(hours: number): string {
   if (!isFinite(hours)) return '45+ days'
   if (hours < 48) return `${Math.round(hours)} h`
