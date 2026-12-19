@@ -1,5 +1,5 @@
 // Draws every block side in public/data/parkslope.json as a curb line for the landing page,
-// and writes site/graphics/curbs.json. Run after `npm run build-data`:
+// and writes site/graphics/curbs.json, plus site/graphics/asp.json from the app's ASP calendar. Run after `npm run build-data`:
 //   node scripts/site/curbs.mjs
 // Each curb is [path, sweepDays, parkable, sweeps, street, from, to, curb metres]:
 // sweepDays is a bitmask (bit 1 = Monday … bit 6 = Saturday),
@@ -42,6 +42,10 @@ const out = {
   curbs: curbs.map(c => ['M' + c.off.map(([x, y]) => `${r(x - minX + pad)} ${r(y - minY + pad)}`).join('L'), c.days, c.parkable, c.sweeps, c.name, c.from, c.to, c.m]),
 }
 writeFileSync(new URL('../../site/graphics/curbs.json', import.meta.url), JSON.stringify(out))
+
+// The ASP suspension calendar the app ships, for The Curb's live strip (site/curb/index.html): [[date, name], …].
+const { DEFAULT_CALENDAR } = await import('../../src/engine/calendarData.ts')
+writeFileSync(new URL('../../site/graphics/asp.json', import.meta.url), JSON.stringify(DEFAULT_CALENDAR.asp.map(a => [a.date, a.name])))
 
 const parkable = d.blockFaces.filter(f => !f.disqualified)
 console.log(`${out.curbs.length} curbs, ${out.w}x${out.h}`)

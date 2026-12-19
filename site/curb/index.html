@@ -12,6 +12,19 @@
 <style>
 .art path{fill:none;stroke-linecap:round;stroke-width:2.6;stroke:#2e2e2e}
 .art path.on{stroke:var(--accent)}
+.live{border-bottom:1px solid var(--border-subtle);background:linear-gradient(180deg,#0a0a0a,#000)}
+.live-in{max-width:var(--wide);margin:0 auto;padding:0 max(5vw,16px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.live-cell{padding:22px 20px 20px;border-left:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:4px}
+.live-cell:first-child{border-left:0;padding-left:0}
+.live .lbl{margin:0;display:flex;align-items:center;gap:8px;font:500 11.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-tertiary)}
+.live b{font-size:clamp(26px,2.6vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
+.live .live-id b{color:#fff}
+.live b small{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text-body)}
+.live-cell>span:last-child{font-size:13.5px;color:var(--text-body);line-height:1.4}
+.dot{width:8px;height:8px;border-radius:50%;background:#ff4d3d;box-shadow:0 0 0 0 rgba(255,77,61,.6);animation:live-pulse 2s infinite}
+@keyframes live-pulse{70%{box-shadow:0 0 0 8px rgba(255,77,61,0)}100%{box-shadow:0 0 0 0 rgba(255,77,61,0)}}
+@media(max-width:860px){.live-in{grid-template-columns:repeat(2,minmax(0,1fr))}.live-cell{padding:18px 16px}.live-cell:nth-child(odd){border-left:0;padding-left:0}.live-cell:nth-child(n+3){border-top:1px solid var(--border-subtle)}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
 .art .ph{font:500 12px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-tertiary)}
 </style>
 </head>
@@ -22,6 +35,31 @@
   <a class="mark" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger<span class="pub">The Curb</span></a>
   <a class="btn" href="/app/">Try Dodger</a>
 </div></nav>
+
+<section class="live" aria-labelledby="live-h">
+  <div class="live-in">
+    <div class="live-cell live-id">
+      <h2 class="lbl" id="live-h"><span class="dot" aria-hidden="true"></span>Live · Park Slope</h2>
+      <b id="lvClock">&nbsp;</b>
+      <span>New York time</span>
+    </div>
+    <div class="live-cell">
+      <span class="lbl">Off limits for sweeping now</span>
+      <b id="lvNow">&nbsp;</b>
+      <span id="lvNowT">&nbsp;</span>
+    </div>
+    <div class="live-cell">
+      <span class="lbl">Swept today</span>
+      <b id="lvToday">&nbsp;</b>
+      <span id="lvTodayT">&nbsp;</span>
+    </div>
+    <div class="live-cell">
+      <span class="lbl">Alternate side parking</span>
+      <b id="lvAsp">&nbsp;</b>
+      <span id="lvAspT">&nbsp;</span>
+    </div>
+  </div>
+</section>
 
 <header class="hub-head">
   <div class="kicker">The Curb · From Dodger</div>
@@ -59,6 +97,70 @@
 <footer><span>Dodger · Built in Brooklyn</span><span><a href="/">Dodger</a></span></footer>
 
 <script>
+// The live strip: what the street-cleaning signs say about Park Slope at this minute, worked out in the browser
+// from the curb data (graphics/curbs.json) and the app's ASP suspension calendar (graphics/asp.json).
+// Both are made by scripts/site/curbs.mjs. All times are New York time.
+{
+  const $ = id => document.getElementById(id)
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const fmt = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})
+  const nyNow = () => {
+    const p = Object.fromEntries(fmt.formatToParts(new Date()).map(x => [x.type, x.value]))
+    return {y: +p.year, mo: +p.month, d: +p.day, min: +p.hour * 60 + +p.minute}
+  }
+  const time = m => `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}`
+  // A calendar date d days after the given one: its ISO date and weekday (0 = Sunday).
+  const dayAfter = (t, n) => { const x = new Date(Date.UTC(t.y, t.mo - 1, t.d + n)); return {iso: x.toISOString().slice(0, 10), wd: x.getUTCDay(), mo: x.getUTCMonth(), d: x.getUTCDate()} }
+  // A big number with its unit set small: "131 block sides".
+  const big = n => `${n.toLocaleString('en-US')} <small>${n === 1 ? 'block side' : 'block sides'}</small>`
+  const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
+  Promise.all([fetch('/graphics/curbs.json').then(r => r.json()), fetch('/graphics/asp.json').then(r => r.json())]).then(([j, asp]) => {
+    const off = new Map(asp)
+    const C = j.curbs.map(c => { const w = []; for (let i = 0; i < c[3].length; i += 3) w.push(c[3].slice(i, i + 3)); return {w, m: c[7]} })
+    const tick = () => {
+      const t = nyNow(), today = dayAfter(t, 0)
+      $('lvClock').textContent = `${DAY[today.wd]} ${time(t.min)}`
+      const sweeps = (wd, iso) => wd > 0 && !off.has(iso)
+      // Right now, and today.
+      let now = 0, nowM = 0, todayN = 0, todayM = 0
+      if (sweeps(today.wd, today.iso)) for (const c of C) {
+        const w = c.w.filter(([wd]) => wd === today.wd)
+        if (w.length) { todayN++; todayM += c.m }
+        if (w.some(([, a, b]) => a <= t.min && t.min < b)) { now++; nowM += c.m }
+      }
+      // The next window to start, skipping Sundays and suspended days.
+      let next = null
+      for (let n = 0; n < 15 && !next; n++) {
+        const day = dayAfter(t, n)
+        if (!sweeps(day.wd, day.iso)) continue
+        let first = Infinity
+        for (const c of C) for (const [wd, a] of c.w) if (wd === day.wd && a < first && (n || a > t.min)) first = a
+        if (first < Infinity) next = {n, day, at: first, count: C.filter(c => c.w.some(([wd, a]) => wd === day.wd && a === first)).length}
+      }
+      const when = next && (next.n === 0 ? `today at ${time(next.at)}` : next.n === 1 ? `tomorrow at ${time(next.at)}` : `${DAY[next.day.wd]} at ${time(next.at)}`)
+      $('lvNow').innerHTML = big(now)
+      $('lvNowT').textContent = now ? `${(nowM / 1609.34).toFixed(1)} miles of curb. Next round starts ${when}.` : next ? `Next sweep starts ${when}, on ${plural(next.count, 'block side', 'block sides')}.` : ' '
+      if (sweeps(today.wd, today.iso)) {
+        $('lvToday').innerHTML = big(todayN)
+        $('lvTodayT').textContent = `${(todayM / 1609.34).toFixed(1)} miles of curb on the ${DAYS[today.wd]} schedule.`
+      } else {
+        $('lvToday').textContent = 'None'
+        $('lvTodayT').textContent = today.wd === 0 ? 'No street cleaning on Sundays.' : 'Street cleaning is suspended today.'
+      }
+      // ASP: today, and the next suspension.
+      const upcoming = asp.find(([d]) => d > today.iso)
+      if (off.has(today.iso)) { $('lvAsp').textContent = 'Suspended'; $('lvAspT').textContent = `Today: ${off.get(today.iso)}.` }
+      else {
+        $('lvAsp').textContent = today.wd === 0 ? 'Not in effect' : 'In effect'
+        if (upcoming) { const [y, m, d] = upcoming[0].split('-').map(Number); const u = dayAfter({y, mo: m, d}, 0); $('lvAspT').textContent = `Next suspension: ${DAY[u.wd]}, ${MON[u.mo]} ${u.d}, ${upcoming[1]}.` }
+      }
+    }
+    tick()
+    setInterval(tick, 20000)
+  }).catch(() => { document.querySelector('.live').hidden = true })
+}
+
 // The featured card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
 fetch('/graphics/curbs.json').then(r => r.json()).then(j => {
   const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
