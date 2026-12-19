@@ -95,7 +95,6 @@ section{padding:clamp(72px,10vw,140px) 0}
 .hero .lead{margin:28px auto 0;font-size:clamp(18px,1.8vw,22px);line-height:1.5;max-width:30em}
 .hero .lead strong{font-weight:600}
 .hero .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:36px}
-.hero .fine{margin-top:18px;font-size:14px;color:var(--text-muted)}
 .stage{position:relative;clip-path:inset(-200px -100vw 0 -100vw);margin-top:64px;height:clamp(480px,52vw,560px);display:flex;justify-content:center;align-items:flex-start}
 
 /* phones: real app screens */
@@ -242,53 +241,50 @@ section{padding:clamp(72px,10vw,140px) 0}
 .smarts h3{font-size:18px}
 .smarts p{color:var(--text-body);font-size:15.5px;margin-top:4px}
 @media(max-width:900px){.eng{grid-template-columns:minmax(0,1fr)}}
-/* ticket cost: when the section comes into view, tickets pile up, then "With Dodger" flips each one into an alert and the total runs back to $0. The switch replays either side. */
-.pain{position:relative;padding:0}
-.pain-stage{position:relative;display:flex;align-items:center;padding:clamp(48px,7vw,96px) 0 28px}
-.pain-stage::before{content:'';position:absolute;right:0;top:10%;width:60%;height:80%;pointer-events:none;background:radial-gradient(closest-side,rgba(255,138,31,.10),transparent);transition:background .6s}
-[data-state=b] .pain-stage::before{background:radial-gradient(closest-side,rgba(252,204,10,.12),transparent)}
-.pain-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,6vw,88px);align-items:center;position:relative;width:100%}
-.pain h2{font-size:clamp(24px,2.6vw,36px)}
-.pain h2 .swap{display:grid}
-.swap{display:inline-grid}
-.swap>*{grid-area:1/1;transition:opacity .35s ease,transform .35s ease}
-.swap>.b{opacity:0;transform:translateY(8px)}
-[data-state=b] .swap>.a{opacity:0;transform:translateY(-8px)}
-[data-state=b] .swap>.b{opacity:1;transform:none}
-.pain-toggle{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:4px;margin-bottom:22px;border-radius:999px;background:rgba(255,255,255,.06);font-size:13px;font-weight:700}
-.pain-toggle::before{content:'';position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:999px;background:#ff8a1f;transition:transform .4s var(--ease-out),background .4s}
-.pain-toggle button{position:relative;padding:7px 14px;text-align:center;white-space:nowrap;transition:color .3s;font:inherit;background:none;border:0;border-radius:999px;cursor:pointer;min-height:34px}
-.pain-toggle button:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
-.pain-toggle .ta{color:#000}.pain-toggle .tb{color:var(--text-body)}
-[data-state=b] .pain-toggle::before{transform:translateX(100%);background:var(--accent)}
-[data-state=b] .pain-toggle .ta{color:var(--text-body)}[data-state=b] .pain-toggle .tb{color:#000}
+/* The problem and the fix in one place: one example week that switches between without and with Dodger. */
+.life{padding-top:clamp(56px,8vw,104px)}
+.life h2{max-width:22em}
+.life .lead{margin-top:18px;max-width:36em}
+.life-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin-top:40px}
+.life-bar .src{font-size:13px;color:var(--text-tertiary)}
+.life-bar .src a{color:inherit}
+.life-toggle{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:4px;margin-bottom:22px;border-radius:999px;background:rgba(255,255,255,.06);font-size:13px;font-weight:700}
+.life-toggle::before{content:'';position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:999px;background:#ff8a1f;transition:transform .4s var(--ease-out),background .4s}
+.life-toggle button{position:relative;padding:7px 14px;text-align:center;white-space:nowrap;transition:color .3s;font:inherit;background:none;border:0;border-radius:999px;cursor:pointer;min-height:34px}
+.life-toggle button:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
+.life-toggle .ta{color:#000}.life-toggle .tb{color:var(--text-body)}
+[data-state=b] .life-toggle::before{transform:translateX(100%);background:var(--accent)}
+[data-state=b] .life-toggle .ta{color:var(--text-body)}[data-state=b] .life-toggle .tb{color:#000}
+.life-toggle{margin-bottom:0}
+.days7{margin-top:18px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.dcol{display:flex;flex-direction:column;gap:8px}
+.dcol>span{font-size:13px;font-weight:600;color:var(--text-tertiary);text-align:center}
+.dslot{position:relative;display:grid;min-height:150px;border-radius:14px;background:var(--bg-card);transition:background .5s ease}
+[data-state=b] .dslot{background:#14120a}
+.dslot>.ev{grid-area:1/1;padding:12px;align-self:start;transition:opacity .4s var(--ease-out),transform .4s var(--ease-out);transition-delay:var(--t,0s)}
+.dslot>.b{opacity:0;transform:translateY(10px)}
+[data-state=b] .dslot>.a{opacity:0;transform:translateY(-10px);transition-delay:0s}
+[data-state=b] .dslot>.b{opacity:1;transform:none}
+.ev{display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.35;color:var(--text-body)}
+.ev .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#262626;color:#fff}
+.ev .ic img{width:32px;height:32px}
+.ev.tk .ic{background:none}.ev.tk b{color:#ff8a1f}
+.ev.ok .ic{background:var(--accent);color:#000}
+.ev b{color:#fff;font-weight:700}
+.tally{margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tally>div{padding:22px;border-radius:14px;background:var(--bg-card)}
+.tally h3{margin:0;font-size:14px;font-weight:600;color:var(--text-tertiary)}
+.tally .v{display:grid;margin-top:10px}
+.tally .v>b{grid-area:1/1;font-size:clamp(36px,4vw,52px);font-weight:800;letter-spacing:-.045em;line-height:1;transition:opacity .35s ease,transform .35s ease}
+.tally .v>.a{color:#ff8a1f}.tally .v>.b{color:var(--accent);opacity:0;transform:translateY(8px)}
+[data-state=b] .tally .v>.a{opacity:0;transform:translateY(-8px)}[data-state=b] .tally .v>.b{opacity:1;transform:none}
+.tally p{margin-top:10px;font-size:14px;line-height:1.45;color:var(--text-body)}
+/* On phones the week runs down the page, one row per day. */
+@media(max-width:760px){.days7{grid-template-columns:minmax(0,1fr);gap:6px}.dcol{flex-direction:row;align-items:stretch}.dcol>span{flex:none;width:36px;align-self:center;text-align:left}.dslot{flex:1;min-height:58px}.dslot>.ev{flex-direction:row;align-items:center;gap:12px;padding:10px 12px}.ev .ic{flex:none;width:30px;height:30px}.ev .ic img{width:28px;height:28px}.tally{grid-template-columns:minmax(0,1fr)}.tally>div{padding:18px}}
+@media(prefers-reduced-motion:reduce){.dslot>.ev,.tally .v>b,.dslot{transition:none}}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 32px;margin-top:44px;max-width:620px}
 .num b{display:block;font-size:clamp(44px,5vw,64px);font-weight:800;letter-spacing:-.04em;line-height:1}
 .num span{display:block;color:var(--text-body);margin-top:10px;font-size:15px}
-.big-pain{display:flex;align-items:center;gap:.22em;margin:8px 0 10px;font-size:clamp(56px,6vw,104px);font-weight:800;letter-spacing:-.05em;line-height:.95;color:#ff8a1f;text-shadow:0 0 50px rgba(255,138,31,.25);font-variant-numeric:tabular-nums;transition:color .4s,text-shadow .4s}
-[data-state=b] .big-pain{color:var(--accent);text-shadow:0 0 50px rgba(252,204,10,.3)}
-.big-pain>span{flex:none}
-@media(max-width:900px){.big-pain{font-size:clamp(52px,14vw,120px)}}
-.pain-ic{width:.78em;height:.78em;flex:none;rotate:10deg;filter:drop-shadow(0 10px 24px rgba(0,0,0,.6));transition:opacity .4s,transform .5s var(--ease-out)}
-[data-state=b] .pain-ic{opacity:0;transform:translate(.3em,-.6em) rotate(25deg) scale(.6)}
-.pain-p{color:var(--text-body);font-size:18px;margin-top:20px;max-width:30em}
-.pain-static{display:none}
-.pain .src{font-size:13px;color:var(--text-tertiary);margin:0 0 clamp(40px,6vw,80px);max-width:40em}
-.src a{color:var(--text-body)}
-/* 886 marks, 2,000 tickets each. */
-.wall-card{margin:0;padding:clamp(14px,2.4vw,28px);border-radius:var(--r-xl);background:var(--bg-surface);box-shadow:0 30px 80px rgba(0,0,0,.5)}
-.wall{display:grid;grid-template-columns:repeat(33,minmax(0,1fr));gap:5px}
-.wall i{aspect-ratio:3/4;border-radius:2px;background:#ffffff0f;transition:background-color .25s ease,transform .35s cubic-bezier(.25,1.6,.45,1)}
-.wall i.on{background:hsl(27 100% var(--l,56%));transform:rotate(var(--t,0deg))}
-.wall i.on.ok{background:var(--accent);transform:rotate(0) scale(.7);border-radius:50%}
-.wall-card figcaption{display:flex;justify-content:space-between;gap:12px;margin-top:14px;font-size:14px;color:var(--text-body)}
-.wall-n{font-family:var(--font-mono);font-size:13px;white-space:nowrap}.wall-n b{color:#ff8a1f;font-weight:500;transition:color .4s}
-[data-state=b] .wall-n b{color:var(--accent)}
-@media(max-width:900px){.pain-grid{grid-template-columns:minmax(0,1fr)}.pain-toggle{margin-bottom:14px}}
-@media(max-width:600px){.wall{gap:2px}.wall-card figcaption{font-size:13px}}
-@media(min-width:601px) and (max-width:1100px){.wall{gap:3px}}
-/* Without motion the scene is a plain section: the full wall, the cost, and the payoff in words. */
-@media(prefers-reduced-motion:reduce){.pain-static{display:block}}
 
 /* architecture */
 .arch{display:grid;grid-template-columns:minmax(0,1fr) 240px minmax(0,1fr);gap:20px;margin-top:56px;align-items:stretch}
@@ -342,33 +338,6 @@ section{padding:clamp(72px,10vw,140px) 0}
 @keyframes mode-bar{to{transform:scaleX(1)}}
 /* On phones the goals sit above the route card as a compact row, so a tap and its new route are on screen together. */
 @media(max-width:900px){.goals{order:-1}.goals-sub{display:none}.modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.mode{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:6px;padding:12px 6px}.mode .ic{grid-row:auto;width:34px;height:34px}.mode b{font-size:13.5px;line-height:1.2}.mode span.d{display:none}}
-.week{margin-top:40px;display:grid;grid-template-columns:150px repeat(7,minmax(0,1fr));gap:8px}
-.week>*{grid-column:calc(var(--d) + 2);grid-row:calc(var(--l) + 1)}
-.week .day{font-size:13px;font-weight:600;color:var(--text-tertiary);text-align:center;padding-bottom:2px}
-.week .lane{align-self:center;font-size:17px;font-weight:800;letter-spacing:-.02em}
-.week .lane.w{color:var(--accent)}
-.week .slot{min-height:112px;border-radius:14px;background:var(--bg-card);padding:10px;display:flex;align-items:flex-start}
-.week .slot.w{background:#14120a}
-.ev{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.3;color:var(--text-body);opacity:0;transform:translateY(8px) scale(.96);transition:opacity .45s var(--ease-out),transform .45s var(--ease-out);transition-delay:var(--t)}
-.week.go .ev{opacity:1;transform:none}
-.ev .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#262626;color:#fff}
-.ev .ic img{width:30px;height:30px}
-.ev.tk .ic{background:none}
-.ev.tk b{color:#ff8a1f}
-.ev.ok .ic{background:var(--accent);color:#000}
-.ev b{color:#fff;font-weight:700}
-.week-sum{margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.week-sum>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;padding:20px 22px;border-radius:14px;background:var(--bg-card)}
-.week-sum>div.w{background:#14120a}
-.week-sum b{flex-basis:100%;font-size:15px}
-.week-sum .w b{color:var(--accent)}
-.week-sum span{font-size:15px;color:var(--text-body)}
-.week-sum em{font-style:normal;font-size:clamp(32px,3.4vw,44px);font-weight:800;letter-spacing:-.04em;color:#fff;margin-right:6px}
-.week-sum em.bad{color:#ff8a1f}
-.week-sum .w em{color:var(--accent)}
-/* On phones the week runs down the page: one row per day, a column per way. */
-@media(max-width:760px){.week{grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:6px}.week>*{grid-column:calc(var(--l) + 1);grid-row:calc(var(--d) + 2)}.week .day{align-self:center;text-align:left}.week .lane{font-size:15px;padding-bottom:4px}.week .slot{min-height:0;padding:10px}.ev{flex-direction:row;align-items:center;gap:10px}.ev .ic{flex:none;width:28px;height:28px}.ev .ic img{width:26px;height:26px}.week-sum>div{padding:16px}}
-@media(prefers-reduced-motion:reduce){.ev{transition:none}}
 .nums4{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;margin-top:56px}
 @media(max-width:900px){.nums4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* NYC data: the real curb map, lit by sweep day, beside the numbers and where each comes from. */
@@ -485,7 +454,6 @@ section{padding:clamp(72px,10vw,140px) 0}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
     </div>
-    <p class="fine reveal">Free. Works without signal.</p>
 
     <div class="stage">
       <div class="phone back2 reveal"><div class="screen"><div class="isl"></div><img src="screens/2-zones.jpg" alt="Dodger walk zones: rings at 5, 9 and 14 minutes around a home pin" width="500" height="852"></div></div>
@@ -513,28 +481,23 @@ section{padding:clamp(72px,10vw,140px) 0}
   </div>
 </header>
 
-<section class="pain" id="tickets" aria-labelledby="pain-h" data-state="a">
-  <div class="pain-stage">
-      <div class="wrap pain-grid">
-        <div class="pain-copy">
-          <div class="pain-toggle" role="group" aria-label="Show the cost"><button type="button" class="ta" data-to="a" aria-pressed="true">Without Dodger</button><button type="button" class="tb" data-to="b" aria-pressed="false">With Dodger</button></div>
-          <h2 id="pain-h">
-            <span class="sr-only">New York writes 1.77 million street-cleaning tickets a year: $115,132,615 in fines. With an alert before every sweep, that money stays in your pocket.</span>
-            <span aria-hidden="true">
-              <span class="swap"><span class="a hl-muted">New York writes 1.77 million street-cleaning tickets a year.</span><span class="b hl-muted">With an alert before every sweep,</span></span>
-              <span class="big-pain"><span>$<span id="painN">115,132,615</span></span><img class="pain-ic" src="graphics/dodger-ticket.svg" alt="" width="100" height="100"></span>
-              <span class="swap"><span class="a hl-bright">in fines, $65 at a time.</span><span class="b hl-bright">in tickets. The money stays in your pocket.</span></span>
-            </span>
-          </h2>
-          <p class="pain-p pain-static">With an alert the night before every sweep, that money stays in your pocket.</p>
-        </div>
-        <figure class="wall-card">
-          <div class="wall" id="wall" role="img" aria-label="886 orange marks, each standing for 2,000 street-cleaning tickets, which turn Dodger yellow, one alert each"></div>
-          <figcaption><span class="swap"><span class="a">Each mark is 2,000 tickets.</span><span class="b">Each one could have been an alert.</span></span><span class="wall-n"><b id="wallN">1,771,271</b> <span class="swap"><span class="a">tickets</span><span class="b">alerts</span></span></span></figcaption>
-        </figure>
-      </div>
+<section class="life" id="tickets" aria-labelledby="life-h" data-state="a">
+  <div class="wrap">
+    <div class="head reveal">
+      <h2 id="life-h"><span class="hl-muted">New York writes 1.77 million street-cleaning tickets a year.</span> <span class="hl-bright">Dodger takes the guesswork out of the week.</span></h2>
+      <p class="lead">Your side of the street gets swept Monday. The other side, Tuesday. The avenue, every morning at 7:30. Here's what that week looks like, with and without Dodger.</p>
     </div>
-  <div class="wrap"><p class="src">Street-cleaning tickets issued July 2025 to June 2026, from <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>.</p></div>
+    <div class="life-bar reveal">
+      <div class="life-toggle" role="group" aria-label="Show the week"><button type="button" class="ta" data-to="a" aria-pressed="true">Without Dodger</button><button type="button" class="tb" data-to="b" aria-pressed="false">With Dodger</button></div>
+      <span class="src">Ticket count: <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>, July 2025 to June 2026.</span>
+    </div>
+    <div class="days7 reveal" id="days7" aria-live="polite"></div>
+    <div class="tally reveal">
+      <div><h3>Moves this week</h3><div class="v"><b class="a">3</b><b class="b">1</b></div><p>In this example week on one street.</p></div>
+      <div><h3>Days a spot stays legal</h3><div class="v"><b class="a">2.8</b><b class="b">6.1</b></div><p>Parked at 7 PM: a typical curb, then the best one within a five-minute walk. From the city's sign data.</p></div>
+      <div><h3>Who keeps track</h3><div class="v"><b class="a">You</b><b class="b">Dodger</b></div><p>Dodger counts the holidays and alerts you the night before every sweep.</p></div>
+    </div>
+  </div>
 </section>
 
 <section id="how-it-works">
@@ -618,19 +581,6 @@ section{padding:clamp(72px,10vw,140px) 0}
   </div>
 </section>
 
-<section id="compare" style="padding-top:0">
-  <div class="wrap">
-    <div class="head reveal">
-      <h2><span class="hl-muted">Less time circling.</span> <span class="hl-bright">Fewer moves. Fewer tickets.</span></h2>
-    </div>
-    <p class="lead reveal">The same week on the same street, twice.</p>
-    <div class="week reveal" id="week" role="img" aria-label="An example week. Without Dodger: move the car Monday and again Tuesday, circle the block Thursday, a $65 ticket Friday, and move again Saturday. With Dodger: park Sunday on a block that's legal until Thursday, get an alert Wednesday night, and move once on Thursday along a route that's ready to go."></div>
-    <div class="week-sum reveal">
-      <div><b>Without Dodger</b><span><em>3</em> moves</span><span><em class="bad">$65</em> ticket</span></div>
-      <div class="w"><b>With Dodger</b><span><em>1</em> move</span><span><em>$0</em> tickets</span></div>
-    </div>
-  </div>
-</section>
 
 <section id="faq">
   <div class="wrap faq">
@@ -799,8 +749,8 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     const g = $('ctaBlocks'); if (g) g.innerHTML = r
   }
 
-  // One week, two ways: an example of a normal week of street cleaning with and without Dodger.
-  // Each event: [day (0 = Sun), lane (1 = without, 2 = with), kind, title, note].
+  // The week, without and with Dodger: one example week on one street. The switch flips every day at once;
+  // it plays once (without, then with) when the week comes into view.
   {
     const I = {
       car: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5Z"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg>',
@@ -809,28 +759,33 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
       pin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
       ticket: '<img src="graphics/dodger-ticket.svg" alt="">',
     }
-    const ev = [
-      [1, 1, 'car', 'Move', 'Sweeper at 8:30'],
-      [2, 1, 'car', 'Move again', 'Other side, now'],
-      [4, 1, 'loop', 'Circle', 'Nothing open'],
-      [5, 1, 'ticket', '$65 ticket', 'Forgot the sign', 'tk'],
-      [6, 1, 'car', 'Move', 'Sweeper at 8:00'],
-      [0, 2, 'pin', 'Park', 'Legal until Thu', 'ok'],
-      [3, 2, 'bell', 'Alert', '8 PM, move by 9 AM', 'ok'],
-      [4, 2, 'car', 'Move once', 'Route ready', 'ok'],
+    // Per day (Sun to Sat): [without, with], each [icon, title, note, kind] or null for a quiet day.
+    const week = [
+      [['pin', 'Park', "Wherever's open"], ['pin', 'Park', 'Legal until Thursday', 'ok']],
+      [['car', 'Move', 'Sweeper at 8:30'], null],
+      [['car', 'Move again', 'Other side, now'], null],
+      [null, ['bell', 'Alert', '8 PM: move by 9 AM', 'ok']],
+      [['loop', 'Circle', 'Nothing open'], ['car', 'Move once', 'Route ready', 'ok']],
+      [['ticket', '$65 ticket', 'Missed the sign', 'tk'], null],
+      [['car', 'Move', 'Sweeper at 8:00'], null],
     ]
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-    let html = days.map((d, i) => `<span class="day" style="--d:${i};--l:0">${d}</span>`).join('')
-    html += '<span class="lane" style="--d:-1;--l:1">Without Dodger</span><span class="lane w" style="--d:-1;--l:2">With Dodger</span>'
-    for (let l = 1; l <= 2; l++) for (let d = 0; d < 7; d++) {
-      const e = ev.find(x => x[0] === d && x[1] === l)
-      const order = e ? ev.filter(x => x[1] === l).indexOf(e) : 0
-      html += `<div class="slot${l === 2 ? ' w' : ''}" style="--d:${d};--l:${l}">${e ? `<div class="ev ${e[5] || ''}" style="--t:${(l - 1) * .9 + order * .22}s"><span class="ic">${I[e[2]]}</span><span><b>${esc(e[3])}</b><br>${esc(e[4])}</span></div>` : ''}</div>`
-    }
-    const week = $('week')
-    week.innerHTML = html
-    if (!motion) week.classList.add('go')
-    else new IntersectionObserver(([e], o) => { if (e.isIntersecting) { week.classList.add('go'); o.disconnect() } }, {threshold: .35}).observe(week)
+    // With Dodger, quiet days are left empty.
+    const card = (e, side, i) => e
+      ? `<div class="ev ${side} ${e[3] || ''}" style="--t:${(i * .07).toFixed(2)}s"><span class="ic">${I[e[0]]}</span><span><b>${esc(e[1])}</b><br>${esc(e[2])}</span></div>`
+      : side === 'b'
+        ? `<div class="ev b stay"></div>`
+        : `<div class="ev a rest"></div>`
+    $('days7').innerHTML = week.map(([a, b], i) => `<div class="dcol"><span>${days[i]}</span><div class="dslot">${card(a, 'a', i)}${card(b, 'b', i)}</div></div>`).join('')
+    const sec = $('tickets'), btns = [...sec.querySelectorAll('.life-toggle button')]
+    const set = st => { sec.dataset.state = st; btns.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.to === st))) }
+    let touched = false
+    btns.forEach(x => x.addEventListener('click', () => { touched = true; set(x.dataset.to) }))
+    if (motion) new IntersectionObserver(([e], o) => {
+      if (!e.isIntersecting) return
+      o.disconnect()
+      setTimeout(() => { if (!touched) set('b') }, 2200)
+    }, {threshold: .5}).observe($('days7'))
   }
 
   const check = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="#fccc0a" stroke-width="1.4"/><path d="M4.8 8.2l2.1 2.1 4.3-4.6" stroke="#fccc0a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -892,56 +847,6 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
   })
 
 }
-
-  // The ticket scene: plays once when it comes into view (tickets land, a pause, then each flips into an alert).
-  // The Without/With switch animates to either side. With reduced motion, the switch changes state at once.
-  const wall = document.getElementById('wall'), wallN = document.getElementById('wallN'), painN = document.getElementById('painN')
-  const pain = document.getElementById('tickets')
-  if (wall) {
-    // FY2026 street-cleaning tickets (violation code 21) from NYC Open Data, at the $65 fine; one mark per 2,000.
-    const TICKETS = 1771271, FINES = TICKETS * 65, N = Math.round(TICKETS / 2000)
-    wall.innerHTML = '<i></i>'.repeat(N)
-    const cells = [...wall.children]
-    cells.forEach(c => { c.style.setProperty('--t', (Math.random() * 16 - 8).toFixed(1) + 'deg'); c.style.setProperty('--l', (44 + Math.random() * 18).toFixed(0) + '%') })
-    const shuffled = () => cells.map((_, i) => i).sort(() => Math.random() - .5)
-    const orderA = shuffled(), orderB = shuffled()
-    let a = 0, b = 0, run = 0
-    const setA = n => { while (a < n) cells[orderA[a++]].classList.add('on'); while (a > n) cells[orderA[--a]].classList.remove('on') }
-    const setB = n => { while (b < n) cells[orderB[b++]].classList.add('ok'); while (b > n) cells[orderB[--b]].classList.remove('ok') }
-    const fmt = n => n.toLocaleString('en-US')
-    const btns = [...pain.querySelectorAll('.pain-toggle button')]
-    const draw = state => {
-      pain.dataset.state = state
-      btns.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.to === state)))
-      painN.textContent = fmt(Math.round((a - b) / N * FINES))
-      wallN.textContent = fmt(Math.round((state === 'b' ? b : a) / N * TICKETS))
-    }
-    const ease = x => 1 - (1 - x) ** 3
-    // Move the counts from where they are to (toA, toB) over dur ms; a newer call cancels an older one.
-    const tween = (toA, toB, dur, state) => new Promise(done => {
-      const id = ++run, fromA = a, fromB = b, t0 = performance.now()
-      const tick = t => {
-        if (id !== run) return
-        const k = motion ? ease(Math.min((t - t0) / dur, 1)) : 1
-        setA(Math.round(fromA + (toA - fromA) * k)); setB(Math.round(fromB + (toB - fromB) * k)); draw(state)
-        if (k < 1) requestAnimationFrame(tick); else done(id)
-      }
-      requestAnimationFrame(tick)
-    })
-    const wait = ms => new Promise(r => setTimeout(r, motion ? ms : 0))
-    btns.forEach(x => x.addEventListener('click', () => x.dataset.to === 'b' ? tween(N, N, 1600, 'b') : tween(N, 0, 1200, 'a')))
-    if (!motion) { setA(N); draw('a') }
-    else {
-      draw('a')
-      new IntersectionObserver(async ([e], o) => {
-        if (!e.isIntersecting) return
-        o.disconnect()
-        const id = await tween(N, 0, 1800, 'a')
-        await wait(1400)
-        if (id === run) tween(N, N, 1800, 'b')
-      }, {threshold: .45}).observe(wall)
-    }
-  }
 
   // "Dodge the ___": the hero's last word and its graphic take turns, unless the visitor has asked for less motion.
   // The graphics carry their own idle motion (and turn it off for reduced motion themselves).
