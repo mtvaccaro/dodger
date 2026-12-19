@@ -1,11 +1,20 @@
 import { Callout } from './Callout.tsx'
-import { Clock, Footprints, MapPinned, Sparkles, SlidersHorizontal, TrendingDown, X } from 'lucide-react'
+import {
+  CircleDollarSign,
+  Clock,
+  Footprints,
+  MapPinned,
+  Sparkles,
+  SlidersHorizontal,
+  TrendingDown,
+  X,
+} from 'lucide-react'
 import type { Curb, DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import type { Turn } from '../engine/line.ts'
-import { fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 
 type Props = {
   steps: DriveStep[]
@@ -78,6 +87,7 @@ export function DriveGuide({
                   {f.name}
                   <small>
                     {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
+                    {s.stops.every((x) => x.meter) && ' · metered'}
                   </small>
                 </span>
                 <span className="grade" style={{ background: SCORE_COLOR[band(s.score)] }}>
@@ -94,6 +104,10 @@ export function DriveGuide({
   const face = byId.get(s.stops[0].faceId)!
   const stretch = s.stops.find((x) => x.stretch)?.stretch
   const swept = s.stops.find((x) => x.justSweptUntil)?.justSweptUntil
+  const metered = s.stops.find((x) => x.meter)
+  // When only one of two curbs is metered, say which.
+  const meteredSide =
+    metered && s.stops.some((x) => !x.meter) ? s.sides.find((x) => x.faceId === metered.faceId)?.side : null
   const last = at === steps.length - 1
   const move = maneuvers(s, progressM ?? null)
   const here = move.arrived
@@ -166,6 +180,15 @@ export function DriveGuide({
       {swept && (
         <Callout tone="good" icon={Sparkles} title="Just swept">
           Stay in the car until {fmtTime(swept)}, then it's good.
+        </Callout>
+      )}
+      {metered?.meter && (
+        <Callout
+          tone="warn"
+          icon={CircleDollarSign}
+          title={meteredSide ? `The ${meteredSide} curb is metered` : 'Metered: pay to park'}
+        >
+          {fmtMeter(metered.meter)}
         </Callout>
       )}
       {note && <Callout tone="info" icon={TrendingDown} title={note} />}

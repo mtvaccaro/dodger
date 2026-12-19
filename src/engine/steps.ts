@@ -72,6 +72,7 @@ export function driveSteps(route: Route, ds: Dataset, zones: ZoneLimits, max = 4
       walkMinutes: st.walkEffort ?? st.walkMinutes,
       zones,
       partialCurb: !!st.stretch,
+      metered: !!st.meter,
     })
   const steps: DriveStep[] = []
   /** Curbs already driven past as stops, for "checked". */
