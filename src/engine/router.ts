@@ -1,7 +1,7 @@
 import type { Calendar } from './calendar.ts'
 import { haversineMeters, type LngLat } from './geo.ts'
 import { MinHeap } from './heap.ts'
-import { activeCleaningEnd, HORIZON_DAYS, nextTicketable } from './runway.ts'
+import { activeCleaningEnd, HORIZON_DAYS, nextTicketable, nextWindow } from './runway.ts'
 import { bestStretch } from './stretch.ts'
 import { nyDay } from './time.ts'
 import type { BlockFace, Dataset, DisqualifyReason, Rule } from './types.ts'
@@ -21,6 +21,24 @@ export type RouteParams = {
   maxRouteM: number
   /** Curbs to leave out, e.g. ones already checked on this drive before a reroute. */
   skipFaces?: string[]
+  /**
+   * Also offer metered curbs, for a short stop you'll pay for. A curb whose only problem is a meter is offered if it
+   * stays legal for METERED_MIN_HOURS besides the meter, marked with `meter`, put in a last "Metered" bucket, and
+   * checked after the free curbs in its zone.
+   */
+  includeMetered?: boolean
+}
+
+/** A metered curb is a short stop: it only has to stay legal (meters aside) this long. */
+export const METERED_MIN_HOURS = 2
+
+/** A metered curb offered as a paid, short-term spot. */
+export type MeterInfo = {
+  /** The curb's meter rules, for the hours. */
+  rules: Rule[]
+  /** The next time payment is due (now, if `payFrom` is at or before the start) and when that stretch ends. */
+  payFrom: Date | null
+  payUntil: Date | null
 }
 
 export const DEFAULT_ROUTE: Omit<RouteParams, 'start' | 'startAt' | 'carCurbM'> = {
@@ -58,9 +76,11 @@ export type RouteStop = {
   look: 'both' | 'right'
   /** Set when part of the curb has a shorter-lived rule: the stretch to use, in meters from the face's start. */
   stretch?: { fromM: number; toM: number; avoided: Rule[] }
+  /** Set for a metered curb, offered only when metered parking was asked for: pay during these hours. */
+  meter?: MeterInfo
 }
 
-export type Bucket = { index: number; label: string; meetsTarget: boolean }
+export type Bucket = { index: number; label: string; meetsTarget: boolean; metered?: boolean }
 
 /** One block driven, in order: the segment, its direction, and where it starts along the drive. */
 export type DrivenBlock = { seg: number; dir: 1 | -1; startM: number; m: number }
@@ -87,6 +107,8 @@ export type LeftOut =
   | { why: 'checked' }
   /** You painted the block "never". */
   | { why: 'painted' }
+
+const isMeter = (r: Rule) => r.kind === 'meter'
 
 type Edge = { seg: number; dir: 1 | -1; from: number; to: number; m: number }
 
@@ -168,7 +190,7 @@ export function bucketFaces(
   ds: Dataset,
   walk: Map<string, WalkInfo>,
   cal: Calendar,
-  p: Pick<RouteParams, 'startAt' | 'target' | 'minRunwayHours' | 'carCurbM' | 'includeRed'>,
+  p: Pick<RouteParams, 'startAt' | 'target' | 'minRunwayHours' | 'carCurbM' | 'includeRed' | 'includeMetered'>,
 ) {
   type Scored = {
     face: BlockFace
@@ -177,6 +199,7 @@ export function bucketFaces(
     runwayHours: number
     justSweptUntil?: Date
     stretch?: RouteStop['stretch']
+    meter?: MeterInfo
   }
   const scored: Scored[] = []
   const leftOut: Record<string, LeftOut> = {}
@@ -206,27 +229,50 @@ export function bucketFaces(
       cleaningEnd && cleaningEnd.getTime() - p.startAt.getTime() <= 20 * 60_000 ? cleaningEnd : undefined
     const from = justSwept ?? p.startAt
     // Some rules (school-day no standing, loading zones) cover only part of a curb: score the best stretch.
-    const st = bestStretch(face.rules, ds.segments[face.segment].lengthM, p.carCurbM, (rs) => {
-      const t = nextTicketable(rs, from, cal)
+    const lengthM = ds.segments[face.segment].lengthM
+    const score = (keep: (r: Rule) => boolean) => (rs: Rule[]) => {
+      const t = nextTicketable(rs.filter(keep), from, cal)
       return t ? t.at.getTime() : Infinity
-    })
-    const t = nextTicketable(st.rules, from, cal)
-    const runwayHours = t ? (t.at.getTime() - p.startAt.getTime()) / 3600_000 : Infinity
-    if (runwayHours < p.minRunwayHours) {
+    }
+    const all = () => true
+    let st = bestStretch(face.rules, lengthM, p.carCurbM, score(all))
+    let t = nextTicketable(st.rules, from, cal)
+    let runwayHours = t ? (t.at.getTime() - p.startAt.getTime()) / 3600_000 : Infinity
+    let meter: MeterInfo | undefined
+    const meteredMin = Math.min(p.minRunwayHours, METERED_MIN_HOURS)
+    if (runwayHours < p.minRunwayHours && p.includeMetered && face.rules.some(isMeter)) {
+      // Paying the meter makes the curb legal: score it without its meters, and keep them to show the hours.
+      const free = (r: Rule) => !isMeter(r)
+      const paid = bestStretch(face.rules, lengthM, p.carCurbM, score(free))
+      const meters = paid.rules.filter(isMeter)
+      const pt = nextTicketable(paid.rules.filter(free), from, cal)
+      const hours = pt ? (pt.at.getTime() - p.startAt.getTime()) / 3600_000 : Infinity
+      if (meters.length && hours >= meteredMin) {
+        const due = nextWindow(meters, p.startAt, cal)
+        st = { ...paid, avoided: paid.avoided.filter(free) }
+        t = pt
+        runwayHours = hours
+        meter = { rules: meters, payFrom: due?.start ?? null, payUntil: due?.end ?? null }
+      }
+    }
+    if (runwayHours < (meter ? meteredMin : p.minRunwayHours)) {
       leftOut[face.id] = { why: 'until', at: t?.at ?? null }
       continue
     }
     const stretch = st.avoided.length ? { fromM: st.fromM, toM: st.toM, avoided: st.avoided } : undefined
-    scored.push({ face, walk: w, next: t?.at ?? null, runwayHours, justSweptUntil: justSwept, stretch })
+    scored.push({ face, walk: w, next: t?.at ?? null, runwayHours, justSweptUntil: justSwept, stretch, meter })
   }
 
-  // Bucket key: meets target, else the New York day of the next ticket (later is better).
+  // Bucket key: meets target, else the New York day of the next ticket (later is better). Metered curbs come last.
   const keyOf = (s: Scored) => {
+    if (s.meter) return 'meter'
     if (!s.next || (p.target && s.next >= p.target)) return 'top'
     return nyDay(s.next).key
   }
-  const keys = [...new Set(scored.map(keyOf))].sort((a, b) => (a === 'top' ? -1 : b === 'top' ? 1 : b.localeCompare(a)))
+  const rank = (k: string) => (k === 'top' ? 0 : k === 'meter' ? 2 : 1)
+  const keys = [...new Set(scored.map(keyOf))].sort((a, b) => rank(a) - rank(b) || b.localeCompare(a))
   const buckets: Bucket[] = keys.map((k, i) => {
+    if (k === 'meter') return { index: i + 1, label: 'Metered: pay to park', meetsTarget: false, metered: true }
     if (k !== 'top') {
       const sample = scored.find((s) => keyOf(s) === k)!.next!
       return { index: i + 1, label: `Good until ${DAY_FMT.format(sample)}`, meetsTarget: false }
@@ -260,23 +306,37 @@ export function planRoute(
   for (const id of skip) all.leftOut[id] = { why: 'checked' }
   const info = new Map(scored.map((s) => [s.face.id, s]))
 
-  // Pass order: Just Swept faces lead their zone; then bucket by bucket, Green → Yellow → Red.
+  // Pass order: Just Swept faces lead their zone; then bucket by bucket, Green → Yellow → Red. Metered curbs
+  // follow the last free pass in their zone, so a free curb a similar walk away always comes first.
   const zones: Zone[] = ['green', 'yellow', 'red']
   const passes: Set<string>[] = []
+  const passZone: Zone[] = []
   for (const b of buckets) {
+    if (b.metered) continue
     for (const z of zones) {
       const inZone = scored.filter((s) => s.walk.zone === z && bucketOf.get(s.face.id) === b.index)
       const swept = inZone.filter((s) => s.justSweptUntil)
-      if (b.index === 1 && swept.length) passes.push(new Set(swept.map((s) => s.face.id)))
+      if (b.index === 1 && swept.length) {
+        passes.push(new Set(swept.map((s) => s.face.id)))
+        passZone.push(z)
+      }
       passes.push(new Set(inZone.filter((s) => !(b.index === 1 && s.justSweptUntil)).map((s) => s.face.id)))
+      passZone.push(z)
     }
   }
   // Just Swept faces outside bucket 1 still go first in their zone of bucket 1's passes.
-  const lateSwept = scored.filter((s) => s.justSweptUntil && bucketOf.get(s.face.id) !== 1)
+  const lateSwept = scored.filter((s) => s.justSweptUntil && !s.meter && bucketOf.get(s.face.id) !== 1)
   for (const s of lateSwept) {
     for (const pass of passes) pass.delete(s.face.id)
     const zi = zones.indexOf(s.walk.zone)
     passes.splice(zi, 0, new Set([s.face.id]))
+    passZone.splice(zi, 0, s.walk.zone)
+  }
+  for (const z of zones) {
+    const metered = scored.filter((s) => s.meter && s.walk.zone === z)
+    if (!metered.length) continue
+    passes.splice(passZone.lastIndexOf(z) + 1 || passes.length, 0, new Set(metered.map((s) => s.face.id)))
+    passZone.splice(passZone.lastIndexOf(z) + 1 || passZone.length, 0, z)
   }
 
   // Required directed edges, indexed by the faces they cover.
@@ -308,6 +368,12 @@ export function planRoute(
 
   // The bucket each pass is looking for: a passed curb is worth checking if it's at least that good.
   const passBucket = new Map(passes.map((p) => [p, Math.min(...[...p].map((f) => bucketOf.get(f) ?? Infinity))]))
+  // A metered curb passed on the way is worth a look when it's no farther a walk than what the pass is after.
+  const passZoneRank = new Map(passes.map((p, i) => [p, zones.indexOf(passZone[i])]))
+  const worth = (s: (typeof scored)[number], pass: Set<string>) =>
+    pass.has(s.face.id) ||
+    bucketOf.get(s.face.id)! <= (passBucket.get(pass) ?? Infinity) ||
+    (!!s.meter && zones.indexOf(s.walk.zone) <= (passZoneRank.get(pass) ?? -1))
   const drive = (e: Edge, pass: Set<string>) => {
     driven.push(e)
     let useful = false
@@ -327,9 +393,10 @@ export function planRoute(
         justSweptUntil: s.justSweptUntil,
         atM: totalM + e.m / 2,
         edge: driven.length - 1,
-        worthChecking: pass.has(f) || bucketOf.get(f)! <= (passBucket.get(pass) ?? Infinity),
+        worthChecking: worth(s, pass),
         look: ds.segments[e.seg].oneway === 1 && !params.rightSidePreferred ? 'both' : 'right',
         stretch: s.stretch,
+        meter: s.meter,
       })
     }
     totalM += e.m

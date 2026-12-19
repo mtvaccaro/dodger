@@ -98,3 +98,19 @@ export function sweepOutlook(
   }
   return { next: null, skipped }
 }
+
+/** The next window of any of `rules` that is in force at or after `from`, unclamped: `start` may be before `from`. */
+export function nextWindow(rules: Rule[], from: Date, cal: Calendar): { start: Date; end: Date; rule: Rule } | null {
+  let best: { start: Date; end: Date; rule: Rule } | null = null
+  for (let offset = -1; offset <= HORIZON_DAYS; offset++) {
+    const day = nyDay(from, offset)
+    for (const rule of rules) {
+      if (rule.anytime || !ruleActiveOn(rule, day, cal)) continue
+      const [start, end] = windowOn(rule, day)
+      if (end <= from) continue
+      if (!best || start < best.start) best = { start, end, rule }
+    }
+    if (best && offset >= 0 && best.start < nyInstant(day.year, day.month, day.day, 1440)) return best
+  }
+  return best
+}

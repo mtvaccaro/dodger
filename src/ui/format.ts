@@ -67,6 +67,21 @@ export function fmtRule(r: {
   return `${KIND[r.kind] ?? r.kind}, ${days} ${clock(r.start)}–${clock(r.end)}`
 }
 
+/** What a metered curb asks of you: when to pay, and the meter hours. */
+export function fmtMeter(
+  m: { rules: Parameters<typeof fmtRule>[0][]; payFrom: Date | null; payUntil: Date | null },
+  now = new Date(),
+) {
+  const when =
+    m.payFrom && m.payFrom <= now
+      ? `Pay the meter now${m.payUntil ? `, until ${fmtTime(m.payUntil)}` : ''}.`
+      : m.payFrom
+        ? `Free until ${fmtWhen(m.payFrom, now)}, then pay the meter.`
+        : 'Pay the meter while it runs.'
+  const hours = m.rules.map((r) => fmtRule(r).replace(/^meters, /, '')).join('; ')
+  return `${when} Meters run ${hours}.`
+}
+
 /** Which end of the block a stretch sits at, for "park toward the 6th Avenue end". */
 export function fmtStretchEnd(s: { fromM: number; toM: number }, face: { from: string; to: string; curbM: number }) {
   if (s.fromM <= 10 && s.toM < face.curbM) return `toward the ${face.from} end`

@@ -7,6 +7,8 @@ import type { ZoneLimits } from './zones.ts'
  *   Yellow limit and 15% at the Red limit. A 10 means a long stay right by your door; with the default zones a
  *   5-minute walk is about 8.9, 9 minutes 7.3, 12 minutes 6.6.
  * - Curb, 15: half off when only part of the curb is usable.
+ * A metered curb loses METER_PENALTY on top: it costs money and suits only a short stop, so a free curb at a
+ * similar walk scores higher.
  */
 export type GradeInput = {
   runwayHours: number
@@ -15,7 +17,10 @@ export type GradeInput = {
   walkMinutes: number
   zones: ZoneLimits
   partialCurb?: boolean
+  metered?: boolean
 }
+
+export const METER_PENALTY = 15
 
 export const FULL_RUNWAY_HOURS = 5 * 24
 
@@ -24,7 +29,7 @@ export function gradeScore(g: GradeInput): number {
   const runway = Math.min(1, Math.max(0, g.runwayHours) / best)
   const walk = walkScore(g.walkMinutes, g.zones)
   const curb = g.partialCurb ? 0.5 : 1
-  return Math.round(40 * runway + 45 * walk + 15 * curb)
+  return Math.max(0, Math.round(40 * runway + 45 * walk + 15 * curb - (g.metered ? METER_PENALTY : 0)))
 }
 
 /** Walk minutes that still count as your own block. */

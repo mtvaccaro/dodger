@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Calendar } from '../src/engine/calendar.ts'
 import { DEFAULT_ROUTE, buildDriveGraph, facesCovered, planRoute, type RouteParams } from '../src/engine/router.ts'
 import { parseSign } from '../src/engine/signs.ts'
+import { driveSteps as stepsOf } from '../src/engine/steps.ts'
 import { nyInstant } from '../src/engine/time.ts'
 import type { Rule } from '../src/engine/types.ts'
 import { computeWalkZones } from '../src/engine/zones.ts'
@@ -163,5 +164,85 @@ describe('driveSteps', async () => {
     const path = planRoute(ds, walk, cal, params(ds)).path!
     const uturns = path.filter((b, i) => i > 0 && path[i - 1].seg === b.seg && path[i - 1].dir !== b.dir)
     expect(uturns).toEqual([])
+  })
+})
+
+describe('metered curbs', () => {
+  const meter = () => sign('2 HMP 8AM-7PM EXCEPT SUNDAY')
+  const zones = { green: 30, yellow: 40, red: 50 }
+  /** Every curb cleaned Tuesday mornings; the ones listed are also metered. */
+  const grid = (metered: (id: string) => boolean) => {
+    const rules: Record<string, Rule[]> = {}
+    for (let s = 0; s < 12; s++)
+      for (const side of ['L', 'R']) {
+        const id = `${s}${side}`
+        rules[id] = [...cleaning('TUESDAY'), ...(metered(id) ? meter() : [])]
+      }
+    return gridDataset({ rules })
+  }
+
+  it('leaves metered curbs out unless asked for', () => {
+    const ds = grid((id) => id !== '11R')
+    const walk = computeWalkZones(ds, ds.nodes[0], zones)
+    const route = planRoute(ds, walk, cal, params(ds, { minRunwayHours: 12 }))
+    expect(route.stops.map((s) => s.faceId)).toEqual(['11R'])
+    expect(route.stops.some((s) => s.meter)).toBe(false)
+  })
+
+  it('offers them with the meter hours, scored on the rules besides the meter', () => {
+    const ds = grid((id) => id !== '11R')
+    const walk = computeWalkZones(ds, ds.nodes[0], zones)
+    const route = planRoute(ds, walk, cal, params(ds, { minRunwayHours: 12, includeMetered: true }))
+    expect(route.stops.length).toBe(24)
+    const paid = route.stops.find((s) => s.faceId === '0R')!
+    // Monday 11 AM: the meter is running now until 7 PM; the next ticket is Tuesday's street cleaning.
+    expect(paid.meter?.payFrom?.getTime()).toBeLessThanOrEqual(MON.getTime())
+    expect(paid.meter?.payUntil).toEqual(nyInstant(2027, 1, 25, 19 * 60))
+    expect(paid.meter?.rules[0].kind).toBe('meter')
+    expect(paid.nextTicket).toEqual(nyInstant(2027, 1, 26, 9 * 60))
+    expect(route.stops.find((s) => s.faceId === '11R')!.meter).toBeUndefined()
+  })
+
+  it('says when paying starts if the meter is off now', () => {
+    const ds = grid(() => true)
+    const walk = computeWalkZones(ds, ds.nodes[0], zones)
+    // Monday 9 PM: free until 8 AM, eleven hours, which is short of the twelve asked for.
+    const startAt = nyInstant(2027, 1, 25, 21 * 60)
+    expect(planRoute(ds, walk, cal, params(ds, { startAt, minRunwayHours: 12 })).stops).toEqual([])
+    const route = planRoute(ds, walk, cal, params(ds, { startAt, minRunwayHours: 12, includeMetered: true }))
+    expect(route.stops[0].meter?.payFrom).toEqual(nyInstant(2027, 1, 26, 8 * 60))
+  })
+
+  it('asks a metered curb to stay legal only for a short stop, in a bucket of its own', () => {
+    const ds = grid(() => true)
+    const walk = computeWalkZones(ds, ds.nodes[0], zones)
+    const p = (startAt: Date) => params(ds, { startAt, minRunwayHours: 24, includeMetered: true })
+    // Tuesday's cleaning at 9 AM: two hours away at 7 AM is enough, ninety minutes at 7:30 is not.
+    const early = planRoute(ds, walk, cal, p(nyInstant(2027, 1, 26, 7 * 60)))
+    expect(early.stops.length).toBe(24)
+    expect(early.buckets).toEqual([{ index: 1, label: 'Metered: pay to park', meetsTarget: false, metered: true }])
+    expect(planRoute(ds, walk, cal, p(nyInstant(2027, 1, 26, 7 * 60 + 30))).stops).toEqual([])
+  })
+
+  it('heads for a free curb before the metered ones around it', () => {
+    // 11R (3 Ave, far corner) is the only free curb; without meters in the way the nearest curbs come first.
+    const freeOne = grid((id) => id !== '11R')
+    const walk = computeWalkZones(freeOne, freeOne.nodes[0], zones)
+    const p = params(freeOne, { minRunwayHours: 12, includeMetered: true })
+    const atM = (r: ReturnType<typeof planRoute>) => r.stops.find((s) => s.faceId === '11R')!.atM
+    expect(atM(planRoute(freeOne, walk, cal, p))).toBeLessThanOrEqual(400)
+    const allMetered = grid(() => true)
+    expect(atM(planRoute(allMetered, walk, cal, p))).toBeGreaterThan(400)
+  })
+
+  it('scores a metered curb below a free one across the street', () => {
+    // A St (0-1) one-way east, so both of its curbs are checked together; only the north one is metered.
+    const ds = gridDataset({ oneway: { '0-1': 1 } })
+    for (const f of ds.blockFaces) f.rules = [...cleaning('TUESDAY'), ...(f.id === '0L' ? meter() : [])]
+    const walk = computeWalkZones(ds, ds.nodes[0], zones)
+    const route = planRoute(ds, walk, cal, params(ds, { minRunwayHours: 12, includeMetered: true }))
+    const onA = stepsOf(route, ds, zones).find((s) => s.stops.some((x) => x.faceId === '0L'))!
+    expect(onA.sides.map((x) => x.faceId)).toEqual(['0R', '0L'])
+    expect(onA.sides[1].score).toBeLessThan(onA.sides[0].score)
   })
 })

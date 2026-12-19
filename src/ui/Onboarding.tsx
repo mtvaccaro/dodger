@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react'
-import { CAR_LABEL, type CarSize } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
 import { type BlockPaint, DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -9,10 +8,10 @@ import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
-import { reachTable, zoneRings } from './zoneRings.ts'
+import { reachTable } from './zoneRings.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
-type Step = 'home' | 'zones' | 'car'
+type Step = 'home' | 'zones'
 
 export function Onboarding() {
   const prefs = usePrefs()
@@ -23,9 +22,6 @@ export function Onboarding() {
   const [homeLabel, setHomeLabel] = useState<string | null>(null)
   const [focus, setFocus] = useState<LngLat | null>(null)
   const [zones, setZones] = useState<ZoneLimits>(prefs.zones ?? DEFAULT_ZONES)
-  const [carSize, setCarSize] = useState<CarSize>(prefs.carSize)
-  const [rightSide, setRightSide] = useState(prefs.rightSidePreferred)
-  const [school, setSchool] = useState(prefs.schoolHolidays)
   // null: the suggested squares, until you tap one.
   const [cellsPref, setCells] = useState<PaintedCells | null>(prefs.paintedCells ?? null)
   const grid = useMemo(() => (ds ? gridFor(ds) : null), [ds])
@@ -91,9 +87,6 @@ export function Onboarding() {
       home,
       zones,
       paintedCells: cellsPref,
-      carSize,
-      rightSidePreferred: rightSide,
-      schoolHolidays: school,
       onboarded: true,
     })
   }
@@ -103,7 +96,6 @@ export function Onboarding() {
       <MapView
         home={home}
         onMap={setMap}
-        rings={step === 'car' && table ? zoneRings(table, zones) : undefined}
         onPaint={painting ? paint : undefined}
         squares={squares}
         focus={focus}
@@ -234,38 +226,6 @@ export function Onboarding() {
             )}
             <div className="row">
               <button onClick={() => setStep('home')}>Back</button>
-              <button className="primary" onClick={() => setStep('car')}>
-                Next
-              </button>
-            </div>
-          </>
-        )}
-        {step === 'car' && (
-          <>
-            <h2>Your car</h2>
-            <div className="segmented" role="radiogroup" aria-label="Car size">
-              {(Object.keys(CAR_LABEL) as CarSize[]).map((s) => (
-                <button
-                  key={s}
-                  role="radio"
-                  aria-checked={carSize === s}
-                  className={carSize === s ? 'on' : ''}
-                  onClick={() => setCarSize(s)}
-                >
-                  {CAR_LABEL[s]}
-                </button>
-              ))}
-            </div>
-            <label className="toggle">
-              <input type="checkbox" checked={rightSide} onChange={(e) => setRightSide(e.target.checked)} />
-              Prefer the right-hand curb on one-way streets
-            </label>
-            <label className="toggle">
-              <input type="checkbox" checked={school} onChange={(e) => setSchool(e.target.checked)} />
-              Lift SCHOOL DAYS rules during public school breaks
-            </label>
-            <div className="row">
-              <button onClick={() => setStep('zones')}>Back</button>
               <button className="primary" onClick={finish}>
                 Done
               </button>
