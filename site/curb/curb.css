@@ -62,11 +62,14 @@ button{font:inherit;color:inherit}
 .method h3{font-size:20px;font-weight:800;letter-spacing:-.02em}
 .method p{margin-top:12px;font-size:14.5px;line-height:1.6;color:var(--text-body)}
 .end{max-width:var(--col);margin:48px auto 0;padding:0 max(5vw,16px)}
-.end-card{display:flex;align-items:center;gap:18px;padding:22px;border-radius:var(--r-lg);background:var(--bg-card);text-decoration:none;transition:transform .2s var(--ease-out)}
-.end-card:hover{transform:translateY(-2px)}
+.end-card{display:flex;align-items:center;gap:18px;padding:24px;border-radius:var(--r-lg);background:var(--bg-card)}
+.end-t{flex:1;min-width:0}
+.end-go{flex:none;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:999px;background:#fff;color:#000;font-weight:700;font-size:15px;text-decoration:none;box-shadow:0 0 24px rgba(252,204,10,.35);transition:transform .2s var(--ease-out)}
+.end-go:hover{transform:translateY(-1px)}
+@media(max-width:600px){.end-card{flex-wrap:wrap}.end-t{flex-basis:calc(100% - 62px)}.end-go{width:100%;justify-content:center}}
 .end-card .logo{width:44px;height:44px;flex:none}
-.end-card b{display:block;font-size:17px}
-.end-card span{display:block;color:var(--text-body);font-size:14.5px;margin-top:2px}
+.end-card b{display:block;font-size:19px;letter-spacing:-.01em}
+.end-t span{display:block;color:var(--text-body);font-size:14.5px;margin-top:2px}
 footer{max-width:var(--wide);margin:clamp(72px,9vw,120px) auto 0;padding:24px max(5vw,16px) 40px;border-top:1px solid var(--border-subtle);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-tertiary)}
 footer a{color:var(--text-body);text-decoration:none}
 
