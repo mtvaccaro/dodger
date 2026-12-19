@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && rm -rf dist && vite build && cp -R site/index.html site/screens site/graphics site/curb site/sw.js dist/",
+    "build": "tsc -b && rm -rf dist && vite build && cp -R site/index.html site/screens site/graphics site/curb site/media site/sw.js dist/",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

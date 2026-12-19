@@ -1988,3 +1988,8 @@ button.on {
   font-weight: 700;
   animation: lap-bump 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.4);
 }
+
+/* Dev-only ?film: the 3D drive full screen, for the landing page's clips. */
+.app.film3d .sheet {
+  display: none;
+}

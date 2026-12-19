@@ -47,6 +47,9 @@ import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
+// Dev only: `?film` takes the drawer off the 3D drive, for recording the landing page's clips.
+const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
+
 // three.js and the street scene load only when you first switch a drive to 3D.
 const DriveView3D = lazy(() => import('../drive3d/DriveView.tsx').then((m) => ({ default: m.DriveView })))
 
@@ -317,6 +320,8 @@ export function Home() {
   }, [offRoute, route])
 
   useEffect(() => {
+    // Dev only: the drive's line, for scripts that drive it (scripts/dev/filmDrive.mjs).
+    if (import.meta.env.DEV) (window as unknown as { __route?: unknown }).__route = route?.polyline ?? null
     if (import.meta.env.DEV)
       postScene({
         route: routeLine ?? null,
@@ -465,7 +470,7 @@ export function Home() {
   }, [ds])
 
   return (
-    <div className={`app${reveal ? ' revealing' : ''}`}>
+    <div className={`app${reveal ? ' revealing' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}>
       {reveal && ds && map && (
         <RouteReveal
           key={reveal.id}
@@ -516,7 +521,7 @@ export function Home() {
             from={me ?? driveFrom}
             gps={!!me}
             near={nearMode === 'other' ? near : null}
-            bottomInset={sheetH}
+            bottomInset={film ? 0 : sheetH}
           />
         </Suspense>
       )}
