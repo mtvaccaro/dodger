@@ -16,8 +16,9 @@
 .clock-map{position:relative}
 .clock-map svg{display:block;width:100%;height:auto;max-height:78vh}
 .curbs path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6;stroke:#353535;transition:stroke .3s ease}
-.curbs path.done{stroke:rgba(252,204,10,.28)}
-.curbs path.now{stroke:var(--accent);filter:drop-shadow(0 0 3px rgba(252,204,10,.8))}
+/* The day adds up: a curb lights white while it's being swept and stays yellow once it's done. */
+.curbs path.done{stroke:var(--accent)}
+.curbs path.now{stroke:#fff;filter:drop-shadow(0 0 4px rgba(255,255,255,.85))}
 .curbs path.hot{stroke:#fff}
 .hits path{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
 .read .lbl{font-size:14px;font-weight:600;color:var(--text-tertiary)}
@@ -83,7 +84,7 @@
       <span class="lbl">No parking for sweeping</span>
       <span class="read-time" id="cTime" aria-live="polite">Tuesday 11:30 AM</span>
       <p class="read-n"><b id="cN">76</b> block sides, <span id="cMi">7.6</span> miles of curb</p>
-      <div class="legend"><span><i style="background:var(--accent)"></i>Sweeping now</span><span><i style="background:rgba(252,204,10,.35)"></i>Done earlier today</span><span><i style="background:#444"></i>Not today, or later</span></div>
+      <div class="legend"><span><i style="background:#fff"></i>Sweeping now</span><span><i style="background:var(--accent)"></i>Swept earlier today</span><span><i style="background:#444"></i>Not yet</span></div>
       <div class="strip" id="strip" tabindex="0" role="slider" aria-label="Day and time" aria-valuemin="0" aria-valuemax="71"></div>
       <div class="axis"><span></span><span>7 AM</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
       <div class="controls"><button class="play" id="play" type="button" aria-pressed="false">Play the week</button><span>Or tap a square. Hover a curb for its schedule.</span></div>
