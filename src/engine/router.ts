@@ -1,6 +1,7 @@
 import type { Calendar } from './calendar.ts'
 import { haversineMeters, type LngLat } from './geo.ts'
 import { MinHeap } from './heap.ts'
+import { locateOnLine } from './line.ts'
 import { activeCleaningEnd, HORIZON_DAYS, nextTicketable, nextWindow } from './runway.ts'
 import { bestStretch } from './stretch.ts'
 import { nyDay } from './time.ts'
@@ -29,6 +30,11 @@ export type RouteParams = {
    */
   includeMetered?: boolean
 }
+
+/** A start this close to a corner starts there; farther, it starts on the block it's on. */
+const START_SNAP_M = 15
+/** How far from a street a start can be and still count as on it (a car parked at the curb, GPS drift). */
+const START_BLOCK_M = 40
 
 /** A metered curb is a short stop: it only has to stay legal (meters aside) this long. */
 export const METERED_MIN_HOURS = 2
@@ -336,6 +342,25 @@ export function planRoute(
       at = n
     }
   }
+  // Parked mid-block: the drive starts on the car's own block, in a legal direction, so it begins where the car is
+  // rather than at the nearest corner. Two-way, it heads for the nearer end.
+  let startEdge: Edge | null = null
+  if (bestD > START_SNAP_M) {
+    let best = { off: START_BLOCK_M, left: Infinity }
+    for (const edges of graph.values())
+      for (const e of edges) {
+        const ids = ds.segments[e.seg].nodes
+        const line = (e.dir === 1 ? ids : [...ids].reverse()).map((i) => ds.nodes[i])
+        const hit = locateOnLine(line, params.start, 0)
+        if (!hit) continue
+        const left = e.m - hit.alongM
+        if (hit.offM < best.off - 1 || (Math.abs(hit.offM - best.off) <= 1 && left < best.left)) {
+          best = { off: hit.offM, left }
+          startEdge = e
+        }
+      }
+    if (startEdge) at = startEdge.from
+  }
 
   // Weigh each metered curb by the time it saves: the drive to it plus the walk there and back, against the free curb
   // you'd likely end up on (the third-best of the best free bucket). One that saves enough is checked with them.
@@ -447,6 +472,7 @@ export function planRoute(
     at = e.to
   }
 
+  if (startEdge) drive(startEdge, passes[0] ?? new Set())
   for (const pass of passes) {
     if (totalM >= params.maxRouteM) break
     for (;;) {

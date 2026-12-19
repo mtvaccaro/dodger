@@ -16,6 +16,8 @@ export type Prefs = {
   expandRed: boolean
   /** Which move reminders to send, for every spot. */
   alerts: AlertKinds
+  /** How a drive is shown: the 3D street (the default), or the map. Your last pick sticks. */
+  driveView: 'map' | '3d'
 }
 
 export type AlertKinds = { nightBefore: boolean; soon: boolean; now: boolean }
@@ -30,6 +32,7 @@ const DEFAULTS: Prefs = {
   calendarEdits: {},
   expandRed: false,
   alerts: { nightBefore: true, soon: true, now: true },
+  driveView: '3d',
 }
 
 /** Preferences live in localStorage under "dodger.prefs". */
@@ -40,6 +43,11 @@ export const usePrefs = create<Prefs & Actions>()(
       set: (patch) => set(patch),
       reset: () => set(DEFAULTS),
     }),
-    { name: 'dodger.prefs', version: 1 },
+    {
+      name: 'dodger.prefs',
+      version: 2,
+      // v2: drives open in 3D, whatever the view was before.
+      migrate: (old, v) => (v < 2 ? { ...(old as Prefs), driveView: '3d' } : old) as Prefs & Actions,
+    },
   ),
 )

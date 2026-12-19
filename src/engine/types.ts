@@ -80,3 +80,30 @@ export type Dataset = {
   segments: Segment[]
   blockFaces: BlockFace[]
 }
+
+/** What a building is, for drawing it: row house, apartment block, shop with flats above, or anything else. */
+export type BuildingKind = 'row' | 'apt' | 'shop' | 'other'
+
+/**
+ * Street furniture and buildings for the 3D drive view, kept out of the main dataset so the app doesn't load it.
+ * Positions are along a segment (meters from its first node) on one side, like signs.
+ */
+export type Scene = {
+  version: 1
+  /** [segment, side (0 = L, 1 = R), along m, front-of-lot offset from centerline m, frontage m, depth m, floors, kind] */
+  lots: [number, 0 | 1, number, number, number, number, number, number][]
+  kinds: BuildingKind[]
+  /** Address of each building in `lots`, same order: [house number, index into `streets`]. From PLUTO. */
+  addresses: [string, number][]
+  /** Street names as PLUTO writes them ("BERKELEY PLACE"). */
+  streets: string[]
+  /** Street trees: [segment, side, along m, trunk diameter in inches, species index] */
+  trees: [number, 0 | 1, number, number, number][]
+  /** Species common names from the 2015 tree census ("London planetree"), indexed by `trees`. */
+  treeSpecies: string[]
+  /** [segment, side, along m] */
+  hydrants: [number, 0 | 1, number][]
+  /** Stretches under an anytime prohibition: [segment, side, from m, to m, reason index into zoneKinds] */
+  zones: [number, 0 | 1, number, number, number][]
+  zoneKinds: DisqualifyReason[]
+}

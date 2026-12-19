@@ -167,6 +167,34 @@ describe('driveSteps', async () => {
   })
 })
 
+describe('starting mid-block', () => {
+  const zones = { green: 30, yellow: 40, red: 50 }
+  /** A point `t` of the way along A St, from node 0 toward node 1, at the curb. */
+  const on = (ds: ReturnType<typeof gridDataset>, t: number): [number, number] => [
+    ds.nodes[0][0] + (ds.nodes[1][0] - ds.nodes[0][0]) * t,
+    ds.nodes[0][1] + 0.00004,
+  ]
+
+  it('starts on the block the car is parked on, toward its nearer end', () => {
+    const ds = gridDataset()
+    const walk = computeWalkZones(ds, ds.nodes[4], zones)
+    for (const [t, dir] of [
+      [0.7, 1],
+      [0.3, -1],
+    ] as const) {
+      const route = planRoute(ds, walk, cal, params(ds, { start: on(ds, t) }))
+      expect(route.path![0]).toMatchObject({ seg: 0, dir })
+    }
+  })
+
+  it('drives a one-way block the legal way, even toward its far end', () => {
+    const ds = gridDataset({ oneway: { '0-1': 1 } })
+    const walk = computeWalkZones(ds, ds.nodes[4], zones)
+    const route = planRoute(ds, walk, cal, params(ds, { start: on(ds, 0.3) }))
+    expect(route.path![0]).toMatchObject({ seg: 0, dir: 1 })
+  })
+})
+
 describe('metered curbs', () => {
   const meter = () => sign('2 HMP 8AM-7PM EXCEPT SUNDAY')
   const zones = { green: 30, yellow: 40, red: 50 }

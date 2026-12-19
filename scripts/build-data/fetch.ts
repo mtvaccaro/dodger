@@ -23,11 +23,12 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** Page through a Socrata endpoint. */
-async function socrata<T>(base: string, where: string): Promise<T[]> {
+async function socrata<T>(base: string, where: string, select?: string): Promise<T[]> {
   const rows: T[] = []
   const pageSize = 50_000
   for (let offset = 0; ; offset += pageSize) {
     const q = new URLSearchParams({ $where: where, $limit: String(pageSize), $offset: String(offset), $order: ':id' })
+    if (select) q.set('$select', select)
     const page = await getJson<T[]>(`${base}?${q}`)
     rows.push(...page)
     if (page.length < pageSize) return rows
@@ -49,7 +50,22 @@ export type RawSign = {
   sign_y_coord?: string
 }
 
-export type PlutoLot = { address?: string; unitsres?: string; latitude?: string; longitude?: string }
+export type PlutoLot = {
+  address?: string
+  unitsres?: string
+  latitude?: string
+  longitude?: string
+  bldgclass?: string
+  numfloors?: string
+  numbldgs?: string
+  lotfront?: string
+  lotdepth?: string
+  bldgfront?: string
+  bldgdepth?: string
+}
+
+/** A street tree: trunk diameter at breast height, in inches. */
+export type RawTree = { tree_dbh?: string; spc_common?: string; latitude?: string; longitude?: string }
 
 export type OsmElement =
   | { type: 'node'; id: number; lat: number; lon: number; tags?: Record<string, string> }
@@ -90,6 +106,17 @@ export async function fetchAll(refresh = false) {
     refresh,
   )
 
+  const trees = await cached<RawTree[]>(
+    'trees-v2.json',
+    () =>
+      socrata(
+        SOURCES.trees,
+        `status='Alive' AND latitude between ${s} and ${n} AND longitude between ${w} and ${e}`,
+        'tree_dbh,spc_common,latitude,longitude',
+      ),
+    refresh,
+  )
+
   const citibike = await cached<{
     data: { stations: { station_id: string; name: string; lat: number; lon: number; capacity: number }[] }
   }>('citibike.json', () => getJson(SOURCES.citibike), refresh)
@@ -119,5 +146,5 @@ out body;`
     refresh,
   )
 
-  return { signs, hydrants, pluto, citibike: citibike.data.stations, osm: osm.elements }
+  return { signs, hydrants, pluto, trees, citibike: citibike.data.stations, osm: osm.elements }
 }

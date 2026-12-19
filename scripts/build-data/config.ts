@@ -23,11 +23,13 @@ export const EPSG_2263 =
 
 export const RAW_DIR = new URL('../../data/raw/', import.meta.url)
 export const OUT_FILE = new URL('../../public/data/parkslope.json', import.meta.url)
+export const SCENE_FILE = new URL('../../public/data/parkslope-3d.json', import.meta.url)
 
 export const SOURCES = {
   signs: 'https://data.cityofnewyork.us/resource/nfid-uabd.json',
   hydrants: 'https://data.cityofnewyork.us/resource/5bgh-vtsn.json',
   pluto: 'https://data.cityofnewyork.us/resource/64uk-42ks.json',
+  trees: 'https://data.cityofnewyork.us/resource/uvpi-gqnh.json', // 2015 street tree census
   citibike: 'https://gbfs.citibikenyc.com/gbfs/en/station_information.json',
   overpass: [
     'https://overpass-api.de/api/interpreter',

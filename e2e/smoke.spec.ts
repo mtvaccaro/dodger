@@ -35,6 +35,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.locator('.stops li').last().click()
   await page.getByRole('button', { name: 'Extend route' }).click()
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  // Drives open in 3D; the drawer's switch brings the map back.
+  await expect(page.getByRole('radio', { name: '3D' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('radio', { name: 'Map' }).click()
   // The whole drive, on and off.
   await page.getByRole('switch', { name: 'Full route' }).click()
   await expect(page.getByRole('switch', { name: 'Full route' })).toHaveAttribute('aria-checked', 'true')

@@ -1,0 +1,541 @@
+/*
+ * Driving mode. Same language as the app: black panels, white type, hairlines, round bullets. Color only carries
+ * meaning: yellow is where to look (route, check card), the line colors are curb states.
+ */
+.d3 {
+  position: fixed;
+  inset: 0;
+}
+/* In the app it takes the map's place: under the drive drawer, which keeps the Map | 3D switch. */
+.d3.in-app {
+  position: absolute;
+  z-index: 1;
+  background: #0b0e13;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.d3-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+.d3-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.d3-top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.d3-card {
+  background: #000;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.55);
+  overflow: hidden;
+}
+.d3-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 14px 14px;
+}
+.d3-turn {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.08em;
+}
+.d3-turn.look {
+  background: var(--signal);
+}
+.d3-main .body {
+  flex: 1;
+  min-width: 0;
+}
+.d3-main .big {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.d3-card.check .big {
+  font-size: 24px;
+}
+.d3-main .sub {
+  margin-top: 5px;
+  font-size: 16px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.d3-main .sub b {
+  color: #fff;
+}
+/* The block's score, as a line bullet. */
+.d3-score {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-2);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.d3-then {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 16px 11px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--text-2);
+}
+.d3-then .lbl {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-3);
+}
+.d3-then .what {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.d3-then b {
+  color: #fff;
+}
+.d3-then .dist {
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Both curbs beside you, left and right of a hairline, like the two halves of a station sign. */
+.d3-curbs {
+  display: flex;
+  align-items: stretch;
+  background: rgb(0 0 0 / 0.82);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.d3-curbs .rule {
+  width: 1px;
+  margin: 10px 0;
+  background: var(--line-2);
+}
+.d3-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+}
+.d3-side.right {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.d3-side.empty {
+  color: var(--text-3);
+}
+.d3-bullet {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #000;
+}
+.d3-bullet.no,
+.d3-bullet.unknown {
+  color: #fff;
+}
+.d3-side .txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.d3-side b {
+  font-size: 15px;
+}
+.d3-side .txt > span {
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.d3-side small {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+
+/* Home: white like the app's home marker. */
+.d3-dest {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px 6px 6px;
+  background: #fff;
+  color: #000;
+  border-radius: 999px;
+  font-size: 15px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.6);
+}
+.d3-dest .pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+.d3-bottom {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  background: #000;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.55);
+}
+.d3:has(.d3-scrub) .d3-bottom {
+  bottom: calc(env(safe-area-inset-bottom) + 40px);
+}
+.d3-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font: 700 14px var(--font);
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  text-decoration: none;
+}
+.d3-btn.on {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+.d3-btn:disabled {
+  opacity: 0.3;
+}
+.d3-stats {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.d3-stats b {
+  font-size: 22px;
+  color: #fff;
+  letter-spacing: -0.02em;
+}
+.d3-scrub {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.d3-scrub::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--line-2);
+  border-radius: 1px;
+}
+.d3-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+}
+.d3-scrub::-moz-range-track {
+  height: 2px;
+  background: var(--line-2);
+}
+.d3-scrub::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.d3-debug {
+  position: absolute;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 110px);
+  font:
+    11px ui-monospace,
+    monospace;
+  color: var(--text-2);
+  background: #000c;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+/* Tuning panel (?tune): a dev tool, so it sits over the scene on the right and keeps the drive visible. */
+.tune,
+.tune-fab {
+  position: absolute;
+  z-index: 20;
+  font-size: 13px;
+  color: var(--text);
+}
+.tune-fab {
+  right: 10px;
+  bottom: calc(env(safe-area-inset-bottom) + 90px);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  background: #000c;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+}
+.tune {
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: min(340px, calc(100% - 20px));
+  display: flex;
+  flex-direction: column;
+  background: #000000e0;
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.tune-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 8px 14px;
+}
+.tune-head b {
+  font-size: 15px;
+}
+.tune-sub {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.tune-x {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: var(--text-2);
+  padding: 4px;
+}
+.tune-stats {
+  margin: 0 10px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  line-height: 1.5;
+}
+.tune-stats b {
+  color: var(--signal);
+}
+.tune-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 14px 10px;
+  -webkit-overflow-scrolling: touch;
+}
+.tune details {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.tune summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 0 4px;
+}
+.tune-note {
+  margin: 0 0 6px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.tune-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+}
+.tune-row > span {
+  flex: 1;
+  color: #ddd;
+}
+.tune-row.slider {
+  flex-wrap: wrap;
+}
+.tune-row.slider b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tune-row.slider b.dirty {
+  color: var(--signal);
+}
+.tune-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--signal);
+  margin: 2px 0 0;
+}
+.tune-row select,
+.tune-row input:not([type]) {
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  padding: 4px 6px;
+  font: inherit;
+  width: 112px;
+}
+.tune-row input.bad {
+  border-color: var(--red);
+}
+.tune-row input[type='checkbox'] {
+  accent-color: var(--signal);
+  width: 18px;
+  height: 18px;
+}
+.tune-reset {
+  background: none;
+  border: 0;
+  color: var(--signal);
+  font-size: 14px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.tune-foot {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.tune-foot button {
+  flex: 1;
+  padding: 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+.tune-foot button:first-child {
+  background: var(--go);
+  color: var(--go-ink);
+}
+.tune-foot button:disabled {
+  opacity: 0.4;
+}
+.tune-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 10px 8px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.tune-tabs button {
+  flex: 1;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.tune-tabs button.on {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.tune-tabs i {
+  font-style: normal;
+  font-size: 10px;
+  min-width: 15px;
+  height: 15px;
+  line-height: 15px;
+  border-radius: 8px;
+  background: var(--signal);
+  color: #000;
+}
+.tune-big {
+  font-size: 14px;
+}
+.tune-big b {
+  font-size: 20px;
+  margin-right: 2px;
+}
+.tune-stats .tune-sub {
+  margin-top: 2px;
+}

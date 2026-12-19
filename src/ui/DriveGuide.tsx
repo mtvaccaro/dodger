@@ -13,6 +13,7 @@ import type { Curb, DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
+import { ViewSwitch, type DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
 import { fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 
@@ -34,6 +35,8 @@ type Props = {
   /** Plan the next stretch of the drive; absent for a preview. */
   onMore?: () => void
   extending?: boolean
+  /** Map or 3D, and switching between them. */
+  view?: { kind: DriveViewKind; onChange: (v: DriveViewKind) => void }
 }
 
 /** The drive, one block at a time: where to go next, which curb to look at, and what to do if it's full. */
@@ -51,6 +54,7 @@ export function DriveGuide({
   notice,
   onMore,
   extending,
+  view,
 }: Props) {
   if (!steps.length)
     return (
@@ -127,6 +131,7 @@ export function DriveGuide({
           Stop {s.n}
           <span> of {steps.length}</span>
         </button>
+        {view && <ViewSwitch className="compact" view={view.kind} onChange={view.onChange} />}
         {onOptions && (
           <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
             <SlidersHorizontal size={18} />

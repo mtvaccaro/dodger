@@ -15,7 +15,7 @@ import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import type * as maplibregl from 'maplibre-gl'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
@@ -42,6 +42,9 @@ import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { useDataset, useWalkZones } from './useDataset.ts'
+
+// three.js and the street scene load only when you first switch a drive to 3D.
+const DriveView3D = lazy(() => import('../drive3d/DriveView.tsx').then((m) => ({ default: m.DriveView })))
 
 export function Home() {
   const prefs = usePrefs()
@@ -468,7 +471,18 @@ export function Home() {
         onFaceClick={(id, p) => (parking ? pickForParking(p, id) : choosingNear ? pickNear(p) : setSelected(id))}
         onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? pickNear(p) : setSelected(null))}
       />
-      {route?.path && current && !parking && (
+      {route?.path && current && !parking && prefs.driveView === '3d' && (
+        <Suspense fallback={<div className="d3 in-app" style={{ bottom: Math.max(0, sheetH - 24) }} />}>
+          <DriveView3D
+            route={route}
+            from={me ?? driveFrom}
+            gps={!!me}
+            near={nearMode === 'other' ? near : null}
+            bottomInset={sheetH}
+          />
+        </Suspense>
+      )}
+      {route?.path && current && !parking && prefs.driveView !== '3d' && (
         <button
           className="map-toggle"
           role="switch"
@@ -599,6 +613,7 @@ export function Home() {
             onPark={(faceId) => void startParking(undefined, faceId)}
             onEnd={() => setRoute(null)}
             onOptions={() => setPanel('options')}
+            view={{ kind: prefs.driveView, onChange: (v) => prefs.set({ driveView: v }) }}
             progressM={follow?.progressM}
             onMore={request ? extendRoute : undefined}
             extending={extending}

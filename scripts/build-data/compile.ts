@@ -1,8 +1,17 @@
 import { haversineMeters, type LngLat } from '../../src/engine/geo.ts'
 import { parseSign } from '../../src/engine/signs.ts'
-import type { BlockFace, Dataset, DisqualifyReason, Rule, Segment, Side } from '../../src/engine/types.ts'
+import type {
+  BlockFace,
+  BuildingKind,
+  Dataset,
+  DisqualifyReason,
+  Rule,
+  Scene,
+  Segment,
+  Side,
+} from '../../src/engine/types.ts'
 import { BOUNDARY, EDGE_BUFFER_METERS, PAD_METERS } from './config.ts'
-import type { OsmElement, PlutoLot, RawSign } from './fetch.ts'
+import type { OsmElement, PlutoLot, RawSign, RawTree } from './fetch.ts'
 import { bbox, pointInPolygon, statePlaneToLngLat } from './geo.ts'
 
 const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street)$/
@@ -20,6 +29,7 @@ const EDGE_STREETS = new Set([
   'Prospect Park West',
   '15th Street',
 ])
+const FT = 0.3048
 const WHOLE_FACE_SHARE = 0.85 // a rule covering this much of a face is treated as covering all of it
 
 /** Normalize NYC DOT and OSM street names to one form: "5 AVENUE" and "5th Avenue" -> "5 AVE". */
@@ -120,6 +130,7 @@ export function compile(raw: {
   signs: RawSign[]
   hydrants: Record<string, string>[]
   pluto: PlutoLot[]
+  trees: RawTree[]
   citibike: { lat: number; lon: number; capacity: number }[]
   osm: OsmElement[]
 }) {
@@ -316,11 +327,36 @@ export function compile(raw: {
     }
   }
 
+  const scene: Scene = {
+    version: 1,
+    lots: [],
+    kinds: ['row', 'apt', 'shop', 'other'],
+    addresses: [],
+    streets: [],
+    trees: [],
+    treeSpecies: [],
+    hydrants: [],
+    zones: [],
+    zoneKinds: [],
+  }
+  const sideCode = (s: Side) => (s === 'L' ? 0 : 1)
+  const r1 = (x: number) => Math.round(x * 10) / 10
   for (const h of raw.hydrants) {
     const p: LngLat = [Number(h.longitude), Number(h.latitude)]
-    if (!pointInPolygon(p, area)) continue
     const hit = snap(p, allDrivable, 20)
+    if (hit) scene.hydrants.push([hit.seg, sideCode(hit.side), r1(hit.along)])
+    if (!pointInPolygon(p, area)) continue
     if (hit) face(hit.seg, hit.side).hydrants++
+  }
+  // Street trees stand in pits along the curb; snap each to its curb like a hydrant.
+  for (const tr of raw.trees) {
+    const p: LngLat = [Number(tr.longitude), Number(tr.latitude)]
+    const hit = snap(p, allDrivable, 16)
+    if (!hit) continue
+    const name = tr.spc_common ?? ''
+    let si = scene.treeSpecies.indexOf(name)
+    if (si < 0) si = scene.treeSpecies.push(name) - 1
+    scene.trees.push([hit.seg, sideCode(hit.side), r1(hit.along), Math.min(40, Number(tr.tree_dbh) || 6), si])
   }
   for (const st of raw.citibike) {
     const p: LngLat = [st.lon, st.lat]
@@ -335,6 +371,34 @@ export function compile(raw: {
     const street = lot.address?.replace(/^[\d-]+[A-Z]?\s+/, '')
     const hit = snapNamed(p, street, 60, 0)
     if (hit) face(hit.seg, hit.side).units += Number(lot.unitsres)
+  }
+  for (const lot of raw.pluto) {
+    const front = Number(lot.bldgfront) * FT
+    const depth = Number(lot.bldgdepth) * FT
+    const lotDepth = Number(lot.lotdepth) * FT
+    if (!lot.latitude || !lot.longitude || !(front > 2) || !(depth > 2) || lot.numbldgs === '0') continue
+    const street = lot.address?.replace(/^[\d-]+[A-Z]?\s+/, '')
+    const hit = snapNamed([Number(lot.longitude), Number(lot.latitude)], street, 60, 40)
+    if (!hit) continue
+    const cls = lot.bldgclass ?? ''
+    const kind: BuildingKind = /^[ABC]/.test(cls) ? 'row' : /^[DR]/.test(cls) ? 'apt' : /^[SK]/.test(cls) ? 'shop' : 'other'
+    // The lot's centroid sits half a lot back from its front line.
+    const frontLine = Math.max(4, hit.dist - (lotDepth || depth) / 2)
+    const floors = Math.max(1, Math.round(Number(lot.numfloors) || 2))
+    scene.lots.push([
+      hit.seg,
+      sideCode(hit.side),
+      r1(hit.along),
+      r1(frontLine),
+      r1(Math.min(front, 60)),
+      r1(Math.min(depth, 60)),
+      floors,
+      scene.kinds.indexOf(kind),
+    ])
+    const [, num = '', name = ''] = /^([\d-]+[A-Z]?)\s+(.*)$/.exec(lot.address ?? '') ?? []
+    let si = scene.streets.indexOf(name)
+    if (si < 0) si = scene.streets.push(name) - 1
+    scene.addresses.push([num, si])
   }
 
   /** The stretch of curb a sign covers: from its position along its arrow to the neighboring sign. */
@@ -445,6 +509,17 @@ export function compile(raw: {
     }
   }
 
+  for (const [k, a] of acc) {
+    const seg = segments[Number(k.slice(0, -1))]
+    if (!seg) continue
+    for (const z of a.zones) {
+      const [lo, hi] = spanOf(a, seg.lengthM, z.along, z.arrow)
+      let ki = scene.zoneKinds.indexOf(z.kind)
+      if (ki < 0) ki = scene.zoneKinds.push(z.kind) - 1
+      scene.zones.push([seg.id, sideCode(k.at(-1) as Side), r1(Math.max(0, lo)), r1(Math.min(seg.lengthM, hi)), ki])
+    }
+  }
+
   // Drop nodes no segment uses, then renumber.
   const used = new Set(segments.flatMap((sg) => sg.nodes))
   const remap = new Map<number, number>()
@@ -465,7 +540,7 @@ export function compile(raw: {
     segments,
     blockFaces,
   }
-  return { dataset, stats }
+  return { dataset, scene, stats }
 }
 
 /** Union of overlapping [lo, hi] spans, clipped to [0, length]. */
