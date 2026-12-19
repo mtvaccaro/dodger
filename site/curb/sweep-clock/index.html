@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../curb.css">
+<link rel="stylesheet" href="/curb/curb.css">
 <style>
 /* The clock: a map of every curb, lit by what's being swept in the chosen half hour, and a week strip to pick it. */
 .clock-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:center}
@@ -63,7 +63,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="dodger-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#fccc0a"/><circle cx="11" cy="11.5" r="3" fill="#000"/><path d="M10 25.5c0-6 12-5.5 12-13.5V8" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><path d="M17.5 12l4.5-4.5 4.5 4.5" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
 
 <nav class="nav"><div class="in">
-  <a class="mark" href="../"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger<span class="pub">The Curb</span></a>
+  <a class="mark" href="/curb/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger<span class="pub">The Curb</span></a>
   <a class="btn" href="/app/">Try Dodger</a>
 </div></nav>
 
@@ -142,7 +142,7 @@
   <a class="end-card" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg><div><b>Dodger keeps this clock for you</b><span>It finds the curb near home that stays legal longest, and pings you before your sweep.</span></div></a>
 </div>
 
-<footer><span>Dodger · Built in Brooklyn</span><span><a href="../">More from The Curb</a> · <a href="/">Dodger</a></span></footer>
+<footer><span>Dodger · Built in Brooklyn</span><span><a href="/curb/">More from The Curb</a> · <a href="/">Dodger</a></span></footer>
 
 <script>
 {
@@ -153,7 +153,7 @@
   const clockLong = m => { const h = Math.floor(m / 60), mm = m % 60; return `${(h + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
   const $ = id => document.getElementById(id)
 
-  fetch('../../graphics/curbs.json').then(r => r.json()).then(j => {
+  fetch('/graphics/curbs.json').then(r => r.json()).then(j => {
     const C = j.curbs.map(([d, , , sw, name, from, to, len]) => {
       const w = []
       for (let i = 0; i < sw.length; i += 3) w.push([sw[i], sw[i + 1], sw[i + 2]])

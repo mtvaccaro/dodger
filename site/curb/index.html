@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="curb.css">
+<link rel="stylesheet" href="/curb/curb.css">
 <style>
 .art path{fill:none;stroke-linecap:round;stroke-width:2.6;stroke:#2e2e2e}
 .art path.on{stroke:var(--accent)}
@@ -30,7 +30,7 @@
 </header>
 
 <main class="hub-list">
-  <a class="hub-card featured" href="sweep-clock/">
+  <a class="hub-card featured" href="/curb/sweep-clock/">
     <div class="art" id="art1" aria-hidden="true"></div>
     <div class="txt">
       <div class="kicker">Park Slope · Street cleaning</div>
@@ -60,7 +60,7 @@
 
 <script>
 // The featured card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
-fetch('../graphics/curbs.json').then(r => r.json()).then(j => {
+fetch('/graphics/curbs.json').then(r => r.json()).then(j => {
   const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
   document.getElementById('art1').innerHTML = `<svg viewBox="-40 -20 ${j.w + 80} ${j.h + 40}" preserveAspectRatio="xMidYMid meet">${j.curbs.map(c => `<path class="${on(c[3]) ? 'on' : ''}" d="${c[0]}"/>`).join('')}</svg>`
 })

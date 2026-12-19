@@ -377,6 +377,12 @@ section{padding:clamp(72px,10vw,140px) 0}
 .fact b{display:block;margin-top:16px;font-size:clamp(40px,4.2vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
 .fact p{margin-top:10px;color:var(--text-body);font-size:15px;line-height:1.5}
 .nyc-more{margin-top:28px;font-size:14px;color:var(--text-tertiary)}
+/* Teaser for Dodger's data-stories publication, The Curb (site/curb/). */
+.curb-teaser{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 18px;margin-top:28px;padding:20px 24px;border-radius:var(--r-lg);background:var(--bg-card);text-decoration:none;box-shadow:inset 0 1px 0 rgba(255,248,230,.06);transition:transform .2s var(--ease-out)}
+.curb-teaser:hover{transform:translateY(-2px)}
+.curb-teaser .k{font-family:var(--font-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.curb-teaser b{grid-column:1;font-size:clamp(17px,1.6vw,20px);font-weight:700;letter-spacing:-.02em;line-height:1.3}
+.curb-teaser .go{grid-column:2;grid-row:1/3;font-size:24px;color:var(--accent)}
 @media(max-width:960px){.nyc-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}.fact{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}.fact .src-tag{grid-column:1/-1;justify-self:start}.fact b{margin:6px 0 0;font-size:40px}.fact p{margin-top:6px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.js #curbs.draw path{animation:none;stroke-dasharray:none}.modes.auto .mode .bar{animation:none}}
@@ -432,7 +438,7 @@ section{padding:clamp(72px,10vw,140px) 0}
       <a href="#smart-routing">Smart routing</a>
       <a href="#data">NYC data</a>
       <a href="#faq">FAQ</a>
-      <a href="curb/">The Curb</a>
+      <a href="/curb/">Blog</a>
       <a class="btn btn-primary btn-sm" href="/app/">Try Dodger</a>
     </div>
   </div>
@@ -581,6 +587,7 @@ section{padding:clamp(72px,10vw,140px) 0}
       </div>
     </div>
     <p class="nyc-more reveal">Also built on MapPLUTO, OpenStreetMap and OpenFreeMap.</p>
+    <a class="curb-teaser reveal" href="/curb/sweep-clock/"><span class="k">More maps like this on The Curb</span><b>The sweep clock: when the sweepers hit every curb in Park Slope</b><span class="go" aria-hidden="true">→</span></a>
   </div>
 </section>
 
@@ -624,7 +631,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         <span class="mark"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger</span>
         <p>Dodge the broom, dodge the ticket. Built in Brooklyn.</p>
       </div>
-      <div><h4>Product</h4><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="curb/">The Curb</a></li></ul></div>
+      <div><h4>Product</h4><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="/curb/">The Curb · Data stories</a></li></ul></div>
       <div><h4>ASP status</h4><ul><li><a href="https://portal.311.nyc.gov/">NYC 311</a></li><li><a href="https://x.com/NYCASP">@NYCASP</a></li></ul></div>
     </div>
     <div class="fbot">
