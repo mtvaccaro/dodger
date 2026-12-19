@@ -40,6 +40,8 @@ export type PlanInput = {
   /** Where you'll walk to from the car; home when not given. */
   near?: LngLat | null
   skipFaces?: string[]
+  /** Also offer metered curbs, for a short paid stop. */
+  metered?: boolean
 }
 
 /** Route parameters for a mode: Max Runway, Quick (at least 24 h), or a move-by target time. */
@@ -48,11 +50,12 @@ export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
     ...DEFAULT_ROUTE,
     start: input.start,
     startAt: input.startAt,
-    carCurbM: CAR_CURB_M[prefs.carSize],
+    // Sized for a sedan until we ask for the car's make and model.
+    carCurbM: CAR_CURB_M.sedan,
     includeRed: prefs.expandRed,
-    rightSidePreferred: prefs.rightSidePreferred,
     skipFaces: input.skipFaces,
     maxRouteM: LOOP_M,
+    includeMetered: !!input.metered,
   }
   if (input.mode === 'quick')
     return { ...base, minRunwayHours: 24, target: new Date(input.startAt.getTime() + 24 * 3600_000) }
@@ -68,7 +71,7 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
     home: input.near ?? prefs.home,
     zones: prefs.zones,
     paintedCells: MARK_AREAS ? prefs.paintedCells : {},
-    schoolHolidays: prefs.schoolHolidays,
+    schoolHolidays: true,
     calendarEdits: prefs.calendarEdits,
     params: routeParams(prefs, input),
   }

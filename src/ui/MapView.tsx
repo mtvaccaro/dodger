@@ -26,6 +26,10 @@ type Props = {
   me?: LngLat | null
   /** Your direction of travel in degrees from north, when known; turns the car marker to face it. */
   meHeading?: number | null
+  /** Before you've joined the route: a dashed line from the car to where it begins. */
+  approach?: LngLat[] | null
+  /** Where the route begins, marked until you're on it. */
+  start?: LngLat | null
   /** Points to keep in view when there's no route, e.g. home and the parked car. */
   frame?: LngLat[]
   /** Highlight the car (the parked-car card is showing). */
@@ -61,6 +65,8 @@ export function MapView({
   car,
   me,
   meHeading,
+  approach,
+  start,
   frame,
   carActive,
   dest,
@@ -98,6 +104,7 @@ export function MapView({
     m.on('load', () => {
       m.addSource('faces', { type: 'geojson', data: EMPTY })
       m.addSource('route', { type: 'geojson', data: EMPTY, lineMetrics: true })
+      m.addSource('approach', { type: 'geojson', data: EMPTY })
       m.addImage('chevron', chevron(), { pixelRatio: 2 })
       m.addLayer({
         id: 'faces',
@@ -132,6 +139,18 @@ export function MapView({
       // the right of travel, so a street driven both ways shows two lines.
       const routeOffset: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 14, 1.5, 17, 4]
       const isLeg: maplibregl.ExpressionSpecification = ['==', ['get', 'kind'], 'leg']
+      // From the car to the start of the route: dashed, since it's yours to drive however you like.
+      m.addLayer({
+        id: 'approach',
+        type: 'line',
+        source: 'approach',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#fccc0a',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 17, 4],
+          'line-dasharray': [0.1, 2],
+        },
+      })
       m.addLayer({
         id: 'route-casing',
         type: 'line',
@@ -478,6 +497,14 @@ export function MapView({
   }, [map, focusKey])
 
   useMarker(map, home, 'marker-home', HOME_ICON)
+  useMarker(map, start, 'marker-start', null)
+  const approachKey = approach?.map((p) => p.join(',')).join(' ') ?? ''
+  useEffect(() => {
+    const pts = approachKey ? approachKey.split(' ').map((p) => p.split(',').map(Number)) : []
+    ;(map?.getSource('approach') as maplibregl.GeoJSONSource | undefined)?.setData(
+      pts.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } } : EMPTY,
+    )
+  }, [map, approachKey])
   useMarker(map, car, carActive ? 'marker-car active' : 'marker-car', CAR_ICON)
   const meMarker = useMarker(map, me, 'marker-me', ME_ICON)
   useEffect(() => {

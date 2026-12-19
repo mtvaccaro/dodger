@@ -16,6 +16,8 @@ export type FindRequest = {
   startAt: Date | null
   /** Park near this instead of home. */
   near?: LngLat | null
+  /** Also offer metered curbs. On by default for an errand (parking near somewhere else), off for home. */
+  metered?: boolean
 }
 
 type Props = {
@@ -64,6 +66,9 @@ export function FindSpot({
   initial,
 }: Props) {
   const [mode, setMode] = useState<RouteMode>(initial?.mode ?? 'max')
+  // Until you flip it, meters follow where you're parking: on for an errand, off for home.
+  const [meteredSet, setMetered] = useState<boolean | null>(initial ? (initial.metered ?? null) : null)
+  const metered = meteredSet ?? nearMode === 'other'
   const [dayOffset, setDayOffset] = useState(2)
   const [time, setTime] = useState('09:00')
   const [openedAt] = useState(() => Date.now())
@@ -208,7 +213,16 @@ export function FindSpot({
           <p className="hint">A preview from {car ? 'your car' : 'home'} at that time.</p>
         </>
       )}
-      {children}
+      <div className="toggle-group">
+        <label className="toggle">
+          <input type="checkbox" checked={metered} onChange={(e) => setMetered(e.target.checked)} />
+          <span className="toggle-text">
+            <b>I'm OK with meters</b>
+            <small>Free spots still come first</small>
+          </span>
+        </label>
+        {children}
+      </div>
       <button
         className="primary big"
         disabled={busy || disabled || (nearMode === 'other' && !near)}
@@ -218,6 +232,7 @@ export function FindSpot({
             target: mode === 'target' ? target() : null,
             startAt: startAt(),
             near: nearMode === 'other' ? near : null,
+            metered,
           })
         }
       >

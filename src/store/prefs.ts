@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { CalendarEdits } from '../engine/calendar.ts'
-import type { CarSize } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { PaintedCells } from '../engine/cells.ts'
 import { DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
@@ -12,11 +11,6 @@ export type Prefs = {
   zones: ZoneLimits
   /** Squares painted always OK or never, overriding walk time; null until you paint (the suggested ones apply). */
   paintedCells: PaintedCells | null
-  carSize: CarSize
-  /** Prefer the right-hand curb on one-way streets (easier parallel parking for some drivers). */
-  rightSidePreferred: boolean
-  /** Use the public school calendar for SCHOOL DAYS signs. */
-  schoolHolidays: boolean
   calendarEdits: CalendarEdits
   /** Show the Red "Desperation" zone on the map and route. */
   expandRed: boolean
@@ -33,9 +27,6 @@ const DEFAULTS: Prefs = {
   home: null,
   zones: DEFAULT_ZONES,
   paintedCells: null,
-  carSize: 'sedan',
-  rightSidePreferred: false,
-  schoolHolidays: true,
   calendarEdits: {},
   expandRed: false,
   alerts: { nightBefore: true, soon: true, now: true },

@@ -33,7 +33,6 @@ export function useWalkZones(
 }
 
 export function useCalendar(): Calendar {
-  const schoolHolidays = usePrefs((p) => p.schoolHolidays)
   const edits = usePrefs((p) => p.calendarEdits)
-  return useMemo(() => new Calendar({ schoolHolidays, edits }), [schoolHolidays, edits])
+  return useMemo(() => new Calendar({ schoolHolidays: true, edits }), [edits])
 }

@@ -9,9 +9,9 @@ import { enableNotifications, notificationsSupported } from './notify.ts'
 import { exportIcs, refreshReminders, remindersFor } from './parkActions.ts'
 import { useAlertState } from './useAlertState.ts'
 
-const KINDS: { key: keyof AlertKinds; label: string }[] = [
-  { key: 'nightBefore', label: 'The night before, at 8 PM' },
-  { key: 'soon', label: '45 min before, with your drive ready' },
+const KINDS: { key: keyof AlertKinds; label: string; detail?: string }[] = [
+  { key: 'nightBefore', label: 'The night before', detail: 'At 8 PM' },
+  { key: 'soon', label: '45 min before', detail: 'With your drive ready' },
   { key: 'now', label: '10 min before' },
 ]
 
@@ -40,23 +40,33 @@ export function AlertsPanel({ car, onBack }: { car: ParkedCar; onBack: () => voi
           Done
         </button>
       </div>
-      <label className="toggle">
-        <input type="checkbox" checked={!car.alertsOff} onChange={(e) => setSpot(e.target.checked)} />
-        Remind me to move from this spot
-      </label>
+      <div className="toggle-group">
+        <label className="toggle">
+          <input type="checkbox" checked={!car.alertsOff} onChange={(e) => setSpot(e.target.checked)} />
+          <span className="toggle-text">
+            <b>Remind me to move</b>
+            <small>From this spot</small>
+          </span>
+        </label>
+      </div>
 
       <p className="label">Reminders (for every spot)</p>
-      {KINDS.map((k) => (
-        <label key={k.key} className="toggle">
-          <input
-            type="checkbox"
-            checked={prefs.alerts[k.key]}
-            disabled={!!car.alertsOff}
-            onChange={(e) => setKind(k.key, e.target.checked)}
-          />
-          {k.label}
-        </label>
-      ))}
+      <div className="toggle-group">
+        {KINDS.map((k) => (
+          <label key={k.key} className="toggle">
+            <input
+              type="checkbox"
+              checked={prefs.alerts[k.key]}
+              disabled={!!car.alertsOff}
+              onChange={(e) => setKind(k.key, e.target.checked)}
+            />
+            <span className="toggle-text">
+              <b>{k.label}</b>
+              {k.detail && <small>{k.detail}</small>}
+            </span>
+          </label>
+        ))}
+      </div>
       {state.on && upcoming.length > 0 && <p className="hint">Next: {upcoming.map((r) => fmtWhen(r.at)).join(', ')}</p>}
 
       {state.on && (

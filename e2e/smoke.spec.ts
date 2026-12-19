@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ page }) => {
@@ -20,12 +20,11 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(green).toHaveAttribute('aria-valuenow', '5')
   // Marked squares are switched off for now (MARK_AREAS in src/engine/cells.ts); zones are walk time only.
   await expect(page.getByRole('radio', { name: 'Mark areas' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('radio', { name: 'SUV' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it.
   await page.getByRole('button', { name: 'Find a spot' }).click()
+  await startDrive(page)
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   // Stops advance as you drive past them; the list jumps to any of them.
   await page.getByRole('button', { name: /^Stop 1\b/ }).click()
@@ -53,10 +52,12 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 
   // Find a spot goes straight to a drive; Options in the drive changes the choices and plans again.
   await page.getByRole('button', { name: 'Find a spot' }).click()
+  await startDrive(page)
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Route options' }).click()
   await page.getByRole('radio', { name: /Close to home/ }).click()
   await page.getByRole('button', { name: 'New route' }).click()
+  await startDrive(page)
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'End drive' }).click()
 
@@ -96,9 +97,6 @@ test('works offline after the first visit', async ({ page, context }) => {
           onboarded: true,
           home: [-73.9795, 40.6748],
           zones: { green: 5, yellow: 9, red: 14 },
-          carSize: 'sedan',
-          rightSidePreferred: false,
-          schoolHolidays: true,
           calendarEdits: {},
           expandRed: false,
         },
@@ -113,5 +111,13 @@ test('works offline after the first visit', async ({ page, context }) => {
   await context.setOffline(true)
   await page.reload()
   await page.getByRole('button', { name: 'Find a spot' }).click()
+  await startDrive(page)
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
 })
+
+/** The route builds on the map and holds for Start driving; with no map (its tiles unreachable) the drive just starts. */
+async function startDrive(page: Page) {
+  const start = page.getByRole('button', { name: 'Start driving' })
+  await expect(start.or(page.getByRole('button', { name: /^Stop 1\b/ }))).toBeVisible({ timeout: 15_000 })
+  if (await start.isVisible()) await start.click()
+}

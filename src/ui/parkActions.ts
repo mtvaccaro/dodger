@@ -14,7 +14,7 @@ import { plan } from './planner.ts'
 
 export const faceLabel = (f: BlockFace) => `${f.name}, ${f.from} → ${f.to} (${f.side === 'L' ? 'left' : 'right'} curb)`
 
-const calendarFor = (p: Prefs) => new Calendar({ schoolHolidays: p.schoolHolidays, edits: p.calendarEdits })
+const calendarFor = (p: Prefs) => new Calendar({ schoolHolidays: true, edits: p.calendarEdits })
 
 export function routeUrl(which: 'A' | 'B') {
   return `${location.origin}${import.meta.env.BASE_URL}?route=${which}`

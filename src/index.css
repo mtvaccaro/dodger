@@ -52,6 +52,8 @@ body,
 .map {
   position: absolute;
   inset: 0;
+  /* Markers stack among themselves (the car over the route's start), never over the sheet. */
+  isolation: isolate;
 }
 svg.lucide {
   flex: none;
@@ -121,6 +123,9 @@ svg.lucide {
   max-height: 85dvh;
   overflow-y: auto;
   touch-action: pan-y;
+}
+.sheet:not(:has(> .grabber)) {
+  padding-top: 24px;
 }
 .sheet.down {
   overflow: hidden;
@@ -312,6 +317,8 @@ button.on {
 /* One scrolling row of chips, edge to edge. */
 .chips {
   display: flex;
+  /* A scrolling row in a flex column can otherwise shrink to nothing when the sheet runs out of room. */
+  flex: none;
   gap: 6px;
   overflow-x: auto;
   margin: 0 -20px;
@@ -346,47 +353,102 @@ button.on {
   color: var(--orange);
 }
 
+.toggle-group {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .toggle {
   display: flex;
-  gap: 12px;
   align-items: center;
-  font-size: 15px;
-}
-.toggle {
   justify-content: space-between;
-  min-height: 40px;
+  gap: 14px;
+  min-height: 56px;
+  padding: 10px 14px 10px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-/* Checkboxes render as switches, trailing, like iOS settings rows. */
+.toggle-group .toggle + .toggle {
+  border-top: 1px solid var(--line);
+}
+.toggle:has(input:disabled) {
+  opacity: 0.4;
+  cursor: default;
+}
+/* A title, with an optional line under it; neither wraps. */
+.toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.toggle-text b,
+.toggle-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.toggle-text b {
+  font-weight: 600;
+}
+.toggle-text small {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+/* Checkboxes render as switches: a dark track that fills with the brand yellow, the knob turning black on it. */
 .toggle input {
   order: 2;
   flex: none;
   appearance: none;
   -webkit-appearance: none;
   position: relative;
-  width: 40px;
-  height: 24px;
+  width: 46px;
+  height: 28px;
   margin: 0;
   border-radius: 999px;
-  background: var(--line-2);
-  transition: background 0.15s;
-  cursor: pointer;
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+  cursor: inherit;
 }
 .toggle input::after {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 4px;
+  left: 4px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: var(--text-2);
+  transition:
+    transform 0.26s cubic-bezier(0.3, 1.4, 0.5, 1),
+    background 0.2s,
+    width 0.15s;
+}
+.toggle input:active::after {
+  width: 24px;
 }
 .toggle input:checked {
-  background: var(--green);
+  background: var(--signal);
+  box-shadow: inset 0 0 0 1px var(--signal);
 }
 .toggle input:checked::after {
-  transform: translateX(16px);
+  background: #000;
+  transform: translateX(18px);
+}
+.toggle input:checked:active::after {
+  transform: translateX(14px);
+}
+.toggle input:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
 }
 .field {
   display: flex;
@@ -785,6 +847,7 @@ button.on {
 }
 .stop-count {
   margin-right: auto;
+  gap: 0.28em;
   min-height: 28px;
   padding: 0;
   border: none;
@@ -1391,4 +1454,211 @@ button.on {
   align-items: center;
   gap: 6px;
   font-size: 13px;
+}
+
+/* Where the route begins, until you're on it: a black ring with a yellow core, under the car. */
+.marker-start {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--signal);
+  border: 4px solid #000;
+  box-shadow: 0 0 0 2px var(--signal);
+  z-index: 0;
+}
+.marker-me {
+  z-index: 2;
+}
+
+/* The route being built, played out on the map (src/ui/RouteReveal.tsx). */
+.reveal-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.maplibregl-marker {
+  z-index: 2;
+}
+.maplibregl-marker.marker-me {
+  z-index: 3;
+}
+.app.revealing .sheet {
+  transform: translateY(calc(100% + 40px)) !important;
+}
+.app.revealing .topbar,
+.app.revealing .maplibregl-ctrl-bottom-right,
+.app.revealing .recenter {
+  opacity: 0;
+  pointer-events: none;
+}
+.topbar,
+.maplibregl-ctrl-bottom-right {
+  transition: opacity 0.3s;
+}
+.reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  -webkit-tap-highlight-color: transparent;
+}
+.reveal-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px calc(env(safe-area-inset-bottom) + 22px);
+  background: #0b0b0bf2;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: 0 -16px 48px #000;
+  animation: reveal-up 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  transition: transform 0.45s cubic-bezier(0.5, 0, 0.75, 0);
+}
+.reveal.leaving .reveal-card {
+  transform: translateY(calc(100% + 40px));
+}
+@keyframes reveal-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+.reveal-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.reveal-head b {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.reveal-head span {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 13px;
+}
+.reveal-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.reveal-bar i {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--signal) calc(var(--k) * 100%), var(--surface-3) 0);
+}
+.reveal-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes reveal-step {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.reveal-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--signal);
+  color: #000;
+}
+.reveal-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.reveal-text b {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reveal-text span {
+  color: var(--text-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The drawn route, held for a look: the map underneath stays live for panning around it. */
+.reveal.review {
+  pointer-events: none;
+}
+.reveal.review .reveal-card {
+  pointer-events: auto;
+  gap: 14px;
+}
+.reveal-summary {
+  margin: -4px 0 0;
+  color: var(--text-2);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+/* A row that scrolls freely sideways and runs off both edges of the card. */
+.reveal-changes {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 0 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.reveal-changes::-webkit-scrollbar {
+  display: none;
+}
+.reveal-change {
+  flex: none;
+  white-space: nowrap;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.reveal-change:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.reveal-change:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.reveal-change:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.reveal-change:nth-child(5) {
+  animation-delay: 0.16s;
+}
+.reveal-change svg {
+  color: var(--signal);
+}
+.reveal-change:active {
+  background: var(--surface-3);
 }

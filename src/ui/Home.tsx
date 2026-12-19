@@ -1,22 +1,32 @@
 import { Callout } from './Callout.tsx'
-import { Ban, CircleAlert, MapPinned, Sparkles } from 'lucide-react'
+import { Ban, CircleAlert, CircleDollarSign, MapPinned, Sparkles } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
-import { ChartNoAxesColumn, Settings } from 'lucide-react'
+import {
+  CalendarClock,
+  ChartNoAxesColumn,
+  Expand,
+  House,
+  MapPin,
+  Settings,
+  Shrink,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
+import type * as maplibregl from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
-import { bearingAt, clearUntil, locateOnLine, overpassLayers, sliceLine } from '../engine/line.ts'
+import { bearing, bearingAt, clearUntil, locateOnLine, overpassLayers, sliceLine } from '../engine/line.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { MUTED, ZONE_COLOR } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, faceMidpoint } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
-import { fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { AlertsPanel } from './AlertsPanel.tsx'
@@ -30,6 +40,7 @@ import { PlaceSearch } from './PlaceSearch.tsx'
 import { Logo } from './Logo.tsx'
 import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
+import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { useDataset, useWalkZones } from './useDataset.ts'
 
 export function Home() {
@@ -41,6 +52,20 @@ export function Home() {
   const [panel, setPanel] = useState<'options' | 'alerts' | null>(null)
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
+  /** The route being built, shown for a few seconds before a drive starts (RouteReveal). */
+  const [reveal, setReveal] = useState<{
+    id: number
+    start: LngLat
+    target: LngLat
+    route: Route | null
+    req: FindRequest
+    revising: boolean
+  } | null>(null)
+  const revealChoice = useRef<(c: RevealChoice) => void>(() => {})
+  const revealId = useRef(0)
+  const [map, setMap] = useState<maplibregl.Map | null>(null)
+  /** Where the current drive was planned from (you, the car or home), so the map can start you there without GPS. */
+  const [driveFrom, setDriveFrom] = useState<LngLat | null>(null)
   /** What the current drive was planned for; null for a preview, which never reroutes. */
   const [request, setRequest] = useState<FindRequest | null>(null)
   const [rerouting, setRerouting] = useState(false)
@@ -201,27 +226,37 @@ export function Home() {
   }, [showFull, route, current])
 
   // Heading-up camera on the stretch ahead: from where you are (once you're on the route) to the end of this leg.
+  // Until you've joined the route, the car shows where you are (or where the drive was planned from, without GPS),
+  // turned toward a marked start, with a dashed line to it; the first view keeps both in frame.
   const follow = useMemo(() => {
     if (!route?.path || !current) return null
     const hit = me ? locateOnLine(route.polyline, me, current.fromM - 50, current.toM + 30) : null
     const onRoute = !!hit && hit.offM < 40
     const fromM = onRoute ? Math.min(Math.max(current.fromM, hit.alongM), current.toM) : current.fromM
     const ahead = sliceLine(route.polyline, fromM, Math.max(current.toM, fromM + 120))
+    const origin = onRoute ? null : (me ?? driveFrom)
+    const legStart = ahead[0]
+    const gap = origin ? haversineMeters(origin, legStart) : Infinity
+    // Farther than this, you're somewhere else entirely: show the leg on its own.
+    const near = gap < 800
     return {
       bearing: bearingAt(route.polyline, Math.min(fromM + 5, current.toM)),
-      points: me && onRoute ? [me, ...ahead] : ahead,
+      points: onRoute ? [me!, ...ahead] : origin && near ? [origin, ...ahead] : ahead,
       progressM: onRoute ? hit.alongM : null,
       offRoute: !!me && !onRoute,
-      // On the route, the car sits on the road and points along it.
-      car:
-        me && onRoute
-          ? {
-              at: sliceLine(route.polyline, hit.alongM, hit.alongM + 1)[0],
-              heading: bearingAt(route.polyline, hit.alongM),
-            }
+      car: onRoute
+        ? // On the route, the car sits on the road and points along it.
+          {
+            at: sliceLine(route.polyline, hit.alongM, hit.alongM + 1)[0],
+            heading: bearingAt(route.polyline, hit.alongM),
+          }
+        : origin && near
+          ? { at: origin, heading: gap > 12 ? bearing(origin, legStart) : bearingAt(route.polyline, fromM) }
           : null,
+      approach: origin && near && gap > 12 ? [origin, legStart] : null,
+      start: onRoute ? null : legStart,
     }
-  }, [route, current, me])
+  }, [route, current, me, driveFrom])
 
   // Off the route for a few seconds (a wrong turn, a blocked street): plan again from here, for the same goal,
   // leaving out the blocks already checked.
@@ -281,32 +316,99 @@ export function Home() {
       })
   }, [routeLine, route, prefs.home, car])
 
-  const findParking = async (req: FindRequest) => {
-    const { mode, target, near } = req
+  const findParking = async (first: FindRequest) => {
     setBusy(true)
     setError(null)
     try {
       // A preview for later starts at the car (or home); driving now starts where you are.
-      const later = req.startAt != null
+      const later = first.startAt != null
       const start = later ? (car?.at ?? prefs.home!) : ((await currentPosition()) ?? car?.at ?? prefs.home!)
-      const startAt = req.startAt ?? new Date()
-      setRoute(await plan(prefs, { start, startAt, mode, target, near }))
+      // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
+      // offered there plans again from the same start, with a shorter build.
+      let req = first
+      let planned: Route
+      let then: 'drive' | 'options' | 'elsewhere' = 'drive'
+      for (let revising = false; ; revising = true) {
+        const target = req.near ?? prefs.home!
+        setReveal({ id: ++revealId.current, start, target, route: null, req, revising })
+        const choice = new Promise<RevealChoice>((r) => (revealChoice.current = r))
+        const startAt = req.startAt ?? new Date()
+        planned = await plan(usePrefs.getState(), {
+          start,
+          startAt,
+          mode: req.mode,
+          target: req.target,
+          near: req.near,
+          metered: req.metered,
+        })
+        setReveal((v) => v && { ...v, route: planned })
+        const c: RevealChoice = map ? await choice : { kind: 'start' }
+        if (!map) setReveal(null)
+        if (c.kind === 'start') break
+        const next = changeRequest(c.id, req)
+        if (next) {
+          req = next
+          continue
+        }
+        // Somewhere else, or more options: the drive opens with Route options showing.
+        then = c.id === 'elsewhere' ? 'elsewhere' : 'options'
+        setReveal(null)
+        break
+      }
+      setDriveFrom(start)
+      setRoute(planned)
       setRequest(later ? null : req)
       checked.current = new Set()
       setSearchStartedAt(later ? null : Date.now())
-      setPanel(null)
+      if (then === 'elsewhere') setNearMode('other')
+      setPanel(then === 'drive' ? null : 'options')
     } catch (e) {
+      setReveal(null)
       setError(String(e))
     } finally {
       setBusy(false)
     }
   }
 
+  /** The request a ready-made change asks for, or null for one that opens Route options instead. */
+  const changeRequest = (id: string, req: FindRequest): FindRequest | null => {
+    if (id === 'closer') return { ...req, mode: 'quick', target: null }
+    if (id === 'longest') return { ...req, mode: 'max', target: null }
+    if (id === 'meters' || id === 'nometers') return { ...req, metered: id === 'meters' }
+    if (id === 'farther' || id === 'nearer') {
+      prefs.set({ expandRed: id === 'farther' })
+      return req
+    }
+    return null
+  }
+
+  /** Ready-made changes for a drawn route: the requests people make most, offered as one tap each. */
+  const routeChanges = (req: FindRequest): RouteChange[] => {
+    const meters: RouteChange = req.metered
+      ? { id: 'nometers', label: 'Skip metered spots', icon: CircleDollarSign }
+      : { id: 'meters', label: 'I’m OK with meters', icon: CircleDollarSign }
+    return [
+      // On an errand, meters are the change people want most.
+      ...(req.near ? [meters] : []),
+      ...(req.mode !== 'quick'
+        ? [{ id: 'closer', label: req.near ? 'Keep it closer to there' : 'Keep it closer to home', icon: House }]
+        : []),
+      ...(req.mode !== 'max' ? [{ id: 'longest', label: 'Find the longest stay', icon: CalendarClock }] : []),
+      prefs.expandRed
+        ? { id: 'nearer', label: 'Stay within my walk', icon: Shrink }
+        : { id: 'farther', label: 'Look a bit farther out', icon: Expand },
+      ...(req.near ? [] : [meters]),
+      { id: 'elsewhere', label: 'Park near somewhere else', icon: MapPin },
+      { id: 'options', label: 'More options', icon: SlidersHorizontal },
+    ]
+  }
+
   /** Straight into a drive that parks near a place picked in search. */
   const findNear = (p: Place) => {
     setNearMode('other')
     pickNear(p.at, p.title)
-    void findParking({ ...DEFAULT_FIND, near: p.at })
+    // An errand: metered spots are fine for a short stop.
+    void findParking({ ...DEFAULT_FIND, near: p.at, metered: true })
   }
 
   /** Straight into a drive with the usual choices; Options in the drive changes them. */
@@ -323,12 +425,30 @@ export function Home() {
   const info = selected ? walk?.get(selected) : null
 
   return (
-    <div className="app">
+    <div className={`app${reveal ? ' revealing' : ''}`}>
+      {reveal && ds && map && (
+        <RouteReveal
+          key={reveal.id}
+          map={map}
+          ds={ds}
+          zones={prefs.zones}
+          start={reveal.start}
+          target={reveal.target}
+          route={reveal.route}
+          revising={reveal.revising}
+          changes={routeChanges(reveal.req)}
+          onChoose={(c) => revealChoice.current(c)}
+          onExit={() => setReveal(null)}
+        />
+      )}
       <MapView
         home={prefs.home}
-        car={route ? null : car?.at}
-        me={follow?.car?.at ?? me}
+        car={route || reveal ? null : car?.at}
+        me={follow?.car?.at ?? me ?? reveal?.start}
+        onMap={setMap}
         meHeading={follow?.car?.heading ?? null}
+        approach={full ? null : follow?.approach}
+        start={full ? null : follow?.start}
         follow={full ? null : follow}
         frame={
           full
@@ -340,7 +460,7 @@ export function Home() {
         fullRoute={full?.layers}
         carActive={!!car && !route && !parking && !selected}
         faces={faces}
-        rings={!route && !parking ? rings : undefined}
+        rings={!route && !parking && !reveal ? rings : undefined}
         route={full ? undefined : routeLine}
         bottomInset={sheetH}
         dest={nearMode === 'other' ? near : null}
@@ -462,7 +582,10 @@ export function Home() {
                 checked={prefs.expandRed}
                 onChange={(e) => prefs.set({ expandRed: e.target.checked })}
               />
-              Also search farther blocks (up to {prefs.zones.red} min walk)
+              <span className="toggle-text">
+                <b>Search farther blocks</b>
+                <small>Up to a {prefs.zones.red} min walk</small>
+              </span>
             </label>
           </FindSpot>
         ) : route ? (
@@ -526,6 +649,11 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
       {stop.justSweptUntil && (
         <Callout tone="good" icon={Sparkles} title="Just swept">
           Stay in the car until {fmtTime(stop.justSweptUntil)}, then it's good.
+        </Callout>
+      )}
+      {stop.meter && (
+        <Callout tone="warn" icon={CircleDollarSign} title="Metered: pay to park">
+          {fmtMeter(stop.meter)}
         </Callout>
       )}
       <p>
