@@ -1,0 +1,23 @@
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><style>.dodger-spin{transform-box:fill-box;transform-origin:center;animation:dodger-spin 2.2s linear infinite}@keyframes dodger-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.dodger-spin{animation:none}}</style><defs><filter id="sh-broom" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>
+<linearGradient id="ty-broom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE07A"/><stop offset=".5" stop-color="#FFC20E"/><stop offset="1" stop-color="#E39A00"/></linearGradient>
+<linearGradient id="hp-broom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9D3C4"/></linearGradient>
+<linearGradient id="gl-broom" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EAF4FF"/><stop offset="1" stop-color="#8DB6E6"/></linearGradient>
+<radialGradient id="bc-broom" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#FFB3A8"/><stop offset=".5" stop-color="#F04030"/><stop offset="1" stop-color="#A9180F"/></radialGradient>
+<radialGradient id="tr-broom" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#2A2B2F"/><stop offset=".85" stop-color="#3C3E43"/><stop offset="1" stop-color="#151518"/></radialGradient>
+<radialGradient id="hb-broom" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#B8BEC8"/><stop offset="1" stop-color="#6E7480"/></radialGradient>
+<linearGradient id="br-broom" gradientUnits="userSpaceOnUse" x1="33" y1="67" x2="63" y2="97"><stop offset="0" stop-color="#6E9BEF"/><stop offset="1" stop-color="#0F3A8C"/></linearGradient>
+<radialGradient id="ds-broom" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#D8D2C2" stop-opacity=".9"/><stop offset="1" stop-color="#D8D2C2" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="50" cy="92" rx="42" ry="4" fill="#000" opacity=".3" filter="url(#sh-broom)"/>
+<circle cx="45" cy="13" r="9" fill="#FF4A3A" opacity=".25" filter="url(#sh-broom)"/>
+<rect x="40" y="10" width="10" height="9" rx="4" fill="url(#bc-broom)"/><rect x="38" y="18" width="14" height="3" rx="1" fill="#55585E"/>
+<rect x="10" y="20" width="48" height="18" rx="4" fill="url(#hp-broom)" stroke="#A8A08C" stroke-width="1"/>
+<path d="M14 26h40M14 31h40" stroke="#BDB5A2" stroke-width="1"/>
+<path d="M6 42a6 6 0 0 1 6-6h52v34H6Z" fill="url(#ty-broom)" stroke="#B27800" stroke-width="1.2"/>
+<path d="M62 30h15c2 0 3.5.8 4.6 2.3l9 12.6c.9 1.2 1.4 2.6 1.4 4.1V70H62Z" fill="url(#ty-broom)" stroke="#B27800" stroke-width="1.2"/>
+<path d="M67 35h9.5l8 11H67Z" fill="url(#gl-broom)" stroke="#B27800" stroke-width="1"/>
+<rect x="6" y="52" width="56" height="5" fill="#141414"/>
+<path d="M10 40h50" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="89" cy="62" rx="2" ry="2.6" fill="#FFF3B0"/>
+<circle cx="20" cy="85" r="7" fill="url(#ds-broom)"/><circle cx="12" cy="88" r="5" fill="url(#ds-broom)"/><circle cx="68" cy="88" r="5" fill="url(#ds-broom)"/>
+<g class="dodger-spin"><circle cx="48" cy="82" r="15.5" fill="none"/><g stroke="url(#br-broom)" stroke-width="2.6" stroke-linecap="round"><line x1="53.0" y1="82.0" x2="63.0" y2="82.0"/><line x1="52.8" y1="83.4" x2="62.4" y2="86.2"/><line x1="52.2" y1="84.7" x2="60.6" y2="90.1"/><line x1="51.3" y1="85.8" x2="57.8" y2="93.3"/><line x1="50.1" y1="86.5" x2="54.2" y2="95.6"/><line x1="48.7" y1="86.9" x2="50.1" y2="96.8"/><line x1="47.3" y1="86.9" x2="45.9" y2="96.8"/><line x1="45.9" y1="86.5" x2="41.8" y2="95.6"/><line x1="44.7" y1="85.8" x2="38.2" y2="93.3"/><line x1="43.8" y1="84.7" x2="35.4" y2="90.1"/><line x1="43.2" y1="83.4" x2="33.6" y2="86.2"/><line x1="43.0" y1="82.0" x2="33.0" y2="82.0"/><line x1="43.2" y1="80.6" x2="33.6" y2="77.8"/><line x1="43.8" y1="79.3" x2="35.4" y2="73.9"/><line x1="44.7" y1="78.2" x2="38.2" y2="70.7"/><line x1="45.9" y1="77.5" x2="41.8" y2="68.4"/><line x1="47.3" y1="77.1" x2="45.9" y2="67.2"/><line x1="48.7" y1="77.1" x2="50.1" y2="67.2"/><line x1="50.1" y1="77.5" x2="54.2" y2="68.4"/><line x1="51.3" y1="78.2" x2="57.8" y2="70.7"/><line x1="52.2" y1="79.3" x2="60.6" y2="73.9"/><line x1="52.8" y1="80.6" x2="62.4" y2="77.8"/></g><circle cx="48" cy="82" r="5.5" fill="url(#hb-broom)" stroke="#55585E" stroke-width="1"/></g>
+<circle cx="20" cy="71" r="9" fill="url(#tr-broom)"/><circle cx="20" cy="71" r="4" fill="url(#hb-broom)"/><circle cx="79" cy="71" r="9" fill="url(#tr-broom)"/><circle cx="79" cy="71" r="4" fill="url(#hb-broom)"/></svg>

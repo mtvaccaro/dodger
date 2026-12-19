@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The sweep clock · The Curb</title>
+<meta name="description" content="Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../curb.css">
+<style>
+/* The clock: a map of every curb, lit by what's being swept in the chosen half hour, and a week strip to pick it. */
+.clock-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:center}
+.clock-map{position:relative}
+.clock-map svg{display:block;width:100%;height:auto;max-height:78vh}
+.curbs path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6;stroke:#353535;transition:stroke .3s ease}
+.curbs path.done{stroke:rgba(252,204,10,.28)}
+.curbs path.now{stroke:var(--accent);filter:drop-shadow(0 0 3px rgba(252,204,10,.8))}
+.curbs path.hot{stroke:#fff}
+.hits path{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
+.read .kicker{color:var(--text-tertiary)}
+.read-time{display:block;margin-top:6px;font-size:clamp(34px,4.4vw,56px);font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.read-n{margin-top:14px;font-size:17px;color:var(--text-body)}
+.read-n b{color:var(--accent);font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:13px;color:var(--text-tertiary)}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
+.strip{margin-top:26px;display:grid;grid-template-columns:34px repeat(12,minmax(0,1fr));gap:3px;touch-action:none;user-select:none;-webkit-user-select:none}
+.strip .d{font:600 12px var(--font-sans);color:var(--text-tertiary);align-self:center}
+.strip .c{height:26px;border-radius:4px;background:rgba(252,204,10,var(--a));cursor:pointer;outline:0;position:relative}
+.strip .c.on{box-shadow:0 0 0 2px #fff;z-index:1}
+.strip:focus-visible{outline:2px solid var(--accent-bright);outline-offset:6px;border-radius:6px}
+.axis{display:grid;grid-template-columns:34px repeat(6,minmax(0,1fr));margin-top:6px;font:500 11px var(--font-mono);color:var(--text-tertiary)}
+.controls{display:flex;align-items:center;gap:12px;margin-top:18px}
+.play{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--border-medium);background:none;cursor:pointer;font-weight:700;font-size:14px}
+.play:hover{border-color:rgba(255,255,255,.4)}
+.controls span{font-size:13px;color:var(--text-tertiary)}
+.tip{position:absolute;z-index:5;pointer-events:none;max-width:240px;padding:10px 12px;border-radius:10px;background:rgba(22,22,22,.96);box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);font-size:13px;line-height:1.4}
+.tip b{display:block;font-size:14px}
+.tip span{display:block;color:var(--text-body)}
+.tip em{display:block;font-style:normal;color:var(--accent);margin-top:4px}
+/* On phones the map sits between the readout and the week grid, so a tap and the map it changes are on screen together. */
+@media(max-width:860px){.clock-card{grid-template-columns:minmax(0,1fr);gap:0}.read{display:contents}.clock-map{order:4;margin:16px 0 4px}.clock-map svg{max-height:44vh;margin:0 auto}.strip{order:5}.axis{order:6}.controls{order:7}.legend{order:3}}
+.play{white-space:nowrap}
+
+/* Small multiples: the same map three times, one per part of the morning. */
+.multi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,2vw,24px)}
+.multi h3{font-size:15px;font-weight:700}
+.multi p{font-size:13px;color:var(--text-tertiary);margin-top:2px}
+.multi svg{display:block;width:100%;height:auto;margin-top:10px}
+.multi path{fill:none;stroke-linecap:round;stroke-width:3.2;stroke:#2e2e2e}
+.multi path.on{stroke:var(--accent)}
+.single{max-width:520px;margin:0 auto}
+.single svg{display:block;width:100%;height:auto}
+.single path{fill:none;stroke-linecap:round;stroke-width:2.8;stroke:#2e2e2e}
+.single path.on{stroke:var(--accent)}
+@media(max-width:620px){.multi{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.multi h3{font-size:12.5px}.multi p{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.curbs path{transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="dodger-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#fccc0a"/><circle cx="11" cy="11.5" r="3" fill="#000"/><path d="M10 25.5c0-6 12-5.5 12-13.5V8" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><path d="M17.5 12l4.5-4.5 4.5 4.5" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+
+<nav class="nav"><div class="in">
+  <a class="mark" href="../"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger<span class="pub">The Curb</span></a>
+  <a class="btn" href="/app/">Try Dodger</a>
+</div></nav>
+
+<header class="story-head">
+  <div class="kicker">Park Slope · Street cleaning</div>
+  <h1>The sweep clock</h1>
+  <p class="dek">Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.</p>
+  <div class="byline"><span><b>The Curb</b> by Dodger</span><span>December 2026</span><span>Data: NYC DOT parking signs</span></div>
+</header>
+
+<figure class="fig" id="clock">
+  <div class="fig-card clock-card">
+    <div class="clock-map">
+      <svg id="cMap" role="img" aria-label="Map of every block side in Park Slope, lit where street cleaning is in effect at the chosen time."><g class="curbs"></g><g class="hits"></g></svg>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="read">
+      <span class="kicker">No parking for sweeping</span>
+      <span class="read-time" id="cTime" aria-live="polite">Tuesday 11:30 AM</span>
+      <p class="read-n"><b id="cN">76</b> block sides, <span id="cMi">7.6</span> miles of curb</p>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Sweeping now</span><span><i style="background:rgba(252,204,10,.35)"></i>Done earlier today</span><span><i style="background:#444"></i>Not today, or later</span></div>
+      <div class="strip" id="strip" tabindex="0" role="slider" aria-label="Day and time" aria-valuemin="0" aria-valuemax="71"></div>
+      <div class="axis"><span></span><span>7 AM</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+      <div class="controls"><button class="play" id="play" type="button" aria-pressed="false">Play the week</button><span>Or tap a square. Hover a curb for its schedule.</span></div>
+    </div>
+  </div>
+  <figcaption>Each square is half an hour; brighter squares have more curbs off limits. Sunday has no street cleaning in Park Slope.</figcaption>
+</figure>
+
+<article class="prose">
+  <p>Alternate side parking runs on a schedule that nobody holds in their head. There's no single sweep day for the neighborhood. Each block side has its own day and its own window, posted on a sign at the curb. Of Park Slope's 700 block sides, <strong>498 carry a street-cleaning sign</strong>, and together they add up to more than <strong>1,000 hours</strong> of no-parking time every week.</p>
+  <p>Put them all on one clock and a pattern shows up.</p>
+
+  <h2>Tuesday at 11:30 is rush hour</h2>
+  <p>The busiest half hour of the week is <span class="hl">Tuesday from 11:30 AM</span>, when 76 block sides are off limits at once, about 7.6 miles of curb. Tuesday is the busiest day overall, with sweeping on 258 block sides. Saturday is the quietest, with 131.</p>
+  <p>The weekday mornings aren't evenly spread, either. Most sweeping falls in two windows: <strong>9:00 to 10:30 AM</strong> and <strong>11:30 AM to 1:00 PM</strong>. Those two windows alone cover 352 block sides.</p>
+</article>
+
+<figure class="fig" id="multi">
+  <div class="fig-card"><div class="multi" id="multiMaps"></div></div>
+  <figcaption><b>The avenues go first.</b> Block sides with a street-cleaning window starting in each part of the morning. A block side can appear in more than one.</figcaption>
+</figure>
+
+<article class="prose">
+  <h2>The avenues go first</h2>
+  <p>Split the morning in three and the map sorts itself. Before 9 AM, the sweeping is almost all on the avenues: 102 of the 148 block sides with an early window are on 4th, 5th, 6th, 7th or 8th Avenue, or another avenue. By the late-morning window, the work has moved to the side streets, where 154 of the 210 block sides are.</p>
+  <p>The early avenue windows are short, usually half an hour, and many repeat every day.</p>
+</article>
+
+<figure class="fig" id="daily">
+  <div class="fig-card"><div class="single" id="dailyMap"></div></div>
+  <figcaption><b>Six days a week.</b> The 127 block sides with street cleaning Monday through Saturday.</figcaption>
+</figure>
+
+<article class="prose">
+  <h2>Six days a week on the avenues</h2>
+  <p>127 block sides get swept every day but Sunday. 100 of them are on avenues, where the windows are short and early, so the curb is back in use before most people head out.</p>
+
+  <h2>Each side gets its own day</h2>
+  <p>On most blocks, the two sides of the street are swept on different days. That's why moving for the sweeper so often means crossing the street, not leaving the block.</p>
+</article>
+
+<div class="callout"><div><b>159 of 218</b><span>blocks with sweeping on both sides do them on different days. That's 73%.</span></div></div>
+
+<article class="prose">
+  <p>It also means the clock is personal. Two neighbors parked across the street from each other can be on completely different schedules, and the one who has to move this morning is not always the one you'd guess.</p>
+</article>
+
+<section class="method" aria-labelledby="method-h">
+  <h3 id="method-h">How we made this</h3>
+  <p>We used the NYC Department of Transportation's records of parking regulation signs, published on NYC Open Data, and matched each sign to the side of the street it faces. A block side is one side of one street between two cross streets. The figures count block sides whose signs include a street-cleaning window, using the signs as of December 17, 2026.</p>
+  <p>Alternate side parking is suspended on holidays and some other days, and signs change. The sign at the curb is always the final word.</p>
+</section>
+
+<div class="end">
+  <a class="end-card" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg><div><b>Dodger keeps this clock for you</b><span>It finds the curb near home that stays legal longest, and pings you before your sweep.</span></div></a>
+</div>
+
+<footer><span>Dodger · Built in Brooklyn</span><span><a href="../">More from The Curb</a> · <a href="/">Dodger</a></span></footer>
+
+<script>
+{
+  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const START = 420, SLOTS = 12 // 7:00 AM, half-hour slots to 1:00 PM
+  const clock = m => { const h = Math.floor(m / 60), mm = m % 60, ap = h < 12 ? 'AM' : 'PM'; return `${(h + 11) % 12 + 1}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${ap}` }
+  const clockLong = m => { const h = Math.floor(m / 60), mm = m % 60; return `${(h + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
+  const $ = id => document.getElementById(id)
+
+  fetch('../../graphics/curbs.json').then(r => r.json()).then(j => {
+    const C = j.curbs.map(([d, , , sw, name, from, to, len]) => {
+      const w = []
+      for (let i = 0; i < sw.length; i += 3) w.push([sw[i], sw[i + 1], sw[i + 2]])
+      return {d, w, name, from, to, len}
+    })
+    const view = `0 0 ${j.w} ${j.h}`
+
+    // ---- the clock ----
+    const svg = $('cMap'), gCurbs = svg.querySelector('.curbs'), gHits = svg.querySelector('.hits')
+    svg.setAttribute('viewBox', view)
+    gCurbs.innerHTML = C.map(c => `<path d="${c.d}"/>`).join('')
+    gHits.innerHTML = C.map((c, i) => `<path data-i="${i}" d="${c.d}"/>`).join('')
+    const paths = [...gCurbs.children]
+
+    // Counts for every half hour, for the strip.
+    const counts = []
+    for (let d = 1; d <= 6; d++) for (let s = 0; s < SLOTS; s++) {
+      const m = START + s * 30
+      counts.push(C.filter(c => c.w.some(([wd, a, b]) => wd === d && a <= m && m < b)).length)
+    }
+    const max = Math.max(...counts)
+    const strip = $('strip')
+    let html = ''
+    for (let d = 1; d <= 6; d++) {
+      html += `<span class="d">${DAYS[d - 1].slice(0, 3)}</span>`
+      for (let s = 0; s < SLOTS; s++) { const n = counts[(d - 1) * SLOTS + s]; html += `<span class="c" data-k="${(d - 1) * SLOTS + s}" style="--a:${(n ? .12 + .88 * n / max : .04).toFixed(2)}"></span>` }
+    }
+    strip.innerHTML = html
+    const cells = [...strip.querySelectorAll('.c')]
+
+    let k = SLOTS + 9 // Tuesday 11:30
+    const show = nk => {
+      k = (nk + 72) % 72
+      const d = Math.floor(k / SLOTS) + 1, m = START + (k % SLOTS) * 30
+      let n = 0, metres = 0
+      C.forEach((c, i) => {
+        const now = c.w.some(([wd, a, b]) => wd === d && a <= m && m < b)
+        const done = !now && c.w.some(([wd, , b]) => wd === d && b <= m)
+        paths[i].classList.toggle('now', now); paths[i].classList.toggle('done', done)
+        if (now) { n++; metres += c.len }
+      })
+      cells.forEach((c, i) => c.classList.toggle('on', i === k))
+      $('cTime').textContent = `${DAYS[d - 1]} ${clockLong(m)}`
+      $('cN').textContent = n
+      $('cMi').textContent = (metres / 1609.34).toFixed(1)
+      strip.setAttribute('aria-valuenow', k)
+      strip.setAttribute('aria-valuetext', `${DAYS[d - 1]} ${clockLong(m)}, ${n} block sides`)
+    }
+    show(k)
+
+    // Playing: half an hour every 0.7 s. Plays by itself the first time the clock is on screen; any touch stops it.
+    let timer = 0, playing = false, touched = false
+    const btn = $('play')
+    const setPlay = on => {
+      playing = on; clearInterval(timer)
+      btn.textContent = on ? 'Pause' : 'Play the week'; btn.setAttribute('aria-pressed', String(on))
+      if (on) timer = setInterval(() => show(k + 1), 700)
+    }
+    btn.addEventListener('click', () => { touched = true; setPlay(!playing) })
+    const pick = e => { const c = e.target.closest('.c'); if (c) show(+c.dataset.k) }
+    strip.addEventListener('pointerdown', e => { touched = true; setPlay(false); pick(e); strip.setPointerCapture(e.pointerId) })
+    strip.addEventListener('pointermove', e => { if (e.buttons) { const el = document.elementFromPoint(e.clientX, e.clientY); if (el && el.classList.contains('c')) show(+el.dataset.k) } })
+    strip.addEventListener('keydown', e => {
+      const step = {ArrowRight: 1, ArrowLeft: -1, ArrowDown: SLOTS, ArrowUp: -SLOTS}[e.key]
+      if (step) { e.preventDefault(); touched = true; setPlay(false); show(k + step) }
+    })
+    if (motion) new IntersectionObserver(([e]) => {
+      if (touched) return
+      setPlay(e.isIntersecting)
+    }, {threshold: .4}).observe(svg)
+
+    // Hover or tap a curb for its schedule.
+    const tip = $('tip'), wrap = svg.parentElement
+    const fmt = c => {
+      const byWin = {}
+      for (const [d, a, b] of c.w) (byWin[a + '-' + b] = byWin[a + '-' + b] || []).push(DAYS[d - 1].slice(0, 3))
+      const lines = Object.entries(byWin).map(([w, ds]) => { const [a, b] = w.split('-').map(Number); return `${ds.length === 6 ? 'Mon–Sat' : ds.join(', ')} ${clock(a)}–${clock(b)}` })
+      return lines.length ? lines.join('<br>') : 'No street cleaning'
+    }
+    let hot = null
+    const showTip = (e, i) => {
+      const c = C[i]
+      if (hot !== null) paths[hot].classList.remove('hot')
+      hot = i; paths[i].classList.add('hot')
+      tip.innerHTML = `<b>${c.name}</b><span>${c.from} to ${c.to}</span><em>${fmt(c)}</em>`
+      tip.hidden = false
+      const r = wrap.getBoundingClientRect()
+      const x = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 4), y = Math.max(e.clientY - r.top - tip.offsetHeight - 12, 4)
+      tip.style.left = x + 'px'; tip.style.top = y + 'px'
+    }
+    gHits.addEventListener('pointermove', e => { const p = e.target.closest('path'); if (p) showTip(e, +p.dataset.i) })
+    gHits.addEventListener('pointerdown', e => { const p = e.target.closest('path'); if (p) showTip(e, +p.dataset.i) })
+    svg.addEventListener('pointerleave', () => { tip.hidden = true; if (hot !== null) paths[hot].classList.remove('hot'); hot = null })
+
+    // ---- small multiples and the six-day map ----
+    const mapOf = (sel, title, sub) => `<div><h3>${title}</h3><p>${sub}</p><svg viewBox="${view}" role="img" aria-label="${title}: ${sub}">${C.map((c, i) => `<path class="${sel(c) ? 'on' : ''}" d="${c.d}"/>`).join('')}</svg></div>`
+    const starts = c => c.w.map(w => w[1])
+    const parts = [
+      [c => starts(c).some(a => a < 540), 'Before 9 AM', '148 block sides'],
+      [c => starts(c).some(a => a >= 540 && a < 660), '9 to 11 AM', '169 block sides'],
+      [c => starts(c).some(a => a >= 660), '11:30 AM to 1 PM', '210 block sides'],
+    ]
+    $('multiMaps').innerHTML = parts.map(([f, t, s]) => mapOf(f, t, s)).join('')
+    $('dailyMap').innerHTML = `<svg viewBox="${view}" role="img" aria-label="The 127 block sides swept Monday through Saturday">${C.map(c => `<path class="${new Set(c.w.map(w => w[0])).size === 6 ? 'on' : ''}" d="${c.d}"/>`).join('')}</svg>`
+  })
+}
+</script>
+</body>
+</html>

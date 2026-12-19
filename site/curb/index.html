@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Curb · Dodger</title>
+<meta name="description" content="Maps and data stories about how New York's streets, curbs and transit actually work, from the city's own records.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="curb.css">
+<style>
+.art path{fill:none;stroke-linecap:round;stroke-width:2.6;stroke:#2e2e2e}
+.art path.on{stroke:var(--accent)}
+.art .ph{font:500 12px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-tertiary)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="dodger-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#fccc0a"/><circle cx="11" cy="11.5" r="3" fill="#000"/><path d="M10 25.5c0-6 12-5.5 12-13.5V8" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><path d="M17.5 12l4.5-4.5 4.5 4.5" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+
+<nav class="nav"><div class="in">
+  <a class="mark" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger<span class="pub">The Curb</span></a>
+  <a class="btn" href="/app/">Try Dodger</a>
+</div></nav>
+
+<header class="hub-head">
+  <div class="kicker">The Curb · From Dodger</div>
+  <h1>How the city's streets really work.</h1>
+  <p>Maps and data stories about curbs, sweepers, buses and bikes, built from New York City's own records.</p>
+</header>
+
+<main class="hub-list">
+  <a class="hub-card featured" href="sweep-clock/">
+    <div class="art" id="art1" aria-hidden="true"></div>
+    <div class="txt">
+      <div class="kicker">Park Slope · Street cleaning</div>
+      <h2>The sweep clock</h2>
+      <p>Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.</p>
+    </div>
+  </a>
+  <div class="hub-card soon" aria-disabled="true">
+    <div class="art" aria-hidden="true"><span class="ph">Coming soon</span></div>
+    <div class="txt">
+      <div class="kicker">Park Slope · Curb space</div>
+      <h2>Where the curb goes</h2>
+      <p>Park Slope has about 50 miles of curb. Here's who gets to use it: parked cars, hydrants, buses, deliveries and bikes.</p>
+    </div>
+  </div>
+  <div class="hub-card soon" aria-disabled="true">
+    <div class="art" aria-hidden="true"><span class="ph">Coming soon</span></div>
+    <div class="txt">
+      <div class="kicker">Brooklyn · Transit</div>
+      <h2>Park once, ride the rest</h2>
+      <p>How far is the nearest subway entrance or Citi Bike dock from every legal spot in the neighborhood?</p>
+    </div>
+  </div>
+</main>
+
+<footer><span>Dodger · Built in Brooklyn</span><span><a href="/">Dodger</a></span></footer>
+
+<script>
+// The featured card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
+fetch('../graphics/curbs.json').then(r => r.json()).then(j => {
+  const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
+  document.getElementById('art1').innerHTML = `<svg viewBox="-40 -20 ${j.w + 80} ${j.h + 40}" preserveAspectRatio="xMidYMid meet">${j.curbs.map(c => `<path class="${on(c[3]) ? 'on' : ''}" d="${c[0]}"/>`).join('')}</svg>`
+})
+</script>
+</body>
+</html>
