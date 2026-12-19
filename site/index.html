@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dodger</title>
-<meta name="claude:search" content="Landing page for Dodger, a phone app for alternate side street parking in Park Slope, Brooklyn. It explains that Dodger plans one driving route past the blocks near home (or any place you pick) that stay legal longest, best first, so the first open space is the best one available, then reminds you before the next street sweeping. Black and white with subway-yellow glow, real app screenshots in phone frames.">
+<meta name="claude:search" content="Landing page for Dodger, a phone app for alternate side street parking in New York City. It explains that Dodger plans one driving route past the blocks near home (or any place you pick) that stay legal longest, best first, so the first open space is the best one available, then reminds you before the next street sweeping. Black and white with subway-yellow glow, real app screenshots in phone frames.">
 <script>document.documentElement.classList.add('js')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,9 +50,9 @@ section{padding:clamp(72px,10vw,140px) 0}
 .btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent-bright);outline-offset:3px}
 
 /* cards */
-.card{background:var(--bg-card);border:none;border-radius:var(--r-lg);box-shadow:inset 0 1px 0 rgba(255,248,230,.08),0 4px 24px rgba(0,0,0,.45);transition:transform var(--dur-base) var(--ease-out),box-shadow var(--dur-base) ease}
-.card:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,248,230,.10),0 12px 40px rgba(0,0,0,.55)}
-.card.featured{box-shadow:inset 0 1px 0 rgba(255,248,230,.10),0 4px 24px rgba(0,0,0,.45),0 0 0 1px var(--border-accent),0 0 30px rgba(252,204,10,.12)}
+.card{background:var(--bg-card);border:none;border-radius:var(--r-lg);box-shadow:0 4px 24px rgba(0,0,0,.45);transition:transform var(--dur-base) var(--ease-out),box-shadow var(--dur-base) ease}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.55)}
+.card.featured{box-shadow:0 4px 24px rgba(0,0,0,.45),0 0 0 1px var(--border-accent),0 0 30px rgba(252,204,10,.12)}
 .bul{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;font:700 14px/1 var(--font-sans);color:#000}
 
 /* nav */
@@ -72,7 +72,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 @keyframes orb-breathe{from{opacity:.8;transform:translateX(-50%) scale(1)}to{opacity:1;transform:translateX(-50%) scale(1.08)}}
 .hero-badge{display:inline-flex;align-items:center;gap:10px;max-width:100%;white-space:nowrap;padding:8px 18px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);border-radius:var(--r-pill);font-size:14px;color:var(--text-body);margin-bottom:32px;line-height:1.4}
 .badge-k,.badge-v{flex:none}
-.badge-k{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.badge-k{font-size:13px;color:var(--text-muted)}
 .badge-sep{width:1px;height:14px;background:var(--border-subtle);flex:none}
 .badge-v{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums}
 .badge-n{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -117,7 +117,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 .ls-app .logo{width:20px;height:20px;flex:none}
 .ls-app em{font-style:normal;margin-left:auto;letter-spacing:0;font-weight:400}
 
-.floater{position:absolute;z-index:3;padding:14px 16px;border-radius:var(--r-lg);background:rgba(22,20,18,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 rgba(255,248,230,.10),0 20px 50px rgba(0,0,0,.6);text-align:left;font-size:13px;line-height:1.4;width:240px}
+.floater{position:absolute;z-index:3;padding:14px 16px;border-radius:var(--r-lg);background:rgba(22,20,18,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 50px rgba(0,0,0,.6);text-align:left;font-size:13px;line-height:1.4;width:240px}
 .floater b{display:block;font-size:14px;margin-bottom:2px}
 .floater .k{font-size:13px;color:var(--text-body);display:block;margin-bottom:6px}
 .floater span{color:var(--text-body)}
@@ -182,7 +182,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 .trk{height:22px;border-radius:999px;background:#1b1916;overflow:hidden}
 .trk b{display:flex;height:100%;align-items:center;justify-content:flex-end;padding-right:8px;border-radius:999px;font:500 11px/1 var(--font-mono);color:#000}
 .lock{width:86%;display:grid;gap:10px}
-.note{padding:11px 13px;border-radius:14px;background:rgba(255,248,230,.06);box-shadow:inset 0 1px 0 rgba(255,248,230,.08);font-size:13px;line-height:1.35;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start}
+.note{padding:11px 13px;border-radius:14px;background:rgba(255,248,230,.06);font-size:13px;line-height:1.35;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start}
 .note .bul{width:26px;height:26px;font-size:12px;background:var(--y);border-radius:7px}
 .note b{display:block;font-size:13px}.note span{color:var(--text-body)}
 .note time{font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary)}
@@ -275,8 +275,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 .pain-static{display:none}
 .pain .src{font-size:13px;color:var(--text-tertiary);margin:0 0 clamp(40px,6vw,80px);max-width:40em}
 .src a{color:var(--text-body)}
-/* 913 marks, one per ticket. */
-.wall-card{margin:0;padding:clamp(14px,2.4vw,28px);border-radius:var(--r-xl);background:var(--bg-surface);box-shadow:inset 0 1px 0 rgba(255,248,230,.07),0 30px 80px rgba(0,0,0,.5)}
+/* 886 marks, 2,000 tickets each. */
+.wall-card{margin:0;padding:clamp(14px,2.4vw,28px);border-radius:var(--r-xl);background:var(--bg-surface);box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .wall{display:grid;grid-template-columns:repeat(33,minmax(0,1fr));gap:5px}
 .wall i{aspect-ratio:3/4;border-radius:2px;background:#ffffff0f;transition:background-color .25s ease,transform .35s cubic-bezier(.25,1.6,.45,1)}
 .wall i.on{background:hsl(27 100% var(--l,56%));transform:rotate(var(--t,0deg))}
@@ -342,22 +342,39 @@ section{padding:clamp(72px,10vw,140px) 0}
 @keyframes mode-bar{to{transform:scaleX(1)}}
 /* On phones the goals sit above the route card as a compact row, so a tap and its new route are on screen together. */
 @media(max-width:900px){.goals{order:-1}.goals-sub{display:none}.modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.mode{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:6px;padding:12px 6px}.mode .ic{grid-row:auto;width:34px;height:34px}.mode b{font-size:13.5px;line-height:1.2}.mode span.d{display:none}}
-.vs{margin-top:56px;border-radius:var(--r-lg);overflow:hidden;background:var(--bg-card);box-shadow:inset 0 1px 0 rgba(255,248,230,.08),0 4px 24px rgba(0,0,0,.45)}
-.vs-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.vs-row>*{padding:18px 24px;margin:0;font-size:16px;line-height:1.5}
-#vs .vs-row>*{border-top:1px solid var(--border-subtle)}
-.vs-row>:first-child{color:var(--text-body)}
-.vs-row>:last-child{background:rgba(252,204,10,.07);color:var(--text-primary)}
-.vs-head>*{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
-.vs-head>:first-child{color:var(--text-muted)}
-.vs-head>:last-child{color:var(--accent)}
-@media(max-width:620px){.vs-row>*{padding:14px;font-size:14.5px}}
+.week{margin-top:40px;display:grid;grid-template-columns:150px repeat(7,minmax(0,1fr));gap:8px}
+.week>*{grid-column:calc(var(--d) + 2);grid-row:calc(var(--l) + 1)}
+.week .day{font-size:13px;font-weight:600;color:var(--text-tertiary);text-align:center;padding-bottom:2px}
+.week .lane{align-self:center;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.week .lane.w{color:var(--accent)}
+.week .slot{min-height:112px;border-radius:14px;background:var(--bg-card);padding:10px;display:flex;align-items:flex-start}
+.week .slot.w{background:#14120a}
+.ev{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.3;color:var(--text-body);opacity:0;transform:translateY(8px) scale(.96);transition:opacity .45s var(--ease-out),transform .45s var(--ease-out);transition-delay:var(--t)}
+.week.go .ev{opacity:1;transform:none}
+.ev .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#262626;color:#fff}
+.ev .ic img{width:30px;height:30px}
+.ev.tk .ic{background:none}
+.ev.tk b{color:#ff8a1f}
+.ev.ok .ic{background:var(--accent);color:#000}
+.ev b{color:#fff;font-weight:700}
+.week-sum{margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.week-sum>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;padding:20px 22px;border-radius:14px;background:var(--bg-card)}
+.week-sum>div.w{background:#14120a}
+.week-sum b{flex-basis:100%;font-size:15px}
+.week-sum .w b{color:var(--accent)}
+.week-sum span{font-size:15px;color:var(--text-body)}
+.week-sum em{font-style:normal;font-size:clamp(32px,3.4vw,44px);font-weight:800;letter-spacing:-.04em;color:#fff;margin-right:6px}
+.week-sum em.bad{color:#ff8a1f}
+.week-sum .w em{color:var(--accent)}
+/* On phones the week runs down the page: one row per day, a column per way. */
+@media(max-width:760px){.week{grid-template-columns:40px minmax(0,1fr) minmax(0,1fr);gap:6px}.week>*{grid-column:calc(var(--l) + 1);grid-row:calc(var(--d) + 2)}.week .day{align-self:center;text-align:left}.week .lane{font-size:15px;padding-bottom:4px}.week .slot{min-height:0;padding:10px}.ev{flex-direction:row;align-items:center;gap:10px}.ev .ic{flex:none;width:28px;height:28px}.ev .ic img{width:26px;height:26px}.week-sum>div{padding:16px}}
+@media(prefers-reduced-motion:reduce){.ev{transition:none}}
 .nums4{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;margin-top:56px}
 @media(max-width:900px){.nums4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* NYC data: the real curb map, lit by sweep day, beside the numbers and where each comes from. */
 .nyc{position:relative;padding-top:0}
 .nyc-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-top:48px;align-items:start}
-.curbmap{margin:0;padding:18px;border-radius:var(--r-xl);background:radial-gradient(80% 60% at 50% 40%,rgba(252,204,10,.07),transparent 70%),var(--bg-surface);box-shadow:inset 0 1px 0 rgba(255,248,230,.07),0 30px 80px rgba(0,0,0,.5)}
+.curbmap{margin:0;padding:18px;border-radius:var(--r-xl);background:radial-gradient(80% 60% at 50% 40%,rgba(252,204,10,.07),transparent 70%),var(--bg-surface);box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .days{display:flex;gap:6px;flex-wrap:wrap}
 .days button{flex:1;min-width:44px;min-height:40px;border-radius:999px;border:1px solid var(--border-subtle);background:none;color:var(--text-body);font:700 13px var(--font-sans);cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
 .days button:hover{border-color:var(--border-medium);color:var(--text-primary)}
@@ -372,19 +389,24 @@ section{padding:clamp(72px,10vw,140px) 0}
 .curbmap figcaption{margin-top:12px;font-size:15px;color:var(--text-body)}
 .curbmap figcaption b{color:var(--accent);font-size:20px;font-variant-numeric:tabular-nums}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.fact{padding:22px 20px;border-radius:var(--r-lg);background:var(--bg-card);box-shadow:inset 0 1px 0 rgba(255,248,230,.08),inset 0 2px 0 rgba(252,204,10,.0);border-top:2px solid var(--accent)}
-.src-tag{display:inline-block;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#000;background:#fff;padding:4px 8px;border-radius:4px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.fact b{display:block;margin-top:16px;font-size:clamp(40px,4.2vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.fact{padding:22px 20px;border-radius:var(--r-lg);background:var(--bg-card)}
+.fact .src{display:block;margin-top:14px;font-size:13px;color:var(--text-tertiary)}
+.fact b{display:block;margin-top:0;font-size:clamp(40px,4.2vw,56px);font-weight:800;letter-spacing:-.045em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
 .fact p{margin-top:10px;color:var(--text-body);font-size:15px;line-height:1.5}
 .nyc-more{margin-top:28px;font-size:14px;color:var(--text-tertiary)}
 /* Teaser for Dodger's data-stories publication, The Curb (site/curb/). */
-.curb-teaser{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 18px;margin-top:28px;padding:20px 24px;border-radius:var(--r-lg);background:var(--bg-card);text-decoration:none;box-shadow:inset 0 1px 0 rgba(255,248,230,.06);transition:transform .2s var(--ease-out)}
-.curb-teaser:hover{transform:translateY(-2px)}
-.curb-teaser .k{font-family:var(--font-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-.curb-teaser b{grid-column:1;font-size:clamp(17px,1.6vw,20px);font-weight:700;letter-spacing:-.02em;line-height:1.3}
-.curb-teaser .go{grid-column:2;grid-row:1/3;font-size:24px;color:var(--accent)}
+.curb-teaser{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);align-items:center;gap:32px;margin-top:40px;padding:clamp(28px,4vw,48px);min-height:260px;border-radius:var(--r-xl);background:var(--bg-card);text-decoration:none;overflow:hidden;transition:transform .25s var(--ease-out)}
+.curb-teaser:hover{transform:translateY(-3px)}
+.curb-teaser .t{display:flex;flex-direction:column;gap:12px;max-width:34em}
+.curb-teaser b{font-size:clamp(28px,3.2vw,40px);font-weight:800;letter-spacing:-.04em;line-height:1.05}
+.curb-teaser .d{font-size:17px;line-height:1.5;color:var(--text-body)}
+.curb-teaser .go{margin-top:8px;font-weight:700;color:var(--accent)}
+.curb-teaser .thumb{width:100%;height:220px}
+.curb-teaser .thumb path{fill:none;stroke-linecap:round;stroke-width:3.2;stroke:#2e2e2e}
+.curb-teaser .thumb path.on{stroke:var(--accent)}
+@media(max-width:620px){.curb-teaser{grid-template-columns:minmax(0,1fr)}.curb-teaser .thumb{order:-1;height:180px}}
 @media(max-width:960px){.nyc-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}.fact{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}.fact .src-tag{grid-column:1/-1;justify-self:start}.fact b{margin:6px 0 0;font-size:40px}.fact p{margin-top:6px;font-size:14px}}
+@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}.fact{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}.fact .src{grid-column:1/-1}.fact b{margin:0;font-size:40px}.fact p{margin-top:6px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.js #curbs.draw path{animation:none;stroke-dasharray:none}.modes.auto .mode .bar{animation:none}}
 
 /* faq */
@@ -398,22 +420,27 @@ section{padding:clamp(72px,10vw,140px) 0}
 @media(max-width:860px){.faq{grid-template-columns:minmax(0,1fr)}}
 
 /* cta */
-.cta-band{position:relative;overflow:hidden;text-align:center;border-radius:var(--r-xl);padding:clamp(56px,8vw,96px) 24px;background:var(--bg-surface);box-shadow:inset 0 1px 0 rgba(255,248,230,.07)}
+.cta-band{position:relative;overflow:hidden;text-align:center;border-radius:var(--r-xl);padding:clamp(56px,8vw,96px) 24px;background:var(--bg-surface)}
 .cta-band .hero-orb{height:420px;bottom:-200px}
+/* A very faint street grid and route behind the closing call to action, fading out toward the middle so the copy stays clean. */
+.cta-map{position:absolute;inset:0;width:100%;height:100%;opacity:.4;-webkit-mask:radial-gradient(ellipse 60% 70% at 50% 50%,transparent 20%,#000 75%);mask:radial-gradient(ellipse 60% 70% at 50% 50%,transparent 20%,#000 75%)}
+.cta-map .blk rect{fill:#141414}
+.cta-map .rt{fill:none;stroke:rgba(252,204,10,.35);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.cta-map circle{fill:rgba(252,204,10,.5)}
 .cta-band h2{font-size:clamp(34px,5vw,64px);position:relative}
 .cta-band p{position:relative;color:var(--text-body);margin:18px auto 32px;max-width:32em;font-size:18px}
 .cta-band .btn{position:relative}
 
 /* footer */
 .footer-wrapper{padding:0 24px 24px;background:var(--bg-base)}
-.footer-panel{max-width:1240px;margin:0 auto;background:var(--bg-footer);border-radius:var(--r-xl);box-shadow:inset 0 1px 0 rgba(255,248,230,.06);padding:48px clamp(24px,4vw,48px) 24px}
-.fgrid{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr));gap:32px}
+.footer-panel{max-width:1240px;margin:0 auto;background:var(--bg-footer);border-radius:var(--r-xl);padding:48px clamp(24px,4vw,48px) 24px}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:32px}
 .fgrid p{color:var(--text-body);font-size:15px;margin-top:14px;max-width:26em}
-.fgrid h4{margin:0 0 14px;font-size:14px;font-weight:700;color:var(--text-primary);color:var(--text-tertiary);letter-spacing:.06em}
+.fgrid h4{margin:0 0 14px;font-size:14px;font-weight:700;color:var(--text-tertiary)}
 .fgrid ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:15px}
 .fgrid a{text-decoration:none;color:var(--text-body)}.fgrid a:hover{color:var(--text-primary)}
 .fbot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;margin-top:44px;padding-top:22px;border-top:1px solid var(--border-subtle);font-size:13px;color:var(--text-tertiary)}
-.status{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:12px;letter-spacing:.08em;color:var(--success)}
+.status{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:14px;color:var(--success)}
 .status.off{color:var(--accent)}.status.off .dot{background:var(--accent);box-shadow:0 0 10px var(--accent)}
 @media(max-width:760px){.fgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fgrid>div:first-child{grid-column:1/-1}}
 
@@ -447,7 +474,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 <header class="hero" id="top">
   <div class="hero-orb"></div>
   <div class="wrap">
-    <div class="hero-badge reveal"><span class="dot"></span><span class="badge-k" id="badgeK">Now covering</span><span class="badge-sep"></span><span class="badge-v" id="badgeV">Park Slope</span><span class="badge-n" id="badgeN">Flatbush Ave to 15th St</span></div>
+    <div class="hero-badge reveal"><span class="dot"></span><span class="badge-k" id="badgeK">Built for</span><span class="badge-sep"></span><span class="badge-v" id="badgeV">New York City</span><span class="badge-n" id="badgeN">alternate side parking</span></div>
     <h1 class="display-headline reveal">
       <span class="sr-only">Dodge the street sweeper, the ticket, the DSNY sticker and the tow.</span>
       <span aria-hidden="true"><span class="dodge-lead hl-muted">Dodge the</span> <span class="dodge-slot"><span class="dodge-item"><span class="dodge-word hl-bright">broom</span><span class="dodge-ic"><img src="graphics/dodger-broom.svg" alt="" width="100" height="100"></span></span></span></span>
@@ -458,7 +485,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
     </div>
-    <p class="fine reveal">Free in Park Slope, Brooklyn. Works without signal.</p>
+    <p class="fine reveal">Free. Works without signal.</p>
 
     <div class="stage">
       <div class="phone back2 reveal"><div class="screen"><div class="isl"></div><img src="screens/2-zones.jpg" alt="Dodger walk zones: rings at 5, 9 and 14 minutes around a home pin" width="500" height="852"></div></div>
@@ -492,22 +519,22 @@ section{padding:clamp(72px,10vw,140px) 0}
         <div class="pain-copy">
           <div class="pain-toggle" role="group" aria-label="Show the cost"><button type="button" class="ta" data-to="a" aria-pressed="true">Without Dodger</button><button type="button" class="tb" data-to="b" aria-pressed="false">With Dodger</button></div>
           <h2 id="pain-h">
-            <span class="sr-only">One Brooklyn neighborhood paid $59,345 in street-sweeping tickets this summer. With an alert before every sweep, that money stays in your pocket.</span>
+            <span class="sr-only">New York writes 1.77 million street-cleaning tickets a year: $115,132,615 in fines. With an alert before every sweep, that money stays in your pocket.</span>
             <span aria-hidden="true">
-              <span class="swap"><span class="a hl-muted">One Brooklyn neighborhood paid</span><span class="b hl-muted">With an alert before every sweep,</span></span>
-              <span class="big-pain"><span>$<span id="painN">59,345</span></span><img class="pain-ic" src="graphics/dodger-ticket.svg" alt="" width="100" height="100"></span>
-              <span class="swap"><span class="a hl-bright">in street-sweeping tickets this summer.</span><span class="b hl-bright">in tickets. The money stays in your pocket.</span></span>
+              <span class="swap"><span class="a hl-muted">New York writes 1.77 million street-cleaning tickets a year.</span><span class="b hl-muted">With an alert before every sweep,</span></span>
+              <span class="big-pain"><span>$<span id="painN">115,132,615</span></span><img class="pain-ic" src="graphics/dodger-ticket.svg" alt="" width="100" height="100"></span>
+              <span class="swap"><span class="a hl-bright">in fines, $65 at a time.</span><span class="b hl-bright">in tickets. The money stays in your pocket.</span></span>
             </span>
           </h2>
           <p class="pain-p pain-static">With an alert the night before every sweep, that money stays in your pocket.</p>
         </div>
         <figure class="wall-card">
-          <div class="wall" id="wall" role="img" aria-label="913 orange marks, one for each ticket, which turn Dodger yellow, one alert each"></div>
-          <figcaption><span class="swap"><span class="a">Each mark is one $65 ticket.</span><span class="b">Each one is now an alert instead.</span></span><span class="wall-n"><b id="wallN">913</b> <span class="swap"><span class="a">tickets</span><span class="b">alerts</span></span></span></figcaption>
+          <div class="wall" id="wall" role="img" aria-label="886 orange marks, each standing for 2,000 street-cleaning tickets, which turn Dodger yellow, one alert each"></div>
+          <figcaption><span class="swap"><span class="a">Each mark is 2,000 tickets.</span><span class="b">Each one could have been an alert.</span></span><span class="wall-n"><b id="wallN">1,771,271</b> <span class="swap"><span class="a">tickets</span><span class="b">alerts</span></span></span></figcaption>
         </figure>
       </div>
     </div>
-  <div class="wrap"><p class="src">Prospect Heights, next to Park Slope: 913 tickets at $65 over 8 weeks. Ticket count: DSNY via <a href="https://gothamist.com/news/lazy-drivers-in-prospect-heights-lose-chance-for-1-less-day-of-alternate-side-parking">Gothamist</a>. Fine: <a href="https://www.yahoo.com/news/us/articles/nyc-botches-alternate-side-parking-204940343.html">Yahoo News</a>.</p></div>
+  <div class="wrap"><p class="src">Street-cleaning tickets issued July 2025 to June 2026, from <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>.</p></div>
 </section>
 
 <section id="how-it-works">
@@ -571,7 +598,7 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <div class="head reveal">
       <h2 id="nyc-h"><span class="hl-muted">Straight from New York City.</span> <span class="hl-bright">Every sign, hydrant and sweep on your block.</span></h2>
-      <p class="lead">Dodger is built from the city's own records, read curb by curb. This is every block side in Park Slope, drawn from that data.</p>
+      <p class="lead">Dodger is built from the city's own records, read curb by curb. Here's one neighborhood, every block side drawn from that data.</p>
     </div>
     <div class="nyc-grid">
       <figure class="curbmap reveal">
@@ -580,14 +607,14 @@ section{padding:clamp(72px,10vw,140px) 0}
         <figcaption><b id="dayN">211</b> <span id="dayT">block sides get swept on Mondays.</span></figcaption>
       </figure>
       <div class="facts">
-        <div class="fact reveal"><span class="src-tag">NYC DOT · Parking signs</span><b data-countup="2820">2,820</b><p>parking signs, each matched to the side of the street it faces.</p></div>
-        <div class="fact reveal"><span class="src-tag">NYC Open Data · Hydrants</span><b data-countup="600">600</b><p>hydrants measured out of every block, so a curb never looks roomier than it is.</p></div>
-        <div class="fact reveal"><span class="src-tag">NYC DOT · ASP calendar</span><b>2027</b><p>Every street-cleaning suspension through 2027 is built in, plus the school calendar for school-day signs.</p></div>
-        <div class="fact reveal"><span class="src-tag">Scored by Dodger</span><b data-countup="36">36</b><p>miles of legal curb across 700 block sides, scored for every hour of the week.</p></div>
+        <div class="fact reveal"><b data-countup="2820">2,820</b><p>parking signs, each matched to the side of the street it faces.</p><span class="src">NYC DOT · Parking signs</span></div>
+        <div class="fact reveal"><b data-countup="600">600</b><p>hydrants measured out of every block, so a curb never looks roomier than it is.</p><span class="src">NYC Open Data · Hydrants</span></div>
+        <div class="fact reveal"><b>2027</b><p>Every street-cleaning suspension through 2027 is built in, plus the school calendar for school-day signs.</p><span class="src">NYC DOT · ASP calendar</span></div>
+        <div class="fact reveal"><b data-countup="36">36</b><p>miles of legal curb across 700 block sides, scored for every hour of the week.</p><span class="src">Scored by Dodger</span></div>
       </div>
     </div>
     <p class="nyc-more reveal">Also built on MapPLUTO, OpenStreetMap and OpenFreeMap.</p>
-    <a class="curb-teaser reveal" href="/curb/sweep-clock/"><span class="k">More maps like this on The Curb</span><b>The sweep clock: when the sweepers hit every curb in Park Slope</b><span class="go" aria-hidden="true">→</span></a>
+    <a class="curb-teaser reveal" href="/curb/sweep-clock/"><span class="t"><b>The sweep clock</b><span class="d">Watch the sweepers work through a neighborhood, curb by curb, hour by hour. More maps like this on The Curb, Dodger's blog.</span><span class="go">Read the story <span aria-hidden="true">→</span></span></span><svg class="thumb" id="teaserMap" aria-hidden="true"></svg></a>
   </div>
 </section>
 
@@ -596,9 +623,11 @@ section{padding:clamp(72px,10vw,140px) 0}
     <div class="head reveal">
       <h2><span class="hl-muted">Less time circling.</span> <span class="hl-bright">Fewer moves. Fewer tickets.</span></h2>
     </div>
-    <div class="vs reveal">
-      <div class="vs-row vs-head"><span>Without Dodger</span><span>With Dodger</span></div>
-      <div id="vs"></div>
+    <p class="lead reveal">The same week on the same street, twice.</p>
+    <div class="week reveal" id="week" role="img" aria-label="An example week. Without Dodger: move the car Monday and again Tuesday, circle the block Thursday, a $65 ticket Friday, and move again Saturday. With Dodger: park Sunday on a block that's legal until Thursday, get an alert Wednesday night, and move once on Thursday along a route that's ready to go."></div>
+    <div class="week-sum reveal">
+      <div><b>Without Dodger</b><span><em>3</em> moves</span><span><em class="bad">$65</em> ticket</span></div>
+      <div class="w"><b>With Dodger</b><span><em>1</em> move</span><span><em>$0</em> tickets</span></div>
     </div>
   </div>
 </section>
@@ -615,9 +644,10 @@ section{padding:clamp(72px,10vw,140px) 0}
 <section id="get" style="padding-top:0">
   <div class="wrap">
     <div class="cta-band reveal">
+      <svg class="cta-map" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="blk" id="ctaBlocks"></g><path class="rt" d="M-20 380H300V220H620V300H900V140H1220"/><circle cx="900" cy="140" r="9"/></svg>
       <div class="hero-orb"></div>
       <h2><span class="hl-muted">Peace of mind is</span><br><span class="hl-bright">one route away.</span></h2>
-      <p>Park near home, stay for days, and let Dodger keep track of the sweeper for you. Free in Park Slope.</p>
+      <p>Tell Dodger where home is. It finds the block that stays legal longest, drives you past it, and pings you before the sweeper comes back. Free.</p>
       <a class="btn btn-primary" id="open" href="/app/">Try Dodger
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     </div>
@@ -629,13 +659,16 @@ section{padding:clamp(72px,10vw,140px) 0}
     <div class="fgrid">
       <div>
         <span class="mark"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger</span>
-        <p>Dodge the broom, dodge the ticket. Built in Brooklyn.</p>
+        <p>Park once and stay for days. Dodger finds the block, plans the route and keeps track of the sweeper for you.</p>
       </div>
-      <div><h4>Product</h4><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="/curb/">The Curb · Data stories</a></li></ul></div>
+      <div><h4>Product</h4><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#smart-routing">Smart routing</a></li><li><a href="#faq">FAQ</a></li><li><a href="/app/">Try Dodger</a></li></ul></div>
+      <div><h4>The Curb</h4><ul><li><a href="/curb/">All stories</a></li><li><a href="/curb/sweep-clock/">The sweep clock</a></li></ul></div>
       <div><h4>ASP status</h4><ul><li><a href="https://portal.311.nyc.gov/">NYC 311</a></li><li><a href="https://x.com/NYCASP">@NYCASP</a></li></ul></div>
+      <!-- Follow: remove hidden once @dodger.nyc has posts, and make .fgrid repeat(4, …). -->
+      <div hidden><h4>Follow</h4><ul><li><a href="https://www.instagram.com/dodger.nyc/">Instagram</a></li></ul></div>
     </div>
     <div class="fbot">
-      <span class="status" id="status"><span class="dot"></span><span id="statusText">ASP STATUS</span></span>
+      <span class="status" id="status"><span class="dot"></span><span id="statusText">Alternate side parking</span></span>
       <span>Always check the sign at the curb. Not affiliated with NYC DOT or DSNY.</span>
     </div>
   </div>
@@ -743,6 +776,13 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
       svg.innerHTML = data.map(([d, , ok]) => { const y = parseFloat(d.split(' ')[1]); return `<path pathLength="1" class="${ok ? '' : 'x'}" style="--d:${(y / j.h * 1.1).toFixed(2)}s" d="${d}"/>` }).join('')
       paths = [...svg.children]
       show(day)
+      // The Curb teaser's thumbnail: the same curbs at the week's busiest half hour, Tuesday 11:30 AM.
+      const thumb = $('teaserMap')
+      if (thumb) {
+        const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
+        thumb.setAttribute('viewBox', `0 0 ${j.w} ${j.h}`)
+        thumb.innerHTML = data.map(c => `<path class="${on(c[3]) ? 'on' : ''}" d="${c[0]}"/>`).join('')
+      }
       new IntersectionObserver(([e]) => {
         visible = e.isIntersecting
         if (visible && !svg.classList.contains('draw')) svg.classList.add('draw')
@@ -752,14 +792,46 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
   }
 
 
-  const vs = [
-    ['Circle the blocks around home, hoping something opens up.', 'Drive one route that passes the best blocks first.'],
-    ['Take any space, then move it again the next morning.', 'Park on a block that stays legal for days.'],
-    ["Read signs from the driver's seat and hope you have the right side.", 'Every sign already matched to its side of the street.'],
-    ['Check @NYCASP and set your own alarms.', 'Holidays counted, with alerts before every sweep.'],
-    ['$65 under the wiper when you forget.', 'An alert the night before, and again 45 minutes out.'],
-  ]
-  $('vs').innerHTML = vs.map(([a, b]) => `<div class="vs-row"><p>${esc(a)}</p><p>${esc(b)}</p></div>`).join('')
+  // The closing card's faint street grid: blocks between avenues every 160 and streets every 80.
+  {
+    let r = ''
+    for (let x = -60; x < 1200; x += 160) for (let y = -60; y < 520; y += 80) r += `<rect x="${x + 10}" y="${y + 10}" width="140" height="60" rx="6"/>`
+    const g = $('ctaBlocks'); if (g) g.innerHTML = r
+  }
+
+  // One week, two ways: an example of a normal week of street cleaning with and without Dodger.
+  // Each event: [day (0 = Sun), lane (1 = without, 2 = with), kind, title, note].
+  {
+    const I = {
+      car: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5Z"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg>',
+      loop: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg>',
+      bell: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z"/><path d="M10 21h4"/></svg>',
+      pin: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+      ticket: '<img src="graphics/dodger-ticket.svg" alt="">',
+    }
+    const ev = [
+      [1, 1, 'car', 'Move', 'Sweeper at 8:30'],
+      [2, 1, 'car', 'Move again', 'Other side, now'],
+      [4, 1, 'loop', 'Circle', 'Nothing open'],
+      [5, 1, 'ticket', '$65 ticket', 'Forgot the sign', 'tk'],
+      [6, 1, 'car', 'Move', 'Sweeper at 8:00'],
+      [0, 2, 'pin', 'Park', 'Legal until Thu', 'ok'],
+      [3, 2, 'bell', 'Alert', '8 PM, move by 9 AM', 'ok'],
+      [4, 2, 'car', 'Move once', 'Route ready', 'ok'],
+    ]
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    let html = days.map((d, i) => `<span class="day" style="--d:${i};--l:0">${d}</span>`).join('')
+    html += '<span class="lane" style="--d:-1;--l:1">Without Dodger</span><span class="lane w" style="--d:-1;--l:2">With Dodger</span>'
+    for (let l = 1; l <= 2; l++) for (let d = 0; d < 7; d++) {
+      const e = ev.find(x => x[0] === d && x[1] === l)
+      const order = e ? ev.filter(x => x[1] === l).indexOf(e) : 0
+      html += `<div class="slot${l === 2 ? ' w' : ''}" style="--d:${d};--l:${l}">${e ? `<div class="ev ${e[5] || ''}" style="--t:${(l - 1) * .9 + order * .22}s"><span class="ic">${I[e[2]]}</span><span><b>${esc(e[3])}</b><br>${esc(e[4])}</span></div>` : ''}</div>`
+    }
+    const week = $('week')
+    week.innerHTML = html
+    if (!motion) week.classList.add('go')
+    else new IntersectionObserver(([e], o) => { if (e.isIntersecting) { week.classList.add('go'); o.disconnect() } }, {threshold: .35}).observe(week)
+  }
 
   const check = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="#fccc0a" stroke-width="1.4"/><path d="M4.8 8.2l2.1 2.1 4.3-4.6" stroke="#fccc0a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   const li = a => a.map(x => `<li>${check}<span>${esc(x)}</span></li>`).join('')
@@ -768,7 +840,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     ['Does Dodger know which spaces are open?', "No. Nobody has live data on open street spaces. Dodger orders the route so you pass the best blocks first, so the first open space you find is the best one available. If the route ends with nothing, extend it and Dodger picks up from where you are, skipping blocks you've already passed."],
     ['Can I park near somewhere other than home?', "Yes. Home is the default. In Find a spot, tap anywhere on the map to park near that place instead."],
     ['How does it decide which blocks are best?', 'Each block side is weighed on the walk to your destination and how long you can stay before the next sweep. Choose Longest stay, Close to home, or Good until a day you pick, and the route changes to match. Hydrants, bus stops and no-standing zones are left out.'],
-    ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign in Park Slope, matched to the curb each one faces. The sign on the pole always wins, so give it a glance when you park."],
+    ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign, matched to the curb each one faces. The sign on the pole always wins, so give it a glance when you park."],
     ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls a snow suspension, add the date in settings and every countdown adjusts.'],
     ['Does it work without signal?', 'Yes. Routes and countdowns keep working in a garage or a dead zone.'],
   ]
@@ -780,9 +852,9 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
   const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(now)
   const wd = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'short'}).format(now)
   const st = $('status'), stt = $('statusText')
-  if (susp[today]) { st.classList.add('off'); stt.textContent = `ASP SUSPENDED TODAY · ${susp[today].toUpperCase()}` }
-  else if (wd === 'Sun') { st.classList.add('off'); stt.textContent = 'NO ASP ON SUNDAYS' }
-  else stt.textContent = 'ASP IN EFFECT TODAY'
+  if (susp[today]) { st.classList.add('off'); stt.textContent = `Alternate side parking suspended today: ${susp[today]}` }
+  else if (wd === 'Sun') { st.classList.add('off'); stt.textContent = 'No alternate side parking on Sundays' }
+  else stt.textContent = 'Alternate side parking in effect today'
   const next = Object.keys(susp).sort().find(d => d > today)
   if (next) {
     const [y, m, dd] = next.split('-').map(Number)
@@ -826,7 +898,8 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
   const wall = document.getElementById('wall'), wallN = document.getElementById('wallN'), painN = document.getElementById('painN')
   const pain = document.getElementById('tickets')
   if (wall) {
-    const N = 913, fee = 65
+    // FY2026 street-cleaning tickets (violation code 21) from NYC Open Data, at the $65 fine; one mark per 2,000.
+    const TICKETS = 1771271, FINES = TICKETS * 65, N = Math.round(TICKETS / 2000)
     wall.innerHTML = '<i></i>'.repeat(N)
     const cells = [...wall.children]
     cells.forEach(c => { c.style.setProperty('--t', (Math.random() * 16 - 8).toFixed(1) + 'deg'); c.style.setProperty('--l', (44 + Math.random() * 18).toFixed(0) + '%') })
@@ -840,8 +913,8 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     const draw = state => {
       pain.dataset.state = state
       btns.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.to === state)))
-      painN.textContent = fmt((a - b) * fee)
-      wallN.textContent = fmt(state === 'b' ? b : a)
+      painN.textContent = fmt(Math.round((a - b) / N * FINES))
+      wallN.textContent = fmt(Math.round((state === 'b' ? b : a) / N * TICKETS))
     }
     const ease = x => 1 - (1 - x) ** 3
     // Move the counts from where they are to (toA, toB) over dur ms; a newer call cancels an older one.

@@ -16,7 +16,7 @@
 .live-in{max-width:var(--wide);margin:0 auto;padding:0 max(5vw,16px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .live-cell{padding:22px 20px 20px;border-left:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:4px}
 .live-cell:first-child{border-left:0;padding-left:0}
-.live .lbl{margin:0;display:flex;align-items:center;gap:8px;font:500 11.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-tertiary)}
+.live .lbl{margin:0;display:flex;align-items:center;gap:8px;font:600 13px var(--font-sans);color:var(--text-tertiary)}
 .live b{font-size:clamp(26px,2.6vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
 .live .live-id b{color:#fff}
 .live b small{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text-body)}
@@ -25,7 +25,7 @@
 @keyframes live-pulse{70%{box-shadow:0 0 0 8px rgba(255,77,61,0)}100%{box-shadow:0 0 0 0 rgba(255,77,61,0)}}
 @media(max-width:860px){.live-in{grid-template-columns:repeat(2,minmax(0,1fr))}.live-cell{padding:18px 16px}.live-cell:nth-child(odd){border-left:0;padding-left:0}.live-cell:nth-child(n+3){border-top:1px solid var(--border-subtle)}}
 @media(prefers-reduced-motion:reduce){.dot{animation:none}}
-.art .ph{font:500 12px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-tertiary)}
+.art .ph{font:600 14px var(--font-sans);color:var(--text-tertiary)}
 </style>
 </head>
 <body>
@@ -62,7 +62,6 @@
 </section>
 
 <header class="hub-head">
-  <div class="kicker">The Curb · From Dodger</div>
   <h1>How the city's streets really work.</h1>
   <p>Maps and data stories about curbs, sweepers, buses and bikes, built from New York City's own records.</p>
 </header>
@@ -71,7 +70,6 @@
   <a class="hub-card featured" href="/curb/sweep-clock/">
     <div class="art" id="art1" aria-hidden="true"></div>
     <div class="txt">
-      <div class="kicker">Park Slope · Street cleaning</div>
       <h2>The sweep clock</h2>
       <p>Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.</p>
     </div>
@@ -79,15 +77,13 @@
   <div class="hub-card soon" aria-disabled="true">
     <div class="art" aria-hidden="true"><span class="ph">Coming soon</span></div>
     <div class="txt">
-      <div class="kicker">Park Slope · Curb space</div>
       <h2>Where the curb goes</h2>
-      <p>Park Slope has about 50 miles of curb. Here's who gets to use it: parked cars, hydrants, buses, deliveries and bikes.</p>
+      <p>A neighborhood has miles of curb. Here's who gets to use it: parked cars, hydrants, buses, deliveries and bikes.</p>
     </div>
   </div>
   <div class="hub-card soon" aria-disabled="true">
     <div class="art" aria-hidden="true"><span class="ph">Coming soon</span></div>
     <div class="txt">
-      <div class="kicker">Brooklyn · Transit</div>
       <h2>Park once, ride the rest</h2>
       <p>How far is the nearest subway entrance or Citi Bike dock from every legal spot in the neighborhood?</p>
     </div>

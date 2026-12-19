@@ -20,7 +20,7 @@
 .curbs path.now{stroke:var(--accent);filter:drop-shadow(0 0 3px rgba(252,204,10,.8))}
 .curbs path.hot{stroke:#fff}
 .hits path{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke;cursor:pointer}
-.read .kicker{color:var(--text-tertiary)}
+.read .lbl{font-size:14px;font-weight:600;color:var(--text-tertiary)}
 .read-time{display:block;margin-top:6px;font-size:clamp(34px,4.4vw,56px);font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
 .read-n{margin-top:14px;font-size:17px;color:var(--text-body)}
 .read-n b{color:var(--accent);font-size:28px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -36,7 +36,7 @@
 .play{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--border-medium);background:none;cursor:pointer;font-weight:700;font-size:14px}
 .play:hover{border-color:rgba(255,255,255,.4)}
 .controls span{font-size:13px;color:var(--text-tertiary)}
-.tip{position:absolute;z-index:5;pointer-events:none;max-width:240px;padding:10px 12px;border-radius:10px;background:rgba(22,22,22,.96);box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);font-size:13px;line-height:1.4}
+.tip{position:absolute;z-index:5;pointer-events:none;max-width:240px;padding:10px 12px;border-radius:10px;background:rgba(22,22,22,.96);box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:13px;line-height:1.4}
 .tip b{display:block;font-size:14px}
 .tip span{display:block;color:var(--text-body)}
 .tip em{display:block;font-style:normal;color:var(--accent);margin-top:4px}
@@ -68,7 +68,6 @@
 </div></nav>
 
 <header class="story-head">
-  <div class="kicker">Park Slope · Street cleaning</div>
   <h1>The sweep clock</h1>
   <p class="dek">Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.</p>
   <div class="byline"><span><b>The Curb</b> by Dodger</span><span>December 2026</span><span>Data: NYC DOT parking signs</span></div>
@@ -81,7 +80,7 @@
       <div class="tip" id="tip" hidden></div>
     </div>
     <div class="read">
-      <span class="kicker">No parking for sweeping</span>
+      <span class="lbl">No parking for sweeping</span>
       <span class="read-time" id="cTime" aria-live="polite">Tuesday 11:30 AM</span>
       <p class="read-n"><b id="cN">76</b> block sides, <span id="cMi">7.6</span> miles of curb</p>
       <div class="legend"><span><i style="background:var(--accent)"></i>Sweeping now</span><span><i style="background:rgba(252,204,10,.35)"></i>Done earlier today</span><span><i style="background:#444"></i>Not today, or later</span></div>
