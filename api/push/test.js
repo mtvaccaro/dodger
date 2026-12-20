@@ -1,7 +1,7 @@
-import { getDevice, json, notConfigured, push, readJson, redis, validId } from '../_lib/push.js'
+import { LIMITS, clientKey, getDevice, json, notConfigured, push, rateLimit, readJson, redis, validId } from '../_lib/push.js'
 /** Send a push right now, to prove the whole pipeline works the moment permission is granted. */
 export async function POST(req) {
-  const off = notConfigured()
+  const off = notConfigured() ?? (await rateLimit('test', clientKey(req), LIMITS.testsPerIpHour, 3600))
   if (off) return off
   const b = await readJson(req)
   if (!b || !validId(b.deviceId)) return json({ error: 'bad request' }, 400)

@@ -9,6 +9,7 @@
 import { Client, Receiver } from '@upstash/qstash'
 import { Redis } from '@upstash/redis'
 import * as webpush from 'web-push'
+import { createHash } from 'node:crypto'
 /**
  * @typedef {'nightBefore' | 'soon' | 'now' | 'test' | 'cleanup'} Kind
  * @typedef {{ kind: Kind, at: string, title: string, body: string, path: string }} Reminder
@@ -262,6 +263,47 @@ export async function readJson(req, max = 16_000) {
     return null
   }
 }
+/**
+ * Limits on the public endpoints, so a script can't use up the free Redis and QStash quotas and stop real reminders.
+ * Per IP (mobile carriers share IPs, so these are generous), per device, and a daily ceiling across everyone for
+ * the things that cost QStash messages. Raise the daily ceilings as the beta grows.
+ */
+export const LIMITS = {
+  ipHour: 120, // all push calls from one IP in an hour
+  spotsPerDevice: 40, // spot changes per device per day
+  spotsPerDay: 400, // spot changes per day across everyone (up to 3 QStash messages each)
+  newDevicesPerDay: 300, // first-time subscriptions per day across everyone
+  testsPerIpHour: 10,
+  waitlistIpHour: 5,
+  waitlistPerDay: 500,
+}
+
+/** The caller's IP, hashed so no address is stored. */
+export function clientKey(req) {
+  const ip = (req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0] || 'unknown').trim()
+  return createHash('sha256').update(ip).digest('base64url').slice(0, 16)
+}
+
+/**
+ * Fixed-window counter in Redis: the call is allowed while this key has been counted at most `max` times in the
+ * current `windowS`. Returns a 429 response once over, otherwise null. Fails open on a Redis error, so a Redis hiccup
+ * never blocks real users.
+ */
+export async function rateLimit(name, id, max, windowS) {
+  const k = `rl:${name}:${id}:${Math.floor(Date.now() / 1000 / windowS)}`
+  try {
+    const n = await redis().incr(k)
+    if (n === 1) await redis().expire(k, windowS)
+    if (n > max) return json({ error: 'too many requests' }, 429)
+  } catch {
+    // fail open
+  }
+  return null
+}
+
+/** The per-IP hourly limit shared by the push endpoints. */
+export const ipLimit = (req) => rateLimit('ip', clientKey(req), LIMITS.ipHour, 3600)
+
 export const notConfigured = () => {
   const missing = missingConfig()
   return missing.length ? json({ error: 'push not configured', missing }, 503) : null

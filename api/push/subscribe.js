@@ -1,12 +1,16 @@
-import { getDevice, json, notConfigured, putDevice, readJson, validId, validSub } from '../_lib/push.js'
+import { LIMITS, getDevice, ipLimit, json, notConfigured, putDevice, rateLimit, readJson, validId, validSub } from '../_lib/push.js'
 /** Save or refresh this device's push subscription. The app calls it on permission and on every launch. */
 export async function POST(req) {
-  const off = notConfigured()
+  const off = notConfigured() ?? (await ipLimit(req))
   if (off) return off
   const b = await readJson(req)
   if (!b || !validId(b.deviceId) || !validSub(b.subscription)) return json({ error: 'bad request' }, 400)
   const now = new Date().toISOString()
   const prev = await getDevice(b.deviceId)
+  if (!prev) {
+    const full = await rateLimit('newdev', 'all', LIMITS.newDevicesPerDay, 86_400)
+    if (full) return full
+  }
   await putDevice(b.deviceId, {
     ...prev,
     sub: b.subscription,
@@ -19,7 +23,7 @@ export async function POST(req) {
 }
 /** Forget this device (notifications turned off). */
 export async function DELETE(req) {
-  const off = notConfigured()
+  const off = notConfigured() ?? (await ipLimit(req))
   if (off) return off
   const b = await readJson(req)
   if (!b || !validId(b.deviceId)) return json({ error: 'bad request' }, 400)

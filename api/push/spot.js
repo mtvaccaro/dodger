@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
 import {
   cleanKinds,
+  LIMITS,
   getDevice,
+  ipLimit,
   json,
   notConfigured,
   putDevice,
+  rateLimit,
   readJson,
   schedule,
   unschedule,
@@ -33,7 +36,7 @@ function cleanReminders(v) {
  * replacing (and cancelling) whatever was scheduled before.
  */
 export async function PUT(req) {
-  const off = notConfigured()
+  const off = notConfigured() ?? (await ipLimit(req))
   if (off) return off
   const b = await readJson(req)
   if (!b || !validId(b.deviceId) || !b.spot) return json({ error: 'bad request' }, 400)
@@ -52,6 +55,11 @@ export async function PUT(req) {
     .digest('base64url')
     .slice(0, 16)
   if (d.spot?.version === version) return json({ ok: true, version, unchanged: true })
+  // Only real changes count, since each one queues QStash messages.
+  const limited =
+    (await rateLimit('spot', b.deviceId, LIMITS.spotsPerDevice, 86_400)) ??
+    (await rateLimit('spots', 'all', LIMITS.spotsPerDay, 86_400))
+  if (limited) return limited
   if (d.spot) await unschedule(d.spot)
   const spot = await schedule(b.deviceId, {
     version,
@@ -69,7 +77,7 @@ export async function PUT(req) {
 }
 /** The car moved (or reminders were turned off): cancel everything for the spot. */
 export async function DELETE(req) {
-  const off = notConfigured()
+  const off = notConfigured() ?? (await ipLimit(req))
   if (off) return off
   const b = await readJson(req)
   if (!b || !validId(b.deviceId)) return json({ error: 'bad request' }, 400)

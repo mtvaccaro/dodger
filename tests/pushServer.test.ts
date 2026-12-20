@@ -187,6 +187,60 @@ describe('push scheduling', () => {
   })
 })
 
+describe('rate limits', () => {
+  beforeEach(() => {
+    for (const k of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'QSTASH_TOKEN', 'QSTASH_CURRENT_SIGNING_KEY', 'QSTASH_NEXT_SIGNING_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'])
+      vi.stubEnv(k, 'x')
+    return () => vi.unstubAllEnvs()
+  })
+  const post = (path: string, body: unknown, ip = '203.0.113.7', method = 'POST') =>
+    new Request(`https://dodger.nyc${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', 'x-real-ip': ip },
+      body: JSON.stringify(body),
+    })
+
+  it('caps calls per IP per hour and keeps no address', async () => {
+    for (let i = 0; i < lib.LIMITS.ipHour; i++) expect(await lib.ipLimit(post('/x', {}))).toBeNull()
+    expect((await lib.ipLimit(post('/x', {})))?.status).toBe(429)
+    // Another IP is unaffected.
+    expect(await lib.ipLimit(post('/x', {}, '198.51.100.9'))).toBeNull()
+    expect([...kv.keys()].some((k) => k.includes('203.0.113.7'))).toBe(false)
+  })
+
+  it('caps spot changes per device, counting only real changes', async () => {
+    const { PUT } = await import('../api/push/spot.js')
+    await lib.putDevice(ID, { sub, platform: 'ios', standalone: true, createdAt: '', updatedAt: '' })
+    const body = (n: number) => {
+      const s = spot(2 + n)
+      return { deviceId: ID, spot: { carId: 'car1', faceId: '12R', label: s.label, deadline: s.deadline, reminders: s.reminders } }
+    }
+    for (let i = 0; i < lib.LIMITS.spotsPerDevice; i++) expect((await PUT(post('/api/push/spot', body(i), `10.0.0.${i}`, 'PUT'))).status).toBe(200)
+    // The same spot again is unchanged and not counted.
+    expect((await PUT(post('/api/push/spot', body(lib.LIMITS.spotsPerDevice - 1), '10.1.0.1', 'PUT'))).status).toBe(200)
+    expect((await PUT(post('/api/push/spot', body(999), '10.1.0.2', 'PUT'))).status).toBe(429)
+  })
+
+  it('caps new devices per day across everyone, but lets known devices refresh', async () => {
+    const { POST } = await import('../api/push/subscribe.js')
+    kv.set(`rl:newdev:all:${Math.floor(Date.now() / 1000 / 86_400)}`, lib.LIMITS.newDevicesPerDay)
+    const other = '0b6f8d2e-1c3a-4e5b-9f7d-8a2c4e6b1d3f'
+    expect((await POST(post('/api/push/subscribe', { deviceId: other, subscription: sub }))).status).toBe(429)
+    await lib.putDevice(ID, { sub, platform: 'ios', standalone: true, createdAt: '', updatedAt: '' })
+    expect((await POST(post('/api/push/subscribe', { deviceId: ID, subscription: sub }))).status).toBe(200)
+  })
+
+  it('lets real users through when Redis fails', async () => {
+    const r = lib.redis()
+    const incr = r.incr
+    r.incr = async () => {
+      throw new Error('down')
+    }
+    expect(await lib.rateLimit('x', 'y', 1, 60)).toBeNull()
+    r.incr = incr
+  })
+})
+
 describe('hosted .ics', () => {
   it('rebuilds the calendar from plain fields and refuses anything else', async () => {
     const { GET } = await import('../api/ics.js')

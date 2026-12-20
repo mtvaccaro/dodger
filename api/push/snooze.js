@@ -1,7 +1,7 @@
-import { getDevice, json, notConfigured, readJson, snooze, validId } from '../_lib/push.js'
+import { getDevice, ipLimit, json, notConfigured, readJson, snooze, validId } from '../_lib/push.js'
 /** "Snooze 10 min" from an Android notification: send the same reminder again in ten minutes. */
 export async function POST(req) {
-  const off = notConfigured()
+  const off = notConfigured() ?? (await ipLimit(req))
   if (off) return off
   const b = await readJson(req)
   if (!b || !validId(b.deviceId) || typeof b.version !== 'string' || typeof b.kind !== 'string')
