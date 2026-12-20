@@ -31,14 +31,14 @@ export function RouteIntro({ again, onDone }: Props) {
               <RouteIcon size={20} />
             </span>
             <b>Best blocks first</b>
-            <span>Ordered by how long each stays legal, so take the first open space you pass.</span>
+            <span>The ones legal longest come first. Take the first open space.</span>
           </li>
           <li>
             <span className="route-intro-icon">
               <Spline size={20} />
             </span>
             <b>Why it zigzags</b>
-            <span>It goes block to block in that order, which is rarely the shortest way.</span>
+            <span>It follows that order, not the shortest path.</span>
           </li>
           <li>
             <span className="route-intro-icon">

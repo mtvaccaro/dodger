@@ -6,15 +6,15 @@ import { browser, browserName, isAndroid, isIOS, isStandalone } from './platform
 const COPY = {
   park: {
     title: 'Find the block you’re on',
-    body: 'Your location finds your car’s block and its sweep times, so you don’t have to hunt on the map.',
+    body: 'Finds your car’s block and its sweep times.',
   },
   route: {
     title: 'Show where you are on the route',
-    body: 'Your location moves the guide along as you drive past each block.',
+    body: 'Moves the guide along as you drive.',
   },
   follow: {
     title: 'Follow along as you drive',
-    body: 'Your location moves the 3D view with your car, so the street on screen is the one you’re on.',
+    body: 'Keeps the 3D view on the street you’re driving.',
   },
 } as const
 
@@ -77,7 +77,7 @@ export function LocationAsk() {
         </span>
         <h2 id="location-ask-title">{ask.denied ? 'Location is off for Dodger' : copy.title}</h2>
         {ask.denied ? <TurnBackOn /> : <p>{copy.body}</p>}
-        {!ask.denied && <p className="hint">Only used while Dodger is open. It isn’t stored on our servers.</p>}
+        {!ask.denied && <p className="hint">Used only while Dodger is open. Not stored on our servers.</p>}
         <button className="primary big" onClick={() => answerLocationAsk(true)}>
           {ask.denied ? 'Try again' : 'Use my location'}
         </button>

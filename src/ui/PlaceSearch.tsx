@@ -120,7 +120,7 @@ export function PlaceSearch({ placeholder, onPick, value, autoFocus }: Props) {
                   Can’t search addresses offline. Cross streets work, like “7th Ave & Union”.
                 </>
               ) : (
-                'Nothing found in Park Slope or nearby, from Atlantic Ave to Caton Ave. Try an address or cross streets, like “7th Ave & Union”.'
+                'Nothing found nearby. Try an address or cross streets, like “7th Ave & Union”.'
               )}
             </li>
           )}

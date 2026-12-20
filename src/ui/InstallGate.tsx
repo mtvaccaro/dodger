@@ -128,10 +128,10 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
           <>
             <h1>Open Dodger in {isIOS ? 'Safari' : 'Chrome'}</h1>
             {iosNeedsSafari ? (
-              <p>On this version of iOS, only Safari can add Dodger to your Home Screen, where reminders work.</p>
+              <p>On this iOS version, only Safari can add Dodger to your Home Screen.</p>
             ) : (
               <p>
-                This browser is inside another app, so it can't add Dodger to your Home Screen or send reminders. Tap{' '}
+                This browser can’t add Dodger to your Home Screen. Tap{' '}
                 <Ellipsis size={16} className="inline-icon" /> or the share menu and choose{' '}
                 <b>Open in {isIOS ? 'Safari' : 'Chrome'}</b> (or Open in browser).
               </p>
@@ -149,16 +149,16 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
         ) : (
           <>
             <h1>Put Dodger on your Home Screen</h1>
-            <p>So we can remind you to move your car. iPhone only sends reminders to apps on the Home Screen.</p>
+            <p>iPhone only sends reminders to Home Screen apps.</p>
             <IosInstallSteps />
-            <p className="hint">Do this first: anything you set up here in {browserName} won't carry over.</p>
+            <p className="hint">Do it first. Setup in {browserName} doesn’t carry over.</p>
           </>
         )}
         <button className="ghost small" onClick={skip}>
           Continue in browser
         </button>
         <p className="hint small">
-          In the browser, reminders can't reach you. You can add them to your calendar instead.
+          No reminders in the browser. Your calendar can remind you instead.
         </p>
       </div>
     </div>

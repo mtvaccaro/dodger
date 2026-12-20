@@ -123,8 +123,7 @@ export function ParkFlow({
       )}
       {face.disqualified === 'notParking' && (
         <Callout tone="alert" icon={TriangleAlert} title="Parking here may not be legal">
-          No signs on file, and it looks like a median or a street with nothing built along it. Check the signs. Dodger
-          won't set a move time or remind you.
+          No signs on file, and it may not be a parking spot. Dodger won’t set a move time or remind you.
         </Callout>
       )}
       {face.disqualified === 'noData' && (

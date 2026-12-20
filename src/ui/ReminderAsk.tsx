@@ -54,8 +54,7 @@ export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => voi
           <>
             <h1 id="reminder-ask-title">Get reminded before the sweep</h1>
             <p>
-              Dodger reminds you at 8 PM the night before, 45 minutes before with your next drive ready, and 10 minutes
-              before. They arrive even when Dodger is closed.
+              The night before, 45 minutes before and 10 minutes before. Even with Dodger closed.
             </p>
             <button className="primary big" disabled={busy} onClick={turnOn}>
               {busy ? 'Turning on…' : 'Turn on reminders'}
@@ -69,7 +68,7 @@ export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => voi
             <h1 id="reminder-ask-title">Add your move time to your calendar</h1>
             {failed ? (
               <Callout tone="warn" icon={BellOff} title="Couldn't turn on reminders">
-                Our reminder server didn't answer. Your calendar can remind you instead.
+                Couldn’t reach our server. Use your calendar instead.
               </Callout>
             ) : (
               <p>{unsupportedTitle()}. Your calendar can remind you instead.</p>

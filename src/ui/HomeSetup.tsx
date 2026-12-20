@@ -184,7 +184,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                 </div>
                 <p className="hint small">
                   {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
-                  Green blocks come first. Red only when nothing closer is good.{' '}
+                  Green first. Red only if nothing closer works.{' '}
                   <button className="text-link" onClick={() => setAdjusting(true)}>
                     Adjust rings
                   </button>

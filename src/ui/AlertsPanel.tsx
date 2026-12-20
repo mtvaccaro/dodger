@@ -141,13 +141,13 @@ function DeliveryStatus({ car }: { car: ParkedCar | null }) {
     <>
       {failed ? (
         <Callout tone="warn" icon={BellOff} title="Couldn't turn on reminders">
-          Our reminder server didn't answer. Try again, or add this spot to your calendar.
+          Couldn’t reach our server. Try again or use your calendar.
         </Callout>
       ) : (
         <Callout tone="warn" icon={BellOff} title="Reminders are off">
           {choice === 'calendar'
-            ? 'You chose your calendar. Turn on reminders to get them from Dodger, even with the app closed.'
-            : 'Turn them on to hear from Dodger before the sweep, even with the app closed.'}
+            ? 'You’re using your calendar. Turn these on to hear from Dodger too.'
+            : 'Get a heads-up before the sweep, even with Dodger closed.'}
         </Callout>
       )}
       <button className="primary" disabled={busy} onClick={turnOn}>
@@ -200,7 +200,7 @@ function CalendarSection({ car, status }: { car: ParkedCar; status: PushStatus }
       <CalendarButtons car={car} />
       {state.staleCalendar && (
         <Callout tone="warn" icon={CalendarCheck} title="Your move time changed">
-          Update your calendar: add the reminders again and the old ones are replaced.
+          Add it to your calendar again to update it.
         </Callout>
       )}
     </>

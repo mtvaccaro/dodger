@@ -173,8 +173,8 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
         </Callout>
       )}
       {showSnowCheck && (
-        <Callout tone="warn" icon={Snowflake} title="Tomorrow's sweep might be called off">
-          Snow or an emergency can suspend it. Check{' '}
+        <Callout tone="warn" icon={Snowflake} title="Snow day? The sweep may be off">
+          Check{' '}
           <a href={ASP_X} target="_blank" rel="noreferrer">
             @NYCASP
           </a>{' '}
@@ -184,9 +184,11 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
           </a>
           .
           {face && (
-            <button className="ghost small" onClick={() => markSuspended(car, face)}>
-              It's suspended. Update my spot
-            </button>
+            <div>
+              <button className="ghost small" onClick={() => markSuspended(car, face)}>
+                It’s suspended
+              </button>
+            </div>
           )}
         </Callout>
       )}
