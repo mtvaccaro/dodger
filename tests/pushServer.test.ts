@@ -160,6 +160,23 @@ describe('push scheduling', () => {
     expect(published.map((p) => p.body.kind)).toEqual(['soon', 'soon', 'soon'])
   })
 
+  it('schedules and sends only the reminders the device chose', async () => {
+    const s = await lib.schedule(ID, { ...spot(48), kinds: { nightBefore: false, soon: true, now: false } })
+    expect(published.map((p) => p.body.kind)).toEqual(['soon', 'cleanup'])
+    await lib.putDevice(ID, { sub, platform: 'ios', standalone: true, createdAt: '', updatedAt: '', spot: s })
+    // A message for a kind turned off since (a cancel that didn't land) goes nowhere.
+    expect(await lib.deliver({ id: ID, version: s.version, kind: 'now' })).toBe('off')
+    expect(await lib.deliver({ id: ID, version: s.version, kind: 'soon' })).toBe('sent')
+    expect(sent).toHaveLength(1)
+  })
+
+  it('reads the choices from a request, treating a missing one as on', () => {
+    expect(lib.cleanKinds(undefined)).toEqual({ nightBefore: true, soon: true, now: true })
+    expect(lib.cleanKinds({ now: false })).toEqual({ nightBefore: true, soon: true, now: false })
+    expect(lib.cleanKinds({ now: 'no' })).toBeNull()
+    expect(lib.cleanKinds([true])).toBeNull()
+  })
+
   it('accepts only real push services and real ids', () => {
     expect(lib.validSub(sub)).toBe(true)
     expect(lib.validSub({ ...sub, endpoint: 'https://fcm.googleapis.com/fcm/send/x' })).toBe(true)
@@ -178,14 +195,18 @@ describe('hosted .ics', () => {
       d: 'Spot: 6th Ave; check the sign',
       r: [{ k: 'soon', a: '2027-01-08T13:15:00Z', t: 'Sweeper in 45 minutes', b: 'Tap to drive.', u: '' }],
     }
-    const ok = await GET(new Request(`https://dodger.nyc/api/ics?d=${Buffer.from(JSON.stringify(d)).toString('base64url')}`))
+    const ok = await GET(
+      new Request(`https://dodger.nyc/api/ics?d=${Buffer.from(JSON.stringify(d)).toString('base64url')}`),
+    )
     expect(ok.headers.get('content-type')).toContain('text/calendar')
     const text = await ok.text()
     expect(text).toContain('UID:dodger-123-soon@dodger')
     expect(text).toContain('DTSTART:20270108T131500Z')
     expect(text.replace(/\r\n /g, '')).toContain('6th Ave\\; check the sign')
     const bad = { ...d, r: [{ ...d.r[0], u: 'https://evil.example/' }] }
-    const no = await GET(new Request(`https://dodger.nyc/api/ics?d=${Buffer.from(JSON.stringify(bad)).toString('base64url')}`))
+    const no = await GET(
+      new Request(`https://dodger.nyc/api/ics?d=${Buffer.from(JSON.stringify(bad)).toString('base64url')}`),
+    )
     expect(no.status).toBe(400)
   })
 })

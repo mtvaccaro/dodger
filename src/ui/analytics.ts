@@ -12,6 +12,7 @@ export type FunnelEvent =
   | 'drive_started'
   | 'spot_saved'
   | 'reminder_soft_ask_shown'
+  | 'reminder_soft_ask_dismissed'
   | 'push_permission_granted'
   | 'push_permission_denied'
   | 'calendar_exported'

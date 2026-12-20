@@ -31,7 +31,7 @@ type Props = {
   busy?: boolean
   error?: string | null
   onAlerts: () => void
-  /** Play the Victory Lap for this spot, when it was found on a drive. */
+  /** Replay the Victory Lap for this spot, when it was found on a drive. */
   onLap?: () => void
 }
 
@@ -174,8 +174,8 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onL
       )}
 
       {onLap && (
-        <button className="lap-teaser" onClick={onLap}>
-          <Play size={18} /> See your lap
+        <button className="ghost small lap-teaser" onClick={onLap}>
+          <Play size={18} /> Replay your lap
         </button>
       )}
       {canInstall && !isStandalone() && <AndroidInstall surface="parked_card" />}
