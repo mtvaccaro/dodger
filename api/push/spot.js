@@ -12,12 +12,15 @@ import {
   schedule,
   unschedule,
   validId,
+  wants,
 } from '../_lib/push.js'
-const KINDS = new Set(['nightBefore', 'soon', 'now'])
+const KINDS = new Set(['nightBefore', 'soon', 'now', 'skip'])
+/** "No sweeping tomorrow" pushes per spot: one per called-off sweep before the deadline. */
+const MAX_SKIPS = 3
 const DAY = 86_400_000
 const str = (v, max) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null)
 function cleanReminders(v) {
-  if (!Array.isArray(v) || v.length > 3) return null
+  if (!Array.isArray(v) || v.length > 3 + MAX_SKIPS) return null
   const out = []
   for (const r of v) {
     const at = str(r.at, 40)
@@ -29,6 +32,9 @@ function cleanReminders(v) {
     if (!Number.isFinite(t) || t > Date.now() + 60 * DAY) return null
     out.push({ kind: r.kind, at: new Date(t).toISOString(), title, body, path })
   }
+  // Any number of skips up to the cap, but each other kind at most once.
+  const others = out.filter((r) => r.kind !== 'skip')
+  if (out.length - others.length > MAX_SKIPS || new Set(others.map((r) => r.kind)).size < others.length) return null
   return out
 }
 /**
@@ -73,7 +79,7 @@ export async function PUT(req) {
     waiting: [],
   })
   await putDevice(b.deviceId, { ...d, spot })
-  return json({ ok: true, version, scheduled: reminders.filter((r) => kinds[r.kind]).map((r) => r.at) })
+  return json({ ok: true, version, scheduled: reminders.filter((r) => wants(spot, r.kind)).map((r) => r.at) })
 }
 /** The car moved (or reminders were turned off): cancel everything for the spot. */
 export async function DELETE(req) {

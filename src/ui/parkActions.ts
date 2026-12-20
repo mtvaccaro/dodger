@@ -1,15 +1,16 @@
 import { Calendar } from '../engine/calendar.ts'
 import type { LngLat } from '../engine/geo.ts'
 import { googleCalendarUrl, remindersToIcs } from '../engine/ics.ts'
-import { reminderSchedule } from '../engine/reminders.ts'
+import { reminderSchedule, skipReminders, type SkipReminder } from '../engine/reminders.ts'
 import { FULL_RUNWAY_HOURS, gradeScore } from '../engine/grade.ts'
-import { nextTicketable, nextWindow } from '../engine/runway.ts'
+import { nextTicketable, nextWindow, sweepOutlook } from '../engine/runway.ts'
 import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
 import { usePrefs, type Prefs } from '../store/prefs.ts'
 import { savePrebaked, useParking, type ParkedCar } from '../store/parking.ts'
 import { endDrive, secondsSinceFirstSeen, track } from './analytics.ts'
+import { loadDataset } from './dataset.ts'
 import { downloadIcs, scheduleInApp } from './notify.ts'
 import { clearSpot, pushStatus, setSyncing, syncSpot } from './push.ts'
 import { isIOS, isStandalone } from './platform.ts'
@@ -111,16 +112,36 @@ function allRemindersFor(car: ParkedCar) {
   return reminderSchedule(car.deadline, spot, routeUrl('A'))
 }
 
+/**
+ * "No sweeping tomorrow": a push for each sweep on the car's curb that's called off before its deadline (Christmas,
+ * or a suspension added in Settings). Push only, never in-app timers or the calendar. Needs the curb's rules, so it
+ * loads the dataset; offline without it, the spot just goes up without them.
+ */
+async function skipRemindersFor(car: ParkedCar): Promise<SkipReminder[]> {
+  if (!car.deadline || car.alertsOff) return []
+  const ds = await loadDataset().catch(() => null)
+  const face = ds?.blockFaces.find((f) => f.id === car.faceId)
+  if (!face) return []
+  const rules = car.alongM == null ? face.rules : rulesAt(face.rules, car.alongM)
+  const now = new Date()
+  const { skipped } = sweepOutlook(rules, now, calendarFor(usePrefs.getState()))
+  return skipReminders(skipped, car.deadline, car.street ?? car.place, now)
+}
+
 /** The reminders that will go out for the spot: the kinds chosen in Reminders. */
 export function remindersFor(car: ParkedCar) {
   const kinds = usePrefs.getState().alerts
   return allRemindersFor(car).filter((r) => kinds[r.kind])
 }
 
-/** Identifies a set of reminders, so a push confirmation for an older deadline or older settings doesn't count. */
+/**
+ * Identifies a set of reminders, so a push confirmation for an older deadline or older settings doesn't count. The
+ * trailing `s` marks a spot sent with its "no sweeping tomorrow" pushes: spots confirmed before those existed are
+ * sent again on the next launch.
+ */
 export function reminderKey(car: ParkedCar) {
   const kinds = usePrefs.getState().alerts
-  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}`
+  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}|s`
 }
 
 /**
@@ -144,7 +165,13 @@ export async function syncReminders() {
   const key = reminderKey(car)
   setSyncing(true)
   const ok = await syncSpot(
-    { carId: car.id, faceId: car.faceId, label: car.place, deadline: car.deadline!, reminders: allRemindersFor(car) },
+    {
+      carId: car.id,
+      faceId: car.faceId,
+      label: car.place,
+      deadline: car.deadline!,
+      reminders: [...allRemindersFor(car), ...(await skipRemindersFor(car))],
+    },
     usePrefs.getState().alerts,
   )
   setSyncing(false)

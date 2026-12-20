@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Reminder } from '../engine/reminders.ts'
+import type { Reminder, SkipReminder } from '../engine/reminders.ts'
 import type { AlertKinds } from '../store/prefs.ts'
 import { deviceId } from './device.ts'
 import { isStandalone, platform, pushSupported } from './platform.ts'
@@ -184,7 +184,7 @@ export type SpotForServer = {
   /** "6th Avenue, 3rd Street → 4th Street, west side". No coordinates go to the server. */
   label: string
   deadline: Date
-  reminders: Reminder[]
+  reminders: (Reminder | SkipReminder)[]
 }
 
 /** Tell the server about the parked spot. Returns whether it scheduled the reminders. */

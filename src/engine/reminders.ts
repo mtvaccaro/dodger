@@ -1,3 +1,4 @@
+import type { SkippedSweep } from './runway.ts'
 import { nyDay, nyInstant } from './time.ts'
 import type { RuleKind } from './types.ts'
 
@@ -64,4 +65,49 @@ export function reminderSchedule(deadline: Date, spot: ReminderSpot, routeUrl: s
   return all.filter(
     (r) => r.at > now && (r.kind !== 'nightBefore' || r.at.getTime() < deadline.getTime() - 45 * 60_000),
   )
+}
+
+/** The good-news push for a sweep that was called off: no `kinds` choice turns it off, it goes with push. */
+export type SkipReminder = Omit<Reminder, 'kind'> & { kind: 'skip' }
+
+const DAY_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' })
+const DATE = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' })
+
+/** "Tue 9:00 AM" within the week, "Fri, Jan 8, 9:00 AM" further out. */
+export function fmtUntil(deadline: Date, from: Date) {
+  const day = DAY_TIME.format(deadline)
+  const time = TIME.format(deadline)
+  return deadline.getTime() - from.getTime() < 6 * 86_400_000 ? `${day} ${time}` : `${day}, ${DATE.format(deadline)}, ${time}`
+}
+
+/**
+ * 7 PM the evening before each sweep that was called off before the deadline: the car can stay. Only sweeps the
+ * curb's own schedule would have had (from `sweepOutlook`), so a holiday on a day this curb isn't swept sends
+ * nothing. One per day, and none already in the past at `now`.
+ */
+export function skipReminders(
+  skipped: SkippedSweep[],
+  deadline: Date,
+  street: string,
+  now = new Date(),
+): SkipReminder[] {
+  const out: SkipReminder[] = []
+  const days = new Set<string>()
+  for (const s of skipped) {
+    if (s.start >= deadline) continue
+    const d = nyDay(s.start, 0)
+    if (days.has(d.key)) continue
+    days.add(d.key)
+    const eve = nyDay(s.start, -1)
+    const at = nyInstant(eve.year, eve.month, eve.day, 19 * 60)
+    if (at <= now) continue
+    const stay = `Your car on ${street} can stay until ${fmtUntil(deadline, at)}.`
+    out.push({
+      kind: 'skip',
+      at,
+      title: 'No sweeping tomorrow',
+      body: s.reason === 'Suspended' ? stay : `Alternate side parking is suspended for ${s.reason}. ${stay}`,
+    })
+  }
+  return out
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Calendar } from '../src/engine/calendar.ts'
+import { skipReminders } from '../src/engine/reminders.ts'
 import { activeCleaningEnd, nextTicketable, sweepOutlook } from '../src/engine/runway.ts'
 import { parseSign } from '../src/engine/signs.ts'
 import { nyInstant } from '../src/engine/time.ts'
@@ -175,5 +176,45 @@ describe('sweepOutlook', () => {
       next: null,
       skipped: [],
     })
+  })
+})
+
+describe('skipReminders', () => {
+  const fri = rules('NO PARKING (SANITATION BROOM SYMBOL) FRIDAY 11:30AM-1PM')
+  const tue = rules('NO PARKING (SANITATION BROOM SYMBOL) TUESDAY 9AM-10:30AM')
+  const tueFri = rules('NO PARKING (SANITATION BROOM SYMBOL) TUES & FRI 8:30AM-10AM')
+  const skips = (r: Rule[], from: Date, c = cal) =>
+    skipReminders(sweepOutlook(r, from, c).skipped, nextTicketable(r, from, c)!.at, '5th Street', from)
+
+  it('sends one at 7 PM the evening before each called-off sweep, with the new move-by time', () => {
+    const s = skips(tueFri, ny(2026, 12, 23, 12))
+    expect(s).toHaveLength(1)
+    expect(s[0].at.toISOString()).toBe(ny(2026, 12, 24, 19).toISOString())
+    expect(s[0].title).toBe('No sweeping tomorrow')
+    expect(s[0].body).toBe(
+      'Alternate side parking is suspended for Christmas Day. Your car on 5th Street can stay until Tue 8:30 AM.',
+    )
+  })
+
+  it('covers every skipped sweep before the deadline, with the date when it is over a week away', () => {
+    const s = skips(fri, ny(2026, 12, 21, 9))
+    expect(s.map((x) => x.at.toISOString())).toEqual([ny(2026, 12, 24, 19).toISOString(), ny(2026, 12, 31, 19).toISOString()])
+    expect(s[0].body).toContain('until Fri, Jan 8, 11:30 AM.')
+    expect(s[1].body).toContain("for New Year's Day.")
+  })
+
+  it('sends nothing when the holiday is not one of the curb’s sweep days', () => {
+    expect(skips(tue, ny(2026, 12, 21, 12))).toEqual([])
+    expect(skips(tue, ny(2026, 12, 23, 12))).toEqual([])
+  })
+
+  it('drops one whose evening has passed', () => {
+    expect(skips(tueFri, ny(2026, 12, 24, 20))).toEqual([])
+  })
+
+  it('leaves the reason out for a suspension you added', () => {
+    const snow = new Calendar({ schoolHolidays: true, edits: { addSuspensions: ['2026-12-15'] } })
+    const s = skips(tueFri, ny(2026, 12, 14, 12), snow)
+    expect(s[0].body).toBe('Your car on 5th Street can stay until Fri 8:30 AM.')
   })
 })
