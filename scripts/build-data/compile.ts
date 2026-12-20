@@ -46,6 +46,22 @@ const KX = 111_320 * Math.cos((LAT0 * Math.PI) / 180)
 const KY = 110_540
 const toXY = (p: LngLat): [number, number] => [p[0] * KX, p[1] * KY]
 
+/** Why a face has no usable rule: no signs at all, a sign we can't read, or only partial anytime zones. */
+export type NoSignKind = 'zero' | 'unparsed' | 'anytimeOnly'
+/** Why a face with no signs on file still isn't offered. null = it's offered as an unsigned curb. */
+export type Exclusion =
+  | 'structure'
+  | 'osmNoParking'
+  | 'median'
+  | 'arterial'
+  | 'noFrontage'
+  | 'short'
+  | 'snapping'
+  | NoSignKind
+  | null
+
+type TaggedSegment = Segment & { tags?: Record<string, string> }
+
 type Snap = { seg: number; dist: number; side: Side; along: number; dir: [number, number]; offset: [number, number] }
 
 const COMPASS: Record<string, [number, number]> = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] }
@@ -194,7 +210,8 @@ export function compile(raw: {
         nodes: ordered.map(idx),
         lengthM: Math.round(len * 10) / 10,
         oneway: oneway === -1 ? 1 : oneway,
-      })
+        tags,
+      } as TaggedSegment)
     }
     for (let i = 1; i < wy.nodes.length; i++) {
       run.push(wy.nodes[i])
@@ -209,6 +226,9 @@ export function compile(raw: {
   }
 
   mergeContinuations(segments)
+  // OSM tags ride along through merging for the unsigned-curb checks, then come off: the app doesn't need them.
+  const segTags = segments.map((sg) => (sg as TaggedSegment).tags ?? {})
+  for (const sg of segments) delete (sg as TaggedSegment).tags
 
   // ---- snapping ------------------------------------------------------------
   const segXY = segments.map((sg) => sg.nodes.map((i) => toXY(nodes[i])))
@@ -313,7 +333,11 @@ export function compile(raw: {
     signs: [] as { at: LngLat; status: 'snapped' | 'unsnapped' | 'unparsed' | 'ignored'; text: string }[],
     /** Sign texts on faces that have signs but no time-based rule, so they're marked noData. */
     noRuleTexts: new Map<string, number>(),
+    /** Every face with no usable rule, why, and whether it can be offered as an unsigned curb. */
+    noSign: [] as { id: string; kind: NoSignKind; exclude: Exclusion | null }[],
   }
+  /** Parsed signs and where they snapped, to spot curbs whose own signs landed on another block. */
+  const signHits = new Map<string, { p: LngLat; compass: string | undefined; seg: number | null }[]>()
   for (const sign of raw.signs) {
     if (!sign.sign_x_coord || !sign.sign_y_coord) continue
     const p = statePlaneToLngLat(Number(sign.sign_x_coord), Number(sign.sign_y_coord))
@@ -339,6 +363,10 @@ export function compile(raw: {
       continue
     }
     stats.signs.push({ at: p, status: hit ? 'snapped' : 'unsnapped', text })
+    if (sign.on_street) {
+      const k = normName(sign.on_street)
+      signHits.set(k, [...(signHits.get(k) ?? []), { p, compass: sign.side_of_street, seg: hit?.seg ?? null }])
+    }
     if (!hit) continue
     stats.signsSnapped++
     const f = face(hit.seg, hit.side)
@@ -494,6 +522,83 @@ export function compile(raw: {
   }
   const crossName = (node: number, self: string) => [...(namesAt.get(node) ?? [])].find((x) => x !== self) ?? ''
 
+  // ---- curbs with no signs on file ------------------------------------------
+  const lotFaces = new Set(scene.lots.map(([seg, side]) => `${seg}${side === 0 ? 'L' : 'R'}`))
+  const midXY = (id: number) => toXY(halfway(segments[id].nodes.map((n) => nodes[n])))
+  const dirXY = (id: number) => {
+    const pts = segXY[id]
+    const [ax, ay] = pts[0]
+    const [bx, by] = pts.at(-1)!
+    const l = Math.hypot(bx - ax, by - ay) || 1
+    return [(bx - ax) / l, (by - ay) / l] as const
+  }
+  /**
+   * The median side of each carriageway of a divided road (4th Ave, Flatbush, Eastern Pkwy): a one-way segment
+   * with a same-named one-way twin running the other way alongside it. That curb is a median, never parking.
+   */
+  const medianSide = new Map<number, Side>()
+  const oneways = new Map<string, number[]>()
+  for (const sg of segments)
+    if (sg.oneway === 1 && sg.name) oneways.set(normName(sg.name), [...(oneways.get(normName(sg.name)) ?? []), sg.id])
+  for (const ids of oneways.values())
+    for (const a of ids) {
+      const [ax, ay] = midXY(a)
+      const [dx, dy] = dirXY(a)
+      for (const b of ids) {
+        if (a === b) continue
+        const [ex, ey] = dirXY(b)
+        if (dx * ex + dy * ey > -0.7) continue // not running the other way
+        const [bx, by] = midXY(b)
+        const ahead = (bx - ax) * dx + (by - ay) * dy
+        const across = dx * (by - ay) - dy * (bx - ax)
+        if (Math.abs(across) < 4 || Math.abs(across) > 45) continue
+        if (Math.abs(ahead) > segments[a].lengthM / 2 + 20) continue
+        medianSide.set(a, across > 0 ? 'L' : 'R')
+        break
+      }
+    }
+
+  /**
+   * True when a sign naming this street stands mid-block on this curb (more than 15 m from either corner, within
+   * 20 m of the centerline) but snapped somewhere else or nowhere: the curb has signs, we just put them elsewhere.
+   */
+  function signsElsewhere(sg: Segment, side: Side): boolean {
+    for (const h of signHits.get(normName(sg.name)) ?? []) {
+      if (h.seg === sg.id) continue
+      const near = snapAll(h.p, [sg.id], 20)[0]
+      if (!near || near.along < 15 || near.along > sg.lengthM - 15) continue
+      const c = h.compass ? COMPASS[h.compass] : undefined
+      if (!c) continue
+      const leftDot = -near.dir[1] * c[0] + near.dir[0] * c[1]
+      if ((leftDot > 0 ? 'L' : 'R') === side) return true
+    }
+    return false
+  }
+
+  /**
+   * A curb with no signs on file can be offered as a last resort only if it looks like an ordinary curb: not a
+   * bridge, a median, an arterial or a curb with nothing built along it (a highway trench, a rail yard, a plaza),
+   * and OSM doesn't say parking is banned there.
+   */
+  function exclusion(sg: Segment, side: Side, a: Acc, curbM: number): Exclusion {
+    const tags = segTags[sg.id]
+    // OSM's left/right follow the way's own direction; reversed one-ways were stored the other way round.
+    const osmSide = tags.oneway === '-1' ? (side === 'L' ? 'right' : 'left') : side === 'L' ? 'left' : 'right'
+    const lane = tags[`parking:${osmSide}`] ?? tags['parking:both'] ?? tags[`parking:lane:${osmSide}`] ?? tags['parking:lane:both']
+    const restriction = tags[`parking:${osmSide}:restriction`] ?? tags['parking:both:restriction']
+    const osmParks = !!lane && /^(lane|street_side|half_on_kerb|on_kerb|parallel|diagonal|perpendicular)$/.test(lane)
+    if ((tags.bridge && tags.bridge !== 'no') || (tags.tunnel && tags.tunnel !== 'no') || /^(roundabout|circular)$/.test(tags.junction ?? ''))
+      return 'structure'
+    if ((lane && /^(no|no_parking|no_stopping|no_standing|fire_lane|separate)$/.test(lane)) || /^no_/.test(restriction ?? ''))
+      return 'osmNoParking'
+    if (medianSide.get(sg.id) === side) return 'median'
+    if (/^(trunk|primary|secondary)$/.test(tags.highway) && !osmParks) return 'arterial'
+    if (!osmParks && !lotFaces.has(`${sg.id}${side}`) && a.units === 0) return 'noFrontage'
+    if (curbM < MIN_USABLE_M) return 'short'
+    if (signsElsewhere(sg, side)) return 'snapping'
+    return null
+  }
+
   const blockFaces: BlockFace[] = []
   for (const sg of segments) {
     if (sg.oneway === null || !sg.name) continue
@@ -533,6 +638,14 @@ export function compile(raw: {
                 ? reason
                 : 'noStanding'
               : null
+      if (disqualified === 'noData') {
+        const kind: NoSignKind = a.zones.some((z) => z.kind === 'noData')
+          ? 'unparsed'
+          : a.signs > 0 || a.zones.length > 0
+            ? 'anytimeOnly'
+            : 'zero'
+        stats.noSign.push({ id: `${sg.id}${side}`, kind, exclude: kind === 'zero' ? exclusion(sg, side, a, curbM) : kind })
+      }
       blockFaces.push({
         id: `${sg.id}${side}`,
         segment: sg.id,
