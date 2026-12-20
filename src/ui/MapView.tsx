@@ -53,6 +53,8 @@ type Props = {
   follow?: { bearing: number; points: LngLat[] } | null
   /** Fly here whenever it changes, such as a place picked in search. */
   focus?: LngLat | null
+  /** Something else is moving the camera (the route being built): fit, follow, frame and focus all wait. */
+  held?: boolean
   onMapClick?: (p: LngLat) => void
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
@@ -77,6 +79,7 @@ export function MapView({
   squares,
   follow,
   focus,
+  held,
   onMapClick,
   onFaceClick,
 }: Props) {
@@ -445,7 +448,7 @@ export function MapView({
     // Fit the leg to drive now when there is one, else the whole route.
     const legs = route.features.filter((f) => f.properties?.kind === 'leg')
     const coords = (legs.length ? legs : route.features).flatMap((f) => f.geometry.coordinates)
-    if (!map || coords.length < 2 || follow) return
+    if (!map || coords.length < 2 || follow || held) return
     const bounds = coords.reduce(
       (b, c) => b.extend(c as [number, number]),
       new maplibregl.LngLatBounds(coords[0] as [number, number], coords[0] as [number, number]),
@@ -453,7 +456,7 @@ export function MapView({
     map.fitBounds(bounds, { padding: { top: 70, bottom: bottomInset + 20, left: 30, right: 30 }, maxZoom: 17 })
     // follow takes over the camera while driving; see below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, route, bottomInset])
+  }, [map, route, bottomInset, held])
 
   // Following the drive. A pan or zoom by hand pauses it until Recenter (or 20 s).
   const [pausedAt, setPausedAt] = useState(0)
@@ -475,7 +478,7 @@ export function MapView({
     return () => clearTimeout(id)
   }, [pausedAt])
   useEffect(() => {
-    if (!map) return
+    if (!map || held) return
     if (!follow) {
       if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 400 })
       return
@@ -493,20 +496,20 @@ export function MapView({
     if (cam && c && Number.isFinite(c.lng) && Number.isFinite(c.lat) && Number.isFinite(cam.zoom ?? NaN))
       map.easeTo({ ...cam, bearing: follow.bearing, pitch: 0, duration: 800 })
     else map.easeTo({ center: pts[0], zoom: 17, bearing: follow.bearing, pitch: 0, duration: 800 })
-  }, [map, follow, bottomInset, pausedAt])
+  }, [map, follow, bottomInset, pausedAt, held])
 
   const frameKey = frame?.map((p) => p.join(',')).join(' ') ?? ''
   useEffect(() => {
-    if (!map || !frameKey || route.features.length) return
+    if (!map || !frameKey || route.features.length || held) return
     const pts = frameKey.split(' ').map((p) => p.split(',').map(Number) as LngLat)
     const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]))
     // Markers are ~34 px; pad so neither sits under the header or the bottom card.
     map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 16.5 })
-  }, [map, frameKey, bottomInset, route])
+  }, [map, frameKey, bottomInset, route, held])
 
   const focusKey = focus?.join(',') ?? ''
   useEffect(() => {
-    if (!map || !focusKey) return
+    if (!map || !focusKey || held) return
     const center = focusKey.split(',').map(Number) as LngLat
     // Shift up by half the sheet so the point lands in the middle of the map you can see.
     map.easeTo({ center, zoom: Math.max(map.getZoom(), 16), offset: [0, -bottomInset / 2], duration: 700 })

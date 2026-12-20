@@ -91,7 +91,12 @@ export function Home() {
     route: Route | null
     req: FindRequest
     revising: boolean
+    /** Start was tapped: the drive takes over under the fade. */
+    leaving?: boolean
   } | null>(null)
+  // The reveal owns the camera and the screen until Start. A drive already going (planning again from its options)
+  // stays out of the way: no following the car, no 3D view keeping the map at street level, no old route underneath.
+  const held = !!reveal && !reveal.leaving
   const revealChoice = useRef<(c: RevealChoice) => void>(() => {})
   const revealId = useRef(0)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
@@ -255,7 +260,7 @@ export function Home() {
   const synced = useRef(0)
   const onAlong3d = (m: number) => {
     along3d.current = m
-    if (!map || leaving3d || held3d || performance.now() - synced.current < 2000) return
+    if (!map || held || leaving3d || held3d || performance.now() - synced.current < 2000) return
     const cam = streetCam()
     if (!cam) return
     synced.current = performance.now()
@@ -506,7 +511,10 @@ export function Home() {
         })
         const c: RevealChoice = map ? await choice : { kind: 'start' }
         if (!map) setReveal(null)
-        if (c.kind === 'start') break
+        if (c.kind === 'start') {
+          setReveal((v) => v && { ...v, leaving: true })
+          break
+        }
         const next = changeRequest(c.id, req)
         if (next) {
           req = next
@@ -678,7 +686,7 @@ export function Home() {
   }, [ds])
 
   return (
-    <div className={`app${reveal ? ' revealing' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}>
+    <div className={`app${reveal ? ' revealing' : ''}${held ? ' reveal-held' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}>
       {reveal && ds && map && (
         <RouteReveal
           key={reveal.id}
@@ -713,11 +721,12 @@ export function Home() {
       <MapView
         home={prefs.home}
         car={route || reveal ? null : car?.at}
-        me={follow?.car?.at ?? me ?? reveal?.start}
+        me={held && reveal ? (me ?? reveal.start) : (follow?.car?.at ?? me ?? reveal?.start)}
         onMap={setMap}
-        meHeading={follow?.car?.heading ?? null}
-        approach={full ? null : follow?.approach}
-        start={full ? null : follow?.start}
+        held={held}
+        meHeading={held ? null : (follow?.car?.heading ?? null)}
+        approach={full || held ? null : follow?.approach}
+        start={full || held ? null : follow?.start}
         follow={full ? null : follow}
         frame={
           full
@@ -726,11 +735,11 @@ export function Home() {
               ? [prefs.home, car.at]
               : undefined
         }
-        fullRoute={full?.layers}
+        fullRoute={held ? null : full?.layers}
         carActive={!!car && !route && !parking && !selected}
         faces={faces}
         rings={!route && !parking && !reveal ? rings : undefined}
-        route={full ? undefined : routeLine}
+        route={full || held ? undefined : routeLine}
         bottomInset={sheetH}
         dest={nearMode === 'other' ? near : null}
         focus={focus}

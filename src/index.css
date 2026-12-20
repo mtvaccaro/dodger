@@ -1557,7 +1557,9 @@ button.on {
 }
 .app.revealing .topbar,
 .app.revealing .maplibregl-ctrl-bottom-right,
-.app.revealing .recenter {
+.app.revealing .recenter,
+.app.reveal-held .map-toggle,
+.app.reveal-held .d3.in-app {
   opacity: 0;
   pointer-events: none;
 }
