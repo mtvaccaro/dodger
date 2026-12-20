@@ -33,13 +33,21 @@ All times are computed in `America/New_York`.
 
 - Push env vars (Vercel): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`, `PUBLIC_ORIGIN`, plus Upstash's `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or `KV_REST_API_URL`/`_TOKEN`) and `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Missing ones make the endpoints answer 503 with a list. `VITE_MIXPANEL_TOKEN` at build time turns on funnel analytics (`src/ui/analytics.ts`).
 - The app only says reminders are on when they'll arrive: push confirmed by the server for this spot (`car.pushFor`) or a calendar export for the current move time (`src/ui/useAlertState.ts`).
-- On iPhone a Home Screen web app has its own storage, apart from Safari, so the install screen comes before onboarding (`src/ui/InstallGate.tsx`). `?ua=ios` or `?ua=instagram` previews those screens on the dev server.
+- On iPhone a Home Screen web app has its own storage, apart from Safari, so the install screen comes before onboarding (`src/ui/InstallGate.tsx`). `?ua=ios`, `chrome-ios`, `firefox-ios`, `edge-ios`, `ios-old-chrome` or `instagram` previews those screens on the dev server; the iPhone install steps match the browser (`IosInstallSteps`).
 - No system permission prompt appears unasked: location goes through `locate()` in `src/ui/location.ts`, which shows `LocationAsk` first, and GPS watches only run once location is granted. `?ask=park|route|follow` (plus `&geo=denied`) opens that sheet on the dev server.
 
 - DOT sign coordinates sit on the street centerline, so the curb comes from the sign's `side_of_street`, not geometry.
 - MapLibre finds its worker through a computed URL Vite can't see; `src/ui/MapView.tsx` bundles it with `?worker&url` and calls `setWorkerUrl`. Without that, the production map is blank.
 - `src/engine/calendarData.ts` covers ASP suspensions through 2027 and the 2026–27 school year. Add the next year's dates from the DOT and DOE PDFs when they're published.
 - Address search (`src/ui/geocode.ts`) calls NYC GeoSearch for addresses and Photon for places, straight from the browser with no key. Neither knows cross streets, so "7th Ave & Union" is matched on the device from the dataset's street names (`src/engine/places.ts`), which also works offline.
+
+## Copy
+
+Every user-facing string goes through a skill before it ships, whether you're writing it new or editing it:
+- Product copy (anything in `src/ui/`, notifications, calendar text, error and empty states) uses the `ux-copy` skill.
+- Landing page, meta tags, waitlist, social and pitch copy uses the `copywriting` skill, and headlines are scored with its `headline_scorer.py`.
+
+Both skills read `.claude/product-marketing-context.md` first. That file holds Dodger's facts, allowed proof points, claims to avoid, voice and glossary, and it wins over either skill. The skills are vendored in `.claude/skills/`; to swap one for a better one, replace its folder and keep the pointer line (see each `SOURCE.md`). The last full audit is `docs/copy-audit.md`.
 
 ## Project tracking
 

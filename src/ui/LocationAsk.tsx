@@ -1,7 +1,7 @@
 import { MapPin, MapPinOff } from 'lucide-react'
 import { useParking } from '../store/parking.ts'
 import { answerLocationAsk, useLocationAsk } from './location.ts'
-import { isAndroid, isIOS, isStandalone } from './platform.ts'
+import { browser, browserName, isAndroid, isIOS, isStandalone } from './platform.ts'
 
 const COPY = {
   park: {
@@ -19,6 +19,14 @@ const COPY = {
 } as const
 
 function TurnBackOn() {
+  // A Home Screen web app, and Safari itself, use Safari's location setting; other iPhone browsers have their own.
+  if (isIOS && !isStandalone() && browser !== 'safari' && browserName !== 'your browser')
+    return (
+      <p className="hint">
+        Open <b>Settings</b> → <b>Apps</b> → <b>{browserName}</b> → <b>Location</b>, choose <b>While Using the App</b>,
+        then come back and tap Try again.
+      </p>
+    )
   if (isIOS)
     return (
       <p className="hint">

@@ -2,27 +2,36 @@ import { useEffect, useState } from 'react'
 
 /** What this browser can do: install to the Home Screen, receive push, and which one it is (for analytics). */
 
-// Dev only: ?ua=ios or ?ua=instagram previews those browsers on a desktop.
+// Dev only: ?ua=ios, chrome-ios, firefox-ios, edge-ios, ios-old-chrome or instagram previews those browsers.
 const fakeUa =
   import.meta.env.DEV && typeof location !== 'undefined'
-    ? ({ ios: 'iPhone OS 18_2 Safari', instagram: 'iPhone OS 18_2 Instagram' } as Record<string, string>)[
-        new URLSearchParams(location.search).get('ua') ?? ''
-      ]
+    ? (
+        {
+          ios: 'iPhone OS 18_2 Safari',
+          'chrome-ios': 'iPhone OS 18_2 CriOS/131.0 Safari',
+          'firefox-ios': 'iPhone OS 18_2 FxiOS/133.0 Safari',
+          'edge-ios': 'iPhone OS 18_2 EdgiOS/131.0 Safari',
+          'ios-old-chrome': 'iPhone OS 16_1 CriOS/120.0 Safari',
+          instagram: 'iPhone OS 18_2 Instagram',
+        } as Record<string, string>
+      )[new URLSearchParams(location.search).get('ua') ?? '']
     : undefined
 const ua = fakeUa ?? (typeof navigator === 'undefined' ? '' : navigator.userAgent)
 
 // iPadOS reports itself as a Mac; touch points give it away.
 export const isIOS =
-  /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1)
+  /iPad|iPhone|iPod/.test(ua) ||
+  (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1)
 export const isAndroid = /Android/.test(ua)
 
 /**
  * Browsers inside other apps (Instagram, Facebook, TikTok, Gmail's and Google's own, LinkedIn, Snapchat, X). On
  * iPhone they can't add to the Home Screen, and on both platforms push and storage are unreliable.
  */
-export const inAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Line\/|GSA\/|Twitter|LinkedInApp|Snapchat|TikTok|musical_ly|Bytedance|Pinterest|GmailApp/i.test(
-  ua,
-)
+export const inAppBrowser =
+  /Instagram|FBAN|FBAV|FB_IAB|FBIOS|Line\/|GSA\/|Twitter|LinkedInApp|Snapchat|TikTok|musical_ly|Bytedance|Pinterest|GmailApp/i.test(
+    ua,
+  )
 
 export function isStandalone(): boolean {
   if (typeof window === 'undefined') return false
@@ -48,6 +57,12 @@ export const browser = inAppBrowser
           : /Safari/.test(ua)
             ? 'safari'
             : 'other'
+
+/** The browser's name as people know it, for instructions ("Tap Share in Chrome's address bar"). */
+export const browserName =
+  { safari: 'Safari', chrome: 'Chrome', firefox: 'Firefox', edge: 'Edge', samsung: 'Samsung Internet' }[
+    browser as string
+  ] ?? 'your browser'
 
 /** Web Push works here: on iPhone only once Dodger is on the Home Screen (iOS 16.4+). */
 export function pushSupported(): boolean {
@@ -114,3 +129,9 @@ export function useCanInstall() {
   useEffect(() => onInstallChange(() => setCan(canPromptInstall())), [])
   return can
 }
+
+/**
+ * iPhone browsers other than Safari can only add to the Home Screen from iOS 16.4. Before that, and in browsers we
+ * don't know the steps for, the reliable path is Safari.
+ */
+export const iosNeedsSafari = isIOS && !inAppBrowser && browser !== 'safari' && iosTooOld
