@@ -8,7 +8,7 @@
  */
 import { Client, Receiver } from '@upstash/qstash'
 import { Redis } from '@upstash/redis'
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 /**
  * @typedef {'nightBefore' | 'soon' | 'now' | 'test' | 'cleanup'} Kind
  * @typedef {{ kind: Kind, at: string, title: string, body: string, path: string }} Reminder

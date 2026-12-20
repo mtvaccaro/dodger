@@ -52,13 +52,12 @@ vi.mock('@upstash/qstash', () => ({
   },
   Receiver: class {},
 }))
+// Named exports only, like the real web-push 4 (it has no default export).
 vi.mock('web-push', () => ({
-  default: {
-    setVapidDetails() {},
-    async sendNotification(sub: { endpoint: string }, payload: string) {
-      if (pushStatusCode >= 400) throw Object.assign(new Error('push'), { statusCode: pushStatusCode })
-      sent.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) })
-    },
+  setVapidDetails() {},
+  async sendNotification(sub: { endpoint: string }, payload: string) {
+    if (pushStatusCode >= 400) throw Object.assign(new Error('push'), { statusCode: pushStatusCode })
+    sent.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) })
   },
 }))
 
