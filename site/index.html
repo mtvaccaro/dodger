@@ -443,7 +443,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 /* waitlist */
 .waitlist{max-width:560px;margin:0 auto;text-align:center}
 .waitlist p{color:var(--text-body);margin-top:12px}
-.waitlist form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;margin-top:24px}
+.waitlist form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:24px}
+.waitlist textarea{grid-column:1/-1;font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.04);border:1px solid var(--border-subtle,#ffffff24);border-radius:14px;padding:12px 14px;resize:vertical;min-height:96px}
 .waitlist input{font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.04);border:1px solid var(--border-subtle,#ffffff24);border-radius:14px;padding:0 14px;min-height:48px}
 .waitlist .hp{position:absolute;left:-9999px}
 .waitlist .msg{min-height:1.4em;font-size:15px}
@@ -526,7 +527,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
     </div>
-    <p class="now-in reveal"><b>Now in Brooklyn.</b> Somewhere else? <a href="#waitlist">Get on the list</a>.</p>
+    <p class="now-in reveal"><b>Now in Brooklyn.</b> <a href="#waitlist">Ask us anything</a>.</p>
 
     <div class="stage">
       <div class="phone back2 reveal"><div class="screen"><div class="isl"></div><img src="screens/route-map.jpg" alt="Dodger route map: one loop past the best blocks near home, with the first stop in the drawer below" width="584" height="994"></div></div>
@@ -676,13 +677,13 @@ section{padding:clamp(72px,10vw,140px) 0}
 
 <section id="waitlist">
   <div class="wrap waitlist reveal">
-    <h2><span class="hl-bright">Somewhere else?</span></h2>
-    <p>Tell us your neighborhood and we'll let you know when Dodger gets there.</p>
+    <h2><span class="hl-bright">Want in, or have a question?</span></h2>
+    <p>Leave your email and a note. We'll write back.</p>
     <form id="waitForm">
-      <input name="hood" required maxlength="60" placeholder="Your neighborhood" aria-label="Your neighborhood" autocomplete="address-level3">
-      <input name="contact" required maxlength="120" placeholder="Email or phone" aria-label="Email or phone" autocomplete="email">
+      <textarea name="message" maxlength="500" rows="3" placeholder="Your note (optional)" aria-label="Your note"></textarea>
+      <input name="email" type="email" required maxlength="120" placeholder="Email" aria-label="Email" autocomplete="email">
       <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button class="btn btn-primary" type="submit">Notify me</button>
+      <button class="btn btn-primary" type="submit">Send</button>
     </form>
     <p class="msg" id="waitMsg" role="status"></p>
   </div>
@@ -702,7 +703,7 @@ section{padding:clamp(72px,10vw,140px) 0}
     <div class="cta-band reveal">
       <svg class="cta-map" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="blk" id="ctaBlocks"></g><path class="rt" d="M-20 380H300V220H620V300H900V140H1220"/><circle cx="900" cy="140" r="9"/></svg>
       <div class="hero-orb"></div>
-      <h2><span class="hl-muted">Park today,</span><br><span class="hl-bright">stay legal for about 6 days.</span></h2>
+      <h2><span class="hl-muted">Peace of mind is</span><br><span class="hl-bright">one route away.</span></h2>
       
       <a class="btn btn-primary" id="open" href="/app/">Try Dodger
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
@@ -925,7 +926,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
   ]
   $('qs').innerHTML = qs.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')
 
-  // Waitlist: neighborhood plus a way to reach you, kept until Dodger reaches that neighborhood.
+  // Contact form: an email and an optional note, for access requests and questions.
   const wf = $('waitForm'), wm = $('waitMsg')
   wf.addEventListener('submit', async (e) => {
     e.preventDefault()
@@ -935,7 +936,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
       const r = await fetch('/api/waitlist', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.fromEntries(f))})
       if (!r.ok) throw new Error()
       wf.reset()
-      wm.textContent = "You're on the list. We'll be in touch when Dodger reaches you."
+      wm.textContent = "Got it. We'll write back soon."
     } catch {
       wm.innerHTML = 'That didn’t go through. Email <a href="mailto:help@dodger.nyc">help@dodger.nyc</a> instead.'
     }

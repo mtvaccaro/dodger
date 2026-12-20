@@ -1,8 +1,8 @@
 import { LIMITS, clientKey, json, rateLimit, readJson, redis } from './_lib/push.js'
 
 /**
- * The landing page's neighborhood waitlist. Keeps the neighborhood and an email or phone number in one Redis list,
- * nothing else (no IP, no user agent; the rate limit keeps only a hash of the IP, for an hour). Read it with LRANGE waitlist 0 -1.
+ * The landing page's contact form: an email and an optional note (access requests, questions). Keeps them in one
+ * Redis list, nothing else (no IP, no user agent; the rate limit keeps only a hash of the IP, for an hour). Read it with LRANGE waitlist 0 -1.
  */
 /** @param {Request} req */
 export async function POST(req) {
@@ -15,11 +15,9 @@ export async function POST(req) {
   if (!b) return json({ error: 'bad request' }, 400)
   // Bots fill the hidden field.
   if (b.website) return json({ ok: true })
-  const hood = typeof b.hood === 'string' ? b.hood.trim().slice(0, 60) : ''
-  const contact = typeof b.contact === 'string' ? b.contact.trim().slice(0, 120) : ''
-  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)
-  const phone = /^\+?[\d\s().-]{10,20}$/.test(contact)
-  if (!hood || (!email && !phone)) return json({ error: 'Add a neighborhood and an email or phone number.' }, 400)
-  await redis().rpush('waitlist', JSON.stringify({ hood, contact, at: new Date().toISOString() }))
+  const email = typeof b.email === 'string' ? b.email.trim().slice(0, 120) : ''
+  const message = typeof b.message === 'string' ? b.message.trim().slice(0, 500) : ''
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Add your email.' }, 400)
+  await redis().rpush('waitlist', JSON.stringify({ email, message, at: new Date().toISOString() }))
   return json({ ok: true })
 }
