@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dodger</title>
+<title>Dodger: alternate side parking for Park Slope</title>
+<meta name="description" content="Find the Park Slope curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dodger">
+<meta property="og:url" content="https://dodger.nyc/">
+<meta property="og:title" content="Dodger: alternate side parking for Park Slope">
+<meta property="og:description" content="Find the Park Slope curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
+<meta property="og:image" content="https://dodger.nyc/screens/route-map.jpg">
+<meta property="og:image:width" content="584">
+<meta property="og:image:height" content="994">
+<meta property="og:image:alt" content="Dodger route map: one loop past the best curbs near home">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Landing page for Dodger, a phone app for alternate side street parking in New York City. It explains that Dodger plans one driving route past the blocks near home (or any place you pick) that stay legal longest, best first, so the first open space is the best one available, then reminds you before the next street sweeping. Black and white with subway-yellow glow, real app screenshots in phone frames.">
 <script>document.documentElement.classList.add('js')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -522,7 +533,7 @@ section{padding:clamp(72px,10vw,140px) 0}
           <div class="ls-note">
             <div class="ls-app"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>DODGER<em>now</em></div>
             <b>Move your car by 9:00 AM tomorrow</b>
-            <span>President Street gets swept 9:00–10:30. Your route will be ready at 8:15.</span>
+            <span>President Street gets swept 9:00–10:30 AM.</span>
           </div>
           <div class="ls-note dim">
             <div class="ls-app"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>DODGER<em>Fri</em></div>
@@ -577,8 +588,8 @@ section{padding:clamp(72px,10vw,140px) 0}
       </article>
       <article class="card feat reveal">
         <div class="media pushes" aria-label="Three Dodger notifications: the night before, 45 minutes before and 10 minutes before the sweep">
-          <div class="ls-note push"><div class="ls-app"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>DODGER<em>8:00 PM</em></div><b>Move your car by 9:00 AM tomorrow</b><span>President St gets swept 9:00–10:30.</span></div>
-          <div class="ls-note push"><div class="ls-app"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>DODGER<em>8:15 AM</em></div><b>Sweeper in 45 minutes</b><span>Your next route is ready. Tap to drive.</span></div>
+          <div class="ls-note push"><div class="ls-app"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>DODGER<em>8:00 PM</em></div><b>Move your car by 9:00 AM tomorrow</b><span>President St gets swept 9:00–10:30 AM.</span></div>
+          <div class="ls-note push"><div class="ls-app"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>DODGER<em>8:15 AM</em></div><b>Sweeper in 45 minutes</b><span>Your route is ready. Tap to drive.</span></div>
           <div class="ls-note push"><div class="ls-app"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>DODGER<em>8:50 AM</em></div><b>10 minutes left</b><span>Move now and skip the $65 ticket.</span></div>
         </div>
         <div class="txt">
@@ -903,7 +914,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     ['Can I park near somewhere other than home?', "Yes. Home is the default. In Find a spot, tap anywhere on the map to park near that place instead."],
     ['How does it decide which blocks are best?', 'Each block side is weighed on the walk to your destination and how long you can stay before the next sweep. Choose Longest stay, Close to home, or Good until a day you pick, and the route changes to match. Hydrants, bus stops and no-standing zones are left out.'],
     ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign, matched to the curb each one faces. The sign on the pole always wins, so give it a glance when you park."],
-    ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls a snow suspension, add the date in settings and every countdown adjusts.'],
+    ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls off a sweep for snow, tap It’s suspended on your parked spot (it shows up the evening before) and the countdown moves to the next sweep.'],
     ['Does it work without signal?', 'Yes. Routes and countdowns keep working in a garage or a dead zone.'],
   ]
   $('qs').innerHTML = qs.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')
