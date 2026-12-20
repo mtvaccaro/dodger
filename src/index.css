@@ -837,11 +837,11 @@ button.on {
 }
 
 /* Driving: a compact card, so the map keeps most of the screen. */
+/* One gap between every group in the drawer: the curb pills, the block, and each button. */
 .driving {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 2px;
+  gap: 14px;
 }
 .driving > p {
   margin: 0 !important;
@@ -849,8 +849,9 @@ button.on {
 .drive-head {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin: -10px 0 -4px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: -12px -10px -10px 0;
 }
 .stop-count {
   margin-right: auto;
@@ -868,8 +869,8 @@ button.on {
   margin-left: 0;
 }
 .icon-btn.sm {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border: none;
   background: transparent;
   color: var(--text-3);
@@ -958,7 +959,7 @@ button.on {
 .drive-details {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .drive-meta {
   display: flex;
@@ -991,6 +992,12 @@ button.on {
   min-height: 52px;
   border-radius: 999px;
   padding: 0 22px;
+}
+.view-btn {
+  min-height: 52px;
+  border-radius: 999px;
+  gap: 8px;
+  font-size: 16px;
 }
 .drive-buttons > .details-btn {
   flex: none;
@@ -1163,7 +1170,7 @@ button.on {
 .home-actions {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 14px;
 }
 .sheet.fixed {
   padding-top: 18px;

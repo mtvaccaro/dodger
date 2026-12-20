@@ -15,6 +15,23 @@
   user-select: none;
   -webkit-user-select: none;
 }
+/* Fades in over the map once the street is built, and out again as it zooms out to the map. */
+.d3.in-app {
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+}
+.d3.in-app.ready {
+  opacity: 1;
+}
+.d3.in-app.leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease-in 0.3s;
+}
+.d3.in-app.leaving .d3-top {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
 .d3-canvas {
   position: absolute;
   inset: 0;

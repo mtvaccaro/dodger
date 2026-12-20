@@ -1,9 +1,11 @@
 import { Callout } from './Callout.tsx'
 import {
+  Box,
   ChevronDown,
   ChevronUp,
   CircleDollarSign,
   Footprints,
+  Map as MapIcon,
   MapPinned,
   Sparkles,
   SlidersHorizontal,
@@ -14,7 +16,7 @@ import type { Curb, DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
-import { ViewSwitch, type DriveViewKind } from './ViewSwitch.tsx'
+import type { DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
 import { useState } from 'react'
 import { fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
@@ -61,8 +63,8 @@ export function DriveGuide({
   view,
   retry,
 }: Props) {
-  // The drawer opens to a short bar while driving, so the street stays in view; Details shows the rest.
-  const [open, setOpen] = useState(false)
+  // On the map the drawer opens to a short bar, so the map stays in view; Details shows the rest.
+  const [opened, setOpen] = useState(false)
   if (!steps.length)
     return (
       <>
@@ -137,9 +139,9 @@ export function DriveGuide({
   const here = move.arrived
   const note = milestone(steps, at)
   const curbs = s.curbs ?? legacyCurbs(s)
-  // In 3D the street view's top card already says where to turn and what each curb beside you is, so the drawer
-  // stays a short bar: the stop, Parked here, and the rest behind Details.
+  // In 3D the street view's top card says where to turn, so the drawer is short enough to show its details always.
   const in3d = view?.kind === '3d'
+  const open = in3d || opened
   const block = capitalize(blockLabel(face))
   const callouts = (
     <>
@@ -174,18 +176,13 @@ export function DriveGuide({
   return (
     <div className={`driving${open ? ' open' : ''}`}>
       <div className="drive-head">
-        <button className="stop-count" onClick={() => onShowList(true)}>
-          Stop {s.n}
-          <span> of {steps.length}</span>
-        </button>
-        {view && <ViewSwitch className="compact" view={view.kind} onChange={view.onChange} />}
         {onOptions && (
           <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
-            <SlidersHorizontal size={18} />
+            <SlidersHorizontal size={22} />
           </button>
         )}
         <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
-          <X size={18} />
+          <X size={22} />
         </button>
       </div>
       {notice && <p className="drive-notice">{notice}</p>}
@@ -207,8 +204,7 @@ export function DriveGuide({
           )}
         </div>
       )}
-      {/* Each curb's own "until" is said once, here; the 3D view shows the curbs beside you live instead. */}
-      {(!in3d || open) && sides}
+      {sides}
       {here && callouts}
       {open && (
         <div className="drive-details">
@@ -233,15 +229,23 @@ export function DriveGuide({
             {extending ? 'Extending…' : 'Extend route'}
           </button>
         )}
-        <button
-          className="details-btn"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-label={open ? 'Hide details' : 'Show details'}
-        >
-          {open ? <ChevronDown size={22} /> : <ChevronUp size={22} />}
-        </button>
+        {!in3d && (
+          <button
+            className="details-btn"
+            onClick={() => setOpen(!opened)}
+            aria-expanded={opened}
+            aria-label={opened ? 'Hide details' : 'Show details'}
+          >
+            {opened ? <ChevronDown size={22} /> : <ChevronUp size={22} />}
+          </button>
+        )}
       </div>
+      {view && (
+        <button className="view-btn" onClick={() => view.onChange(in3d ? 'map' : '3d')}>
+          {in3d ? <MapIcon size={18} /> : <Box size={18} />}
+          {in3d ? 'Switch to map' : 'Switch to 3D'}
+        </button>
+      )}
     </div>
   )
 }
