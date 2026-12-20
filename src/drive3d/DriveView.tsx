@@ -212,15 +212,15 @@ export function DriveView(props: Props = {}) {
     atRef.current = props.at
   })
   // A GPS fix that arrives after the street opened: follow it from then on.
-  useEffect(() => {
-    if (!inApp || !props.gps || gps) return
+  const [gpsSeen, setGpsSeen] = useState(!!props.gps)
+  if (inApp && props.gps && !gpsSeen) {
+    setGpsSeen(true)
     setGps(true)
-    ctl.current.gps = true
-    ctl.current.startWatch?.()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.gps])
+  }
   useEffect(() => {
     Object.assign(ctl.current, { playing, rate, view, gps })
+    // Starts the watch once location is allowed; does nothing if it's already running.
+    if (gps) ctl.current.startWatch?.()
   }, [playing, rate, view, gps])
   const debug = new URLSearchParams(location.search).has('debug')
   const scrubbable = new URLSearchParams(location.search).has('demo')
