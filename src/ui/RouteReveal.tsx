@@ -20,7 +20,7 @@ import { Logo } from './Logo.tsx'
  */
 
 export const REVEAL_MS = 6000
-const YELLOW = '#fccc0a'
+const YELLOW = '#ffd60a'
 const RED = '#ee352e'
 /** Where each step starts on the timeline (0–1). */
 const STEPS = [0, 0.17, 0.36, 0.55, 0.73]
@@ -275,7 +275,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       if (a <= 0) return
       g.save()
       g.globalAlpha = a
-      g.font = '600 12px "Helvetica Neue", Helvetica, Arial, sans-serif'
+      g.font = '600 12px Gabarito, system-ui, "Helvetica Neue", Arial, sans-serif'
       const w = g.measureText(text).width + 30
       const h = 26
       const px = x - w / 2

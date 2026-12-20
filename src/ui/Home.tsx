@@ -38,7 +38,7 @@ import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { DEFAULT_FIND, plan, PlanError, planErrorText } from './planner.ts'
 import { geoPermission, locate, useGeoPermission } from './location.ts'
 import { PlaceSearch } from './PlaceSearch.tsx'
-import { Logo } from './Logo.tsx'
+import { Wordmark } from './Logo.tsx'
 import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
@@ -793,10 +793,7 @@ export function Home() {
         </div>
       )}
       <div className="topbar" hidden={!!route}>
-        <span className="wordmark">
-          <Logo />
-          Dodger
-        </span>
+        <Wordmark />
         <span className="actions">
           <button className="round-btn" onClick={() => setShowStats(true)} aria-label="Stats">
             <ChartNoAxesColumn size={20} />
