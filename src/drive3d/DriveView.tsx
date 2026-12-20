@@ -130,15 +130,15 @@ type Props = {
   near?: LngLat | null
   /** Height of the app's drive drawer: the street fills the screen above it. */
   bottomInset?: number
-  /** Switching to the map: zoom out and fade, then the app takes the view away. */
+  /**
+   * Switching views: the app's map does the zooming, and the street crossfades with it at street level. `held` keeps
+   * the street hidden while the map zooms in; `leaving` fades it out over the map.
+   */
+  held?: boolean
   leaving?: boolean
+  /** Where the car is along the route (meters), a few times a second, so the map can meet it there. */
+  onAlong?: (m: number) => void
 }
-
-/** The camera's swoop between the street and a view from above, for switching to and from the map. */
-const ZOOM_IN_MS = 1100
-const ZOOM_OUT_MS = 650
-const easeOut = (t: number) => 1 - (1 - t) ** 3
-const easeIn = (t: number) => t * t
 
 async function load(given: Props) {
   const prefs = usePrefs.getState()
@@ -194,11 +194,6 @@ export function DriveView(props: Props = {}) {
     gps: inApp && !!props.gps,
     seek: null as number | null,
     startWatch: null as (() => void) | null,
-    /** 0 = the chase camera, 1 = high above the car, looking down like the map. */
-    zoom: inApp ? 1 : 0,
-    /** When the current zoom started, and which way it goes. */
-    zoomFrom: 0,
-    zoomDir: 0 as -1 | 0 | 1,
     /** Bottom inset, read by resize: the framing that cuts off the road below the car is for the app's view. */
     inset: props.bottomInset ?? 0,
   })
@@ -206,10 +201,10 @@ export function DriveView(props: Props = {}) {
   useEffect(() => {
     ctl.current.inset = props.bottomInset ?? 0
   }, [props.bottomInset])
+  const onAlong = useRef(props.onAlong)
   useEffect(() => {
-    if (!props.leaving) return
-    Object.assign(ctl.current, { zoomFrom: performance.now(), zoomDir: 1 })
-  }, [props.leaving])
+    onAlong.current = props.onAlong
+  })
   useEffect(() => {
     Object.assign(ctl.current, { playing, rate, view, gps })
   }, [playing, rate, view, gps])
@@ -415,12 +410,7 @@ export function DriveView(props: Props = {}) {
           focusW += (w * w * (3 - 2 * w) * tune.homeSwing - focusW) * (1 - Math.exp(-dt * 3))
           focus = { at: destination.front, weight: focusW }
         }
-        if (c.zoomDir) {
-          const t = Math.min(1, (now - c.zoomFrom) / (c.zoomDir < 0 ? ZOOM_IN_MS : ZOOM_OUT_MS))
-          c.zoom = c.zoomDir < 0 ? 1 - easeOut(t) : easeIn(t)
-          if (t >= 1) c.zoomDir = 0
-        }
-        const p = drive.frame(m, dt, camera, c.view, focus, c.zoom)
+        const p = drive.frame(m, dt, camera, c.view, focus)
         atmos.frame(dt, now / 1000, drive.car.position, camera)
         if (destination) {
           const pose = drive.pose(m)
@@ -429,13 +419,11 @@ export function DriveView(props: Props = {}) {
         const pending = world.update(p, 1)
         renderer!.render(scene, camera)
         frames++
-        // The first frame compiles the shaders and can take most of a second, so fade in and swoop down from above
-        // (coming from the map) only once frames are flowing; until then the camera holds high above the car.
+        // The first frame compiles the shaders and can take most of a second, so fade in only once frames are flowing.
         if (++drawn === 2) {
           // Straight on the element as well: a heavy frame can hold back React's render by a second or more.
           rootRef.current?.classList.add('ready')
           setReady(true)
-          if (inApp) Object.assign(c, { zoomFrom: now, zoomDir: -1 })
         }
         if (now - fpsAt > 1000) {
           fps = Math.round((frames * 1000) / (now - fpsAt))
@@ -444,6 +432,7 @@ export function DriveView(props: Props = {}) {
         }
         if (now - lastHud > 150) {
           lastHud = now
+          onAlong.current?.(m)
           const step = steps.find((s) => s.toM > m) ?? null
           setHud({
             m,
@@ -508,7 +497,7 @@ export function DriveView(props: Props = {}) {
   return (
     <div
       ref={rootRef}
-      className={inApp ? `d3 in-app${ready ? ' ready' : ''}${props.leaving ? ' leaving' : ''}` : 'd3'}
+      className={inApp ? `d3 in-app${ready ? ' ready' : ''}${props.held ? ' held' : ''}${props.leaving ? ' leaving' : ''}` : 'd3'}
       style={inApp ? { bottom: Math.max(0, (props.bottomInset ?? 0) - 24) } : undefined}
     >
       <canvas ref={canvasRef} className="d3-canvas" />
