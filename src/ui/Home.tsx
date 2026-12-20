@@ -44,6 +44,7 @@ import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.
 import { VictoryLap } from './VictoryLap.tsx'
 import { SavedStep } from './SavedStep.tsx'
 import { launch, useLaunch } from './launch.ts'
+import { track } from './analytics.ts'
 import { buildLap, type Lap } from '../engine/lap.ts'
 import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
@@ -364,6 +365,7 @@ export function Home() {
           metered: req.metered,
         })
         setReveal((v) => v && { ...v, route: planned })
+        track('route_built', { mode: req.mode, near_other: !!req.near, stops: planned.stops.length })
         const c: RevealChoice = map ? await choice : { kind: 'start' }
         if (!map) setReveal(null)
         if (c.kind === 'start') break
@@ -382,6 +384,7 @@ export function Home() {
       setRequest(later ? null : req)
       checked.current = new Set()
       setSearchStartedAt(later ? null : Date.now())
+      if (then === 'drive' && !later) track('drive_started', { mode: req.mode, view: prefs.driveView })
       if (then === 'elsewhere') setNearMode('other')
       setPanel(then === 'drive' ? null : 'options')
     } catch (e) {
