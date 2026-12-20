@@ -39,7 +39,7 @@
 <section class="live" aria-labelledby="live-h">
   <div class="live-in">
     <div class="live-cell live-id">
-      <h2 class="lbl" id="live-h"><span class="dot" aria-hidden="true"></span>Live · Park Slope</h2>
+      <h2 class="lbl" id="live-h"><span class="dot" aria-hidden="true"></span>Live · Brooklyn</h2>
       <b id="lvClock">&nbsp;</b>
       <span>New York time</span>
     </div>
@@ -93,7 +93,7 @@
 <footer><span>Dodger · Built in Brooklyn</span><span><a href="/">Dodger</a></span></footer>
 
 <script>
-// The live strip: what the street-cleaning signs say about Park Slope at this minute, worked out in the browser
+// The live strip: what the street-cleaning signs say about every curb Dodger covers at this minute, worked out in the browser
 // from the curb data (graphics/curbs.json) and the app's ASP suspension calendar (graphics/asp.json).
 // Both are made by scripts/site/curbs.mjs. All times are New York time.
 {
@@ -158,7 +158,7 @@
 }
 
 // The featured card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
-fetch('/graphics/curbs.json').then(r => r.json()).then(j => {
+fetch('/graphics/curbs-parkslope.json').then(r => r.json()).then(j => {
   const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
   document.getElementById('art1').innerHTML = `<svg viewBox="-40 -20 ${j.w + 80} ${j.h + 40}" preserveAspectRatio="xMidYMid meet">${j.curbs.map(c => `<path class="${on(c[3]) ? 'on' : ''}" d="${c[0]}"/>`).join('')}</svg>`
 })

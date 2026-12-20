@@ -5,7 +5,8 @@
 // sweepDays is a bitmask (bit 1 = Monday … bit 6 = Saturday),
 // parkable is 0 for block sides Dodger never routes to (no standing, reserved and so on),
 // sweeps lists each street-cleaning window flat as day, start, end (minutes after midnight).
-// The landing page's curb map and the sweep clock story (site/curb/sweep-clock/) both read it.
+// The landing page's curb map and The Curb's live strip read it. The sweep clock story (site/curb/sweep-clock/) reads
+// site/graphics/curbs-parkslope.json, a frozen Park Slope-only copy, because its numbers are Park Slope's.
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const d = JSON.parse(readFileSync(new URL('../../public/data/parkslope.json', import.meta.url)))

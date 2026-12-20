@@ -4,7 +4,7 @@ Read this before writing or reviewing any Dodger copy, in the app or on the site
 
 ## Product
 
-Dodger is a phone web app for alternate side parking in Park Slope, Brooklyn. You pick where you want to park near (home by default). Dodger plans one drive past the curbs that stay legal longest and are within your walk, best first, so the first open space you pass is the best one available. It then reminds you before the next sweep: at 8 PM the night before, 45 minutes before with the next route ready, and 10 minutes before.
+Dodger is a phone web app for alternate side parking in Brooklyn: Park Slope and the neighborhoods around it, from Cobble Hill and Carroll Gardens to Prospect Heights and Windsor Terrace. On the site, say Brooklyn. You pick where you want to park near (home by default). Dodger plans one drive past the curbs that stay legal longest and are within your walk, best first, so the first open space you pass is the best one available. It then reminds you before the next sweep: at 8 PM the night before, 45 minutes before with the next route ready, and 10 minutes before.
 
 It runs in the browser. On iPhone it has to be added to the Home Screen for reminders (iOS 16.4+). Android can install it. The fallback is a calendar export.
 
@@ -12,14 +12,14 @@ It does not know which spaces are open. Nobody has that data. Never imply it doe
 
 ## Audience
 
-Park Slope residents who park on the street and move for alternate side parking every week. They know the signs and the sweep days already. Their pain is the time spent circling, moving two or three times a week, and the $65 ticket when they forget. They're reading on a phone, often outside or in the car.
+Brooklyn residents who park on the street and move for alternate side parking every week. They know the signs and the sweep days already. Their pain is the time spent circling, moving two or three times a week, and the $65 ticket when they forget. They're reading on a phone, often outside or in the car.
 
 ## Proof points (use only these, with the source nearby on the site)
 
 - The best curb within a five-minute walk stays legal 6.1 days on average, against 2.8 for a typical curb (measured from 7 PM, from the city's sign data). Say "about 6 days" when the source isn't next to it.
 - New York writes 1.77 million street-cleaning tickets a year (NYC Open Data, July 2025 to June 2026).
 - The street-cleaning fine is $65.
-- 2,820 parking signs and 600 hydrants in Park Slope (NYC DOT, NYC Open Data).
+- 8,193 parking signs and 1,816 hydrants across the neighborhoods Dodger covers (NYC DOT, NYC Open Data).
 - Every scheduled ASP suspension through 2027 is built in.
 - No testimonials or usage numbers exist yet. Don't invent any, even as placeholders that could ship.
 
@@ -37,7 +37,7 @@ Plain, specific, a little dry. It should sound like a neighbor who has the data.
 - Lead with the answer or the action. No preamble.
 - Specific over vague: "legal until Thursday 11:30 AM", not "a great spot".
 - No filler or hype words: "great", "optimal", "seamless", "peace of mind", "takes the guesswork out", "smart", "leverage", "robust".
-- No rhetorical questions, punchy fragments, formulaic triples, "not X but Y" contrasts, or dramatic em dashes. A heading that labels a real choice ("Not in Park Slope?") is fine.
+- No rhetorical questions, punchy fragments, formulaic triples, "not X but Y" contrasts, or dramatic em dashes. A heading that labels a real choice ("Somewhere else?") is fine.
 - No exclamation points.
 - Sentence case for headings, buttons and labels.
 - No small uppercase kicker labels above headings.

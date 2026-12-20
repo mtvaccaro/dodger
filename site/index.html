@@ -410,7 +410,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 .days button[aria-checked=true]{background:var(--accent);border-color:var(--accent);color:#000}
 .days button:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
 #curbs{display:block;width:100%;height:auto;margin-top:12px;max-height:72vh}
-#curbs path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.6;stroke:#3a3a3a;transition:stroke .35s ease,opacity .35s ease}
+#curbs path{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:4.4;stroke:#3a3a3a;transition:stroke .35s ease,opacity .35s ease}
 #curbs path.x{stroke:#1f1f1f}
 #curbs path.lit{stroke:var(--accent);filter:drop-shadow(0 0 3px rgba(252,204,10,.7))}
 .js #curbs.draw path{stroke-dasharray:1;stroke-dashoffset:1;animation:curb-in 1.4s var(--ease-out) forwards;animation-delay:var(--d)}
@@ -655,17 +655,17 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <div class="head reveal">
       <h2 id="nyc-h"><span class="hl-muted">Public data, straight from the city.</span> <span class="hl-bright">Every sign, hydrant and sweep on your block.</span></h2>
-      <p class="lead">Here's Park Slope, every block side drawn from the city's own data.</p>
+      <p class="lead">Every curb Dodger covers, drawn from the city's own data.</p>
     </div>
     <div class="nyc-grid">
       <figure class="curbmap reveal">
         <div class="days" id="days" role="radiogroup" aria-label="Show the curbs swept on"></div>
-        <svg id="curbs" role="img" aria-label="Map of every block side in Park Slope. The curbs swept on the chosen day are lit in yellow."></svg>
-        <figcaption><b id="dayN">211</b> <span id="dayT">Park Slope block sides get swept on Mondays.</span></figcaption>
+        <svg id="curbs" role="img" aria-label="Map of every curb Dodger covers in Brooklyn. The curbs swept on the chosen day are lit in yellow."></svg>
+        <figcaption><b id="dayN">550</b> <span id="dayT">curbs get swept on Mondays.</span></figcaption>
       </figure>
       <div class="facts">
-        <div class="fact reveal"><b data-countup="2820">2,820</b><p>parking signs</p><a class="src" href="https://data.cityofnewyork.us/d/nfid-uabd">NYC DOT</a></div>
-        <div class="fact reveal"><b data-countup="600">600</b><p>hydrants</p><a class="src" href="https://data.cityofnewyork.us/d/5bgh-vtsn">NYC Open Data</a></div>
+        <div class="fact reveal"><b data-countup="8193">8,193</b><p>parking signs</p><a class="src" href="https://data.cityofnewyork.us/d/nfid-uabd">NYC DOT</a></div>
+        <div class="fact reveal"><b data-countup="1816">1,816</b><p>hydrants</p><a class="src" href="https://data.cityofnewyork.us/d/5bgh-vtsn">NYC Open Data</a></div>
       </div>
     </div>
     <p class="nyc-more reveal">Also built on MapPLUTO, OpenStreetMap and OpenFreeMap.</p>
@@ -825,7 +825,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     }, {threshold: .35}).observe(card)
   }
 
-  // The curb map: every block side in Park Slope from the city's data (site/graphics/curbs.json, made by scripts/site/curbs.mjs).
+  // The curb map: every curb Dodger covers, from the city's data (site/graphics/curbs.json, made by scripts/site/curbs.mjs).
   // The day buttons light the curbs swept that day. Until the visitor taps one, the days take turns.
   {
     const svg = $('curbs'), days = $('days'), names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], plural = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays']
@@ -837,7 +837,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
       let n = 0
       paths.forEach((p, i) => { const on = !!(data[i][1] & (1 << d)); p.classList.toggle('lit', on); if (on) n++ })
       $('dayN').textContent = n
-      $('dayT').textContent = `Park Slope block sides get swept on ${plural[d - 1]}.`
+      $('dayT').textContent = `curbs get swept on ${plural[d - 1]}.`
     }
     const cycle = () => { clearTimeout(timer); if (auto && visible) timer = setTimeout(() => { show(day % 6 + 1); cycle() }, 2200) }
     days.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; auto = false; clearTimeout(timer); show(+b.dataset.d) })

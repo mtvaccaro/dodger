@@ -157,7 +157,7 @@
   const clockLong = m => { const h = Math.floor(m / 60), mm = m % 60; return `${(h + 11) % 12 + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
   const $ = id => document.getElementById(id)
 
-  fetch('/graphics/curbs.json').then(r => r.json()).then(j => {
+  fetch('/graphics/curbs-parkslope.json').then(r => r.json()).then(j => {
     const C = j.curbs.map(([d, , , sw, name, from, to, len]) => {
       const w = []
       for (let i = 0; i < sw.length; i += 3) w.push([sw[i], sw[i + 1], sw[i + 2]])
