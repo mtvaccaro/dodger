@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { GET as icsHandler } from '../api/ics.js'
 
 test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ page }) => {
   await page.goto('/app/')
+  // iPhone in the browser opens on the Add to Home Screen guide; this test carries on in the browser.
+  await expect(page.getByRole('heading', { name: 'Put Dodger on your Home Screen' })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue in browser' }).click()
   await expect(page.getByRole('heading', { name: 'Where do you live?' })).toBeVisible()
 
   // Drop the home pin in the middle of the map.
@@ -48,7 +51,15 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Parked here' }).click()
   await expect(page.getByText('Save this spot')).toBeVisible()
   await page.getByRole('button', { name: 'Save spot' }).click()
-  // Parking from a drive plays the Victory Lap over the page; Done closes it.
+  // Reminders come first. Push can't work here (Playwright's iPhone 13 reports iOS 15, and it's in the
+  // browser), so it says so and offers the calendar.
+  await expect(page.getByRole('heading', { name: 'Spot saved' })).toBeVisible()
+  await expect(page.getByText(/Reminders need iOS 16\.4|iPhone only sends reminders/)).toBeVisible()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  // Nothing set up yet, and the parked card says so.
+  await expect(page.getByRole('button', { name: /No reminders\. Set up/ })).toBeVisible()
+  // The Victory Lap waits on the parked card until asked for; Done closes it.
+  await page.getByRole('button', { name: 'See your lap' }).click()
   const lap = page.getByRole('dialog', { name: 'Victory Lap' })
   await expect(lap).toBeVisible()
   await lap.getByRole('button', { name: 'Done' }).click()
@@ -69,15 +80,20 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'End drive' }).click()
 
-  // Alerts: reminders export as a calendar file with one alerting event per remaining stage.
-  await page.getByRole('button', { name: /Manage alerts/ }).click()
+  // Alerts: on iPhone the calendar opens a served .ics (api/ics.js), one alerting event per remaining stage.
+  await page.getByRole('button', { name: /Manage reminders/ }).click()
   const calendar = page.getByRole('button', { name: 'Add to my calendar' })
   if (await calendar.isEnabled()) {
-    const [download] = await Promise.all([page.waitForEvent('download'), calendar.click()])
-    const ics = readFileSync((await download.path())!, 'utf8')
-    expect(ics).toContain('BEGIN:VCALENDAR')
+    // vite preview has no API: answer the request with the real handler's output, without leaving the page.
+    let ics = ''
+    await page.route('**/api/ics?**', async (route) => {
+      ics = await (await icsHandler(new Request(route.request().url()))).text()
+      await route.fulfill({ status: 204 })
+    })
+    await calendar.click()
+    await expect.poll(() => ics).toContain('BEGIN:VCALENDAR')
     expect(ics.match(/BEGIN:VALARM/g)?.length).toBeGreaterThanOrEqual(1)
-    await expect(page.getByRole('button', { name: 'Added to calendar' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'In your calendar' }).first()).toBeVisible()
   }
   await page.getByRole('button', { name: 'Done' }).click()
 
