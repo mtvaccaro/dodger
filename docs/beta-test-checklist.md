@@ -20,7 +20,7 @@ Useful while testing: the Upstash console shows each device record (`dev:<id>`) 
 - [ ] Settings (gear) → Reminders: switch off "10 minutes before"; the "Next:" line drops it, and QStash has no message for it. Turn off reminders → the next Save spot asks nothing and the toast says "Reminders off".
 - [ ] Reminders arrive with the app closed. To check without waiting days, save a spot on a block whose sweep is soon (the 45- and 10-minute reminders), or check the QStash Messages tab for the scheduled times.
 - [ ] Tap the 45-minute reminder: Dodger opens on the pre-baked route.
-- [ ] Reminders → Calendar backup → Add to my calendar. This opens the served .ics. **Unverified:** whether iOS shows "Add All" from an installed web app. If it opens a blank sheet or does nothing, note it. The fallback is to open https://dodger.nyc/app/ in Safari and add it from there.
+- [ ] Reminders → Calendar backup → Add to calendar. On iPhone this opens the served .ics. **Unverified:** whether iOS shows "Add All" from an installed web app. If it opens a blank sheet or does nothing, note it. The fallback is to open https://dodger.nyc/app/ in Safari and add it from there.
 
 ## 2. Android in Chrome
 
@@ -30,7 +30,7 @@ Useful while testing: the Upstash console shows each device record (`dev:<id>`) 
 - [ ] Save a spot → Turn on reminders → Allow → the test push arrives.
 - [ ] Reminders show "I moved it" and "Snooze 10 min" buttons. Snooze brings the same reminder back in about 10 minutes. I moved it opens Dodger on "Did you get a ticket?".
 - [ ] If you skipped install, the parked card shows Install Dodger.
-- [ ] Reminders → Add to Google Calendar opens a filled-in Google Calendar event; Add to my calendar (.ics) downloads a file that imports.
+- [ ] Reminders → Add to calendar (Android, desktop) offers Google Calendar or Other calendar app. Google Calendar opens a filled-in event; Other calendar app downloads an .ics that imports.
 
 ## 3. Permission denied → calendar
 

@@ -217,15 +217,19 @@ export function CalendarButtons({
   onAdded?: () => void
 }) {
   const state = useAlertState(car)
+  const [picking, setPicking] = useState(false)
   const google = !isIOS ? googleCalendarLink(car) : null
+  const addIcs = () => {
+    exportIcs(car)
+    setPicking(false)
+    onAdded?.()
+  }
   return (
     <div className="calendar-buttons">
       <button
         className={primary ? 'primary' : undefined}
-        onClick={() => {
-          exportIcs(car)
-          onAdded?.()
-        }}
+        aria-expanded={google ? picking : undefined}
+        onClick={() => (google ? setPicking((p) => !p) : addIcs())}
       >
         {state.calendar ? (
           <>
@@ -233,23 +237,26 @@ export function CalendarButtons({
           </>
         ) : (
           <>
-            <CalendarPlus size={18} /> {isIOS ? 'Add to my calendar' : 'Add to my calendar (.ics)'}
+            <CalendarPlus size={18} /> Add to calendar
           </>
         )}
       </button>
-      {google && (
-        <a
-          className="button"
-          href={google}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => {
-            markGoogleCalendar(car)
-            onAdded?.()
-          }}
-        >
-          <CalendarPlus size={18} /> Add to Google Calendar
-        </a>
+      {google && picking && (
+        <div className="segmented calendar-pick" role="group" aria-label="Which calendar">
+          <a
+            href={google}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              markGoogleCalendar(car)
+              setPicking(false)
+              onAdded?.()
+            }}
+          >
+            Google Calendar
+          </a>
+          <button onClick={addIcs}>Other calendar app</button>
+        </div>
       )}
     </div>
   )

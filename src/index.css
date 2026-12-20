@@ -2167,6 +2167,25 @@ button.ghost.small.lap-teaser {
   flex-direction: column;
   gap: 8px;
 }
+.calendar-pick a,
+.calendar-pick button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+}
+.calendar-pick a:active,
+.calendar-pick button:active {
+  background: #fff;
+  color: #000;
+}
 
 /* Location ask: the in-product moment before the system prompt. */
 .ask-backdrop {

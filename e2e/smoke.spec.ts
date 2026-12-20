@@ -75,7 +75,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Reminders: on iPhone the calendar opens a served .ics (api/ics.js), one alerting event per remaining stage.
   await page.getByRole('button', { name: /Manage reminders/ }).click()
   await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
-  const calendar = page.getByRole('button', { name: 'Add to my calendar' })
+  const calendar = page.getByRole('button', { name: 'Add to calendar' })
   if (await calendar.isEnabled()) {
     // vite preview has no API: answer the request with the real handler's output, without leaving the page.
     let ics = ''
