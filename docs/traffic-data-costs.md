@@ -36,11 +36,29 @@ If the `street` class appears at zoom 14, divide these costs by about 3. Two oth
 
 Engineering cost isn't covered here. If the test passes, building it means: fetch tiles, match congestion segments to Dodger segments by geometry, turn congestion levels into cost factors, fall back to meters when offline, and add the explain and override requirements in `docs/traffic-spike.md`.
 
+## Scaling to all of Brooklyn
+
+Live tiles scale with users, not with area. A route plan only needs the tiles around the drive, about 1.5 km across, so it costs the same 6 to 20 tiles in Bay Ridge as in Park Slope. The per-user costs above hold for all of Brooklyn, or any city the vendor covers.
+
+Above a certain number of users, fetching centrally is cheaper. One server would fetch every Brooklyn tile on a schedule and serve all users from that copy. Brooklyn's bounding box at zoom 15 holds about 440 tiles, roughly 240 of them on land.
+
+| Central refresh at zoom 15 | Tiles a month | Mapbox cost a month |
+| --- | --- | --- |
+| Every 15 minutes | about 700,000 | about $125 |
+| Every 5 minutes | about 2.1 million | about $475 |
+| Every 5 minutes at zoom 16 (if residential streets need it) | about 7.8 million | about $1,900 |
+
+That cost stays fixed however many people use the app. At 20 tiles a plan and 2 plans a day, the break-even with per-plan fetching is around 600 users (15-minute refresh) to 1,750 users (5-minute refresh). Central fetching needs a small server or edge function. It also raises a licence question for each vendor: may tiles be fetched once and served to many users, and may congestion be stored over time? Storing congestion over time would build Dodger its own typical-speed history for Brooklyn.
+
+The historical products scale the other way: Mapbox licenses Traffic Data by region ("city, state, or country"), so the price follows geography and stays a quote. Dodger's own drive traces scale with users but start thin in each new neighborhood.
+
+Coverage is the real scaling risk. How much probe data a side street gets varies across Brooklyn. Busy neighborhoods may be well covered while quieter ones, like Marine Park or Gerritsen Beach, have gaps. The coverage test should sample the whole borough, not just Park Slope.
+
 ## Recommended next step: one-week coverage test ($0)
 
 1. Matt creates free Mapbox and TomTom developer accounts and gives the agent a URL-restricted public token. An agent can't create accounts.
-2. A scratchpad script fetches Park Slope traffic tiles at zoom 14 to 16 every 15 minutes for a week, covering school mornings, dismissal, evening rush and a weekend. That's about 670 fetches × 20 tiles, roughly 13,000 tiles, well inside both free tiers. Nothing ships in the app.
-3. Measure the share of Dodger's drivable segments that ever carry congestion data, and the share that ever show heavy or severe. Look specifically at Berkeley Place, Union Street and Plaza Street at the times Matt sees backups. Compare Mapbox against TomTom.
+2. A scratchpad script fetches all of Brooklyn's land tiles at zoom 15 every 15 minutes for a week, covering school mornings, dismissal, evening rush and a weekend. That's about 240 × 672, roughly 160,000 tiles, inside both free tiers. It also fetches zoom 16 for Park Slope and a few other sample neighborhoods, in case residential streets only appear there. Nothing ships in the app.
+3. Measure, by neighborhood, the share of OSM drivable streets that ever carry congestion data and the share that ever show heavy or severe. In Park Slope, look specifically at Berkeley Place, Union Street and Plaza Street at the times Matt sees backups. Compare Mapbox against TomTom.
 4. In parallel, ask Mapbox sales whether Dodger falls under the in-vehicle clause and what that licence costs. If the answer is expensive, TomTom or HERE becomes the default.
 
-Go if at least one vendor covers most of Dodger's segments (say 80% or more) and shows the backups Matt knows about. That meets his rule that coverage must reach every block the router drives. No-go otherwise, and traffic awareness stays off.
+Go if at least one vendor covers most drivable streets (say 80% or more) in every neighborhood Dodger plans to serve, and shows the backups Matt knows about. That meets his rule that coverage must reach every block the router drives. No-go otherwise, and traffic awareness stays off.
