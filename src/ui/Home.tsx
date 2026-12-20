@@ -35,7 +35,7 @@ import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
-import { DEFAULT_FIND, plan, planErrorText } from './planner.ts'
+import { DEFAULT_FIND, plan, PlanError, planErrorText } from './planner.ts'
 import { geoPermission, locate, useGeoPermission } from './location.ts'
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { Logo } from './Logo.tsx'
@@ -50,7 +50,8 @@ import { toast } from './toast.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { parkCar } from './parkActions.ts'
 import { useLaunch } from './launch.ts'
-import { track } from './analytics.ts'
+import { endDrive, startDrive, track } from './analytics.ts'
+import { uuid } from './device.ts'
 import { buildLap, type Lap } from '../engine/lap.ts'
 import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
@@ -398,6 +399,7 @@ export function Home() {
   const findParking = async (first: FindRequest) => {
     setBusy(true)
     setError(null)
+    track('route_requested', { mode: first.mode, near_other: !!first.near, later: first.startAt != null })
     try {
       // A preview for later starts at the car (or home); driving now starts where you are.
       const later = first.startAt != null
@@ -407,6 +409,7 @@ export function Home() {
       let req = first
       let planned: Route
       let then: 'drive' | 'options' | 'elsewhere' = 'drive'
+      let routeId = ''
       for (let revising = false; ; revising = true) {
         const target = req.near ?? prefs.home!
         setReveal({ id: ++revealId.current, start, target, route: null, req, revising })
@@ -421,7 +424,15 @@ export function Home() {
           metered: req.metered,
         })
         setReveal((v) => v && { ...v, route: planned })
-        track('route_built', { mode: req.mode, near_other: !!req.near, stops: planned.stops.length })
+        routeId = uuid()
+        track('route_generated', {
+          route_id: routeId,
+          mode: req.mode,
+          near_other: !!req.near,
+          revision: revising,
+          stops: planned.stops.length,
+          route_distance_km: Math.round(planned.totalM / 100) / 10,
+        })
         const c: RevealChoice = map ? await choice : { kind: 'start' }
         if (!map) setReveal(null)
         if (c.kind === 'start') break
@@ -440,12 +451,18 @@ export function Home() {
       setRequest(later ? null : req)
       checked.current = new Set()
       setSearchStartedAt(later ? null : Date.now())
-      if (then === 'drive' && !later) track('drive_started', { mode: req.mode, view: prefs.driveView })
+      if (!later) startDrive(routeId)
+      if (then === 'drive' && !later) track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView })
       if (then === 'elsewhere') setNearMode('other')
       setPanel(then === 'drive' ? null : 'options')
     } catch (e) {
       setReveal(null)
       setError(planErrorText(e, 'Couldn’t plan a route. Try again.'))
+      track('route_generation_failed', {
+        mode: first.mode,
+        later: first.startAt != null,
+        failure_reason: e instanceof PlanError ? e.message.slice(0, 100) : 'unexpected',
+      })
     } finally {
       setBusy(false)
     }
@@ -804,7 +821,16 @@ export function Home() {
             onStep={setStep}
             onShowList={(list) => setGuide({ route, at, list })}
             onPark={(faceId) => void startParking(undefined, faceId)}
-            onEnd={() => setRoute(null)}
+            onEnd={() => {
+              const d = endDrive()
+              if (d && request)
+                track('route_follow_abandoned', {
+                  route_id: d.routeId,
+                  minutes_driving: Math.round((Date.now() - d.startedAt) / 60_000),
+                  progress_km: follow?.progressM != null ? Math.round(follow.progressM / 100) / 10 : null,
+                })
+              setRoute(null)
+            }}
             onOptions={() => setPanel('options')}
             view={{ kind: prefs.driveView, onChange: switchView }}
             progressM={follow?.progressM}

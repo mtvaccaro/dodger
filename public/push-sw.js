@@ -25,8 +25,26 @@ self.addEventListener('push', (event) => {
       ...(d.kind === 'now' ? [] : [{ action: 'snooze', title: 'Snooze 10 min' }]),
     ]
   }
-  event.waitUntil(self.registration.showNotification(d.title || 'Dodger', options))
+  event.waitUntil(Promise.all([self.registration.showNotification(d.title || 'Dodger', options), received(d)]))
 })
+
+/** Count the delivery in Mixpanel, under the same anonymous device id the app uses. Never blocks the notification. */
+function received(d) {
+  if (!d.mp || !d.deviceId) return Promise.resolve()
+  const properties = {
+    token: d.mp,
+    distinct_id: d.deviceId,
+    time: Date.now(),
+    $insert_id: self.crypto.randomUUID(),
+    reminder_type: d.kind === 'test' ? 'test' : 'push',
+    kind: d.kind || null,
+  }
+  return fetch('https://api-js.mixpanel.com/track', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/plain' },
+    body: JSON.stringify([{ event: 'reminder_received', properties }]),
+  }).catch(() => {})
+}
 
 async function openApp(url) {
   const target = new URL(url, self.location.origin)

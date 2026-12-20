@@ -17,6 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Landing page for Dodger, a phone app for alternate side street parking in New York City. It explains that Dodger plans one driving route past the blocks near home (or any place you pick) that stay legal longest, best first, so the first open space is the best one available, then reminds you before the next street sweeping. Black and white with subway-yellow glow, real app screenshots in phone frames.">
 <script>document.documentElement.classList.add('js')</script>
+<script src="/mp.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -941,6 +942,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     try {
       const r = await fetch('/api/waitlist', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.fromEntries(f))})
       if (!r.ok) throw new Error()
+      track('waitlist_joined', {neighborhood: String(f.get('hood') || '').trim().slice(0, 60) || null})
       wf.reset()
       wm.textContent = "Thanks. We'll email you the answer."
     } catch {

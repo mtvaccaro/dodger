@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import { type BlockPaint, DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -15,6 +15,7 @@ import { AndroidInstall } from './InstallGate.tsx'
 import { canPromptInstall, isStandalone } from './platform.ts'
 
 type Step = 'home' | 'zones' | 'install'
+const STEP_INDEX: Record<Step, number> = { home: 1, zones: 2, install: 3 }
 
 export function Onboarding() {
   const prefs = usePrefs()
@@ -43,6 +44,25 @@ export function Onboarding() {
   const table = useMemo(() => (ds && walk && home ? reachTable(ds, walk, home) : null), [ds, walk, home])
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   const painting = step === 'zones' && tool === 'paint'
+
+  // The walkthrough funnel: started, each step seen and finished, then done.
+  const startedAt = useRef(0)
+  const stepsDone = useRef(0)
+  useEffect(() => {
+    if (startedAt.current) return
+    startedAt.current = Date.now()
+    track('walkthrough_started', { entry_point: isStandalone() ? 'home_screen' : 'browser' })
+  }, [])
+  const lastViewed = useRef<Step | null>(null)
+  useEffect(() => {
+    if (lastViewed.current === step) return
+    lastViewed.current = step
+    track('walkthrough_step_viewed', { step_name: step, step_index: STEP_INDEX[step] })
+  }, [step])
+  const completeStep = (s: Step, props: Record<string, string | boolean | null> = {}) => {
+    stepsDone.current++
+    track('walkthrough_step_completed', { step_name: s, step_index: STEP_INDEX[s], ...props })
+  }
 
   // Mark mode: just the squares on the plain map.
   const squares = useMemo(() => {
@@ -85,13 +105,19 @@ export function Onboarding() {
     number
   >)
 
-  const finish = () => {
+  const finish = (how: 'done' | 'skipped' = 'done') => {
+    if (how === 'skipped') track('walkthrough_skipped', { step_name: step, step_index: STEP_INDEX[step] })
+    else completeStep(step, step === 'zones' ? { painted: cellsPref != null } : {})
     // Android shares storage between Chrome and the installed app, so offer install after setup, not before.
     if (step === 'zones' && canPromptInstall() && !isStandalone()) {
       setStep('install')
       return
     }
-    track('onboarding_completed', { painted: cellsPref != null })
+    track('walkthrough_completed', {
+      steps_completed_count: stepsDone.current,
+      time_on_walkthrough_seconds: Math.round((Date.now() - startedAt.current) / 1000),
+      painted: cellsPref != null,
+    })
     prefs.set({
       home,
       zones,
@@ -141,7 +167,10 @@ export function Onboarding() {
                 ? 'Tap the map to move the pin. Walk times are measured along streets from here. Saved only on this phone.'
                 : 'Dodger looks for curbs within a short walk of here. A corner is enough, or tap the map. Saved only on this phone.'}
             </p>
-            <button className="primary" disabled={!home} onClick={() => setStep('zones')}>
+            <button className="primary" disabled={!home} onClick={() => {
+                completeStep('home', { home_from_search: homeLabel != null })
+                setStep('zones')
+              }}>
               Next
             </button>
           </>
@@ -151,8 +180,8 @@ export function Onboarding() {
             <h2>Put Dodger on your Home Screen</h2>
             <p className="hint">One tap to open it next time, and your reminders come from Dodger instead of Chrome.</p>
             <div className="row">
-              <button onClick={finish}>Not now</button>
-              <AndroidInstall surface="onboarding" onDone={finish} />
+              <button onClick={() => finish('skipped')}>Not now</button>
+              <AndroidInstall surface="onboarding" onDone={() => finish()} />
             </div>
           </>
         )}
@@ -245,7 +274,7 @@ export function Onboarding() {
             )}
             <div className="row">
               <button onClick={() => setStep('home')}>Back</button>
-              <button className="primary" onClick={finish}>
+              <button className="primary" onClick={() => finish()}>
                 Done
               </button>
             </div>
