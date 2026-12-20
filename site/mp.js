@@ -1,5 +1,5 @@
-// Mixpanel for the landing page and The Curb: events, session replay and heatmaps. Not loaded by the app, where a
-// replay would show where people live and park.
+// Mixpanel for the landing page and The Curb: events, session replay and heatmaps. The app loads its own copy
+// (src/ui/analytics.ts), which masks the address search. Not loaded on the privacy page (site/privacy/).
 //
 // It uses the app's anonymous device id (dodger.deviceId) as the distinct id and keeps the same first-touch record as
 // src/ui/analytics.ts, so a visit here and a later visit to the app are one person in Mixpanel. The SDK stores its own

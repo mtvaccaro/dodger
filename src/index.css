@@ -2428,3 +2428,77 @@ button.ghost.small.danger {
   flex: none;
   color: var(--text-2);
 }
+
+/* Privacy note (PrivacyNote.tsx): reading text, sentence-case headings. */
+.privacy-note {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.privacy-note .privacy-lead {
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.privacy-note section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sheet .privacy-note h3 {
+  margin: 0;
+  font-size: 16px;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.privacy-note a {
+  color: inherit;
+}
+.privacy-id {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.privacy-id > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.privacy-id small {
+  font-size: 13px;
+}
+.privacy-id code {
+  font-size: 12px;
+  word-break: break-all;
+  color: var(--text);
+}
+.privacy-id button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.privacy-note .privacy-updated {
+  font-size: 13px;
+}
+/* A button that reads as a link inside a line of text. */
+button.text-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -63,7 +63,7 @@ export function PlaceSearch({ placeholder, onPick, value, autoFocus }: Props) {
   }
 
   return (
-    <div className="place-search">
+    <div className="place-search mp-mask">
       <label className={value ? 'search-field has-value' : 'search-field'}>
         <Search size={18} aria-hidden />
         <input

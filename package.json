@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && rm -rf dist && vite build && cp -R site/index.html site/screens site/graphics site/curb site/media site/sw.js site/mp.js site/favicon.ico site/favicon.svg site/apple-touch-icon.png site/icon-192.png site/icon-512.png site/icon-maskable-512.png site/site.webmanifest site/og-image.png site/wordmark.svg dist/ && node scripts/site/stamp-token.mjs",
+    "build": "tsc -b && rm -rf dist && vite build && cp -R site/index.html site/screens site/graphics site/curb site/privacy site/media site/sw.js site/mp.js site/favicon.ico site/favicon.svg site/apple-touch-icon.png site/icon-192.png site/icon-512.png site/icon-maskable-512.png site/site.webmanifest site/og-image.png site/wordmark.svg dist/ && node scripts/site/stamp-token.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
