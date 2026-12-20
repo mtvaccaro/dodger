@@ -250,9 +250,14 @@ describe('rate limits', () => {
   it('caps spot changes per device, counting only real changes', async () => {
     const { PUT } = await import('../api/push/spot.js')
     await lib.putDevice(ID, { sub, platform: 'ios', standalone: true, createdAt: '', updatedAt: '' })
+    // Built once each: spot() reads the clock, so rebuilding "the same spot" a millisecond later would be a new one.
+    const bodies = new Map<number, unknown>()
     const body = (n: number) => {
-      const s = spot(2 + n)
-      return { deviceId: ID, spot: { carId: 'car1', faceId: '12R', label: s.label, deadline: s.deadline, reminders: s.reminders } }
+      if (!bodies.has(n)) {
+        const s = spot(2 + n)
+        bodies.set(n, { deviceId: ID, spot: { carId: 'car1', faceId: '12R', label: s.label, deadline: s.deadline, reminders: s.reminders } })
+      }
+      return bodies.get(n)
     }
     for (let i = 0; i < lib.LIMITS.spotsPerDevice; i++) expect((await PUT(post('/api/push/spot', body(i), `10.0.0.${i}`, 'PUT'))).status).toBe(200)
     // The same spot again is unchanged and not counted.
