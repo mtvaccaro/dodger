@@ -49,6 +49,8 @@ type Props = {
   onChoose: (choice: RevealChoice) => void
   /** Faded out after Start: take this away. */
   onExit: () => void
+  /** Open the route explainer again. */
+  onHowItWorks?: () => void
 }
 
 export type RouteChange = { id: string; label: string; icon: LucideIcon }
@@ -73,7 +75,19 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 
 const bump = (p: number, t0: number, w: number) => Math.max(0, 1 - Math.abs(p - t0) / w)
 const ph = (p: number, a: number, b: number) => clamp01((p - a) / (b - a))
 
-export function RouteReveal({ map, ds, zones, start, target, route, changes, revising, onChoose, onExit }: Props) {
+export function RouteReveal({
+  map,
+  ds,
+  zones,
+  start,
+  target,
+  route,
+  changes,
+  revising,
+  onChoose,
+  onExit,
+  onHowItWorks,
+}: Props) {
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const total = reduce ? 1800 : revising ? 3200 : REVEAL_MS
   /** The route is drawn and held for a look, until Start or a change. */
@@ -544,6 +558,14 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
               {/* How the drive works, and nothing that depends on which spaces are open when you get there. */}
               <p className="reveal-summary">
                 The curbs legal longest come first, so take the first open space you pass.
+                {onHowItWorks && (
+                  <>
+                    {' '}
+                    <button className="text-link" onClick={onHowItWorks}>
+                      How routes work
+                    </button>
+                  </>
+                )}
               </p>
             </>
           ) : (
