@@ -32,6 +32,7 @@ async function film(browser, name) {
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1.5,
     hasTouch: true,
+    permissions: ['geolocation'],
   })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.error(`${name} page error:`, e.message))
@@ -54,6 +55,8 @@ async function film(browser, name) {
           version: 2,
         }),
       )
+      // Location already allowed, so the location ask stays closed.
+      localStorage.setItem('dodger.geo', 'granted')
       // The dev GPS relay would take over geolocation; without EventSource it stands aside.
       window.EventSource = undefined
       window.__fix = null

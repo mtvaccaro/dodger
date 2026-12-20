@@ -1,7 +1,7 @@
 import { LIMITS, clientKey, json, rateLimit, readJson, redis } from './_lib/push.js'
 
 /**
- * The landing page's contact form: an email and an optional note (access requests, questions). Keeps them in one
+ * The landing page's Ask your own question form, under the FAQ: a question and an email for the answer. Keeps them in one
  * Redis list, nothing else (no IP, no user agent; the rate limit keeps only a hash of the IP, for an hour). Read it with LRANGE waitlist 0 -1.
  */
 /** @param {Request} req */
@@ -17,7 +17,7 @@ export async function POST(req) {
   if (b.website) return json({ ok: true })
   const email = typeof b.email === 'string' ? b.email.trim().slice(0, 120) : ''
   const message = typeof b.message === 'string' ? b.message.trim().slice(0, 500) : ''
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Add your email.' }, 400)
+  if (!message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Add your question and your email.' }, 400)
   await redis().rpush('waitlist', JSON.stringify({ email, message, at: new Date().toISOString() }))
   return json({ ok: true })
 }
