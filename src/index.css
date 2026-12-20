@@ -1732,6 +1732,33 @@ button.on {
   font-variant-numeric: tabular-nums;
 }
 /* A row that scrolls freely sideways and runs off both edges of the card. */
+.reveal-away {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--orange);
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface-2));
+}
+.reveal-away p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.reveal-away b {
+  font-size: 17px;
+  color: var(--text);
+}
+.reveal-away-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
 .reveal-changes {
   display: flex;
   flex: none;

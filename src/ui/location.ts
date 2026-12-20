@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { LngLat } from '../engine/geo.ts'
+import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import { track } from './analytics.ts'
 
 /**
@@ -27,7 +27,11 @@ function remembered(): GeoPermission {
   }
 }
 
-let state: GeoPermission = typeof navigator !== 'undefined' && 'geolocation' in navigator ? remembered() : 'unsupported'
+/** Dev only: ?geo=granted counts location as allowed whatever the browser says, for the /gps.html pin to drive. */
+const devGranted = import.meta.env.DEV && new URLSearchParams(location.search).get('geo') === 'granted'
+
+let state: GeoPermission =
+  typeof navigator !== 'undefined' && 'geolocation' in navigator ? (devGranted ? 'granted' : remembered()) : 'unsupported'
 
 function set(next: GeoPermission) {
   if (next === state) return
@@ -42,7 +46,7 @@ function set(next: GeoPermission) {
 }
 
 // The browser's own answer wins over what we remembered, and follows changes made in Settings.
-if (state !== 'unsupported' && navigator.permissions?.query) {
+if (state !== 'unsupported' && !devGranted && navigator.permissions?.query) {
   navigator.permissions
     .query({ name: 'geolocation' })
     .then((s) => {
@@ -143,4 +147,19 @@ if (import.meta.env.DEV && typeof location !== 'undefined') {
   const reason = q.get('ask')
   if (reason === 'park' || reason === 'route' || reason === 'follow')
     pending = { reason, denied: q.get('geo') === 'denied', resolve: () => {} }
+}
+
+/** Farther than this from the car on Start, and Dodger checks you're at it: the guide follows the phone. */
+export const AT_CAR_M = 150
+
+/** How far the phone is from a point, in meters, from one quick fix; null without location permission or a fix. */
+export function phoneDistanceFrom(at: LngLat): Promise<number | null> {
+  if (state !== 'granted') return Promise.resolve(null)
+  return new Promise((done) =>
+    navigator.geolocation.getCurrentPosition(
+      (pos) => done(haversineMeters([pos.coords.longitude, pos.coords.latitude], at)),
+      () => done(null),
+      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 5_000 },
+    ),
+  )
 }

@@ -2,6 +2,8 @@ import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, type LucideIcon } f
 import type * as maplibregl from 'maplibre-gl'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { AwayFromCar } from './AwayFromCar.tsx'
+import { AT_CAR_M } from './location.ts'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { LeftOut, Route } from '../engine/router.ts'
 import { overpassLayers, sliceLine } from '../engine/line.ts'
@@ -51,6 +53,8 @@ type Props = {
   onExit: () => void
   /** Open the route explainer again. */
   onHowItWorks?: () => void
+  /** How far the phone is from the parked car, in meters, or null when it can't tell (no car, no location). */
+  awayFromCar?: () => Promise<number | null>
 }
 
 export type RouteChange = { id: string; label: string; icon: LucideIcon }
@@ -87,12 +91,29 @@ export function RouteReveal({
   onChoose,
   onExit,
   onHowItWorks,
+  awayFromCar,
 }: Props) {
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const total = reduce ? 1800 : revising ? 3200 : REVEAL_MS
   /** The route is drawn and held for a look, until Start or a change. */
   const [review, setReview] = useState(false)
   const started = useRef(false)
+  /** Meters from the car when Start found the phone away from it: the card asks before starting. */
+  const [away, setAway] = useState<number | null>(null)
+  const [checking, setChecking] = useState(false)
+  const beginDrive = () => {
+    if (started.current) return
+    started.current = true
+    onChoose({ kind: 'start' })
+  }
+  const checkThenStart = async () => {
+    if (!awayFromCar) return beginDrive()
+    setChecking(true)
+    const m = await awayFromCar()
+    setChecking(false)
+    if (m != null && m > AT_CAR_M) setAway(m)
+    else beginDrive()
+  }
   const [k, setK] = useState(0)
   const skip = useRef(false)
   const card = useRef<HTMLDivElement>(null)
@@ -579,16 +600,13 @@ export function RouteReveal({
               </button>
             ))}
           </div>
-          <button
-            className="primary big"
-            onClick={() => {
-              if (started.current) return
-              started.current = true
-              onChoose({ kind: 'start' })
-            }}
-          >
-            Start driving
-          </button>
+          {away != null ? (
+            <AwayFromCar meters={away} onStart={beginDrive} onWait={() => setAway(null)} />
+          ) : (
+            <button className="primary big" disabled={checking} onClick={checkThenStart}>
+              {checking ? 'Finding you…' : 'Start driving'}
+            </button>
+          )}
         </div>
       </div>,
       document.body,
