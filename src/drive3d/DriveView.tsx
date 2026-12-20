@@ -344,7 +344,12 @@ export function DriveView(props: Props = {}) {
       // the card's leg: the drive often passes the same street twice (the car's own block, say).
       const leg = atRef.current != null ? steps[atRef.current] : undefined
       const at = props.from
-        ? locateOnLine(route.polyline, props.from, leg ? Math.max(0, leg.fromM - 50) : 0, leg ? leg.toM + 30 : route.totalM)
+        ? locateOnLine(
+            route.polyline,
+            props.from,
+            leg ? Math.max(0, leg.fromM - 50) : 0,
+            leg ? leg.toM + 30 : route.totalM,
+          )
         : null
       let m = at && at.offM < 60 ? at.alongM : (leg?.fromM ?? 0)
       const blockName = new Map(ds.blockFaces.map((f) => [f.id, f.name]))
@@ -520,7 +525,9 @@ export function DriveView(props: Props = {}) {
   return (
     <div
       ref={rootRef}
-      className={inApp ? `d3 in-app${ready ? ' ready' : ''}${props.held ? ' held' : ''}${props.leaving ? ' leaving' : ''}` : 'd3'}
+      className={
+        inApp ? `d3 in-app${ready ? ' ready' : ''}${props.held ? ' held' : ''}${props.leaving ? ' leaving' : ''}` : 'd3'
+      }
       style={inApp ? { bottom: Math.max(0, (props.bottomInset ?? 0) - 24) } : undefined}
     >
       <canvas ref={canvasRef} className="d3-canvas" />
@@ -572,7 +579,8 @@ export function DriveView(props: Props = {}) {
                 </>
               )}
             </div>
-            {step && !hud.checking && (
+            {/* In the app the drawer names the block to check, so the card keeps to the one instruction: the street stays in view. */}
+            {step && !hud.checking && !inApp && (
               <div className="d3-then">
                 <span className="what">
                   Then check {step.sides.length > 1 ? 'both curbs' : `the ${bestSide} curb`} on{' '}
@@ -589,7 +597,7 @@ export function DriveView(props: Props = {}) {
                 <CurbSide side="right" c={hud.here.right} />
               </div>
             )}
-            {hud.dest && (hud.dest.ahead < 30 || !inApp) && (
+            {hud.dest && (!inApp || (hud.dest.ahead < 30 && !hud.checking)) && (
               <div className="d3-dest">
                 <span className="pin">
                   {hud.dest.label === 'Home' ? (
