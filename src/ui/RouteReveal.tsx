@@ -549,8 +549,14 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
             </p>
           )}
           <p className="reveal-summary">
-            {facts.stops} {facts.stops === 1 ? 'stop' : 'stops'} · about {facts.driveMin} min of driving
-            {facts.startsOn && ` · starts on ${facts.startsOn}`}
+            {facts.stops ? (
+              <>
+                {facts.stops} {facts.stops === 1 ? 'stop' : 'stops'} · about {facts.driveMin} min of driving
+                {facts.startsOn && ` · starts on ${facts.startsOn}`}
+              </>
+            ) : (
+              'No legal spots within your walk. Try one of the changes below.'
+            )}
           </p>
           <div className="reveal-changes" role="group" aria-label="Change the route">
             {changes.map((c) => (

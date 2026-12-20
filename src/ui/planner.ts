@@ -63,9 +63,17 @@ export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
   return base
 }
 
+/** A planning failure whose message is written for the person using the app. */
+export class PlanError extends Error {}
+
+/** What to show when planning fails: a PlanError's own words, or `fallback` for anything unexpected. */
+export function planErrorText(e: unknown, fallback: string): string {
+  return e instanceof PlanError ? e.message : fallback
+}
+
 /** Plan a sweep off the main thread. */
 export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
-  if (!prefs.home) return Promise.reject(new Error('Set a home pin first'))
+  if (!prefs.home) return Promise.reject(new PlanError('No home pin yet. Tap the gear to set your home.'))
   const req: PlanRequest = {
     id: nextId++,
     home: input.near ?? prefs.home,

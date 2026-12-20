@@ -35,7 +35,7 @@ import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
-import { DEFAULT_FIND, plan } from './planner.ts'
+import { DEFAULT_FIND, plan, planErrorText } from './planner.ts'
 import { geoPermission, locate, useGeoPermission } from './location.ts'
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { Logo } from './Logo.tsx'
@@ -126,7 +126,7 @@ export function Home() {
   const openPrebaked = async (which: 'A' | 'B') => {
     const pre = await loadPrebaked()
     const current = useParking.getState().car
-    if (!pre || !current || pre.carId !== current.id) return setError('No saved route for this car yet.')
+    if (!pre || !current || pre.carId !== current.id) return setError('No route saved for this spot. Tap Find a spot to plan one.')
     if (pre[which].path) return setRoute(pre[which])
     // Saved before drives had step-by-step legs: plan it again from the car, for the same time, and keep that.
     const fresh = await plan(prefs, { start: current.at, startAt: pre.startAt, mode: which === 'A' ? 'max' : 'quick' })
@@ -327,7 +327,7 @@ export function Home() {
       skipFaces: checkedSoFar(steps.length),
     })
       .then((r) => setRoute(r))
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(planErrorText(e, 'Couldn’t extend the route. Tap Extend route to try again.')))
       .finally(() => setExtending(false))
   }
   useEffect(() => {
@@ -398,7 +398,7 @@ export function Home() {
       setPanel(then === 'drive' ? null : 'options')
     } catch (e) {
       setReveal(null)
-      setError(String(e))
+      setError(planErrorText(e, 'Couldn’t plan a route. Try again.'))
     } finally {
       setBusy(false)
     }
@@ -559,7 +559,7 @@ export function Home() {
       {auto.prompt && (
         <div className="prompt">
           <span>Parked here?</span>
-          <button onClick={auto.dismiss}>No</button>
+          <button onClick={auto.dismiss}>Not parked</button>
           <button
             className="primary"
             onClick={() => {
@@ -568,7 +568,7 @@ export function Home() {
               void startParking(p)
             }}
           >
-            Yes
+            Save spot
           </button>
         </div>
       )}
@@ -688,7 +688,21 @@ export function Home() {
             progressM={follow?.progressM}
             onMore={request ? extendRoute : undefined}
             extending={extending}
-            notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : null}
+            retry={
+              request
+                ? {
+                    farther: !prefs.expandRed,
+                    shorter: request.mode !== 'max',
+                    onRetry: (change) => {
+                      if (change === 'farther') prefs.set({ expandRed: true })
+                      void findParking(change === 'shorter' ? { ...request, mode: 'max', target: null } : request)
+                    },
+                  }
+                : undefined
+            }
+            notice={
+              rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error
+            }
           />
         ) : car ? (
           saved ? (

@@ -37,6 +37,8 @@ type Props = {
   extending?: boolean
   /** Map or 3D, and switching between them. */
   view?: { kind: DriveViewKind; onChange: (v: DriveViewKind) => void }
+  /** When the route came back empty: plan again with farther blocks, or with any length of stay. Absent for a preview. */
+  retry?: { farther: boolean; shorter: boolean; onRetry: (change: 'farther' | 'shorter') => void }
 }
 
 /** The drive, one block at a time: where to go next, which curb to look at, and what to do if it's full. */
@@ -55,13 +57,29 @@ export function DriveGuide({
   onMore,
   extending,
   view,
+  retry,
 }: Props) {
   if (!steps.length)
     return (
       <>
-        <h2>No legal spots found</h2>
-        <p className="hint">Try “Also search farther blocks”, or a shorter stay.</p>
-        <button onClick={onEnd}>Back</button>
+        <h2>No legal spots on this route</h2>
+        <p className="hint">Every curb within your walk is too short, swept too soon, or ruled out.</p>
+        {retry?.farther && (
+          <button className="primary" onClick={() => retry.onRetry('farther')}>
+            Search farther blocks
+          </button>
+        )}
+        {retry?.shorter && (
+          <button className={retry.farther ? undefined : 'primary'} onClick={() => retry.onRetry('shorter')}>
+            Allow shorter stays
+          </button>
+        )}
+        {onOptions && (
+          <button onClick={onOptions}>Route options</button>
+        )}
+        <button className="ghost small" onClick={onEnd}>
+          Back
+        </button>
       </>
     )
 
@@ -303,7 +321,7 @@ function curbText(c: Curb): { main: string; hint: string } {
   }
   if (c.state === 'cant') {
     if (c.why === 'oncoming') return { main: 'Oncoming', hint: 'Two-way street' }
-    if (c.why === 'rightOnly') return { main: 'Right side only', hint: 'Change in Settings' }
+    if (c.why === 'rightOnly') return { main: 'Right side only', hint: 'Left not checked here' }
     return { main: 'No curb', hint: 'Nothing to park on' }
   }
   if (c.state !== 'out') return { main: '', hint: '' }
