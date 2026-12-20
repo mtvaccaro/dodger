@@ -10,8 +10,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByRole('heading', { name: 'Put Dodger on your Home Screen' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue in browser' }).click()
   // Car first; home waits. Not parked: straight to the app.
-  await expect(page.getByRole('heading', { name: "Where's your car?" })).toBeVisible()
-  await page.getByRole('button', { name: "I'm not parked right now" }).click()
+  await expect(page.getByRole('heading', { name: 'Where’s your car?' })).toBeVisible()
+  await page.getByRole('button', { name: 'I’m not parked right now' }).click()
+  await expect(page.getByRole('heading', { name: 'No spot saved' })).toBeVisible()
 
   // The first Find a spot asks where to park near; Home sets home and walk distance on one screen.
   await page.getByRole('button', { name: 'Find a spot' }).click()

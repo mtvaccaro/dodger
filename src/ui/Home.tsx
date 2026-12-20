@@ -923,7 +923,7 @@ export function Home() {
           ) : (
             <>
               <StreakChip onClick={() => setShowStats(true)} />
-              <h1 className="home-title">Where’s your car?</h1>
+              <h1 className="home-title">No spot saved</h1>
               <p className="home-sub">Save where you parked and Dodger tells you when to move.</p>
               <div className="home-grow" />
               {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
@@ -1121,7 +1121,7 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
       )}
       {stop.justSweptUntil && (
         <Callout tone="good" icon={Sparkles} title="Just swept">
-          Stay in the car until {fmtTime(stop.justSweptUntil)}, then it's good.
+          Stay in the car until {fmtTime(stop.justSweptUntil)}, then it’s good.
         </Callout>
       )}
       {stop.meter && (
