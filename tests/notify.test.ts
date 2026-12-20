@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-// @ts-expect-error plain JS module
 import { notifyQuestion } from '../api/_lib/notify.js'
 
 const q = { email: 'a@b.co', message: 'Does it cover Ditmas Park?', at: '2026-12-20T15:00:00.000Z' }
