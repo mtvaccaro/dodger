@@ -156,7 +156,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
                   <span className="fr-ic">
                     <Signpost size={20} />
                   </span>
-                  <b>From the city's sign data</b>
+                  <b>From the city’s sign data</b>
                   <span>The sign at the curb always wins.</span>
                 </li>
               </ul>
@@ -207,8 +207,8 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
       {step === 'car' ? (
         <div className="sheet fr-car-sheet">
           <div className="fr-head">
-            <h1>Where's your car?</h1>
-            <p>Dodger reads that curb's signs and tells you when to move.</p>
+            <h1>Where’s your car?</h1>
+            <p>Dodger reads that curb’s signs and tells you when to move.</p>
           </div>
           <button className="fr-opt" onClick={useLocation}>
             <span className="fr-ic">
@@ -216,7 +216,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             </span>
             <span className="fr-opt-text">
               <b>Use my location</b>
-              <span>Finds the block you're on</span>
+              <span>Finds the block you’re on</span>
             </span>
             <ChevronRight size={18} />
           </button>
@@ -246,7 +246,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
               afterReminders()
             }}
           >
-            I'm not parked right now
+            I’m not parked right now
           </button>
         </div>
       ) : (
