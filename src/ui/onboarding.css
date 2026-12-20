@@ -183,3 +183,9 @@ button.fr-back.on-map {
   z-index: 60;
   background: var(--bg);
 }
+
+/* The rings drawn read-only around home: taps and pans go to the map underneath. */
+.zone-editor.read-only {
+  pointer-events: none;
+  touch-action: auto;
+}

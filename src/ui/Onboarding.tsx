@@ -6,7 +6,7 @@ import { useParking, type ParkedCar } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { track } from './analytics.ts'
 import { MUTED } from './colors.ts'
-import { blockFaceGeoJSON, curbCompass } from './dataset.ts'
+import { blockFaceGeoJSON, curbCompass, loadDataset } from './dataset.ts'
 import { AndroidInstall, InstallGate } from './InstallGate.tsx'
 import { locate } from './location.ts'
 import { Logo } from './Logo.tsx'
@@ -111,7 +111,9 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
     go('pick', { method: 'location' })
     setLocating(true)
     const p = await locate('park')
-    const hit = p && ds ? nearestFace(ds, p) : null
+    // The map data may still be loading on a first visit; wait for it rather than drop the fix.
+    const data = p ? (ds ?? (await loadDataset().catch(() => null))) : null
+    const hit = p && data ? nearestFace(data, p) : null
     setSpot({ point: hit ? p : null, faceId: hit?.face.id ?? null })
     if (hit) setFix(p)
     setLocating(false)

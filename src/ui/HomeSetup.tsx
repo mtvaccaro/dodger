@@ -11,7 +11,7 @@ import { MapView } from './MapView.tsx'
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { useDataset, useWalkZones } from './useDataset.ts'
 import { ZoneEditor } from './ZoneEditor.tsx'
-import { reachTable, zoneRings } from './zoneRings.ts'
+import { reachTable } from './zoneRings.ts'
 import './onboarding.css'
 
 export type SetupStart = 'where' | 'home'
@@ -52,7 +52,6 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
   // Walk times don't depend on the ring sizes, so this stays put while they change.
   const walk = useWalkZones(ds, home, DEFAULT_ZONES)
   const table = useMemo(() => (ds && walk && home ? reachTable(ds, walk, home) : null), [ds, walk, home])
-  const rings = useMemo(() => (table && !adjusting ? zoneRings(table, zones) : undefined), [table, zones, adjusting])
   const picked = walkChoice(zones)
   // Frame all three rings around home, so a walk answer shows how far it reaches; the editor frames its own.
   const frame = useMemo(() => {
@@ -117,7 +116,6 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
         onMap={setMap}
         frame={frame}
         bottomInset={300}
-        rings={rings}
         onMapClick={
           adjusting
             ? undefined
@@ -127,8 +125,8 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
               }
         }
       />
-      {adjusting && map && home && table && (
-        <ZoneEditor map={map} home={home} zones={zones} table={table} onChange={setZones} />
+      {map && home && table && (
+        <ZoneEditor map={map} home={home} zones={zones} table={table} onChange={setZones} readOnly={!adjusting} />
       )}
       <button
         className="fr-back on-map"

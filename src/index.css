@@ -1347,6 +1347,8 @@ button.on {
 .side-pick-row button.on {
   border-color: var(--signal);
   background: color-mix(in srgb, var(--signal) 14%, var(--surface-2));
+  /* Not the red text of a generic button.on. */
+  color: var(--text);
 }
 .side-pick-row button.on span {
   color: var(--text);
