@@ -57,8 +57,16 @@ export async function POST(req) {
   const b = await readJson(req, MAX_BODY)
   if (!b) return json({ error: 'bad request' }, 400)
   if (!keyOk(b.key)) return json({ error: 'wrong key' }, 401)
-  // Unlocking the tool on a phone checks the key before saving it.
-  if (b.check === true) return json({ ok: true })
+  // Unlocking the tool on a phone checks the key, and that Notion lets the integration see the page.
+  if (b.check === true) {
+    try {
+      await notion(`/blocks/${process.env.NOTES_PAGE || PAGE}`, { headers: headers() })
+    } catch (e) {
+      console.error('notes page check failed:', e.message)
+      return json({ error: 'notion page' }, 424)
+    }
+    return json({ ok: true })
+  }
   const note = typeof b.text === 'string' ? b.text.trim().slice(0, 4000) : ''
   const context = Array.isArray(b.context) ? b.context.filter((l) => typeof l === 'string').slice(0, 30) : []
   const images = Array.isArray(b.images) ? b.images.filter((s) => typeof s === 'string').slice(0, 3) : []

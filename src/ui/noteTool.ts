@@ -27,6 +27,7 @@ export async function unlockNotes(key: string): Promise<string | null> {
   const res = await post({ key, check: true })
   if (res === 401) return 'That key doesn’t match.'
   if (res === 503) return 'Notes aren’t set up on the server yet.'
+  if (res === 424) return 'Notion can’t see your UX notes page. Add the Dodger connection to it.'
   if (res !== 200) return 'Couldn’t reach the server.'
   localStorage.setItem(KEY, key)
   listeners.forEach((f) => f())

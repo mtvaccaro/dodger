@@ -33,9 +33,11 @@ describe('Note tool endpoint', () => {
     expect(calls).toHaveLength(0)
   })
 
-  it('checks a key without writing anything', async () => {
+  it('checks a key and that Notion can see the page, without writing anything', async () => {
     expect((await POST(req({ key: 'open-sesame', check: true }))).status).toBe(200)
-    expect(calls).toHaveLength(0)
+    expect(calls.map((c) => c.init.method ?? 'GET')).toEqual(['GET'])
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('not shared', { status: 404 })))
+    expect((await POST(req({ key: 'open-sesame', check: true }))).status).toBe(424)
   })
 
   it('uploads the picture and appends an unchecked to-do with it and the context', async () => {
