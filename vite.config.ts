@@ -12,13 +12,13 @@ export default defineConfig({
     mockGps(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icon-180.png', 'badge-96.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'badge-96.png'],
       manifest: {
         name: 'Dodger',
         short_name: 'Dodger',
         description: 'Sweep Park Slope for the longest ticket-free parking.',
-        theme_color: '#000000',
-        background_color: '#000000',
+        theme_color: '#111111',
+        background_color: '#111111',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/app/',
@@ -28,7 +28,7 @@ export default defineConfig({
           { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
@@ -42,6 +42,21 @@ export default defineConfig({
         skipWaiting: true,
         // Keep map style, fonts and tiles you've seen, so the map still draws with no signal.
         runtimeCaching: [
+          // Gabarito, the brand font: keep the stylesheet fresh and the font files once fetched, so offline reloads keep it.
+          {
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\//,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'google-fonts-css' },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 3600 },
+            },
+          },
           {
             urlPattern: /^https:\/\/tiles\.openfreemap\.org\//,
             handler: 'StaleWhileRevalidate',
