@@ -9,10 +9,10 @@ import type { Dataset } from '../engine/types.ts'
  * exported video. Sounds come out as a list of timed events, played on the audio clock.
  */
 
-export const YELLOW = '#fccc0a'
+export const YELLOW = '#ffd60a'
 const GREEN = '#6cbe45'
 const CONFETTI = [YELLOW, '#ffffff', GREEN, '#ff9f1c', YELLOW]
-export const FONT = '"Helvetica Neue", Helvetica, Inter, Arial, sans-serif'
+export const FONT = 'Gabarito, system-ui, "Helvetica Neue", Arial, sans-serif'
 
 /** After landing: the score starts counting after this many ms and takes this long. */
 export const SCORE_DELAY = 250
@@ -244,10 +244,10 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
       g.moveTo(L.pts[0][0], L.pts[0][1])
       for (let i = 1; i < head.i; i++) g.lineTo(L.pts[i][0], L.pts[i][1])
       g.lineTo(head.p[0], head.p[1])
-      g.strokeStyle = '#fccc0a2e'
+      g.strokeStyle = '#ffd60a2e'
       g.lineWidth = 11
       g.stroke()
-      g.strokeStyle = '#fccc0ad0'
+      g.strokeStyle = '#ffd60ad0'
       g.lineWidth = 4
       g.stroke()
     }
@@ -317,7 +317,7 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
     g.save()
     g.translate(carP[0], carP[1])
     g.rotate(Math.atan2(dir[1], dir[0]))
-    g.fillStyle = '#fccc0a33'
+    g.fillStyle = '#ffd60a33'
     g.beginPath()
     g.ellipse(0, 0, r * 1.9 * (1 + 0.2 * speed), r * 1.9, 0, 0, Math.PI * 2)
     g.fill()

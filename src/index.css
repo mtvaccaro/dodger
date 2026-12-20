@@ -1,10 +1,23 @@
 /*
- * Dodger: monochrome and confident, like a subway sign. Helvetica, black, white, hairlines; round "bullets" for
- * scores, stops and turns in line colors; MTA yellow only as the brand's signal (wordmark, car, "look here").
+ * Dodger: monochrome and confident on black, with hairlines and round "bullets" for scores, stops and turns in line
+ * colors. Brand v0.1: Gabarito, soft corners, Dodger yellow only as the signal (the car, "look here"), never as text on
+ * a light ground.
  */
 :root {
   color-scheme: dark;
-  --font: 'Helvetica Neue', Helvetica, 'Inter', Arial, sans-serif;
+  /* Brand v0.1 tokens (the brief's tokens.css). The app keeps its dark grounds; these set the signal, type and radii. */
+  --dodger-yellow: #ffd60a;
+  --curb-black: #111111;
+  --sidewalk: #f4f1ea;
+  --meter-ochre: #7a5c00;
+  --font-brand: 'Gabarito', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --weight-body: 450;
+  --weight-strong: 700;
+  --weight-headline: 800;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-pill: 999px;
+  --font: var(--font-brand);
   --bg: #000;
   --surface: #0b0b0b;
   --surface-2: #161616;
@@ -16,17 +29,18 @@
   --text-3: #666;
   --go: #fff; /* the one action that matters */
   --go-ink: #000;
-  --signal: #fccc0a; /* MTA yellow: the brand, the car, "look here" */
+  --signal: var(--dodger-yellow); /* the brand, the car, "look here" */
   --link: #fff;
   --info: #3d8bff;
   --green: #6cbe45;
-  --yellow: #fccc0a;
+  --yellow: var(--dodger-yellow);
   --orange: #ff6319;
   --red: #ee352e;
   --purple: #b933ad;
-  --radius: 14px;
-  --radius-lg: 28px;
+  --radius: var(--radius-md);
+  --radius-lg: 24px;
   font-family: var(--font);
+  font-weight: var(--weight-body);
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -87,8 +101,10 @@ svg.lucide {
   font-weight: 800;
   letter-spacing: -0.04em;
 }
-.wordmark .logo {
-  flex: none;
+.wordmark svg {
+  display: block;
+  height: 24px;
+  width: auto;
 }
 .round-btn {
   width: 38px;
@@ -276,7 +292,7 @@ button.on {
   padding: 4px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
 }
 .segmented button {
   flex: 1;
@@ -285,7 +301,7 @@ button.on {
   border: none;
   background: transparent;
   color: var(--text-2);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 .segmented button.on {
   background: #fff;
@@ -305,7 +321,7 @@ button.on {
   padding: 10px 14px;
   font-size: 15px;
   min-height: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
 }
 .choice small {
   font-size: 13px;
@@ -467,7 +483,7 @@ button.on {
   color: inherit;
   background: var(--surface-2);
   border: 1px solid var(--line-2);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   padding: 12px;
 }
 .legend {
@@ -600,7 +616,7 @@ button.on {
 }
 .stops li.current {
   background: var(--surface-2);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 .stops li.first-in-bucket {
   flex-wrap: wrap;
@@ -768,7 +784,7 @@ button.on {
 .tile {
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -1292,7 +1308,7 @@ button.on {
   align-items: flex-start;
   justify-content: center;
   gap: 4px;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   text-align: left;
   white-space: normal;
 }
@@ -1319,7 +1335,7 @@ button.on {
   gap: 8px;
   min-height: 44px;
   border: 1px dashed var(--line-2);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 700;
   color: var(--text-2);
@@ -1346,7 +1362,7 @@ button.on {
   gap: 10px;
   align-items: flex-start;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--tone) 12%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
 }
@@ -1416,7 +1432,7 @@ button.on {
   padding: 0 6px 0 14px;
   background: var(--surface-2);
   border: 1px solid var(--line-2);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   color: var(--text-2);
 }
 .search-field:focus-within {
@@ -1461,7 +1477,7 @@ button.on {
   padding: 4px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
 }
 .search-results button {
   display: flex;
@@ -1474,7 +1490,7 @@ button.on {
   text-align: left;
   background: none;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
 }
 .search-results button:active,
@@ -1639,7 +1655,7 @@ button.on {
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   display: grid;
   place-items: center;
   background: var(--signal);
@@ -1816,7 +1832,7 @@ button.on {
 }
 .lap-note-facts div {
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 .lap-note-facts dt {
@@ -2016,7 +2032,7 @@ button.on {
   flex-direction: column;
   gap: 2px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 .lap-facts b {
@@ -2057,7 +2073,7 @@ button.on {
   white-space: nowrap;
 }
 .lap-actions .lap-share.making {
-  background: linear-gradient(90deg, #fccc0a33 var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
+  background: linear-gradient(90deg, #ffd60a33 var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
 }
 .lap-actions .lap-share.ready {
   background: var(--signal);
@@ -2123,7 +2139,7 @@ button.on {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--surface-3);
   color: var(--info);
 }
@@ -2220,7 +2236,7 @@ button.ghost.small.lap-teaser {
   font-weight: 600;
   text-decoration: none;
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
 }

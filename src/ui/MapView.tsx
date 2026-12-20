@@ -167,7 +167,7 @@ export function MapView({
         source: 'approach',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#fccc0a',
+          'line-color': '#ffd60a',
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 17, 4],
           'line-dasharray': [0.1, 2],
         },
@@ -191,7 +191,7 @@ export function MapView({
         filter: ['!=', ['get', 'kind'], 'next'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'kind'], 'done', '#4a4a4a', '#fccc0a'],
+          'line-color': ['match', ['get', 'kind'], 'done', '#4a4a4a', '#ffd60a'],
           'line-width': [
             'interpolate',
             ['linear'],
@@ -566,8 +566,8 @@ const PIN_ICON = <MapPin size={18} strokeWidth={2.4} />
 const ME_ICON = (
   <svg width="18" height="26" viewBox="0 0 18 26" aria-hidden>
     <rect x="1" y="1" width="16" height="24" rx="6" fill="#000" />
-    <path d="M4 8.5 Q9 5.5 14 8.5 L13 11 Q9 9.6 5 11 Z" fill="#fccc0a" />
-    <path d="M5 19 Q9 20.2 13 19 L13.5 21.5 Q9 23 4.5 21.5 Z" fill="#fccc0a" opacity="0.7" />
+    <path d="M4 8.5 Q9 5.5 14 8.5 L13 11 Q9 9.6 5 11 Z" fill="#ffd60a" />
+    <path d="M5 19 Q9 20.2 13 19 L13.5 21.5 Q9 23 4.5 21.5 Z" fill="#ffd60a" opacity="0.7" />
   </svg>
 )
 
