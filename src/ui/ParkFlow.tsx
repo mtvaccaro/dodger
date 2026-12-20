@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
-import { fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
+import { REASON_LABEL, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
 import { deadlineFor, parkCar } from './parkActions.ts'
 import { unlockLapSound } from './lapSound.ts'
 
@@ -71,9 +71,15 @@ export function ParkFlow({
           </p>
         </div>
       </div>
-      {face.disqualified && face.disqualified !== 'noData' && (
+      {face.disqualified && face.disqualified !== 'noData' && face.disqualified !== 'notParking' && (
         <Callout tone="alert" icon={TriangleAlert} title="This curb may not be legal parking">
-          Dodger has it as {face.disqualified}. Check the signs before you leave the car.
+          Dodger has it as {REASON_LABEL[face.disqualified].toLowerCase()}. Check the signs before you leave the car.
+        </Callout>
+      )}
+      {face.disqualified === 'notParking' && (
+        <Callout tone="alert" icon={TriangleAlert} title="This curb may not be legal parking">
+          No signs on file, and it looks like a median or a curb with nothing built along it. Check the signs. Dodger
+          won't set a move time or remind you.
         </Callout>
       )}
       {face.disqualified === 'noData' && (

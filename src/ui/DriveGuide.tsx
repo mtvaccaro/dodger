@@ -19,7 +19,7 @@ import { SCORE_COLOR } from './colors.ts'
 import type { DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
 import { useState } from 'react'
-import { fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
+import { REASON_LABEL, fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
 
 type Props = {
   steps: DriveStep[]
@@ -315,15 +315,6 @@ function milestone(steps: DriveStep[], at: number): string | null {
     : 'Best block left on your route.'
 }
 
-const RULE_LABEL: Record<string, string> = {
-  noStanding: 'No standing',
-  noStopping: 'No stopping',
-  noParking: 'No parking',
-  reserved: 'Reserved',
-  commercial: 'Commercial',
-  noData: 'No sign data',
-}
-
 /** What one curb box says: a score to look for, a reason it's not worth it, or why there's nothing to look at. */
 function curbText(c: Curb): { main: string; hint: string } {
   if (c.state === 'best' || c.state === 'look' || c.state === 'worse') {
@@ -337,7 +328,9 @@ function curbText(c: Curb): { main: string; hint: string } {
   }
   if (c.state !== 'out') return { main: '', hint: '' }
   const w = c.why
-  if (w.why === 'noParking') return { main: RULE_LABEL[w.rule] ?? 'No parking', hint: 'Not allowed' }
+  if (w.why === 'noParking' && w.rule === 'noData') return { main: REASON_LABEL.noData, hint: 'Check the signs' }
+  if (w.why === 'noParking' && w.rule === 'notParking') return { main: REASON_LABEL.notParking, hint: 'No signs on file' }
+  if (w.why === 'noParking') return { main: REASON_LABEL[w.rule] ?? 'No parking', hint: 'Not allowed' }
   if (w.why === 'tooShort') return { main: 'Too short', hint: 'For your car' }
   if (w.why === 'far') return { main: 'Too far', hint: 'To walk home' }
   if (w.why === 'painted') return { main: 'Never', hint: 'You ruled it out' }

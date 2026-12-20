@@ -46,6 +46,7 @@ type Row = {
   faces: number
   viable: number
   noData: number
+  notParking: number
   texts: Map<string, number>
 }
 const rows = new Map<string, Row>()
@@ -54,7 +55,7 @@ const row = (k: string) => {
   if (!r)
     rows.set(
       k,
-      (r = { signs: 0, snapped: 0, unsnapped: 0, unparsed: 0, faces: 0, viable: 0, noData: 0, texts: new Map() }),
+      (r = { signs: 0, snapped: 0, unsnapped: 0, unparsed: 0, faces: 0, viable: 0, noData: 0, notParking: 0, texts: new Map() }),
     )
   return r
 }
@@ -73,18 +74,45 @@ for (const b of faces) {
   r.faces++
   if (!b.disqualified) r.viable++
   if (b.disqualified === 'noData') r.noData++
+  if (b.disqualified === 'notParking') r.notParking++
 }
-console.log('\nneighborhood        signs  snapped  unsnapped  unparsed  faces  viable  noData')
+console.log('\nneighborhood        signs  snapped  unsnapped  unparsed  faces  viable  noData  notParking')
 for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name)]) {
   const r = rows.get(name)
   if (!r) continue
   const pct = (n: number, d: number) => `${n} (${d ? Math.round((n / d) * 100) : 0}%)`
   console.log(
-    `${name.padEnd(18)} ${String(r.signs).padStart(6)} ${pct(r.snapped, r.signs).padStart(11)} ${String(r.unsnapped).padStart(9)} ${String(r.unparsed).padStart(9)} ${String(r.faces).padStart(6)} ${pct(r.viable, r.faces).padStart(11)} ${pct(r.noData, r.faces).padStart(10)}`,
+    `${name.padEnd(18)} ${String(r.signs).padStart(6)} ${pct(r.snapped, r.signs).padStart(11)} ${String(r.unsnapped).padStart(9)} ${String(r.unparsed).padStart(9)} ${String(r.faces).padStart(6)} ${pct(r.viable, r.faces).padStart(11)} ${pct(r.noData, r.faces).padStart(10)} ${pct(r.notParking, r.faces).padStart(11)}`,
   )
   const top = [...r.texts].sort((a, b) => b[1] - a[1]).slice(0, 3)
   for (const [text, n] of top) console.log(`    x${n} ${text}`)
 }
+
+// Faces with no usable rule, by neighborhood: no signs at all, a sign we can't read, or only partial anytime zones.
+// Of the zero-sign ones, which are offered as unsigned curbs (parkable) and why the rest aren't.
+const noSign = new Map<string, Map<string, number>>()
+const faceById = new Map(faces.map((b) => [b.id, b]))
+for (const f of stats.noSign) {
+  const b = faceById.get(f.id)!
+  const name = hood(halfway(dataset.segments[b.segment].nodes.map((i) => dataset.nodes[i])))
+  const m = noSign.get(name) ?? new Map<string, number>()
+  noSign.set(name, m)
+  const bump = (k: string) => m.set(k, (m.get(k) ?? 0) + 1)
+  bump('noData')
+  bump(f.kind)
+  if (f.kind === 'zero') bump(f.exclude ?? 'parkable')
+}
+const cols = ['noData', 'zero', 'unparsed', 'anytimeOnly', 'parkable', 'snapping', 'median', 'arterial', 'noFrontage', 'structure', 'osmNoParking', 'short']
+console.log(`\n${'no sign data'.padEnd(18)} ${cols.map((c) => c.padStart(Math.max(6, c.length))).join(' ')}`)
+const total = new Map<string, number>()
+for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name)]) {
+  const m = noSign.get(name)
+  if (!m) continue
+  for (const [k, v] of m) total.set(k, (total.get(k) ?? 0) + v)
+  console.log(`${name.padEnd(18)} ${cols.map((c) => String(m.get(c) ?? 0).padStart(Math.max(6, c.length))).join(' ')}`)
+}
+console.log(`${'all'.padEnd(18)} ${cols.map((c) => String(total.get(c) ?? 0).padStart(Math.max(6, c.length))).join(' ')}`)
+
 console.log('')
 console.log(
   `wrote ${OUT_FILE.pathname}: ${(json.length / 1024).toFixed(0)} KB, ${(gzipSync(json).length / 1024).toFixed(0)} KB gzipped`,

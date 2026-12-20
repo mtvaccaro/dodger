@@ -23,6 +23,15 @@ describe('nextTicketable', () => {
     expect(next(tue, ny(2026, 12, 21, 10))).toBe(ny(2026, 12, 22, 9).toISOString())
   })
 
+  it('gives a parking-permitted curb only its permitted window', () => {
+    const wed = rules('PARKING PERMITTED WEDNESDAY 8AM-6PM ONLY -->')
+    // Wed Jan 6 2027, 10AM: legal until 6PM.
+    expect(next(wed, ny(2027, 1, 6, 10))).toBe(ny(2027, 1, 6, 18).toISOString())
+    // Tuesday night and Thursday morning are both outside the window.
+    expect(next(wed, ny(2027, 1, 5, 23))).toBe(ny(2027, 1, 5, 23).toISOString())
+    expect(next(wed, ny(2027, 1, 7, 7))).toBe(ny(2027, 1, 7, 7).toISOString())
+  })
+
   it('returns now when a window is already in force', () => {
     const now = ny(2026, 12, 22, 9, 30)
     expect(next(tue, now)).toBe(now.toISOString())

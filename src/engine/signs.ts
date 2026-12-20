@@ -129,6 +129,29 @@ function clean(description: string): string {
 }
 
 /**
+ * Signs that allow parking but not for a car that stays put, read as no parking whenever staying would be ticketed:
+ * - "2 HOUR PARKING 8:30AM-7PM EXCEPT SUNDAY": a time limit, so no parking (for a long stay) during its window.
+ * - "PARKING PERMITTED MONDAY 7AM-7PM ONLY": no parking at every other time. Each permitted day gets no parking from
+ *   the window's end to its start the next morning; every other day gets no parking from the window's start round
+ *   the clock to the next day's start. Together they cover everything outside the permitted windows.
+ */
+function timeLimitOrPermitted(text: string): ParsedSign | null {
+  const limit = /^\d+ HOURS? PARKING\b/.test(text)
+  const permitted = /^PARKING PERMITTED\b.*\bONLY\b/.test(text)
+  if (!limit && !permitted) return null
+  const rules = parseWindows(text, 'noParking')
+  if (!rules || rules.length === 0) return { status: 'unparsed' }
+  if (limit) return { status: 'rules', rules }
+  if (rules.length !== 1) return { status: 'unparsed' }
+  const [{ days, start, end }] = rules
+  if (end <= start) return { status: 'unparsed' }
+  const others = ALL_DAYS.filter((d) => !days.includes(d))
+  const out: Rule[] = [{ kind: 'noParking', anytime: false, days, start: end, end: start }]
+  if (others.length) out.push({ kind: 'noParking', anytime: false, days: others, start, end: start })
+  return { status: 'rules', rules: out }
+}
+
+/**
  * Parse an NYC DOT sign description into curb rules.
  * Each time range takes the days listed before it; "EXCEPT <day>", "ALL DAYS" and "SCHOOL DAYS"
  * apply to every range on the sign that has no days of its own.
@@ -137,6 +160,9 @@ export function parseSign(description: string | undefined): ParsedSign {
   if (!description) return { status: 'unparsed' }
   const text = clean(description)
   if (IGNORE.some((re) => re.test(text))) return { status: 'ignored' }
+
+  const limited = timeLimitOrPermitted(text)
+  if (limited) return limited
 
   const cls = classify(text)
   if (!cls) return { status: 'unparsed' }
@@ -151,6 +177,19 @@ export function parseSign(description: string | undefined): ParsedSign {
     return { status: 'rules', rules: [{ kind, anytime: true, days: ALL_DAYS, start: 0, end: 0 }] }
   }
 
+  const rules = parseWindows(text, kind)
+  if (!rules) return { status: 'unparsed' }
+  if (rules.length === 0) {
+    // A prohibition with no times on it ("NO STANDING TEMPORARY CONSTRUCTION REGULATION") applies at all times.
+    if (kind === 'noStanding' || kind === 'noStopping' || kind === 'noParking')
+      return { status: 'rules', rules: [{ kind, anytime: true, days: ALL_DAYS, start: 0, end: 0 }] }
+    return { status: 'unparsed' }
+  }
+  return { status: 'rules', rules }
+}
+
+/** The time windows on a sign, each with its days. null = a time we can't read; [] = no times at all. */
+function parseWindows(text: string, kind: RuleKind): Rule[] | null {
   const rules: Rule[] = []
   let pendingDays: Weekday[] = []
   let defaultDays: Weekday[] | null = null
@@ -163,7 +202,7 @@ export function parseSign(description: string | undefined): ParsedSign {
     if (g.range || g.bareRange) {
       const end = parseClock((g.rangeEnd ?? g.bareEnd).replace(/\s/g, ''))
       const start = g.range ? parseClock(g.range.replace(/\s/g, '')) : bareStart(g.bare, end, kind)
-      if (start == null || end == null) return { status: 'unparsed' }
+      if (start == null || end == null) return null
       const rule: Rule = { kind, anytime: false, days: pendingDays, start, end }
       if (pendingDays.length === 0) undated.push(rule)
       rules.push(rule)
@@ -189,18 +228,12 @@ export function parseSign(description: string | undefined): ParsedSign {
   if (pendingDays.length) for (const r of undated) r.days = pendingDays
   for (const r of undated)
     if (r.days.length === 0) r.days = defaultDays ?? (kind === 'cleaning' ? EXCEPT_SUNDAY : ALL_DAYS)
-  if (rules.length === 0) {
-    // A prohibition with no times on it ("NO STANDING TEMPORARY CONSTRUCTION REGULATION") applies at all times.
-    if (kind === 'noStanding' || kind === 'noStopping' || kind === 'noParking')
-      return { status: 'rules', rules: [{ kind, anytime: true, days: ALL_DAYS, start: 0, end: 0 }] }
-    return { status: 'unparsed' }
-  }
   for (const r of rules) {
     r.days = [...new Set(r.days)].sort() as Weekday[]
     if (school) r.schoolDays = true
     if (months) r.months = months
   }
-  return { status: 'rules', rules }
+  return rules
 }
 
 export { EXCEPT_SUNDAY, ALL_DAYS, WEEKDAYS }

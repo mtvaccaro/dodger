@@ -106,32 +106,50 @@ export function MapView({
       m.addSource('route', { type: 'geojson', data: EMPTY, lineMetrics: true })
       m.addSource('approach', { type: 'geojson', data: EMPTY })
       m.addImage('chevron', chevron(), { pixelRatio: 2 })
+      const faceWidth: maplibregl.ExpressionSpecification = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        14,
+        ['*', ['get', 'width'], 1.5],
+        17,
+        ['*', ['get', 'width'], 4],
+      ]
+      const faceOffset: maplibregl.ExpressionSpecification = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        14,
+        ['*', ['get', 'offset'], 2],
+        17,
+        ['*', ['get', 'offset'], 7],
+      ]
       m.addLayer({
         id: 'faces',
         type: 'line',
         source: 'faces',
+        filter: ['!=', ['get', 'dashed'], true],
         layout: { 'line-cap': 'round' },
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['get', 'opacity'],
-          'line-width': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            14,
-            ['*', ['get', 'width'], 1.5],
-            17,
-            ['*', ['get', 'width'], 4],
-          ],
-          'line-offset': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            14,
-            ['*', ['get', 'offset'], 2],
-            17,
-            ['*', ['get', 'offset'], 7],
-          ],
+          'line-width': faceWidth,
+          'line-offset': faceOffset,
+        },
+      })
+      // Curbs with no sign data: dashed, so unknown doesn't look like empty.
+      m.addLayer({
+        id: 'faces-unknown',
+        type: 'line',
+        source: 'faces',
+        filter: ['==', ['get', 'dashed'], true],
+        layout: { 'line-cap': 'butt' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-dasharray': [1.2, 1.6],
+          'line-opacity': ['get', 'opacity'],
+          'line-width': faceWidth,
+          'line-offset': faceOffset,
         },
       })
       // The leg to drive now (bright, with arrows), the next few legs fading out, and the part already driven (gray).
@@ -231,7 +249,7 @@ export function MapView({
               [e.point.x - 8, e.point.y - 8],
               [e.point.x + 8, e.point.y + 8],
             ],
-            { layers: ['faces'] },
+            { layers: ['faces', 'faces-unknown'] },
           )[0]
         : undefined
       const p: LngLat = [e.lngLat.lng, e.lngLat.lat]
