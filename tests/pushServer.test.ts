@@ -170,6 +170,45 @@ describe('push scheduling', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('schedules each "no sweeping tomorrow" push on its own and sends it without move buttons', async () => {
+    const base = spot(48)
+    const skip = (h: number, body: string) => ({
+      kind: 'skip' as const,
+      at: new Date(Date.now() + h * HOUR).toISOString(),
+      title: 'No sweeping tomorrow',
+      body,
+      path: '/app/',
+    })
+    // Skips go even with every other reminder turned off but one.
+    const s = await lib.schedule(ID, {
+      ...base,
+      kinds: { nightBefore: false, soon: true, now: false },
+      reminders: [...base.reminders, skip(5, 'first'), skip(29, 'second')],
+    })
+    expect(published.map((p) => p.body.kind)).toEqual(['soon', 'skip-0', 'skip-1', 'cleanup'])
+    await lib.putDevice(ID, { sub, platform: 'android', standalone: true, createdAt: '', updatedAt: '', spot: s })
+    expect(await lib.deliver({ id: ID, version: s.version, kind: 'skip-1' })).toBe('sent')
+    expect(await lib.deliver({ id: ID, version: s.version, kind: 'skip-1' })).toBe('duplicate')
+    expect(sent[0].payload).toMatchObject({ title: 'No sweeping tomorrow', body: 'second', kind: 'skip', actions: false })
+    expect(sent[0].payload.tag).toBe('skip-car1')
+    expect(await lib.snooze(ID, s.version, 'skip')).toBe(false)
+    expect(await lib.deliver({ id: ID, version: s.version, kind: 'skip-2' })).toBe('stale')
+    // The spot changes: the skips are cancelled with the rest, and a stray one goes nowhere.
+    await lib.unschedule(s)
+    expect(cancelled).toEqual(s.queued)
+    await park(72)
+    expect(await lib.deliver({ id: ID, version: s.version, kind: 'skip-0' })).toBe('stale')
+    expect(sent).toHaveLength(1)
+  })
+
+  it('holds a skip more than a week out for the daily cron', async () => {
+    const base = spot(19 * 24)
+    const at = new Date(Date.now() + 10 * 24 * HOUR).toISOString()
+    await lib.schedule(ID, { ...base, reminders: [{ kind: 'skip', at, title: 't', body: 'b', path: '/app/' }] })
+    expect(published).toHaveLength(0)
+    expect([...zset.keys()].some((m) => m.endsWith('|skip-0'))).toBe(true)
+  })
+
   it('reads the choices from a request, treating a missing one as on', () => {
     expect(lib.cleanKinds(undefined)).toEqual({ nightBefore: true, soon: true, now: true })
     expect(lib.cleanKinds({ now: false })).toEqual({ nightBefore: true, soon: true, now: false })
@@ -219,6 +258,23 @@ describe('rate limits', () => {
     // The same spot again is unchanged and not counted.
     expect((await PUT(post('/api/push/spot', body(lib.LIMITS.spotsPerDevice - 1), '10.1.0.1', 'PUT'))).status).toBe(200)
     expect((await PUT(post('/api/push/spot', body(999), '10.1.0.2', 'PUT'))).status).toBe(429)
+  })
+
+  it('takes up to three skips with a spot and refuses more, or a repeated reminder', async () => {
+    const { PUT } = await import('../api/push/spot.js')
+    await lib.putDevice(ID, { sub, platform: 'ios', standalone: true, createdAt: '', updatedAt: '' })
+    const s = spot(200)
+    const skip = { kind: 'skip', at: new Date(Date.now() + 30 * HOUR).toISOString(), title: 'No sweeping tomorrow', body: 'b', path: '/app/' }
+    const body = (reminders: unknown[]) => ({
+      deviceId: ID,
+      spot: { carId: 'car1', faceId: '12R', label: s.label, deadline: s.deadline, reminders },
+    })
+    const ok = await PUT(post('/api/push/spot', body([...s.reminders, skip, skip, skip]), '10.2.0.1', 'PUT'))
+    expect(ok.status).toBe(200)
+    expect((await ok.json()).scheduled).toHaveLength(6)
+    expect((await lib.getDevice(ID))!.spot!.reminders.filter((r) => r.kind === 'skip')).toHaveLength(3)
+    expect((await PUT(post('/api/push/spot', body([...s.reminders, skip, skip, skip, skip]), '10.2.0.2', 'PUT'))).status).toBe(400)
+    expect((await PUT(post('/api/push/spot', body([s.reminders[0], s.reminders[0]]), '10.2.0.3', 'PUT'))).status).toBe(400)
   })
 
   it('caps new devices per day across everyone, but lets known devices refresh', async () => {

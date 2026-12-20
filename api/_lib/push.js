@@ -11,7 +11,7 @@ import { Redis } from '@upstash/redis'
 import * as webpush from 'web-push'
 import { createHash } from 'node:crypto'
 /**
- * @typedef {'nightBefore' | 'soon' | 'now' | 'test' | 'cleanup'} Kind
+ * @typedef {'nightBefore' | 'soon' | 'now' | 'skip' | 'test' | 'cleanup'} Kind
  * @typedef {{ kind: Kind, at: string, title: string, body: string, path: string }} Reminder
  *   `at` is ISO; `path` is where in the app a tap opens, e.g. /app/?route=A.
  * @typedef {{ nightBefore: boolean, soon: boolean, now: boolean }} Kinds
@@ -24,7 +24,10 @@ import { createHash } from 'node:crypto'
  *   A spot without `kinds` (from an older app) wants all of its reminders.
  * @typedef {{ sub: webpush.PushSubscription, platform: string, standalone: boolean, createdAt: string,
  *   updatedAt: string, spot?: Spot }} Device
- * @typedef {{ id: string, version: string, kind: Kind, snooze?: number }} Job
+ *   `skip` reminders ("no sweeping tomorrow", the evening before a called-off sweep) can come more than once and
+ *   no choice turns them off: they go whenever push is on for the spot.
+ * @typedef {{ id: string, version: string, kind: Kind | `skip-${number}`, snooze?: number }} Job
+ *   A job's kind is its reminder's, except skips, which are numbered in the order of the spot's reminders.
  */
 const DAY = 86_400_000
 /** Hand reminders to QStash this far ahead; under its 7-day limit with room for the cron's hour of slack. */
@@ -84,7 +87,7 @@ export async function deleteDevice(id) {
   if (d?.spot) await unschedule(d.spot)
   await redis().del(key(id))
 }
-/** Whether the device chose to get this kind of reminder for the spot. Cleanup and test always go. */
+/** Whether the device chose to get this kind of reminder for the spot. Skip, cleanup and test always go. */
 export const wants = (spot, kind) => !(kind in KIND_DEFAULTS) || spot.kinds?.[kind] !== false
 const KIND_DEFAULTS = { nightBefore: true, soon: true, now: true }
 /** The choices from a request: three booleans, anything missing counts as on; null if malformed. */
@@ -99,6 +102,13 @@ export function cleanKinds(v) {
   }
   return out
 }
+/** Each reminder's job kind, in order: its own kind, or `skip-0`, `skip-1`… for the skips. */
+function jobKinds(reminders) {
+  let n = 0
+  return reminders.map((r) => (r.kind === 'skip' ? `skip-${n++}` : r.kind))
+}
+/** The reminder a job sends. */
+const reminderFor = (spot, kind) => spot.reminders[jobKinds(spot.reminders).indexOf(kind)]
 const member = (j) => `${j.id}|${j.version}|${j.kind}`
 const parseMember = (m) => {
   const [id, version, kind] = m.split('|')
@@ -125,7 +135,9 @@ export async function schedule(id, spot) {
   const queued = []
   const waiting = []
   const jobs = [
-    ...spot.reminders.filter((r) => wants(spot, r.kind)).map((r) => ({ kind: r.kind, at: Date.parse(r.at) })),
+    ...jobKinds(spot.reminders)
+      .map((kind, i) => ({ kind, at: Date.parse(spot.reminders[i].at), wanted: wants(spot, spot.reminders[i].kind) }))
+      .filter((j) => j.wanted),
     { kind: 'cleanup', at: Date.parse(spot.deadline) + 60_000 },
   ].filter((j) => j.at > now - 60_000)
   for (const j of jobs) {
@@ -173,7 +185,7 @@ export async function promoteDue() {
  * it would come back at the ticket time (push-sw.js leaves the button off it, but an old service worker may not).
  */
 export async function snooze(id, version, kind) {
-  if (kind === 'now') return false
+  if (kind === 'now' || kind.startsWith('skip')) return false
   const n = await redis().incr(`snooze:${id}:${version}:${kind}`)
   await redis().expire(`snooze:${id}:${version}:${kind}`, 86_400)
   if (n > 3) return false
@@ -191,10 +203,10 @@ export async function deliver(job) {
     await putDevice(job.id, d)
     return 'sent'
   }
-  const r = d.spot.reminders.find((x) => x.kind === job.kind)
+  const r = reminderFor(d.spot, job.kind)
   if (!r) return 'stale'
   // Turned off since it was queued (a cancel that didn't land).
-  if (!wants(d.spot, job.kind)) return 'off'
+  if (!wants(d.spot, r.kind)) return 'off'
   const claim = await redis().set(`sent:${job.id}:${job.version}:${job.kind}:${job.snooze ?? 0}`, 1, {
     nx: true,
     ex: 8 * 86_400,
@@ -205,9 +217,10 @@ export async function deliver(job) {
     body: r.body,
     url: r.path,
     kind: r.kind,
-    tag: `move-${d.spot.carId}`,
+    // A skip has nothing to snooze and no move to confirm, and mustn't replace a move reminder on screen.
+    tag: `${r.kind === 'skip' ? 'skip' : 'move'}-${d.spot.carId}`,
     version: job.version,
-    actions: d.platform !== 'ios',
+    actions: r.kind !== 'skip' && d.platform !== 'ios',
   })
 }
 export async function push(id, d, payload) {
@@ -273,7 +286,7 @@ export async function readJson(req, max = 16_000) {
 export const LIMITS = {
   ipHour: 120, // all push calls from one IP in an hour
   spotsPerDevice: 40, // spot changes per device per day
-  spotsPerDay: 400, // spot changes per day across everyone (up to 3 QStash messages each)
+  spotsPerDay: 400, // spot changes per day across everyone (4 QStash messages each, more around holidays)
   newDevicesPerDay: 300, // first-time subscriptions per day across everyone
   testsPerIpHour: 10,
   waitlistIpHour: 5,
