@@ -33,3 +33,11 @@ All times are computed in `America/New_York`.
 - MapLibre finds its worker through a computed URL Vite can't see; `src/ui/MapView.tsx` bundles it with `?worker&url` and calls `setWorkerUrl`. Without that, the production map is blank.
 - `src/engine/calendarData.ts` covers ASP suspensions through 2027 and the 2026–27 school year. Add the next year's dates from the DOT and DOE PDFs when they're published.
 - Address search (`src/ui/geocode.ts`) calls NYC GeoSearch for addresses and Photon for places, straight from the browser with no key. Neither knows cross streets, so "7th Ave & Union" is matched on the device from the dataset's street names (`src/engine/places.ts`), which also works offline.
+
+## Project tracking
+
+Dodger's backlog lives in Notion (Dodger → Backlog). Follow the Agent Protocol page in that workspace:
+- At start: pick the top Next/In progress task, set it In progress.
+- Reference the task ID (DODGER-n) in commits and PRs.
+- At end: set Ready to test (never Done), add the PR link, and overwrite Agent notes with: changed / left / how to test.
+- New work found → new task in Inbox with Source = Agent found.
