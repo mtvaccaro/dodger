@@ -1,0 +1,79 @@
+# DODGER-55 traffic coverage test: fetches one round of Brooklyn traffic tiles every 15 minutes.
+# Inert unless the repository variable TRAFFIC_COVERAGE_UNTIL holds a future ISO time
+# (for example 2026-12-28T00:00:00Z). Delete the variable, or let it pass, to stop.
+# Rounds are encrypted with the ROUNDS_KEY secret before upload, because the repository is public
+# and the vendors' terms don't allow redistributing their tiles.
+# Download and decrypt them with scripts/traffic-coverage/fetch-rounds.sh.
+name: traffic-coverage
+
+on:
+  schedule:
+    # Off the top of the hour, when GitHub delays scheduled runs the most.
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: traffic-coverage
+  cancel-in-progress: false
+
+jobs:
+  round:
+    if: github.repository == 'mtvaccaro/dodger'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check the window
+        id: window
+        env:
+          UNTIL: ${{ vars.TRAFFIC_COVERAGE_UNTIL }}
+        run: |
+          if [ -n "$UNTIL" ] && [ "$(date -u +%s)" -lt "$(date -u -d "$UNTIL" +%s)" ]; then
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Outside the test window ($UNTIL); nothing to do."
+          fi
+
+      - if: steps.window.outputs.open == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.window.outputs.open == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - if: steps.window.outputs.open == 'true'
+        name: Restore Brooklyn boundaries
+        uses: actions/cache@v4
+        with:
+          path: data/raw/traffic-coverage/brooklyn.geojson
+          key: traffic-coverage-brooklyn-v1
+
+      - if: steps.window.outputs.open == 'true'
+        name: Fetch one round
+        env:
+          MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+        # --hours 0.2 is shorter than --every 15, so the loop saves one round and exits.
+        run: node scripts/traffic-coverage/collect.ts run mapbox --every 15 --hours 0.2 --zoom 15
+
+      - if: steps.window.outputs.open == 'true'
+        name: Encrypt
+        env:
+          ROUNDS_KEY: ${{ secrets.ROUNDS_KEY }}
+        run: |
+          test -n "$ROUNDS_KEY"
+          mkdir -p out
+          for f in data/raw/traffic-coverage/rounds/mapbox/*.json.gz; do
+            openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:ROUNDS_KEY -in "$f" -out "out/$(basename "$f").enc"
+          done
+
+      - if: steps.window.outputs.open == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: traffic-mapbox-${{ github.run_id }}
+          path: out/*.enc
+          retention-days: 30
+          if-no-files-found: error

@@ -35,6 +35,14 @@ export TOMTOM_KEY=....
    caffeinate -i node scripts/traffic-coverage/collect.ts run tomtom
    ```
 
+   Or run Mapbox from GitHub Actions so no machine has to stay awake. `.github/workflows/traffic-coverage.yml` fetches one round every 15 minutes while the repository variable `TRAFFIC_COVERAGE_UNTIL` is a future time. It needs the secrets `MAPBOX_TOKEN` and `ROUNDS_KEY`. Rounds are encrypted with `ROUNDS_KEY` before upload, because the repository is public. Download and decrypt them before the report:
+
+   ```bash
+   scripts/traffic-coverage/fetch-rounds.sh
+   ```
+
+   GitHub runs scheduled workflows late or skips them when it's busy, so expect fewer than 672 rounds.
+
 4. Report:
 
    ```bash
