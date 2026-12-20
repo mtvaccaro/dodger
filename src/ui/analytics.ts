@@ -87,8 +87,8 @@ export function firstSeen(): number {
 }
 
 /**
- * Send one event to Mixpanel's ingestion API. No SDK, no cookies: the anonymous device id is the distinct id, and
- * no coordinates or addresses ever go in properties. Without a token (local dev) events go to the console.
+ * Send one event to Mixpanel through its SDK. The anonymous device id is the distinct id; no coordinates or
+ * addresses go in event properties. Without a token (local dev) events go to the console.
  */
 export function track(event: TrackEvent, props: Props = {}) {
   // Analytics must never take the app down with it.
@@ -99,29 +99,56 @@ export function track(event: TrackEvent, props: Props = {}) {
   }
 }
 
+type Mixpanel = typeof import('mixpanel-browser').default
+let sdk: Promise<Mixpanel | null> | null = null
+
+/**
+ * The Mixpanel SDK, loaded in its own chunk on first use. It records every session for replay and heatmaps with the
+ * least masking it allows: all text and inputs visible, images not blocked. (The SDK always masks email, tel,
+ * password and hidden inputs.) The map is a WebGL canvas, which replay doesn't capture, so it shows as blank.
+ */
+function mixpanel(): Promise<Mixpanel | null> {
+  if (!TOKEN) return Promise.resolve(null)
+  sdk ??= import('mixpanel-browser')
+    .then(({ default: mp }) => {
+      mp.init(TOKEN, {
+        persistence: 'localStorage',
+        autocapture: false,
+        track_pageview: false,
+        record_sessions_percent: 100,
+        record_heatmap_data: true,
+        record_mask_all_text: false,
+        record_mask_all_inputs: false,
+        record_block_selector: '',
+        record_collect_fonts: true,
+      })
+      // The device id stays the distinct id, so app events, landing page events and push deliveries join up.
+      mp.register({ distinct_id: deviceId(), $device_id: deviceId(), platform, browser })
+      return mp
+    })
+    .catch(() => null)
+  return sdk
+}
+
 function send(event: TrackEvent, props: Props) {
   firstSeen()
-  const properties = {
-    token: TOKEN,
-    distinct_id: deviceId(),
-    time: Date.now(),
-    $insert_id: uuid(),
-    platform,
-    browser,
-    standalone: isStandalone(),
-    ...firstTouch(),
-    ...props,
-  }
+  const properties = { standalone: isStandalone(), ...firstTouch(), ...props }
   if (!TOKEN) {
     if (import.meta.env.DEV) console.debug('[track]', event, props)
     return
   }
-  void fetch('https://api-js.mixpanel.com/track', {
-    method: 'POST',
-    keepalive: true,
-    headers: { 'Content-Type': 'application/json', Accept: 'text/plain' },
-    body: JSON.stringify([{ event, properties }]),
-  }).catch(() => {})
+  const time = Date.now()
+  void mixpanel().then((mp) => {
+    if (mp) return mp.track(event, { ...properties, time })
+    // The SDK didn't load (blocked, say): post straight to the ingestion API instead.
+    const body = { event, properties: { token: TOKEN, distinct_id: deviceId(), time, $insert_id: uuid(), platform, browser, ...properties } }
+    return fetch('https://api-js.mixpanel.com/track', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', Accept: 'text/plain' },
+      body: JSON.stringify([body]),
+    }).catch(() => {})
+  })
 }
 
 /** Track an event once per key for this device (e.g. once per parked spot). Returns whether it was sent. */
@@ -137,6 +164,8 @@ export function trackOnce(event: TrackEvent, key: string, props?: Props) {
 export function captureAttribution() {
   firstTouch()
   firstSeen()
+  // Start the session recording at launch, not at the first event.
+  void mixpanel()
 }
 
 /** Seconds since this device was first seen. */
