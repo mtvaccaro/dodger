@@ -11,12 +11,12 @@ export const launch = {
   fromPush: params.get('from') === 'push',
   /** Which reminder was tapped. */
   kind: params.get('kind'),
-  /** A notification button: "moved" (I moved it). */
+  /** A notification button: "moved" (I moved the car). */
   action: params.get('action'),
 }
 
 let movedTaken = false
-/** "I moved it" from a notification, answered once: true the first time it's asked, then false. */
+/** "I moved the car" from a notification, answered once: true the first time it's asked, then false. */
 export function takeMovedAction() {
   if (launch.action !== 'moved' || movedTaken) return false
   movedTaken = true

@@ -151,6 +151,16 @@ describe('push scheduling', () => {
     expect(await lib.getDevice(ID)).toBeNull()
   })
 
+  it('snoozes a reminder 10 minutes, up to three times, but never the 10-minute one', async () => {
+    const s = await park(48)
+    published.length = 0
+    expect(await lib.snooze(ID, s.version, 'now')).toBe(false)
+    expect(published).toHaveLength(0)
+    for (let i = 0; i < 3; i++) expect(await lib.snooze(ID, s.version, 'soon')).toBe(true)
+    expect(await lib.snooze(ID, s.version, 'soon')).toBe(false)
+    expect(published.map((p) => p.body.kind)).toEqual(['soon', 'soon', 'soon'])
+  })
+
   it('accepts only real push services and real ids', () => {
     expect(lib.validSub(sub)).toBe(true)
     expect(lib.validSub({ ...sub, endpoint: 'https://fcm.googleapis.com/fcm/send/x' })).toBe(true)

@@ -40,7 +40,7 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onL
   const cal = useCalendar()
   const alerts = useAlertState(car)
   const canInstall = useCanInstall()
-  // Opened from "I moved it" on a notification: ask about the ticket straight away, once.
+  // Opened from "I moved the car" on a notification: ask about the ticket straight away, once.
   const [asking, setAsking] = useState(takeMovedAction)
   const [now, setNow] = useState(() => Date.now())
 

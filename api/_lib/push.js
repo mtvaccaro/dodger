@@ -145,8 +145,12 @@ export async function promoteDue() {
   }
   return { promoted, dropped }
 }
-/** Snooze a reminder 10 minutes (Android's notification button). At most three times. */
+/**
+ * Snooze a reminder 10 minutes (Android's notification button). At most three times. Never the 10-minute reminder:
+ * it would come back at the ticket time (push-sw.js leaves the button off it, but an old service worker may not).
+ */
 export async function snooze(id, version, kind) {
+  if (kind === 'now') return false
   const n = await redis().incr(`snooze:${id}:${version}:${kind}`)
   await redis().expire(`snooze:${id}:${version}:${kind}`, 86_400)
   if (n > 3) return false

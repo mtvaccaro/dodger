@@ -18,10 +18,11 @@ self.addEventListener('push', (event) => {
   }
   // Buttons show on Android and desktop Chrome. iPhone ignores them, so a tap on the notification itself always
   // does the main job (opens the right screen).
+  // The last reminder comes 10 minutes before the deadline, so snoozing it would land on the ticket time.
   if (d.actions) {
     options.actions = [
-      { action: 'moved', title: 'I moved it' },
-      { action: 'snooze', title: 'Snooze 10 min' },
+      { action: 'moved', title: 'I moved the car' },
+      ...(d.kind === 'now' ? [] : [{ action: 'snooze', title: 'Snooze 10 min' }]),
     ]
   }
   event.waitUntil(self.registration.showNotification(d.title || 'Dodger', options))
