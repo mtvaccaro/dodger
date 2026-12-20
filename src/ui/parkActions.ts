@@ -97,11 +97,17 @@ export async function afterDeadlineChange(car: ParkedCar) {
   await savePrebaked({ carId: car.id, startAt, A, B })
 }
 
-export function remindersFor(car: ParkedCar) {
+/** Every reminder for the spot, whichever kinds are chosen: the push server gets these with the choices. */
+function allRemindersFor(car: ParkedCar) {
   if (!car.deadline || car.alertsOff) return []
-  const kinds = usePrefs.getState().alerts
   const spot = { street: car.street ?? car.place, kind: car.deadlineKind, sweepEnd: car.sweepEnd }
-  return reminderSchedule(car.deadline, spot, routeUrl('A')).filter((r) => kinds[r.kind])
+  return reminderSchedule(car.deadline, spot, routeUrl('A'))
+}
+
+/** The reminders that will go out for the spot: the kinds chosen in Reminders. */
+export function remindersFor(car: ParkedCar) {
+  const kinds = usePrefs.getState().alerts
+  return allRemindersFor(car).filter((r) => kinds[r.kind])
 }
 
 /** Identifies a set of reminders, so a push confirmation for an older deadline or older settings doesn't count. */
@@ -130,7 +136,10 @@ export async function syncReminders() {
   }
   const key = reminderKey(car)
   setSyncing(true)
-  const ok = await syncSpot({ carId: car.id, faceId: car.faceId, label: car.place, deadline: car.deadline!, reminders })
+  const ok = await syncSpot(
+    { carId: car.id, faceId: car.faceId, label: car.place, deadline: car.deadline!, reminders: allRemindersFor(car) },
+    usePrefs.getState().alerts,
+  )
   setSyncing(false)
   // The car may have changed while the request was out.
   const now = useParking.getState().car

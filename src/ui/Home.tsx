@@ -43,7 +43,12 @@ import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { VictoryLap } from './VictoryLap.tsx'
-import { SavedStep } from './SavedStep.tsx'
+import { ReminderAsk } from './ReminderAsk.tsx'
+import { SettingsPanel } from './SettingsPanel.tsx'
+import { SavedToastText } from './SavedToast.tsx'
+import { toast } from './toast.ts'
+import { reminderStepFor, resumePush } from './reminderFlow.ts'
+import { parkCar } from './parkActions.ts'
 import { useLaunch } from './launch.ts'
 import { track } from './analytics.ts'
 import { buildLap, type Lap } from '../engine/lap.ts'
@@ -53,6 +58,8 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 
 // Dev only: `?film` takes the drawer off the 3D drive, for recording the landing page's clips.
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
+// Dev only: `?panel=alerts` or `?panel=settings` opens Reminders or Settings.
+const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
 
 // three.js and the street scene load only when you first switch a drive to 3D.
 /** How long the 3D street takes to zoom out into the map; DriveView's own exit runs for the same time. */
@@ -64,8 +71,10 @@ export function Home() {
   const ds = useDataset()
   const walk = useWalkZones(ds, prefs.home, prefs.zones, MARK_AREAS ? prefs.paintedCells : {})
   const [selected, setSelected] = useState<string | null>(null)
-  /** Extra screens over the parked car. */
-  const [panel, setPanel] = useState<'options' | 'alerts' | null>(null)
+  /** Extra screens: route options in a drive; Reminders and Settings over the parked car or home. */
+  const [panel, setPanel] = useState<'options' | 'alerts' | 'settings' | null>(() =>
+    devPanel === 'alerts' || devPanel === 'settings' ? devPanel : null,
+  )
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
   /** The route being built, shown for a few seconds before a drive starts (RouteReveal). */
@@ -105,10 +114,28 @@ export function Home() {
   const moves = useParking((s) => s.history)
   /** The victory lap after saving a spot from a drive: the drive replayed, then the score and how long you're good for. */
   const [lap, setLap] = useState<{ lap: Lap; car: ParkedCar } | null>(null)
-  /** The lap waits on the parked card ("See your lap") until reminders are set up and the move time has been seen. */
-  const [lapReady, setLapReady] = useState<{ lap: Lap; car: ParkedCar } | null>(null)
-  /** Just saved a spot: reminders come next, before the parked card. */
-  const [saved, setSaved] = useState(false)
+  /**
+   * Just saved a spot: the reminders ask when this device hasn't answered it yet, then the Victory Lap when the spot
+   * came from a drive, then a toast over the parked card. Either step is skipped when it doesn't apply.
+   */
+  const [after, setAfter] = useState<{ car: ParkedCar; lap: Lap | null; stage: 'ask' | 'lap' } | null>(null)
+  /** The last lap, to replay from the parked card. */
+  const [replay, setReplay] = useState<{ lap: Lap; car: ParkedCar } | null>(null)
+  const finishAfter = (lap: Lap | null, car: ParkedCar) => {
+    setAfter(null)
+    setReplay(lap ? { lap, car } : null)
+    toast({ content: <SavedToastText />, onTap: () => setPanel('alerts'), tapLabel: 'Open reminders' })
+  }
+  /** After Save spot: what comes next, given where the spot came from and what this device said about reminders. */
+  const afterSave = (lap: Lap | null) => {
+    const parked = useParking.getState().car
+    if (!parked) return
+    const step = reminderStepFor(parked)
+    if (step === 'silent') void resumePush()
+    if (step === 'ask') setAfter({ car: parked, lap, stage: 'ask' })
+    else if (lap) setAfter({ car: parked, lap, stage: 'lap' })
+    else finishAfter(null, parked)
+  }
   useLaunch()
   // A drive leaves the map heading-up (south can end up on top); back to north-up once it's over.
   const driving = !!route
@@ -482,6 +509,38 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ds])
 
+  // Dev only: `?saved=drive` plans a real drive from home, saves its fourth stop as if you'd parked there after three
+  // minutes, and runs what comes after Save spot (the reminders ask, the lap, the toast); `?saved=hand` saves the same
+  // block without a drive. Pair with ?push= and ?choice= (push.ts) to see each case.
+  useEffect(() => {
+    const how = import.meta.env.DEV && ds ? new URLSearchParams(location.search).get('saved') : null
+    if (how !== 'drive' && how !== 'hand') return
+    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]saved=\w+/, '').replace(/^&/, '?'))
+    const start = prefs.home ?? PARK_SLOPE_CENTER
+    void plan(prefs, { ...DEFAULT_FIND, start, startAt: new Date() }).then(async (r) => {
+      const i = Math.min(3, r.stops.length - 1)
+      const stop = r.stops[i]
+      const face = stop && byId.get(stop.faceId)
+      if (!face) return
+      const at = faceMidpoint(ds!, face.segment)
+      const fromDrive = how === 'drive'
+      const reached = driveSteps(r, ds!, prefs.zones).find((st) => st.toM >= stop.atM)
+      const score = reached?.sides.find((x) => x.faceId === face.id)?.score
+      await parkCar(
+        face,
+        at,
+        undefined,
+        walk?.get(face.id),
+        undefined,
+        fromDrive ? (score ?? 80) : undefined,
+        fromDrive ? 3 : undefined,
+      )
+      const parked = useParking.getState().car
+      afterSave(fromDrive && parked ? buildLap(r, parked.at, byId, reached) : null)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds])
+
   // Dev only: `?lap` plans a real drive from home and plays the Victory Lap as if you'd parked at its fourth stop;
   // `?lap=hard` parks at the last stop after a 47-minute search with a poor score, to see the calm version.
   useEffect(() => {
@@ -530,6 +589,21 @@ export function Home() {
         />
       )}
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
+      {after?.stage === 'ask' && car && (
+        <ReminderAsk
+          car={car}
+          onDone={() => (after.lap ? setAfter({ ...after, stage: 'lap' }) : finishAfter(null, after.car))}
+        />
+      )}
+      {after?.stage === 'lap' && after.lap && (
+        <VictoryLap
+          lap={after.lap}
+          car={after.car}
+          ds={ds}
+          history={moves}
+          onDone={() => finishAfter(after.lap, after.car)}
+        />
+      )}
       <MapView
         home={prefs.home}
         car={route || reveal ? null : car?.at}
@@ -606,7 +680,7 @@ export function Home() {
           <button className="round-btn" onClick={() => setShowStats(true)} aria-label="Stats">
             <ChartNoAxesColumn size={20} />
           </button>
-          <button className="round-btn" onClick={() => prefs.set({ onboarded: false })} aria-label="Settings">
+          <button className="round-btn" onClick={() => setPanel('settings')} aria-label="Settings">
             <Settings size={20} />
           </button>
         </span>
@@ -622,11 +696,11 @@ export function Home() {
                 ? `face:${selected}`
                 : route
                   ? `route:${showList ? 'list' : at}`
-                  : car
-                    ? saved
-                      ? 'saved'
-                      : `car:${panel ?? ''}`
-                    : 'home'
+                  : panel === 'settings' || panel === 'alerts'
+                    ? panel
+                    : car
+                      ? 'car'
+                      : 'home'
         }
         onInset={setSheetH}
       >
@@ -644,14 +718,15 @@ export function Home() {
             onCancel={() => setParking(null)}
             onDone={() => {
               const parked = useParking.getState().car
-              setLapReady(
+              // Saved from a drive: the lap replays it up to the stretch the guide was on. Saved by hand: no lap.
+              const lap =
                 route && parked && route.polyline.length > 1
-                  ? { lap: buildLap(route, parked.at, byId), car: parked }
-                  : null,
-              )
-              setSaved(true)
+                  ? buildLap(route, parked.at, byId, current ? { fromM: current.fromM, toM: current.toM } : undefined)
+                  : null
               setParking(null)
               setRoute(null)
+              setPanel(null)
+              afterSave(lap)
             }}
           />
         ) : face && info ? (
@@ -729,23 +804,25 @@ export function Home() {
               rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error
             }
           />
+        ) : panel === 'settings' ? (
+          <SettingsPanel
+            onReminders={() => setPanel('alerts')}
+            onHome={() => prefs.set({ onboarded: false })}
+            onBack={() => setPanel(null)}
+          />
+        ) : panel === 'alerts' ? (
+          <AlertsPanel car={car} onBack={() => setPanel(null)} />
         ) : car ? (
-          saved ? (
-            <SavedStep car={car} onDone={() => setSaved(false)} />
-          ) : panel === 'alerts' ? (
-            <AlertsPanel car={car} onBack={() => setPanel(null)} />
-          ) : (
-            <ParkedCard
-              car={car}
-              face={byId.get(car.faceId)}
-              side={ds && byId.get(car.faceId) ? curbCompass(ds, byId.get(car.faceId)!) : null}
-              onFind={startDefault}
-              busy={busy}
-              error={error}
-              onAlerts={() => setPanel('alerts')}
-              onLap={lapReady && lapReady.car.id === car.id ? () => setLap(lapReady) : undefined}
-            />
-          )
+          <ParkedCard
+            car={car}
+            face={byId.get(car.faceId)}
+            side={ds && byId.get(car.faceId) ? curbCompass(ds, byId.get(car.faceId)!) : null}
+            onFind={startDefault}
+            busy={busy}
+            error={error}
+            onAlerts={() => setPanel('alerts')}
+            onLap={replay && replay.car.id === car.id ? () => setLap(replay) : undefined}
+          />
         ) : (
           <>
             <StreakChip onClick={() => setShowStats(true)} />

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Reminder } from '../engine/reminders.ts'
+import type { AlertKinds } from '../store/prefs.ts'
 import { deviceId } from './device.ts'
 import { isStandalone, platform, pushSupported } from './platform.ts'
 
@@ -19,6 +20,42 @@ export type PushStatus =
   | 'unsupported'
 
 const STATE_KEY = 'dodger.push'
+const CHOICE_KEY = 'dodger.reminderChoice'
+
+/**
+ * What this device answered when Dodger asked about reminders, so it asks once and not on every park:
+ * push (turned them on), calendar (chose the calendar instead), declined ("Not now" or the system prompt said no),
+ * off (turned them off in Reminders). null: never asked.
+ */
+export type ReminderChoice = 'push' | 'calendar' | 'declined' | 'off' | null
+
+// Dev only: ?push=on|off|denied|unsupported fakes this browser's push state, and ?choice=push|calendar|declined|off
+// what it answered before, to preview each step of the flow after Save spot on the dev server. With ?push=on the
+// server is faked too: it confirms every spot.
+const devParams = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search) : null
+const devPush = devParams?.get('push') as PushStatus | null | undefined
+const devChoice = devParams?.get('choice')
+if (devChoice && typeof localStorage !== 'undefined')
+  localStorage.setItem(CHOICE_KEY, devChoice === 'none' ? '' : devChoice)
+let devOn = devPush === 'on'
+
+export function reminderChoice(): ReminderChoice {
+  try {
+    return (localStorage.getItem(CHOICE_KEY) || null) as ReminderChoice
+  } catch {
+    return null
+  }
+}
+export function setReminderChoice(c: Exclude<ReminderChoice, null>) {
+  localStorage.setItem(CHOICE_KEY, c)
+  emit()
+}
+export function useReminderChoice(): ReminderChoice {
+  return useSyncExternalStore((f) => {
+    listeners.add(f)
+    return () => void listeners.delete(f)
+  }, reminderChoice)
+}
 type Saved = { endpoint: string; at: number }
 
 const listeners = new Set<() => void>()
@@ -49,6 +86,8 @@ function saved(): Saved | null {
 }
 
 export function pushStatus(): PushStatus {
+  if (devPush === 'on') return devOn ? 'on' : 'off'
+  if (devPush === 'off' || devPush === 'denied' || devPush === 'unsupported') return devFake ?? devPush
   if (!pushSupported()) return 'unsupported'
   if (Notification.permission === 'denied') return 'denied'
   if (Notification.permission === 'granted' && saved()) return 'on'
@@ -56,13 +95,10 @@ export function pushStatus(): PushStatus {
 }
 
 export function usePushStatus(): PushStatus {
-  return useSyncExternalStore(
-    (f) => {
-      listeners.add(f)
-      return () => void listeners.delete(f)
-    },
-    pushStatus,
-  )
+  return useSyncExternalStore((f) => {
+    listeners.add(f)
+    return () => void listeners.delete(f)
+  }, pushStatus)
 }
 
 async function api(path: string, method: string, body?: unknown): Promise<Response> {
@@ -95,6 +131,7 @@ export type EnableResult = 'on' | 'denied' | 'unsupported' | 'unavailable'
  * 'unavailable' means the browser said yes but the server couldn't take it, so the caller should offer the calendar.
  */
 export async function enablePush(): Promise<EnableResult> {
+  if (devPush) return devEnable()
   if (!pushSupported()) return 'unsupported'
   const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   emit()
@@ -151,8 +188,9 @@ export type SpotForServer = {
 }
 
 /** Tell the server about the parked spot. Returns whether it scheduled the reminders. */
-export async function syncSpot(spot: SpotForServer): Promise<boolean> {
+export async function syncSpot(spot: SpotForServer, kinds: AlertKinds): Promise<boolean> {
   if (pushStatus() !== 'on') return false
+  if (devPush) return new Promise((r) => setTimeout(() => r(true), 900))
   try {
     const res = await api('/api/push/spot', 'PUT', {
       deviceId: deviceId(),
@@ -161,6 +199,8 @@ export async function syncSpot(spot: SpotForServer): Promise<boolean> {
         faceId: spot.faceId,
         label: spot.label,
         deadline: spot.deadline.toISOString(),
+        // Every reminder goes up with the choices; the server schedules only the chosen ones.
+        kinds,
         reminders: spot.reminders.map((r) => ({
           kind: r.kind,
           at: r.at.toISOString(),
@@ -171,7 +211,7 @@ export async function syncSpot(spot: SpotForServer): Promise<boolean> {
       },
     })
     // The server lost this device (expired, or the push service dropped it): subscribe again and retry once.
-    if (res.status === 404 && (await subscribe())) return syncSpot(spot)
+    if (res.status === 404 && (await subscribe())) return syncSpot(spot, kinds)
     return res.ok
   } catch {
     return false
@@ -180,6 +220,7 @@ export async function syncSpot(spot: SpotForServer): Promise<boolean> {
 
 /** Cancel the spot's reminders on the server (moved the car, or turned reminders off). */
 export async function clearSpot() {
+  if (devPush) return
   if (!saved()) return
   await api('/api/push/spot', 'DELETE', { deviceId: deviceId() }).catch(() => {})
 }
@@ -192,4 +233,40 @@ export async function sendTestPush(body: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * "Turn off reminders": forget this device on the server (which cancels its reminders), drop the subscription, and
+ * remember the choice so the next park doesn't ask again. The browser keeps its permission; Turn on reminders
+ * subscribes again without a prompt.
+ */
+export async function disablePush() {
+  setReminderChoice('off')
+  if (devPush) {
+    devOn = false
+    devFake = 'off'
+    emit()
+    return
+  }
+  await api('/api/push/subscribe', 'DELETE', { deviceId: deviceId() }).catch(() => {})
+  try {
+    const sub = await (await registration())?.pushManager.getSubscription()
+    await sub?.unsubscribe()
+  } catch {
+    // Nothing to drop.
+  }
+  localStorage.removeItem(STATE_KEY)
+  emit()
+}
+
+// Dev only: what the fake permission prompt answered. ?push=off asks and says yes; ?push=denied stays denied.
+let devFake: PushStatus | null = null
+async function devEnable(): Promise<EnableResult> {
+  await new Promise((r) => setTimeout(r, 600))
+  if (devPush === 'unsupported') return 'unsupported'
+  if (devPush === 'denied') return 'denied'
+  devOn = true
+  devFake = 'on'
+  emit()
+  return 'on'
 }

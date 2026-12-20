@@ -10,14 +10,17 @@ Useful while testing: the Upstash console shows each device record (`dev:<id>`) 
 - [ ] Follow them: Share (or ••• then Share on iOS 26) → Add to Home Screen → Add. The icon is the yellow Dodger mark, not a screenshot.
 - [ ] Open Dodger from the Home Screen. Onboarding starts fresh with "Where do you park most nights?" and no install screen.
 - [ ] Finish onboarding, then Already parked? Save the spot → tap your block → the save sheet says "Always check the sign at the curb."
-- [ ] Save spot. The next screen is "Spot saved · Move by …" with "Want a heads-up before the sweeper?". No Victory Lap.
+- [ ] Save spot. A full screen says "Spot saved. Move by …" and "Get reminded before the sweep", with Turn on reminders, Use my calendar instead and Not now.
 - [ ] Turn on reminders → iOS permission prompt → Allow.
-- [ ] Within a few seconds a notification arrives: "Reminders are on / You're set. We'll ping you …".
+- [ ] A toast says "Spot saved · Move by … · Reminders on" and goes away by itself. Tapping it opens Reminders.
+- [ ] Within a few seconds a notification arrives: "Reminders are on. The first one comes …".
 - [ ] Swipe Dodger closed. Long-press the test notification: there are no action buttons (expected on iPhone). Tap it: Dodger opens.
-- [ ] Parked card badge says "Reminders on". If the spot was found on a drive, "See your lap" plays the Victory Lap.
+- [ ] Parked card badge says "Reminders on".
+- [ ] Find a spot → drive → Parked here → Save spot. No ask this time (push is already on); the Victory Lap plays straight away, then the toast. "Replay your lap" on the parked card plays it again. A spot saved with Already parked? gets no lap.
+- [ ] Settings (gear) → Reminders: switch off "10 minutes before"; the "Next:" line drops it, and QStash has no message for it. Turn off reminders → the next Save spot asks nothing and the toast says "Reminders off".
 - [ ] Reminders arrive with the app closed. To check without waiting days, save a spot on a block whose sweep is soon (the 45- and 10-minute reminders), or check the QStash Messages tab for the scheduled times.
 - [ ] Tap the 45-minute reminder: Dodger opens on the pre-baked route.
-- [ ] Alerts → Backup → Add to my calendar. This opens the served .ics. **Unverified:** whether iOS shows "Add All" from an installed web app. If it opens a blank sheet or does nothing, note it. The fallback is to open https://dodger.nyc/app/ in Safari and add it from there.
+- [ ] Reminders → Calendar backup → Add to calendar. On iPhone this opens the served .ics. **Unverified:** whether iOS shows "Add All" from an installed web app. If it opens a blank sheet or does nothing, note it. The fallback is to open https://dodger.nyc/app/ in Safari and add it from there.
 
 ## 2. Android in Chrome
 
@@ -27,14 +30,14 @@ Useful while testing: the Upstash console shows each device record (`dev:<id>`) 
 - [ ] Save a spot → Turn on reminders → Allow → the test push arrives.
 - [ ] Reminders show "I moved it" and "Snooze 10 min" buttons. Snooze brings the same reminder back in about 10 minutes. I moved it opens Dodger on "Did you get a ticket?".
 - [ ] If you skipped install, the parked card shows Install Dodger.
-- [ ] Alerts → Add to Google Calendar opens a filled-in Google Calendar event; Add to my calendar (.ics) downloads a file that imports.
+- [ ] Reminders → Add to calendar (Android, desktop) offers Google Calendar or Other calendar app. Google Calendar opens a filled-in event; Other calendar app downloads an .ics that imports.
 
 ## 3. Permission denied → calendar
 
-- [ ] On either phone, save a spot and tap Turn on reminders → Don't Allow.
-- [ ] The screen switches to "Notifications are off for Dodger" with calendar buttons and the platform's steps to turn them back on.
+- [ ] On a fresh install, save a spot and tap Turn on reminders → Don't Allow. The toast says "Reminders off"; tapping it opens Reminders with "Notifications are off for Dodger", the platform's steps to turn them back on, and calendar buttons.
+- [ ] Save another spot: no ask this time, just the toast.
 - [ ] Parked card badge says "No reminders. Set up" (yellow) until you add to calendar, then "Calendar reminders".
-- [ ] "Use my calendar instead" on the first ask goes straight to the calendar options without the system prompt.
+- [ ] "Use my calendar instead" on the first ask adds the calendar without the system prompt, and later parks don't ask again.
 
 ## 4. In-app browser
 

@@ -75,10 +75,13 @@ function ParkedNote({ car, onDone }: { car: ParkedCar; onDone: () => void }) {
 
 function LapCard({ lap, car, ds, history, onDone }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [phase, setPhase] = useState<'drive' | 'done' | 'still'>('drive')
+  // Nothing to replay (parked right where the drive began): start on the result instead of waiting for a drive that
+  // never lands.
+  const empty = lap.line.length < 2
+  const [phase, setPhase] = useState<'drive' | 'done' | 'still'>(empty ? 'still' : 'drive')
   const [blocks, setBlocks] = useState(0)
   const [run, setRun] = useState(0)
-  const [shown, setShown] = useState(0)
+  const [shown, setShown] = useState(() => (empty ? (car.score ?? 0) : 0))
   const [sound, setSound] = useState(lapSoundOn)
   const [video, setVideo] = useState<Video | null>(null)
   const [wantShare, setWantShare] = useState(false)
@@ -90,7 +93,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
 
   useEffect(() => {
     const c = canvas.current
-    if (!c || lap.line.length < 2) return
+    if (!c || empty) return
     const dpr = Math.min(devicePixelRatio, 2)
     const W = c.clientWidth
     const H = c.clientHeight
@@ -152,7 +155,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
       cancelAnimationFrame(raf)
       silence.current()
     }
-  }, [lap, ds, reduce, run, target])
+  }, [lap, ds, reduce, run, target, empty])
 
   // Once the card has settled, record the shareable video in the background, so Share is ready when you are.
   const recording = useRef(false)

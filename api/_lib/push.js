@@ -13,10 +13,14 @@ import * as webpush from 'web-push'
  * @typedef {'nightBefore' | 'soon' | 'now' | 'test' | 'cleanup'} Kind
  * @typedef {{ kind: Kind, at: string, title: string, body: string, path: string }} Reminder
  *   `at` is ISO; `path` is where in the app a tap opens, e.g. /app/?route=A.
+ * @typedef {{ nightBefore: boolean, soon: boolean, now: boolean }} Kinds
+ *   Which reminders this device wants. The app sends every reminder of a spot with these choices, and the server
+ *   schedules and sends only the chosen ones.
  * @typedef {{ version: string, carId: string, faceId: string, label: string, deadline: string,
- *   reminders: Reminder[], queued: string[], waiting: string[] }} Spot
- *   `version` changes whenever the reminders do, and stale messages compare against it. `queued` holds QStash
- *   message ids (to cancel on change); `waiting` the sorted-set members still waiting for the cron.
+ *   reminders: Reminder[], kinds?: Kinds, queued: string[], waiting: string[] }} Spot
+ *   `version` changes whenever the reminders or the choices do, and stale messages compare against it. `queued`
+ *   holds QStash message ids (to cancel on change); `waiting` the sorted-set members still waiting for the cron.
+ *   A spot without `kinds` (from an older app) wants all of its reminders.
  * @typedef {{ sub: webpush.PushSubscription, platform: string, standalone: boolean, createdAt: string,
  *   updatedAt: string, spot?: Spot }} Device
  * @typedef {{ id: string, version: string, kind: Kind, snooze?: number }} Job
@@ -79,6 +83,21 @@ export async function deleteDevice(id) {
   if (d?.spot) await unschedule(d.spot)
   await redis().del(key(id))
 }
+/** Whether the device chose to get this kind of reminder for the spot. Cleanup and test always go. */
+export const wants = (spot, kind) => !(kind in KIND_DEFAULTS) || spot.kinds?.[kind] !== false
+const KIND_DEFAULTS = { nightBefore: true, soon: true, now: true }
+/** The choices from a request: three booleans, anything missing counts as on; null if malformed. */
+export function cleanKinds(v) {
+  if (v == null) return { ...KIND_DEFAULTS }
+  if (typeof v !== 'object' || Array.isArray(v)) return null
+  const out = { ...KIND_DEFAULTS }
+  for (const k of Object.keys(KIND_DEFAULTS)) {
+    if (v[k] === undefined) continue
+    if (typeof v[k] !== 'boolean') return null
+    out[k] = v[k]
+  }
+  return out
+}
 const member = (j) => `${j.id}|${j.version}|${j.kind}`
 const parseMember = (m) => {
   const [id, version, kind] = m.split('|')
@@ -95,14 +114,17 @@ async function publish(job, at) {
   })
   return res.messageId
 }
-/** Queue every future reminder of a spot (and its cleanup at the deadline); returns the spot with handles filled in. */
+/**
+ * Queue every future reminder the device wants (and the spot's cleanup at the deadline); returns the spot with
+ * handles filled in.
+ */
 /** @param {string} id @param {Spot} spot @returns {Promise<Spot>} */
 export async function schedule(id, spot) {
   const now = Date.now()
   const queued = []
   const waiting = []
   const jobs = [
-    ...spot.reminders.map((r) => ({ kind: r.kind, at: Date.parse(r.at) })),
+    ...spot.reminders.filter((r) => wants(spot, r.kind)).map((r) => ({ kind: r.kind, at: Date.parse(r.at) })),
     { kind: 'cleanup', at: Date.parse(spot.deadline) + 60_000 },
   ].filter((j) => j.at > now - 60_000)
   for (const j of jobs) {
@@ -170,6 +192,8 @@ export async function deliver(job) {
   }
   const r = d.spot.reminders.find((x) => x.kind === job.kind)
   if (!r) return 'stale'
+  // Turned off since it was queued (a cancel that didn't land).
+  if (!wants(d.spot, job.kind)) return 'off'
   const claim = await redis().set(`sent:${job.id}:${job.version}:${job.kind}:${job.snooze ?? 0}`, 1, {
     nx: true,
     ex: 8 * 86_400,

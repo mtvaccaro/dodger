@@ -41,19 +41,21 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Parked here' }).click()
   await expect(page.getByText('Save this spot')).toBeVisible()
   await page.getByRole('button', { name: 'Save spot' }).click()
-  // Reminders come first. Push can't work here (Playwright's iPhone 13 reports iOS 15, and it's in the
+  // The reminders ask comes first, once. Push can't work here (Playwright's iPhone 13 reports iOS 15, and it's in the
   // browser), so it says so and offers the calendar.
-  await expect(page.getByRole('heading', { name: 'Spot saved' })).toBeVisible()
-  await expect(page.getByText(/Reminders need iOS 16\.4|iPhone only sends reminders/)).toBeVisible()
-  await page.getByRole('button', { name: 'Continue' }).click()
-  // Nothing set up yet, and the parked card says so.
-  await expect(page.getByRole('button', { name: /No reminders\. Set up/ })).toBeVisible()
-  // The Victory Lap waits on the parked card until asked for; Done closes it.
-  await page.getByRole('button', { name: 'See your lap' }).click()
+  const ask = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
+  await expect(ask).toBeVisible()
+  await expect(ask.getByText(/Reminders need iOS 16\.4|iPhone only sends reminders/)).toBeVisible()
+  await ask.getByRole('button', { name: 'Not now' }).click()
+  // The spot came from a drive, so the Victory Lap plays straight after; Done closes it.
   const lap = page.getByRole('dialog', { name: 'Victory Lap' })
   await expect(lap).toBeVisible()
   await lap.getByRole('button', { name: 'Done' }).click()
   await expect(lap).toBeHidden()
+  // Then a toast that goes away by itself, and the parked card, which says nothing will remind you yet.
+  await expect(page.getByRole('status')).toContainText('Reminders off')
+  await expect(page.getByRole('button', { name: /No reminders\. Set up/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Replay your lap' })).toBeVisible()
   // Wait for the parked card, not the "Move by" preview on the confirmation sheet.
   await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
   await expect(page.locator('.countdown')).toContainText(/Move in|Good for/)
@@ -70,9 +72,10 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'End drive' }).click()
 
-  // Alerts: on iPhone the calendar opens a served .ics (api/ics.js), one alerting event per remaining stage.
+  // Reminders: on iPhone the calendar opens a served .ics (api/ics.js), one alerting event per remaining stage.
   await page.getByRole('button', { name: /Manage reminders/ }).click()
-  const calendar = page.getByRole('button', { name: 'Add to my calendar' })
+  await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+  const calendar = page.getByRole('button', { name: 'Add to calendar' })
   if (await calendar.isEnabled()) {
     // vite preview has no API: answer the request with the real handler's output, without leaving the page.
     let ics = ''
@@ -85,6 +88,11 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
     expect(ics.match(/BEGIN:VALARM/g)?.length).toBeGreaterThanOrEqual(1)
     await expect(page.getByRole('button', { name: 'In your calendar' }).first()).toBeVisible()
   }
+  await page.getByRole('button', { name: 'Done' }).click()
+  // The gear reaches Reminders too.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: /^Reminders/ }).click()
+  await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
   await page.getByRole('button', { name: 'Done' }).click()
 
   // The parked car survives a reload (IndexedDB).
