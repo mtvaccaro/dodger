@@ -72,6 +72,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px}
 .mark{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.04em;text-decoration:none}
 .mark .logo{width:30px;height:30px;flex:none}
+/* Narrow screens: just the icon, so both buttons fit. */
+@media(max-width:520px){.nav .mark{font-size:0;gap:0}}
 .nav .links{display:flex;align-items:center;gap:28px;font-size:14px}
 .nav .links .btn{white-space:nowrap}
 .nav .links .btn-secondary{margin-right:-16px}
@@ -159,8 +161,12 @@ section{padding:clamp(72px,10vw,140px) 0}
 .d3s-fig{position:relative;margin:0}
 /* Phone, switch and gaps fit under the nav at laptop heights. */
 .d3s-stage .phone{width:clamp(240px,calc((100svh - 230px) / 2.2),330px)}
-.d3s-stage video{aspect-ratio:584/1264;object-fit:cover;transition:opacity .25s}
-.d3s-stage video.swap{opacity:0}
+/* Both clips sit in the screen; switching zooms like the app: out to the map, in to 3D. */
+.d3s-stage video{aspect-ratio:584/1264;object-fit:cover;transition:opacity .45s ease,transform .7s cubic-bezier(.2,.8,.2,1),filter .45s ease}
+.d3s-stage .vmap{position:absolute;left:0;right:0;bottom:0;height:auto}
+.d3s[data-view=map] .v3d{opacity:0;transform:scale(.8);filter:blur(6px)}
+.d3s[data-view="3d"] .vmap{opacity:0;transform:scale(1.4);filter:blur(6px)}
+@media(prefers-reduced-motion:reduce){.d3s-stage video{transition:opacity .25s}.d3s[data-view] video{transform:none;filter:none}}
 /* The 3D | Map switch: a yellow thumb slides between halves. */
 .seg{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:5px;border-radius:999px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .seg-thumb{position:absolute;left:5px;top:5px;bottom:5px;width:calc(50% - 5px);border-radius:999px;background:var(--accent);box-shadow:0 0 18px rgba(252,204,10,.45);transition:transform .45s cubic-bezier(.34,1.45,.5,1)}
@@ -618,7 +624,7 @@ section{padding:clamp(72px,10vw,140px) 0}
       </div>
       <div class="d3s-stage reveal">
         <figure class="d3s-fig">
-          <div class="phone"><div class="screen"><div class="isl"></div><video id="d3sVideo" src="media/drive-snow.mp4" poster="media/drive-snow.jpg" muted loop playsinline preload="metadata" aria-label="A Dodger drive in Brooklyn, in 3D"></video></div></div>
+          <div class="phone"><div class="screen"><div class="isl"></div><video class="v3d" src="media/drive-snow.mp4" poster="media/drive-snow.jpg" muted loop playsinline preload="metadata" aria-label="A Dodger drive in Brooklyn, in 3D"></video><video class="vmap" src="media/drive-map.mp4" poster="media/drive-map.jpg" muted loop playsinline preload="metadata" aria-label="The same drive on the map"></video></div></div>
         </figure>
         <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="popglow" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter></svg>
             <div class="seg" role="radiogroup" aria-label="Drive view">
@@ -1031,34 +1037,25 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
 // 3D drive showcase: the same drive in 3D or on the map. Switching keeps your place in the drive.
 {
   const sec = document.getElementById('drive-3d')
-  const video = document.getElementById('d3sVideo')
+  const clips = { '3d': sec.querySelector('.v3d'), map: sec.querySelector('.vmap') }
   let visible = false
+  const shown = () => clips[sec.dataset.view]
   sec.querySelector('.seg').addEventListener('click', (e) => {
     const b = e.target.closest('button')
-    if (!b) return
+    if (!b || b.dataset.view === sec.dataset.view) return
     sec.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-checked', String(x === b)))
-    const name = b.dataset.view === 'map' ? 'map' : 'snow'
-    const src = `media/drive-${name}.mp4`
-    if (video.getAttribute('src') === src) return
-    const at = video.currentTime
-    video.classList.add('swap')
-    setTimeout(() => {
-      video.src = src
-      video.poster = `media/drive-${name}.jpg`
-      video.setAttribute('aria-label', name === 'map' ? 'The same drive on the map' : 'A Dodger drive in Brooklyn, in 3D')
-      video.addEventListener('loadedmetadata', () => {
-        video.currentTime = at % (video.duration || 1)
-        video.classList.remove('swap')
-        if (visible && motion) video.play().catch(() => {})
-      }, { once: true })
-    }, 180)
+    const from = shown(), to = clips[b.dataset.view]
+    if (to.duration) to.currentTime = from.currentTime % to.duration
+    if (visible && motion) to.play().catch(() => {})
+    sec.dataset.view = b.dataset.view
+    setTimeout(() => { if (shown() !== from) from.pause() }, 700)
   })
   // Plays only on screen, and not at all with reduced motion (the poster stands in).
   new IntersectionObserver(([e]) => {
     visible = e.isIntersecting
-    if (visible && motion) video.play().catch(() => {})
-    else video.pause()
-  }, { threshold: 0.35 }).observe(video)
+    if (visible && motion) shown().play().catch(() => {})
+    else Object.values(clips).forEach((v) => v.pause())
+  }, { threshold: 0.35 }).observe(sec.querySelector('.phone'))
   const hero = document.querySelector('.hero-drive')
   if (hero && !motion) { hero.removeAttribute('autoplay'); hero.pause() }
 }
