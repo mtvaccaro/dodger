@@ -67,3 +67,5 @@ Several Claude sessions work on Dodger at once. One coordinator session owns thi
 4. Before handing back, rebase onto the integration branch and pass `npm test`, `npm run lint`, `npm run build` and `npm run e2e`. Push the branch and open a PR against the integration branch. Only the coordinator merges.
 5. After a merge, the coordinator removes the worktree and branch and archives the session.
 6. Don't commit paths specific to one machine, such as worktree entries in `.claude/launch.json`.
+
+Hooks in `.claude/settings.json` run `scripts/dev/session-guard.mjs`, so these rules hold even in a session that hasn't read this file. At start, a session is told where it is and which worktrees are in flight. In the main folder, any session but the coordinator gets file edits and git writes refused, with steps to make its own worktree. Every session, the coordinator included, gets `git add -A`, `commit -a`, `reset --hard`, bare `stash`, `checkout --` and `clean -f` refused there. The coordinator is the session id stored in `.git/claude-coordinator`. To hand the role to another session, run `node scripts/dev/session-guard.mjs claim <session id>`, and only when Matt asks.
