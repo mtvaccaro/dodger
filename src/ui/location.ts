@@ -130,3 +130,12 @@ export async function locate(reason: LocateReason): Promise<LngLat | null> {
   // After a no, the browser won't ask again, but a fix still works if they've just switched it on in Settings.
   return fix()
 }
+
+// Dev only: ?ask=park|route|follow opens that sheet on load, and &geo=denied shows the blocked version, so each
+// can be reviewed without changing the browser's real permission.
+if (import.meta.env.DEV && typeof location !== 'undefined') {
+  const q = new URLSearchParams(location.search)
+  const reason = q.get('ask')
+  if (reason === 'park' || reason === 'route' || reason === 'follow')
+    pending = { reason, denied: q.get('geo') === 'denied', resolve: () => {} }
+}

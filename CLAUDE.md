@@ -34,6 +34,7 @@ All times are computed in `America/New_York`.
 - Push env vars (Vercel): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`, `PUBLIC_ORIGIN`, plus Upstash's `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or `KV_REST_API_URL`/`_TOKEN`) and `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Missing ones make the endpoints answer 503 with a list. `VITE_MIXPANEL_TOKEN` at build time turns on funnel analytics (`src/ui/analytics.ts`).
 - The app only says reminders are on when they'll arrive: push confirmed by the server for this spot (`car.pushFor`) or a calendar export for the current move time (`src/ui/useAlertState.ts`).
 - On iPhone a Home Screen web app has its own storage, apart from Safari, so the install screen comes before onboarding (`src/ui/InstallGate.tsx`). `?ua=ios` or `?ua=instagram` previews those screens on the dev server.
+- No system permission prompt appears unasked: location goes through `locate()` in `src/ui/location.ts`, which shows `LocationAsk` first, and GPS watches only run once location is granted. `?ask=park|route|follow` (plus `&geo=denied`) opens that sheet on the dev server.
 
 - DOT sign coordinates sit on the street centerline, so the curb comes from the sign's `side_of_street`, not geometry.
 - MapLibre finds its worker through a computed URL Vite can't see; `src/ui/MapView.tsx` bundles it with `?worker&url` and calls `setWorkerUrl`. Without that, the production map is blank.
