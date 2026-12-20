@@ -246,6 +246,9 @@ export function DriveView(props: Props = {}) {
       const { ds, scene: sceneData, route, prefs, dest } = data
       if (route.polyline.length < 2 || !route.path?.length) return setStatus('No route found from here.')
       setStatus('Building the street…')
+      // The street's labels are drawn on canvases in Gabarito; have it ready so the first ones don't fall back.
+      await document.fonts?.load('700 40px Gabarito').catch(() => undefined)
+      if (!alive) return
       const cal = new Calendar({ schoolHolidays: true, edits: prefs.calendarEdits })
       const steps = driveSteps(route, ds, prefs.zones)
       const q = new URLSearchParams(location.search)
