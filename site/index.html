@@ -525,7 +525,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
     </div>
-    <p class="now-in reveal"><b>Now in Brooklyn.</b> <a href="#ask">Ask a question</a>.</p>
+    <p class="now-in reveal"><b>Now in Brooklyn.</b></p>
 
     <div class="stage">
       <div class="phone back2 reveal"><div class="screen"><div class="isl"></div><img src="screens/route-map.jpg" alt="Dodger route map: one loop past the best blocks near home, with the first stop in the drawer below" width="584" height="994"></div></div>
@@ -925,7 +925,6 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // Ask your own question, under the FAQ: a question and an email for the answer.
   const wf = $('waitForm'), wm = $('waitMsg')
-  document.querySelector('a[href="#ask"]').addEventListener('click', () => { $('ask').open = true })
   wf.addEventListener('submit', async (e) => {
     e.preventDefault()
     const f = new FormData(wf)
