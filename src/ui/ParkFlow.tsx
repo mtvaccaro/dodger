@@ -74,7 +74,6 @@ export function ParkFlow({
     <>
       <div className="card-head">
         <div>
-          <p className="eyebrow">Save this spot</p>
           <h2>{face.name}</h2>
           <p className="hint">
             {face.from} → {face.to}

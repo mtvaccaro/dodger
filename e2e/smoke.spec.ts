@@ -39,7 +39,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 
   // Park where GPS says the car is.
   await page.getByRole('button', { name: 'Parked here' }).click()
-  await expect(page.getByText('Save this spot')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save spot' })).toBeVisible()
   // GPS can't tell the two sides of a street apart, so saving waits for the driver to say which.
   await expect(page.getByRole('button', { name: 'Save spot' })).toBeDisabled()
   await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
