@@ -3,6 +3,7 @@ import { usePrefs } from '../store/prefs.ts'
 import { track } from './analytics.ts'
 import { Home } from './Home.tsx'
 import { InstallGate } from './InstallGate.tsx'
+import { LocationAsk } from './LocationAsk.tsx'
 import { Onboarding } from './Onboarding.tsx'
 import { inAppBrowser, installSkipped, isIOS, isStandalone } from './platform.ts'
 
@@ -19,6 +20,11 @@ export default function App() {
     }
   }, [])
 
-  if (gate) return <InstallGate onSkip={() => setGate(false)} />
-  return onboarded ? <Home /> : <Onboarding />
+  return (
+    <>
+      {gate ? <InstallGate onSkip={() => setGate(false)} /> : onboarded ? <Home /> : <Onboarding />}
+      {/* The location ask, wherever something asks for your position (and for ?ask= previews in dev). */}
+      <LocationAsk />
+    </>
+  )
 }

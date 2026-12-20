@@ -1,4 +1,4 @@
-import { deviceId } from './device.ts'
+import { deviceId, uuid } from './device.ts'
 import { browser, isStandalone, platform } from './platform.ts'
 
 /** The beta funnel, from the landing page to coming back on the next cleaning day. */
@@ -30,11 +30,20 @@ const TOKEN = import.meta.env.VITE_MIXPANEL_TOKEN as string | undefined
  * no coordinates or addresses ever go in properties. Without a token (local dev) events go to the console.
  */
 export function track(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}) {
+  // Analytics must never take the app down with it.
+  try {
+    send(event, props)
+  } catch (e) {
+    if (import.meta.env.DEV) console.warn('[track] failed', event, e)
+  }
+}
+
+function send(event: FunnelEvent, props: Record<string, string | number | boolean | null>) {
   const properties = {
     token: TOKEN,
     distinct_id: deviceId(),
     time: Date.now(),
-    $insert_id: crypto.randomUUID(),
+    $insert_id: uuid(),
     platform,
     browser,
     standalone: isStandalone(),

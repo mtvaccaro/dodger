@@ -37,7 +37,6 @@ import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { DEFAULT_FIND, plan } from './planner.ts'
 import { geoPermission, locate, useGeoPermission } from './location.ts'
-import { LocationAsk } from './LocationAsk.tsx'
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { Logo } from './Logo.tsx'
 import type { Place } from '../engine/places.ts'
@@ -506,7 +505,6 @@ export function Home() {
           onExit={() => setReveal(null)}
         />
       )}
-      <LocationAsk />
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
       <MapView
         home={prefs.home}
