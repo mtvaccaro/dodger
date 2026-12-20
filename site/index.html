@@ -73,6 +73,9 @@ section{padding:clamp(72px,10vw,140px) 0}
 .mark{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.04em;text-decoration:none}
 .mark .logo{width:30px;height:30px;flex:none}
 .nav .links{display:flex;align-items:center;gap:28px;font-size:14px}
+.nav .links .btn{white-space:nowrap}
+.nav .links .btn-secondary{margin-right:-16px}
+@media(max-width:760px){.nav .links{gap:8px}.nav .links .btn-secondary{margin-right:0}}
 .nav .links a:not(.btn){text-decoration:none;color:var(--text-body);transition:color var(--dur-fast)}
 .nav .links a:not(.btn):hover{color:var(--text-primary)}
 @media(max-width:760px){.nav .links a:not(.btn){display:none}}
@@ -506,6 +509,7 @@ section{padding:clamp(72px,10vw,140px) 0}
       <a href="#data">NYC data</a>
       <a href="#faq">FAQ</a>
       <a href="/curb/">Blog</a>
+      <a class="btn btn-secondary btn-sm" href="#ask">Get in touch</a>
       <a class="btn btn-primary btn-sm" href="/app/">Try Dodger</a>
     </div>
   </div>
@@ -521,8 +525,7 @@ section{padding:clamp(72px,10vw,140px) 0}
     </h1>
     <p class="lead reveal"><strong class="hl-bright">Alternate side parking, solved.</strong></p>
     <div class="ctas reveal">
-      <a class="btn btn-primary" href="/app/">Try Dodger
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn btn-primary" href="/app/">Try Dodger</a>
       <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
     </div>
     <p class="now-in reveal"><b>Now in Brooklyn.</b></p>
@@ -702,8 +705,7 @@ section{padding:clamp(72px,10vw,140px) 0}
       <div class="hero-orb"></div>
       <h2><span class="hl-muted">Peace of mind is</span><br><span class="hl-bright">one route away.</span></h2>
       
-      <a class="btn btn-primary" id="open" href="/app/">Try Dodger
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn btn-primary" id="open" href="/app/">Try Dodger</a>
     </div>
   </div>
 </section>
@@ -925,6 +927,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // Ask your own question, under the FAQ: a question and an email for the answer.
   const wf = $('waitForm'), wm = $('waitMsg')
+  document.querySelectorAll('a[href="#ask"]').forEach((l) => l.addEventListener('click', () => { $('ask').open = true }))
   wf.addEventListener('submit', async (e) => {
     e.preventDefault()
     const f = new FormData(wf)
