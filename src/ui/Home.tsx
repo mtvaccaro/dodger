@@ -16,6 +16,7 @@ import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import type * as maplibregl from 'maplibre-gl'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { holdUpdate } from './appUpdate.ts'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
@@ -110,6 +111,8 @@ export function Home() {
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   /** Where the current drive was planned from (you, the car or home), so the map can start you there without GPS. */
   const [driveFrom, setDriveFrom] = useState<LngLat | null>(null)
+  // A new version waits until the route or drive ends (appUpdate.ts).
+  useEffect(() => holdUpdate('route', !!route || !!reveal), [route, reveal])
   /** What the current drive was planned for; null for a preview, which never reroutes. */
   const [request, setRequest] = useState<FindRequest | null>(null)
   const [rerouting, setRerouting] = useState(false)
