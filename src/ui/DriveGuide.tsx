@@ -74,9 +74,7 @@ export function DriveGuide({
             Allow shorter stays
           </button>
         )}
-        {onOptions && (
-          <button onClick={onOptions}>Route options</button>
-        )}
+        {onOptions && <button onClick={onOptions}>Route options</button>}
         <button className="ghost small" onClick={onEnd}>
           Back
         </button>
@@ -289,7 +287,7 @@ function bandLabel(b: number): string {
 
 /**
  * A plain note when this block beats the rest of the drive: "Best block left on your route. The rest are only
- * good till Tue." Said in terms of time, not scores.
+ * good until Tue." Said in terms of time, not scores.
  */
 function milestone(steps: DriveStep[], at: number): string | null {
   const here = steps[at]
@@ -300,7 +298,7 @@ function milestone(steps: DriveStep[], at: number): string | null {
   if (here.runwayHours - restBest.runwayHours < 24) return null
   const till = restBest.nextTicket ? fmtWhenShort(restBest.nextTicket) : null
   return till
-    ? `Best block left on your route. The rest are only good till ${till}.`
+    ? `Best block left on your route. The rest are only good until ${till}.`
     : 'Best block left on your route.'
 }
 
@@ -317,7 +315,7 @@ const RULE_LABEL: Record<string, string> = {
 function curbText(c: Curb): { main: string; hint: string } {
   if (c.state === 'best' || c.state === 'look' || c.state === 'worse') {
     const hint = c.state === 'best' ? 'Look here' : c.state === 'look' ? 'Also good' : 'Backup'
-    return { main: c.until === undefined ? hint : `Till ${fmtWhenShort(c.until)}`, hint }
+    return { main: c.until === undefined ? hint : `Until ${fmtWhenShort(c.until)}`, hint }
   }
   if (c.state === 'cant') {
     if (c.why === 'oncoming') return { main: 'Oncoming', hint: 'Two-way street' }
@@ -330,7 +328,7 @@ function curbText(c: Curb): { main: string; hint: string } {
   if (w.why === 'tooShort') return { main: 'Too short', hint: 'For your car' }
   if (w.why === 'far') return { main: 'Too far', hint: 'To walk home' }
   if (w.why === 'painted') return { main: 'Never', hint: 'You ruled it out' }
-  if (w.why === 'until') return { main: w.at ? `Till ${fmtWhen(w.at)}` : 'Short stay', hint: 'Not long enough' }
+  if (w.why === 'until') return { main: w.at ? `Until ${fmtWhen(w.at)}` : 'Short stay', hint: 'Not long enough' }
   return { main: 'Checked', hint: 'Already passed' }
 }
 

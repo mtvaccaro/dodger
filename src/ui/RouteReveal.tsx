@@ -544,8 +544,9 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
           </div>
           {facts.best && (
             <p className="reveal-payoff">
-              Good until <b>{facts.best.until ? fmtWhen(facts.best.until) : '45+ days'}</b> ·{' '}
-              {fmtWalk(facts.best.walk)}
+              {/* The best curb on the route, by its posted signs. Where they park is up to which spaces are open. */}
+              Best curb: {facts.best.until ? 'legal until ' : 'no sweep for '}
+              <b>{facts.best.until ? fmtWhen(facts.best.until) : '45+ days'}</b> · {fmtWalk(facts.best.walk)}
             </p>
           )}
           <p className="reveal-summary">
