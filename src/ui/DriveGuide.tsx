@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   CircleDollarSign,
+  Flag,
   Footprints,
   Map as MapIcon,
   MapPinned,
@@ -39,6 +40,8 @@ type Props = {
   /** Plan the next stretch of the drive; absent for a preview. */
   onMore?: () => void
   extending?: boolean
+  /** Reached the end of the route without parking: offer to plan more blocks, or end the drive. */
+  ended?: boolean
   /** Map or 3D, and switching between them. */
   view?: { kind: DriveViewKind; onChange: (v: DriveViewKind) => void }
   /** When the route came back empty: plan again with farther blocks, or with any length of stay. Absent for a preview. */
@@ -60,6 +63,7 @@ export function DriveGuide({
   notice,
   onMore,
   extending,
+  ended,
   view,
   retry,
 }: Props) {
@@ -85,6 +89,30 @@ export function DriveGuide({
           Back
         </button>
       </>
+    )
+
+  if (ended && onMore)
+    return (
+      <div className="driving drive-end">
+        <div className="drive-end-head">
+          <span className="drive-end-mark" aria-hidden>
+            <Flag size={22} strokeWidth={2.4} />
+          </span>
+          <div className="drive-end-text">
+            <h2>End of the route</h2>
+            <p className="hint">Dodger can plan more blocks from here.</p>
+          </div>
+        </div>
+        {notice && <p className="drive-notice">{notice}</p>}
+        <div className="drive-end-buttons">
+          <button className="primary" disabled={extending} onClick={onMore}>
+            {extending ? 'Planning more blocks…' : 'Keep looking'}
+          </button>
+          <button disabled={extending} onClick={onEnd}>
+            End drive
+          </button>
+        </div>
+      </div>
     )
 
   if (showList)

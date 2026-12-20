@@ -21,7 +21,7 @@ import { Calendar } from '../engine/calendar.ts'
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
 import { locateOnLine, type Turn } from '../engine/line.ts'
 import type { Route } from '../engine/router.ts'
-import { driveSteps, type DriveStep } from '../engine/steps.ts'
+import { driveSteps, legAt, type DriveStep } from '../engine/steps.ts'
 import type { Dataset, Scene } from '../engine/types.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { loadDataset } from '../ui/dataset.ts'
@@ -56,6 +56,8 @@ type Hud = {
   m: number
   next: Maneuver | null
   step: DriveStep | null
+  /** The street of the block to check, as the drive card names it. */
+  block: string | null
   checking: boolean
   here: Here
   remainingM: number
@@ -138,6 +140,8 @@ type Props = {
   leaving?: boolean
   /** Where the car is along the route (meters), a few times a second, so the map can meet it there. */
   onAlong?: (m: number) => void
+  /** The drive card's current step: the street view shows the same block, and never drives on past it by itself. */
+  at?: number
 }
 
 async function load(given: Props) {
@@ -202,11 +206,21 @@ export function DriveView(props: Props = {}) {
     ctl.current.inset = props.bottomInset ?? 0
   }, [props.bottomInset])
   const onAlong = useRef(props.onAlong)
+  const atRef = useRef(props.at)
   useEffect(() => {
     onAlong.current = props.onAlong
+    atRef.current = props.at
   })
+  // A GPS fix that arrives after the street opened: follow it from then on.
+  const [gpsSeen, setGpsSeen] = useState(!!props.gps)
+  if (inApp && props.gps && !gpsSeen) {
+    setGpsSeen(true)
+    setGps(true)
+  }
   useEffect(() => {
     Object.assign(ctl.current, { playing, rate, view, gps })
+    // Starts the watch once location is allowed; does nothing if it's already running.
+    if (gps) ctl.current.startWatch?.()
   }, [playing, rate, view, gps])
   const debug = new URLSearchParams(location.search).has('debug')
   const scrubbable = new URLSearchParams(location.search).has('demo')
@@ -326,9 +340,14 @@ export function DriveView(props: Props = {}) {
       sized.observe(canvas)
       cleanups.push(() => sized.disconnect())
 
-      // Pick up where you are on the route, so swapping in from the map doesn't restart the drive.
-      const at = props.from ? locateOnLine(route.polyline, props.from, 0, route.totalM) : null
-      let m = at && at.offM < 60 ? at.alongM : 0
+      // Pick up where you are on the route, so swapping in from the map doesn't restart the drive. Look only around
+      // the card's leg: the drive often passes the same street twice (the car's own block, say).
+      const leg = atRef.current != null ? steps[atRef.current] : undefined
+      const at = props.from
+        ? locateOnLine(route.polyline, props.from, leg ? Math.max(0, leg.fromM - 50) : 0, leg ? leg.toM + 30 : route.totalM)
+        : null
+      let m = at && at.offM < 60 ? at.alongM : (leg?.fromM ?? 0)
+      const blockName = new Map(ds.blockFaces.map((f) => [f.id, f.name]))
       let speed = 0
       world.prime(drive.pose(m).p)
       if (debug) console.log(`drive3d ready in ${Math.round(performance.now() - t0)} ms`)
@@ -384,7 +403,10 @@ export function DriveView(props: Props = {}) {
           }
           const target = c.playing ? cruiseMs() * c.rate * (1 - TURN_SLOW * Math.min(1, drive.bendAhead(m) * 2.2)) : 0
           speed += (target - speed) * (1 - Math.exp(-dt * 2.5))
-          m = Math.min(route.totalM, m + speed * dt)
+          // In the app without GPS, the car drives to the end of the card's leg and waits there, so the street and the
+          // card stay on the same block.
+          const leg = inApp && atRef.current != null ? steps[atRef.current] : undefined
+          m = Math.min(leg?.toM ?? route.totalM, m + speed * dt)
           // A demo drive plays on a loop: hold at the end for a moment, then start over.
           if (looping && m >= route.totalM) {
             endedAt ||= now
@@ -433,12 +455,13 @@ export function DriveView(props: Props = {}) {
         if (now - lastHud > 150) {
           lastHud = now
           onAlong.current?.(m)
-          const step = steps.find((s) => s.toM > m) ?? null
+          const { step, checking } = legAt(steps, m, inApp ? atRef.current : null)
           setHud({
             m,
             next: maneuvers.find((x) => x.m > m + 3) ?? null,
             step,
-            checking: !!step && m >= step.blockM - 2 && m <= step.toM,
+            block: step ? (blockName.get(step.stops[0].faceId) ?? step.via.at(-1) ?? null) : null,
+            checking,
             here: drive.here(m),
             remainingM: route.totalM - m,
             speed,
@@ -553,7 +576,7 @@ export function DriveView(props: Props = {}) {
               <div className="d3-then">
                 <span className="what">
                   Then check {step.sides.length > 1 ? 'both curbs' : `the ${bestSide} curb`} on{' '}
-                  <b>{step.via.at(-1) ?? hud.here.street}</b>
+                  <b>{hud.block ?? hud.here.street}</b>
                 </span>
                 <span className="dist">{fmtDist(step.blockM - hud.m)}</span>
               </div>

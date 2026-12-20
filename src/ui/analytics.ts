@@ -28,6 +28,8 @@ export type TrackEvent =
   | 'route_generation_failed'
   | 'drive_started'
   | 'route_follow_abandoned'
+  | 'route_end_reached'
+  | 'route_extended'
   // Activation
   | 'spot_saved'
   // Reminders

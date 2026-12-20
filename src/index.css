@@ -1031,6 +1031,41 @@ button.on {
   font-size: 14px;
   font-weight: 700;
 }
+/* The end of the route, reached without parking: one card, two choices. */
+.drive-end {
+  padding-top: 6px;
+}
+.drive-end-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.drive-end-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--signal);
+}
+.drive-end-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drive-end-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.drive-end-buttons > button {
+  min-height: 52px;
+  border-radius: 999px;
+  font-size: 17px;
+}
 /* Driving: switch between the next stretch and the whole drive. */
 .map-toggle {
   position: absolute;

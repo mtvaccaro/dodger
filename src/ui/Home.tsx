@@ -51,7 +51,7 @@ import { toast } from './toast.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { parkCar } from './parkActions.ts'
 import { useLaunch } from './launch.ts'
-import { endDrive, startDrive, track } from './analytics.ts'
+import { currentDrive, endDrive, startDrive, track } from './analytics.ts'
 import { uuid } from './device.ts'
 import { buildLap, type Lap } from '../engine/lap.ts'
 import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
@@ -419,7 +419,23 @@ export function Home() {
   // A parked car usually starts a little way from the first leg, so only count leaving once you've joined it.
   const [joined, setJoined] = useState<Route | null>(null)
   if (route && follow?.progressM != null && joined !== route) setJoined(route)
-  const offRoute = !!follow?.offRoute && joined === route
+  // Driven to the end of the last block without parking: ask whether to keep looking, once per route. Driving on past
+  // the end isn't "off the route" then, so it doesn't plan again by itself.
+  const [endedOn, setEndedOn] = useState<Route | null>(null)
+  const reachedEnd =
+    !!route && !!current && at === steps.length - 1 && follow?.progressM != null && follow.progressM >= current.toM - 3
+  if (reachedEnd && endedOn !== route) setEndedOn(route)
+  const ended = !!route && endedOn === route
+  useEffect(() => {
+    if (!endedOn) return
+    const d = currentDrive()
+    track('route_end_reached', {
+      route_id: d?.routeId ?? null,
+      view: usePrefs.getState().driveView,
+      minutes_driving: d ? Math.round((Date.now() - d.startedAt) / 60_000) : null,
+    })
+  }, [endedOn])
+  const offRoute = !!follow?.offRoute && joined === route && !ended
   const checkedSoFar = (upTo: number) => {
     for (const st of steps.slice(0, upTo)) for (const x of st.sides) checked.current.add(x.faceId)
     return [...checked.current]
@@ -446,6 +462,7 @@ export function Home() {
     if (!route || !request) return
     setExtending(true)
     setError(null)
+    track('route_extended', { route_id: currentDrive()?.routeId ?? null, source: ended ? 'end_prompt' : 'last_stop' })
     plan(prefs, {
       ...request,
       start: me ?? route.polyline.at(-1)!,
@@ -453,7 +470,7 @@ export function Home() {
       skipFaces: checkedSoFar(steps.length),
     })
       .then((r) => setRoute(r))
-      .catch((e) => setError(planErrorText(e, 'Couldn’t extend the route. Tap Extend route to try again.')))
+      .catch((e) => setError(planErrorText(e, 'Couldn’t plan more blocks. Try again.')))
       .finally(() => setExtending(false))
   }
   useEffect(() => {
@@ -616,13 +633,21 @@ export function Home() {
   const info = selected ? walk?.get(selected) : null
 
   // Dev only: `?drive=3d` or `?drive=map` plans a drive from the car (or home) and opens it in that view, skipping the
-  // route reveal. src/dev/driveLink.ts skips onboarding for it.
+  // route reveal; add `&end` to open it at the end of the route, where it offers to keep looking. src/dev/driveLink.ts
+  // skips onboarding for it.
   useEffect(() => {
-    const v = import.meta.env.DEV && ds ? new URLSearchParams(location.search).get('drive') : null
+    const q = import.meta.env.DEV && ds ? new URLSearchParams(location.search) : null
+    const v = q?.get('drive')
     if (v !== '3d' && v !== 'map') return
     prefs.set({ driveView: v })
     const start = car?.at ?? prefs.home ?? PARK_SLOPE_CENTER
-    void plan(prefs, { ...DEFAULT_FIND, start, startAt: new Date() }).then(setRoute)
+    void plan(prefs, { ...DEFAULT_FIND, start, startAt: new Date() }).then((r) => {
+      setRoute(r)
+      setRequest(DEFAULT_FIND)
+      if (!q?.has('end')) return
+      setGuide({ route: r, at: r.stops.length, list: false })
+      setEndedOn(r)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ds])
 
@@ -754,10 +779,14 @@ export function Home() {
       {show3d && (
         <Suspense fallback={<div className="d3 in-app" style={{ bottom: Math.max(0, sheetH - 24) }} />}>
           <DriveView3D
+            // The street is built for one route: a new one (rerouted, extended) builds it again, so the street and the
+            // drive card follow the same stops.
+            key={routeKey(route)}
             leaving={leaving3d}
             held={held3d}
             onAlong={onAlong3d}
             route={route}
+            at={at}
             from={me ?? driveFrom}
             gps={!!me}
             near={nearMode === 'other' ? near : null}
@@ -922,6 +951,7 @@ export function Home() {
             progressM={follow?.progressM}
             onMore={request ? extendRoute : undefined}
             extending={extending}
+            ended={ended}
             retry={
               request
                 ? {
@@ -1039,6 +1069,16 @@ function useFollowDrive(route: Route | null, steps: DriveStep[], at: number, set
     )
     return () => navigator.geolocation.clearWatch(id)
   }, [route])
+}
+
+/** A key for each route object, so a view built for one route starts over for the next. */
+const routeKeys = new WeakMap<Route, number>()
+let lastRouteKey = 0
+function routeKey(r: Route | null): number {
+  if (!r) return 0
+  let k = routeKeys.get(r)
+  if (k === undefined) routeKeys.set(r, (k = ++lastRouteKey))
+  return k
 }
 
 /** Where you are while a drive is open, for the blue dot. */

@@ -205,3 +205,15 @@ function curbsFor(
   for (const x of stops) seen.add(x.faceId)
   return out
 }
+
+/**
+ * The leg to show while driving, `m` meters along the route. With the guide's own step (`at`), every view names the
+ * same block as the drive card; without one (the stand-alone 3D drive), it's the first leg not yet driven past.
+ * `checking`: on that leg's block, or past it until the guide moves on.
+ */
+export function legAt(steps: DriveStep[], m: number, at?: number | null): { step: DriveStep | null; checking: boolean } {
+  const step =
+    at != null ? (steps[Math.min(Math.max(0, at), steps.length - 1)] ?? null) : (steps.find((s) => s.toM > m) ?? null)
+  const checking = !!step && m >= step.blockM - 2 && (at != null || m <= step.toM)
+  return { step, checking }
+}
