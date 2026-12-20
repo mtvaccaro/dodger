@@ -1,10 +1,75 @@
-import { Check, Copy } from 'lucide-react'
+import { Check, ChevronDown, Copy, Server, Share2, Smartphone, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { deviceId } from './device.ts'
-import { PRIVACY_EMAIL, PRIVACY_LEAD, PRIVACY_SECTIONS, PRIVACY_UPDATED } from './privacyText.ts'
+import {
+  PRIVACY_CARDS,
+  PRIVACY_EMAIL,
+  PRIVACY_HEADLINE,
+  PRIVACY_ID_HELP,
+  PRIVACY_ID_TITLE,
+  PRIVACY_LEAD,
+  PRIVACY_UPDATED,
+  type PrivacyCard,
+} from './privacyText.ts'
 
-/** What Dodger stores, where, and when it's deleted (text in privacyText.ts). From Settings and onboarding. */
+const ICONS: Record<PrivacyCard['id'], LucideIcon> = { phone: Smartphone, server: Server, shared: Share2 }
+
+/**
+ * Where Dodger keeps your data today (text in privacyText.ts): three cards that open one at a time for the details,
+ * then the device ID for deletion requests. From Settings and the home step of onboarding.
+ */
 export function PrivacyNote({ onBack, backLabel = 'Done' }: { onBack: () => void; backLabel?: string }) {
+  const [open, setOpen] = useState<PrivacyCard['id'] | null>(null)
+  return (
+    <>
+      <div className="step-title">
+        <h2>{PRIVACY_HEADLINE}</h2>
+        <button className="ghost small" onClick={onBack}>
+          {backLabel}
+        </button>
+      </div>
+      <p className="hint">{PRIVACY_LEAD}</p>
+      <div className="privacy-cards">
+        {PRIVACY_CARDS.map((c) => (
+          <Card key={c.id} card={c} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} />
+        ))}
+      </div>
+      <DeviceIdCard />
+      <p className="privacy-updated">Updated {PRIVACY_UPDATED}</p>
+    </>
+  )
+}
+
+function Card({ card, open, onToggle }: { card: PrivacyCard; open: boolean; onToggle: () => void }) {
+  const Icon = ICONS[card.id]
+  const panel = `privacy-${card.id}`
+  return (
+    <div className={open ? 'privacy-card open' : 'privacy-card'}>
+      <button className="privacy-card-head" aria-expanded={open} aria-controls={panel} onClick={onToggle}>
+        <span className="privacy-icon" aria-hidden>
+          <Icon size={20} strokeWidth={2} />
+        </span>
+        <span className="privacy-card-text">
+          <b>{card.title}</b>
+          <small>{card.summary}</small>
+        </span>
+        <ChevronDown size={18} className="privacy-chevron" aria-hidden />
+      </button>
+      {open && (
+        <ul className="privacy-details" id={panel}>
+          {card.details.map((d) => (
+            <li key={d.text}>
+              {d.name && <b>{d.name}</b>}
+              <span>{d.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function DeviceIdCard() {
   const id = deviceId()
   const [copied, setCopied] = useState(false)
   const copy = () => {
@@ -13,49 +78,25 @@ export function PrivacyNote({ onBack, backLabel = 'Done' }: { onBack: () => void
       .then(() => setCopied(true))
       .catch(() => {})
   }
+  const [before, after] = PRIVACY_ID_HELP.split(PRIVACY_EMAIL)
+  const mail = `mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent('Delete my Dodger data')}&body=${encodeURIComponent(`Device ID: ${id}`)}`
   return (
-    <>
-      <div className="step-title">
-        <h2>Privacy</h2>
-        <button className="ghost small" onClick={onBack}>
-          {backLabel}
+    <div className="privacy-id">
+      <div className="privacy-id-row">
+        <span className="privacy-id-text">
+          <b>{PRIVACY_ID_TITLE}</b>
+          <code className="mp-mask">{id}</code>
+        </span>
+        <button className="ghost small" onClick={copy} aria-label={copied ? 'Device ID copied' : 'Copy device ID'}>
+          {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+          {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <div className="privacy-note">
-        <p className="privacy-lead">{PRIVACY_LEAD}</p>
-        {PRIVACY_SECTIONS.map((s) => (
-          <section key={s.title}>
-            <h3>{s.title}</h3>
-            {s.body.map((p) => (
-              <p key={p}>{p.includes(PRIVACY_EMAIL) ? withEmail(p) : p}</p>
-            ))}
-          </section>
-        ))}
-        <div className="privacy-id mp-mask">
-          <span>
-            <small>Your device id</small>
-            <code>{id}</code>
-          </span>
-          <button className="ghost small" onClick={copy} aria-label="Copy device id">
-            {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-            {copied ? 'Copied' : 'Copy'}
-          </button>
-        </div>
-        <p className="privacy-updated">Updated {PRIVACY_UPDATED}</p>
-      </div>
-    </>
-  )
-}
-
-function withEmail(p: string) {
-  const [before, after] = p.split(PRIVACY_EMAIL)
-  return (
-    <>
-      {before}
-      <a href={`mailto:${PRIVACY_EMAIL}?subject=${encodeURIComponent('Delete my Dodger data')}&body=${encodeURIComponent(`Device id: ${deviceId()}`)}`}>
-        {PRIVACY_EMAIL}
-      </a>
-      {after}
-    </>
+      <p>
+        {before}
+        <a href={mail}>{PRIVACY_EMAIL}</a>
+        {after}
+      </p>
+    </div>
   )
 }

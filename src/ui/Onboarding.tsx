@@ -167,8 +167,8 @@ export function Onboarding() {
             />
             <p className="hint">
               {home
-                ? 'Tap the map to move the pin. Walk times are measured along streets from here. Saved only on this phone.'
-                : 'Dodger looks for curbs within a short walk of here. A corner is enough, or tap the map. Saved only on this phone.'}{' '}
+                ? 'Tap the map to move the pin. Walk times are measured along streets from here. Saved on this phone.'
+                : 'Dodger looks for curbs within a short walk of here. A corner is enough, or tap the map. Saved on this phone.'}{' '}
               <button className="text-link" onClick={() => setPrivacy(true)}>
                 What Dodger stores
               </button>
