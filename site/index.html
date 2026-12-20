@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dodger: alternate side parking for Park Slope</title>
-<meta name="description" content="Find the Park Slope curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
+<title>Dodger: alternate side parking in Brooklyn</title>
+<meta name="description" content="Find the curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Dodger">
 <meta property="og:url" content="https://dodger.nyc/">
-<meta property="og:title" content="Dodger: alternate side parking for Park Slope">
-<meta property="og:description" content="Find the Park Slope curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
+<meta property="og:title" content="Dodger: alternate side parking in Brooklyn">
+<meta property="og:description" content="Find the curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
 <meta property="og:image" content="https://dodger.nyc/screens/route-map.jpg">
 <meta property="og:image:width" content="584">
 <meta property="og:image:height" content="994">
@@ -152,36 +152,38 @@ section{padding:clamp(72px,10vw,140px) 0}
 .d3s-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:clamp(32px,5vw,72px);align-items:center}
 .d3s-head h2{max-width:12em}
 .d3s-head .lead{max-width:26em}
-.d3s-stage{display:flex;flex-direction:column;align-items:center;gap:22px;padding-right:232px}
+.d3s-stage{display:flex;flex-direction:column;align-items:center;gap:22px}
 .d3s-fig{position:relative;margin:0}
 /* Phone, switch and gaps fit under the nav at laptop heights. */
 .d3s-stage .phone{width:clamp(240px,calc((100svh - 230px) / 2.2),330px)}
 .d3s-stage video{aspect-ratio:584/1264;object-fit:cover;transition:opacity .25s}
 .d3s-stage video.swap{opacity:0}
-/* Each note sits at the height of the thing it names, with a line to the phone's edge. */
-.d3s-notes{position:absolute;top:0;bottom:0;left:100%;width:214px;margin:0;padding:0;list-style:none}
-.d3s-notes[hidden]{display:none}
-.d3s-notes li{position:absolute;left:0;top:var(--y);transform:translateY(-50%);padding-left:58px;font-size:15px;line-height:1.35;color:var(--text-body)}
-.d3s-notes li::before{content:'';position:absolute;left:-12px;top:50%;width:62px;height:1px;background:rgba(255,255,255,.3)}
-.d3s-notes li::after{content:'';position:absolute;left:-16px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--accent)}
 /* The 3D | Map switch: a yellow thumb slides between halves. */
-.seg{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:999px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-.seg-thumb{position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:999px;background:var(--accent);transition:transform .3s cubic-bezier(.3,1.2,.5,1)}
+.seg{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;padding:5px;border-radius:999px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.seg-thumb{position:absolute;left:5px;top:5px;bottom:5px;width:calc(50% - 5px);border-radius:999px;background:var(--accent);box-shadow:0 0 18px rgba(252,204,10,.45);transition:transform .45s cubic-bezier(.34,1.45,.5,1)}
 .seg:has([data-view=map][aria-checked=true]) .seg-thumb{transform:translateX(100%)}
-.seg button{position:relative;min-height:44px;min-width:88px;padding:0 20px;border:0;border-radius:999px;background:none;color:var(--text-body);font:700 15px var(--font-sans);cursor:pointer;transition:color .2s}
+.seg button{position:relative;min-height:48px;min-width:104px;padding:0 24px;border:0;border-radius:999px;background:none;color:var(--text-body);font:800 16px var(--font-sans);cursor:pointer;transition:color .3s}
+.seg button span{position:relative}
 .seg button[aria-checked=true]{color:#000}
 .seg button:focus-visible{outline:2px solid var(--accent-bright);outline-offset:3px}
-@media(prefers-reduced-motion:reduce){.seg-thumb{transition:none}}
-/* Narrow screens: switch, then phone, under the heading; notes become a list under the phone. */
+.seg .pop{position:absolute;left:50%;bottom:calc(100% - 16px);width:60px;height:60px;margin-left:-30px;pointer-events:none;opacity:0;transform:translateY(14px) scale(.3) rotate(-14deg);transform-origin:50% 100%;transition:transform .5s cubic-bezier(.34,1.7,.5,1),opacity .2s;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
+.seg button[data-view=map] .pop{transform:translateY(14px) scale(.3) rotate(14deg)}
+.seg button[aria-checked=true] .pop{opacity:1;transform:translateY(-4px) scale(1) rotate(-8deg)}
+.seg button[data-view=map][aria-checked=true] .pop{transform:translateY(-4px) scale(1) rotate(8deg)}
+.seg button[aria-checked=true] .pop{animation:pop-bob 2.8s ease-in-out .6s infinite}
+.seg button[data-view=map][aria-checked=true] .pop{animation-name:pop-bob-r}
+.seg button[aria-checked=false]:hover .pop{opacity:.85;transform:translateY(4px) scale(.7) rotate(0)}
+@keyframes pop-bob{0%,100%{transform:translateY(-4px) scale(1) rotate(-8deg)}50%{transform:translateY(-8px) scale(1) rotate(-4deg)}}
+@keyframes pop-bob-r{0%,100%{transform:translateY(-4px) scale(1) rotate(8deg)}50%{transform:translateY(-8px) scale(1) rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){.seg-thumb,.seg .pop{transition:none}.seg button .pop{animation:none!important}}
+/* Room above the switch for the car and map that pop out of it. */
+.d3s-stage .seg{margin-top:34px}
+/* Narrow screens: switch, then phone, under the heading. */
 @media(max-width:960px){
   .d3s-grid{grid-template-columns:minmax(0,1fr)}
-  .d3s-stage{padding-right:0;margin-top:36px}
+  .d3s-stage{margin-top:36px}
   .d3s-stage .phone{width:min(clamp(240px,calc((100svh - 200px) / 2.2),330px),78vw)}
-  .d3s-notes{position:static;width:auto;max-width:330px;margin:22px auto 0;display:grid;gap:10px}
-  .d3s-notes li{position:relative;top:auto;transform:none;padding-left:20px}
   .d3s-stage .seg{order:-1}
-  .d3s-notes li::before{display:none}
-  .d3s-notes li::after{left:0;top:.68em}
 }
 
 /* marquee */
@@ -518,17 +520,17 @@ section{padding:clamp(72px,10vw,140px) 0}
       <span class="sr-only">Dodge the street sweeper, the ticket, the DSNY sticker and the tow.</span>
       <span aria-hidden="true"><span class="dodge-lead hl-muted">Dodge the</span> <span class="dodge-slot"><span class="dodge-item"><span class="dodge-word hl-bright">broom</span><span class="dodge-ic"><img src="graphics/dodger-broom.svg" alt="" width="100" height="100"></span></span></span></span>
     </h1>
-    <p class="lead reveal"><strong class="hl-bright">Park once, good for about 6 days.</strong> The best curb within a five-minute walk stays legal 6.1 days on average, against 2.8 for a typical one. Dodger drives you past it and tells you when to move.</p>
+    <p class="lead reveal"><strong class="hl-bright">About 6 days per park instead of 3.</strong> Dodger drives you past the best curbs and reminds you before the sweep.</p>
     <div class="ctas reveal">
       <a class="btn btn-primary" href="/app/">Try Dodger
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
     </div>
-    <p class="now-in reveal"><b>Now in Park Slope.</b> Somewhere else in the city? <a href="#waitlist">Get on the list</a>.</p>
+    <p class="now-in reveal"><b>Now in Brooklyn.</b> Somewhere else? <a href="#waitlist">Get on the list</a>.</p>
 
     <div class="stage">
       <div class="phone back2 reveal"><div class="screen"><div class="isl"></div><img src="screens/route-map.jpg" alt="Dodger route map: one loop past the best blocks near home, with the first stop in the drawer below" width="584" height="994"></div></div>
-      <div class="phone reveal"><div class="screen"><div class="isl"></div><video class="hero-drive" src="media/drive-dusk.mp4" poster="media/drive-dusk.jpg" autoplay muted loop playsinline aria-label="Dodger's 3D drive at dusk: the next turn, the curbs on each side and whether they're legal, on a modeled Park Slope street"></video></div></div>
+      <div class="phone reveal"><div class="screen"><div class="isl"></div><video class="hero-drive" src="media/drive-dusk.mp4" poster="media/drive-dusk.jpg" autoplay muted loop playsinline aria-label="Dodger's 3D drive at dusk: the next turn, the curbs on each side and whether they're legal, on a modeled Brooklyn street"></video></div></div>
       <div class="phone back reveal" aria-label="Lock screen with a Dodger reminder to move the car">
         <div class="screen lockscreen">
           <div class="isl"></div>
@@ -555,11 +557,11 @@ section{padding:clamp(72px,10vw,140px) 0}
 <section class="life" id="tickets" aria-labelledby="life-h" data-state="a">
   <div class="wrap">
     <div class="head reveal">
-      <h2 id="life-h"><span class="hl-muted">New York writes 1.77 million street-cleaning tickets a year.</span> <span class="hl-bright">Dodger takes the guesswork out of the week.</span></h2>
+      <h2 id="life-h"><span class="hl-muted">New York writes 1.77 million street-cleaning tickets a year.</span> <span class="hl-bright">Here's your week with Dodger.</span></h2>
     </div>
     <div class="life-bar reveal">
       <div class="life-toggle" role="group" aria-label="Show the week"><button type="button" class="ta" data-to="a" aria-pressed="true">Without Dodger</button><button type="button" class="tb" data-to="b" aria-pressed="false">With Dodger</button></div>
-      <span class="src">Tickets: <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>, July 2025 to June 2026. Days parked: average from 7 PM, a typical curb vs. the best within a five-minute walk, from the city's sign data.</span>
+      <span class="src">Source: <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>, 2025–26</span>
     </div>
     <div class="days7 reveal" id="days7" aria-live="polite"></div>
     <div class="tally reveal">
@@ -610,26 +612,18 @@ section{padding:clamp(72px,10vw,140px) 0}
     <div class="d3s-grid">
       <div class="d3s-head reveal">
         <h2 id="d3-h"><span class="hl-bright">See both curbs' next sweep before you stop.</span> <span class="hl-muted">Avoid the $65 ticket.</span></h2>
-        <p class="lead">Tap Find a spot and Dodger guides you past the best curbs first, in 3D or on the map.</p>
+        <p class="lead">Dodger guides you past the best curbs first, in 3D or on the map.</p>
       </div>
       <div class="d3s-stage reveal">
         <figure class="d3s-fig">
-          <div class="phone"><div class="screen"><div class="isl"></div><video id="d3sVideo" src="media/drive-snow.mp4" poster="media/drive-snow.jpg" muted loop playsinline preload="metadata" aria-label="A Dodger drive on Carroll Street in Park Slope, in 3D"></video></div></div>
-          <ul class="d3s-notes" data-for="3d">
-            <li style="--y:11%">The next turn, and the curb to check after it</li>
-            <li style="--y:24%">How long each curb stays legal, and the nearest hydrant</li>
-            <li style="--y:58%">Your route, best curbs first</li>
-          </ul>
-          <ul class="d3s-notes" data-for="map" hidden>
-            <li style="--y:30%">The whole route, best curbs first</li>
-            <li style="--y:77%">How long this curb stays legal, and the walk back</li>
-            <li style="--y:93%">Tap Parked here to save your spot</li>
-          </ul>
+          <div class="phone"><div class="screen"><div class="isl"></div><video id="d3sVideo" src="media/drive-snow.mp4" poster="media/drive-snow.jpg" muted loop playsinline preload="metadata" aria-label="A Dodger drive in Brooklyn, in 3D"></video></div></div>
         </figure>
-        <div class="seg" role="radiogroup" aria-label="Drive view">
-          <span class="seg-thumb" aria-hidden="true"></span>
-          <button type="button" role="radio" aria-checked="true" data-view="3d">3D</button>
-          <button type="button" role="radio" aria-checked="false" data-view="map">Map</button>
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="popglow" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter></svg>
+            <div class="seg" role="radiogroup" aria-label="Drive view">
+              <span class="seg-thumb" aria-hidden="true"></span>
+              <button type="button" role="radio" aria-checked="true" data-view="3d"><svg class="pop" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="42.5" rx="17" ry="3" fill="#000" opacity=".4"/><rect x="8" y="34" width="8" height="8" rx="2.5" fill="#141414"/><rect x="32" y="34" width="8" height="8" rx="2.5" fill="#141414"/><path d="M13 20l3.2-9.2C16.8 9.1 18.4 8 20.2 8h7.6c1.8 0 3.4 1.1 4 2.8L35 20z" fill="#2f63d6"/><path d="M16.6 19l2.6-7.4c.3-.9 1.1-1.4 2-1.4h5.6c.9 0 1.7.5 2 1.4l2.6 7.4z" fill="#1d2430"/><path d="M18.5 17.5l2-5.3h3.2l-3.6 5.3z" fill="#fff" opacity=".35"/><rect x="5" y="18" width="38" height="19" rx="7" fill="#3d7bff"/><rect x="5" y="18" width="38" height="5" rx="2.5" fill="#8fb4ff" opacity=".7"/><rect x="8" y="24" width="9" height="4.4" rx="2.2" fill="#ff3b30"/><rect x="31" y="24" width="9" height="4.4" rx="2.2" fill="#ff3b30"/><rect x="8" y="24" width="9" height="4.4" rx="2.2" fill="#ff7a70" opacity=".8" filter="url(#popglow)"/><rect x="31" y="24" width="9" height="4.4" rx="2.2" fill="#ff7a70" opacity=".8" filter="url(#popglow)"/><rect x="18.5" y="29" width="11" height="4.6" rx="1.2" fill="#fff"/><rect x="20" y="30.6" width="8" height="1.4" rx=".7" fill="#9b9b9b"/><rect x="7" y="34" width="34" height="2.6" rx="1.3" fill="#2552b8"/></svg><span>3D</span></button>
+              <button type="button" role="radio" aria-checked="false" data-view="map"><svg class="pop" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="43" rx="16" ry="3" fill="#000" opacity=".35"/><path d="M5 13l12-4v29L5 42z" fill="#2c3a33"/><path d="M17 9l14 4v29l-14-4z" fill="#3b4d43"/><path d="M31 13l12-4v29l-12 4z" fill="#2c3a33"/><path d="M8 34c5-2 7-9 12-10s9 5 14 3 6-7 7-9" fill="none" stroke="#fccc0a" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 5" /><path d="M8 34c5-2 7-9 12-10s9 5 14 3 6-7 7-9" fill="none" stroke="#fccc0a" stroke-width="2.2" stroke-linecap="round" opacity=".55"/><path d="M33 4c-4.4 0-7 3.2-7 6.6 0 4.6 7 11.4 7 11.4s7-6.8 7-11.4C40 7.2 37.4 4 33 4z" fill="#ff4d4d"/><circle cx="33" cy="10.6" r="2.6" fill="#fff"/></svg><span>Map</span></button>
+            </div>
         </div>
       </div>
     </div>
@@ -682,8 +676,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 
 <section id="waitlist">
   <div class="wrap waitlist reveal">
-    <h2><span class="hl-bright">Not in Park Slope?</span></h2>
-    <p>Dodger covers Park Slope for now. Tell us your neighborhood and we'll let you know when it reaches you.</p>
+    <h2><span class="hl-bright">Somewhere else?</span></h2>
+    <p>Tell us your neighborhood and we'll let you know when Dodger gets there.</p>
     <form id="waitForm">
       <input name="hood" required maxlength="60" placeholder="Your neighborhood" aria-label="Your neighborhood" autocomplete="address-level3">
       <input name="contact" required maxlength="120" placeholder="Email or phone" aria-label="Email or phone" autocomplete="email">
@@ -708,11 +702,10 @@ section{padding:clamp(72px,10vw,140px) 0}
     <div class="cta-band reveal">
       <svg class="cta-map" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="blk" id="ctaBlocks"></g><path class="rt" d="M-20 380H300V220H620V300H900V140H1220"/><circle cx="900" cy="140" r="9"/></svg>
       <div class="hero-orb"></div>
-      <h2><span class="hl-muted">Peace of mind is</span><br><span class="hl-bright">one route away.</span></h2>
+      <h2><span class="hl-muted">Park today,</span><br><span class="hl-bright">stay legal for about 6 days.</span></h2>
       
       <a class="btn btn-primary" id="open" href="/app/">Try Dodger
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <p class="human">Built by a Park Slope driver. If it gets your block wrong, <a href="mailto:help@dodger.nyc?subject=Dodger%20feedback">tell me</a>.</p>
     </div>
   </div>
 </section>
@@ -1043,7 +1036,6 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     const b = e.target.closest('button')
     if (!b) return
     sec.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-checked', String(x === b)))
-    sec.querySelectorAll('.d3s-notes').forEach((ul) => { ul.hidden = ul.dataset.for !== b.dataset.view })
     const name = b.dataset.view === 'map' ? 'map' : 'snow'
     const src = `media/drive-${name}.mp4`
     if (video.getAttribute('src') === src) return
@@ -1052,7 +1044,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     setTimeout(() => {
       video.src = src
       video.poster = `media/drive-${name}.jpg`
-      video.setAttribute('aria-label', name === 'map' ? 'The same drive on the map' : 'A Dodger drive on Carroll Street in Park Slope, in 3D')
+      video.setAttribute('aria-label', name === 'map' ? 'The same drive on the map' : 'A Dodger drive in Brooklyn, in 3D')
       video.addEventListener('loadedmetadata', () => {
         video.currentTime = at % (video.duration || 1)
         video.classList.remove('swap')
