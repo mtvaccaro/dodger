@@ -21,14 +21,6 @@ const CORNER_CLEAR_M = 2 * 6 // crosswalk and corner clearance at each end
 const CITIBIKE_M_PER_DOCK = 0.8
 const MIN_USABLE_M = 6 // shorter than one parked car
 const NO_ARROW_ZONE_M = 5 // half-width assumed for an anytime sign with no arrow
-/** The streets that form the boundary; their curbs on both sides count as Park Slope. */
-const EDGE_STREETS = new Set([
-  '4th Avenue',
-  'Flatbush Avenue',
-  'Plaza Street West',
-  'Prospect Park West',
-  '15th Street',
-])
 const FT = 0.3048
 const WHOLE_FACE_SHARE = 0.85 // a rule covering this much of a face is treated as covering all of it
 
@@ -48,8 +40,8 @@ export function normName(name: string): string {
     .trim()
 }
 
-// Local planar projection in meters around Park Slope; good to well under 1% at this scale.
-const LAT0 = 40.672
+// Local planar projection in meters around the covered area (about 5 km across); good to well under 1% at this scale.
+const LAT0 = 40.669
 const KX = 111_320 * Math.cos((LAT0 * Math.PI) / 180)
 const KY = 110_540
 const toXY = (p: LngLat): [number, number] => [p[0] * KX, p[1] * KY]
@@ -69,16 +61,24 @@ function arrowOf(sign: RawSign, dir: [number, number]): 'both' | 'fwd' | 'back' 
   return 'none'
 }
 
-/** Grow a convex polygon outward from its centroid by `m` meters. */
-function buffer(poly: LngLat[], m: number): LngLat[] {
-  const c = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0])
-  return poly.map((p) => {
-    const dx = (p[0] - c[0]) * KX
-    const dy = (p[1] - c[1]) * KY
-    const len = Math.hypot(dx, dy)
-    const k = (len + m) / len
-    return [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k] as LngLat
-  })
+/** A street mapped as drivable but closed to cars: a pedestrian mall, a private drive, a plaza. */
+const closedToCars = (tags: Record<string, string>) =>
+  /^(no|private)$/.test(tags.motor_vehicle ?? tags.motorcar ?? tags.vehicle ?? tags.access ?? '')
+
+/** Distance in meters from `p` to the nearest edge of `poly`. */
+export function distToEdge(p: LngLat, poly: LngLat[]): number {
+  const [px, py] = toXY(p)
+  let best = Infinity
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, ay] = toXY(poly[j])
+    const [bx, by] = toXY(poly[i])
+    const dx = bx - ax
+    const dy = by - ay
+    const l2 = dx * dx + dy * dy
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2))
+    best = Math.min(best, Math.hypot(px - (ax + t * dx), py - (ay + t * dy)))
+  }
+  return best
 }
 
 /**
@@ -134,7 +134,8 @@ export function compile(raw: {
   citibike: { lat: number; lon: number; capacity: number }[]
   osm: OsmElement[]
 }) {
-  const area = buffer(BOUNDARY, EDGE_BUFFER_METERS)
+  /** Inside the boundary, or on one of the edge streets that run along it. */
+  const inArea = (p: LngLat) => pointInPolygon(p, BOUNDARY) || distToEdge(p, BOUNDARY) <= EDGE_BUFFER_METERS
   const [w, s, e, n] = bbox(BOUNDARY, PAD_METERS)
   const inPad = (p: LngLat) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n
 
@@ -143,7 +144,9 @@ export function compile(raw: {
   for (const el of raw.osm) if (el.type === 'node') osmNodes.set(el.id, [el.lon, el.lat])
   const ways = raw.osm.filter(
     (el): el is Extract<OsmElement, { type: 'way' }> =>
-      el.type === 'way' && !!el.tags?.highway && (DRIVABLE.test(el.tags.highway) || WALK_ONLY.test(el.tags.highway)),
+      el.type === 'way' &&
+      !!el.tags?.highway &&
+      (WALK_ONLY.test(el.tags.highway) || (DRIVABLE.test(el.tags.highway) && !closedToCars(el.tags))),
   )
   const driveUse = new Map<number, number>()
   for (const wy of ways) {
@@ -279,6 +282,7 @@ export function compile(raw: {
     bikeM: number
     units: number
     positions: number[]
+    texts: string[]
     zones: Zone[]
     timed: { along: number; arrow: Zone['arrow']; rule: Rule }[]
   }
@@ -288,6 +292,7 @@ export function compile(raw: {
     bikeM: 0,
     units: 0,
     positions: [],
+    texts: [],
     zones: [],
     timed: [],
   })
@@ -299,25 +304,47 @@ export function compile(raw: {
     return a
   }
 
-  const stats = { signsInside: 0, signsSnapped: 0, signsUnparsed: 0, unparsed: new Map<string, number>() }
+  const stats = {
+    signsInside: 0,
+    signsSnapped: 0,
+    signsUnparsed: 0,
+    unparsed: new Map<string, number>(),
+    /** Every sign inside the area, for the per-neighborhood report. */
+    signs: [] as { at: LngLat; status: 'snapped' | 'unsnapped' | 'unparsed' | 'ignored'; text: string }[],
+    /** Sign texts on faces that have signs but no time-based rule, so they're marked noData. */
+    noRuleTexts: new Map<string, number>(),
+  }
   for (const sign of raw.signs) {
     if (!sign.sign_x_coord || !sign.sign_y_coord) continue
     const p = statePlaneToLngLat(Number(sign.sign_x_coord), Number(sign.sign_y_coord))
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     stats.signsInside++
+    const text = sign.sign_description ?? ''
     const parsed = parseSign(sign.sign_description)
-    if (parsed.status === 'unparsed') {
-      stats.signsUnparsed++
-      stats.unparsed.set(sign.sign_description ?? '', (stats.unparsed.get(sign.sign_description ?? '') ?? 0) + 1)
+    if (parsed.status === 'ignored') {
+      stats.signs.push({ at: p, status: 'ignored', text })
       continue
     }
-    if (parsed.status === 'ignored') continue
     const hit = snapSign(p, sign.on_street, sign.side_of_street)
+    if (parsed.status === 'unparsed') {
+      stats.signsUnparsed++
+      stats.unparsed.set(text, (stats.unparsed.get(text) ?? 0) + 1)
+      stats.signs.push({ at: p, status: 'unparsed', text })
+      // A rule we can't read still governs its stretch of curb: block that stretch rather than call it legal.
+      if (hit) {
+        const f = face(hit.seg, hit.side)
+        f.positions.push(hit.along)
+        f.zones.push({ along: hit.along, arrow: arrowOf(sign, hit.dir), kind: 'noData' })
+      }
+      continue
+    }
+    stats.signs.push({ at: p, status: hit ? 'snapped' : 'unsnapped', text })
     if (!hit) continue
     stats.signsSnapped++
     const f = face(hit.seg, hit.side)
     f.signs++
     f.positions.push(hit.along)
+    f.texts.push(text)
     for (const r of parsed.rules) {
       if (r.anytime) {
         f.zones.push({ along: hit.along, arrow: arrowOf(sign, hit.dir), kind: r.kind as DisqualifyReason })
@@ -345,7 +372,7 @@ export function compile(raw: {
     const p: LngLat = [Number(h.longitude), Number(h.latitude)]
     const hit = snap(p, allDrivable, 20)
     if (hit) scene.hydrants.push([hit.seg, sideCode(hit.side), r1(hit.along)])
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     if (hit) face(hit.seg, hit.side).hydrants++
   }
   // Street trees stand in pits along the curb; snap each to its curb like a hydrant.
@@ -360,14 +387,14 @@ export function compile(raw: {
   }
   for (const st of raw.citibike) {
     const p: LngLat = [st.lon, st.lat]
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     const hit = snap(p, allDrivable, 15)
     if (hit) face(hit.seg, hit.side).bikeM += st.capacity * CITIBIKE_M_PER_DOCK + 3
   }
   for (const lot of raw.pluto) {
     if (!lot.latitude || !lot.longitude || !lot.unitsres) continue
     const p: LngLat = [Number(lot.longitude), Number(lot.latitude)]
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     const street = lot.address?.replace(/^[\d-]+[A-Z]?\s+/, '')
     const hit = snapNamed(p, street, 60, 0)
     if (hit) face(hit.seg, hit.side).units += Number(lot.unitsres)
@@ -381,7 +408,13 @@ export function compile(raw: {
     const hit = snapNamed([Number(lot.longitude), Number(lot.latitude)], street, 60, 40)
     if (!hit) continue
     const cls = lot.bldgclass ?? ''
-    const kind: BuildingKind = /^[ABC]/.test(cls) ? 'row' : /^[DR]/.test(cls) ? 'apt' : /^[SK]/.test(cls) ? 'shop' : 'other'
+    const kind: BuildingKind = /^[ABC]/.test(cls)
+      ? 'row'
+      : /^[DR]/.test(cls)
+        ? 'apt'
+        : /^[SK]/.test(cls)
+          ? 'shop'
+          : 'other'
     // The lot's centroid sits half a lot back from its front line.
     const frontLine = Math.max(4, hit.dist - (lotDepth || depth) / 2)
     const floors = Math.max(1, Math.round(Number(lot.numfloors) || 2))
@@ -467,30 +500,39 @@ export function compile(raw: {
     // Halfway along the street, not its middle node: a two-node block's "middle node" is an end, which let
     // Gowanus blocks touching 4th Avenue in.
     const mid = halfway(sg.nodes.map((n) => nodes[n]))
-    // The margin around the boundary is for the boundary streets' own curbs (both sides of 4th Avenue, say), not
-    // for side streets on the far side of them.
-    const inside = pointInPolygon(mid, BOUNDARY) || (EDGE_STREETS.has(sg.name) && pointInPolygon(mid, area))
+    // The margin around the boundary is for the edge streets' own curbs (both sides of Atlantic Avenue, say), not
+    // for side streets on the far side of them: a block counts as an edge street only if it runs along the edge.
+    const near = (p: LngLat) => distToEdge(p, BOUNDARY) <= EDGE_BUFFER_METERS
+    const ends = [nodes[sg.nodes[0]], nodes[sg.nodes.at(-1)!]]
+    const inside = pointInPolygon(mid, BOUNDARY) || (near(mid) && ends.every(near))
     if (!inside) continue
     for (const side of ['L', 'R'] as const) {
       const a = acc.get(`${sg.id}${side}`) ?? emptyAcc()
       const curbM = Math.max(0, sg.lengthM - CORNER_CLEAR_M)
       const usableM = Math.max(0, curbM - a.hydrants * HYDRANT_CLEAR_M - a.bikeM - coveredM(a, sg.lengthM))
       const rules = timedRules(a, sg.lengthM)
+      if (a.signs > 0 && rules.length === 0)
+        for (const t of new Set(a.texts)) stats.noRuleTexts.set(t, (stats.noRuleTexts.get(t) ?? 0) + 1)
       // The prohibition that covers the most signs names the reason when too little curb is left.
       const reason = a.zones.length
         ? [...a.zones].sort(
             (x, y) => a.zones.filter((z) => z.kind === y.kind).length - a.zones.filter((z) => z.kind === x.kind).length,
           )[0].kind
         : 'noStanding'
+      // Anytime prohibitions over nearly the whole curb (a no-standing avenue, say) name the reason even with no
+      // time-based rule.
+      const allZoned = a.zones.length > 0 && coveredM(a, sg.lengthM) >= curbM * WHOLE_FACE_SHARE
       const disqualified: DisqualifyReason | null =
-        // No time-based rule matched (only a partial no-standing zone, say): regulations are unknown, so never offer it.
-        a.signs === 0 || rules.length === 0
-          ? 'noData'
-          : usableM < MIN_USABLE_M
-            ? a.zones.length
-              ? reason
-              : 'noStanding'
-            : null
+        allZoned && rules.length === 0
+          ? reason
+          : // No time-based rule matched (only a partial no-standing zone, say): regulations are unknown, so never offer it.
+            a.signs === 0 || rules.length === 0
+            ? 'noData'
+            : usableM < MIN_USABLE_M
+              ? a.zones.length
+                ? reason
+                : 'noStanding'
+              : null
       blockFaces.push({
         id: `${sg.id}${side}`,
         segment: sg.id,

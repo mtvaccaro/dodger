@@ -53,7 +53,7 @@ describe('painted squares', () => {
     const { segCell, cells } = cellIndex(ds, g)
     expect(segCell).toHaveLength(ds.segments.length)
     expect(cells.size).toBeGreaterThan(40)
-    expect(cells.size).toBeLessThan(200)
+    expect(cells.size).toBeLessThan(400) // Park Slope and its neighbors, about 7.6 km²
     const p = paintFromCells(ds, suggestedCells(ds, g), g)
     const by = (name: string) =>
       ds.segments.flatMap((s: { name: string }, i: number) => (s.name === name ? [p[i]] : []))

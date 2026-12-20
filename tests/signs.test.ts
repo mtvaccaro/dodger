@@ -99,3 +99,59 @@ describe('abbreviated days', () => {
     expect(r.status === 'rules' && r.rules[0].days).toEqual([2, 5])
   })
 })
+
+describe('signs from the neighborhoods around Park Slope', () => {
+  it('reads taxi, for-hire, ambulette, doctor and agency signs as reserved', () => {
+    for (const s of [
+      'FHV (SYMBOL) TAXI/FHV 7AM-MIDNIGHT ALL DAYS PICK-UP/DROP-OFF ONLY -->',
+      'FHV (SYMBOL) FOR-HIRE VEHICLES ONLY 7PM-MIDNIGHT ALL DAYS <->',
+      'CROSS (SYMBOL) AMBULETTE ONLY MONDAY-FRIDAY 7AM-7PM -->',
+      'CROSS (SYMBOL) DOCTOR LICENSE PLATES ONLY MONDAY-FRIDAY 7AM-7PM -->',
+      'STAR (SYMBOL) AUTHORIZED VEHICLE ONLY  DEPARTMENT OF CORRECTION --> (SUPERSEDES PS-88DA)',
+      'TAXI HAILING (SYMBOL) TAXI STAND -->',
+    ])
+      expect(rules(s)[0].kind).toBe('reserved')
+    expect(rules('CROSS (SYMBOL) AMBULETTE ONLY MONDAY-FRIDAY 7AM-7PM -->')[0]).toMatchObject({
+      anytime: false,
+      days: [1, 2, 3, 4, 5],
+      start: 420,
+      end: 1140,
+    })
+  })
+
+  it('treats truck loading with no hours as commercial at all times', () => {
+    expect(rules('TRUCK (SYMBOL) TRUCK LOADING ONLY --> (SUPERSEDES SP-3BA & SP-83BA)')[0]).toMatchObject({
+      kind: 'commercial',
+      anytime: true,
+    })
+  })
+
+  it('reads a bus layover as no standing, not as the idling notice under it', () => {
+    expect(rules('BUS (SYMBOL) MTA BUS LAYOVER ONLY <-> NO ENGINE IDLING MAX FINE $2000')[0]).toMatchObject({
+      kind: 'noStanding',
+      anytime: true,
+    })
+    expect(parseSign('ATTENTION DRIVERS 3 MINUTE IDLING LAW ENFORCED MAX FINE $XXXX').status).toBe('ignored')
+  })
+
+  it('reads a start time without AM or PM the safe way', () => {
+    // Commercial: the longer window, 8:30AM-10PM.
+    expect(rules('1 HMP COMMERCIAL VEHICLES  ONLY 8:30-10PM EXCEPT SUNDAY -->')[0]).toMatchObject({
+      kind: 'commercial',
+      start: 510,
+      end: 1320,
+    })
+    // Street cleaning is always short: 9:30AM-11AM.
+    expect(rules('NO PARKING (SANITATION BROOM SYMBOL) 9:30 -11AM FRI <-->')[0]).toMatchObject({
+      kind: 'cleaning',
+      days: [5],
+      start: 570,
+      end: 660,
+    })
+  })
+
+  it('leaves time-limit and parking-permitted signs unparsed', () => {
+    expect(parseSign('2 HOUR PARKING 8:30AM-7PM EXCEPT SUNDAY <->').status).toBe('unparsed')
+    expect(parseSign('PARKING PERMITTED WEDNESDAY 8AM-6PM ONLY -->').status).toBe('unparsed')
+  })
+})
