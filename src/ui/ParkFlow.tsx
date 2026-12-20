@@ -103,7 +103,7 @@ export function ParkFlow({
                     {f.disqualified === 'noData'
                       ? 'No sign data'
                       : f.disqualified === 'notParking'
-                        ? 'Not a parking curb'
+                        ? 'Not a place to park'
                       : f.disqualified
                         ? 'No parking'
                         : until
@@ -117,18 +117,18 @@ export function ParkFlow({
         </div>
       )}
       {face.disqualified && face.disqualified !== 'noData' && face.disqualified !== 'notParking' && (
-        <Callout tone="alert" icon={TriangleAlert} title="This curb may not be legal parking">
+        <Callout tone="alert" icon={TriangleAlert} title="Parking here may not be legal">
           Dodger has it as {REASON_LABEL[face.disqualified].toLowerCase()}. Check the signs before you leave the car.
         </Callout>
       )}
       {face.disqualified === 'notParking' && (
-        <Callout tone="alert" icon={TriangleAlert} title="This curb may not be legal parking">
-          No signs on file, and it looks like a median or a curb with nothing built along it. Check the signs. Dodger
+        <Callout tone="alert" icon={TriangleAlert} title="Parking here may not be legal">
+          No signs on file, and it looks like a median or a street with nothing built along it. Check the signs. Dodger
           won't set a move time or remind you.
         </Callout>
       )}
       {face.disqualified === 'noData' && (
-        <Callout tone="warn" icon={FileQuestion} title="No sign data for this curb">
+        <Callout tone="warn" icon={FileQuestion} title="No sign data for this block">
           Check the signs yourself. Dodger won't set a move time or remind you.
         </Callout>
       )}
@@ -146,7 +146,7 @@ export function ParkFlow({
       )}
       {face.rules.some((r) => r.spans) && (
         <p className="hint">
-          Part of this curb has{' '}
+          Part of this block has{' '}
           {face.rules
             .filter((r) => r.spans)
             .map(fmtRule)
@@ -155,7 +155,7 @@ export function ParkFlow({
         </p>
       )}
       <p className="hint small">
-        <b>Always check the sign at the curb.</b> Wrong block? Tap the right one on the map.
+        <b>Always check the posted sign.</b> Wrong block? Tap the right one on the map.
       </p>
       <label className="photo-btn">
         {photo ? <Check size={18} /> : <Camera size={18} />}

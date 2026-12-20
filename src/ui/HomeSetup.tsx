@@ -80,7 +80,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
           </button>
           <div className="fr-head">
             <h1>Park near where?</h1>
-            <p>Dodger plans a drive past the curbs near there that stay legal longest.</p>
+            <p>Dodger plans a drive past the blocks near there that stay legal longest.</p>
           </div>
           <button className="fr-opt" onClick={() => setPhase('home')}>
             <span className="fr-ic">
@@ -184,7 +184,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                 </div>
                 <p className="hint small">
                   {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
-                  Green curbs come first. Red only when nothing closer is good.{' '}
+                  Green blocks come first. Red only when nothing closer is good.{' '}
                   <button className="text-link" onClick={() => setAdjusting(true)}>
                     Adjust rings
                   </button>

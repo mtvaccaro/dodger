@@ -135,14 +135,14 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
               <Logo size={56} />
               <div className="fr-head">
                 <h1>Move your car less often</h1>
-                <p>Dodger finds the curbs near you that stay legal longest and reminds you before the sweep.</p>
+                <p>Dodger finds the blocks near you that stay legal longest and reminds you before the sweep.</p>
               </div>
               <ul className="fr-feats">
                 <li>
                   <span className="fr-ic">
                     <Route size={20} />
                   </span>
-                  <b>One drive past the best curbs</b>
+                  <b>One drive past the best blocks</b>
                   <span>Ordered by how long each stays legal.</span>
                 </li>
                 <li>
@@ -157,7 +157,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
                     <Signpost size={20} />
                   </span>
                   <b>From the city’s sign data</b>
-                  <span>The sign at the curb always wins.</span>
+                  <span>The posted sign always wins.</span>
                 </li>
               </ul>
               <div className="fr-grow" />
@@ -208,7 +208,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
         <div className="sheet fr-car-sheet">
           <div className="fr-head">
             <h1>Where’s your car?</h1>
-            <p>Dodger reads that curb’s signs and tells you when to move.</p>
+            <p>Dodger reads that block’s signs and tells you when to move.</p>
           </div>
           <button className="fr-opt" onClick={useLocation}>
             <span className="fr-ic">

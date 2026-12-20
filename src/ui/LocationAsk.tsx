@@ -6,15 +6,15 @@ import { browser, browserName, isAndroid, isIOS, isStandalone } from './platform
 const COPY = {
   park: {
     title: 'Find the block you’re on',
-    body: 'Your location matches your car to the right curb and its sweeping times, so you don’t have to hunt for it on the map.',
+    body: 'Your location finds your car’s block and its sweep times, so you don’t have to hunt on the map.',
   },
   route: {
-    title: 'Start the route where you are',
-    body: 'Your location starts the drive from your car and moves the guide along as you pass each block.',
+    title: 'Show where you are on the route',
+    body: 'Your location moves the guide along as you drive past each block.',
   },
   follow: {
     title: 'Follow along as you drive',
-    body: 'Your location moves the 3D view with your car, block by block, so the curb you see is the one beside you.',
+    body: 'Your location moves the 3D view with your car, so the street on screen is the one you’re on.',
   },
 } as const
 

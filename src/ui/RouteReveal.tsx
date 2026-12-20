@@ -524,11 +524,11 @@ export function RouteReveal({
     return Math.round(v * easeOut(ph(k, a, b))).toLocaleString()
   }
   const rows: [string, string][] = [
-    ['Reading curb rules', `${n(signs, 0)} signs on ${n(ds.blockFaces.length, 0)} curbs`],
-    ['Sweeping your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} curbs within reach` : ''],
+    ['Reading parking signs', `${n(signs, 0)} signs`],
+    ['Sweeping your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : ''],
     [
       'Ruling out what won’t work',
-      facts ? `${n(facts.ruled.length, 2)} curbs${facts.reasons.length ? ` · ${facts.reasons.join(', ')}` : ''}` : '',
+      facts ? `${n(facts.ruled.length, 2)} blocks${facts.reasons.length ? ` · ${facts.reasons.join(', ')}` : ''}` : '',
     ],
     ['Ranking what’s left', facts ? `${n(facts.kept.length, 3)} worth a look` : ''],
     ['Setting the driving order', facts?.startsOn ? `Starting on ${facts.startsOn}` : ''],
@@ -557,7 +557,7 @@ export function RouteReveal({
               )}
               {/* How the drive works, and nothing that depends on which spaces are open when you get there. */}
               <p className="reveal-summary">
-                The curbs legal longest come first, so take the first open space you pass.
+                Best blocks first. Take the first open space you pass.
                 {onHowItWorks && (
                   <>
                     {' '}

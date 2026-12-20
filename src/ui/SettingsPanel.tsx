@@ -42,7 +42,7 @@ export function SettingsPanel({
         <button className="toggle row-link" onClick={onHome}>
           <span className="toggle-text">
             <b>Home and walking distance</b>
-            <small>Where Dodger looks for curbs</small>
+            <small>Where Dodger looks for parking</small>
           </span>
           <ChevronRight size={18} aria-hidden />
         </button>

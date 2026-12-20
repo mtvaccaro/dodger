@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Calendar } from '../src/engine/calendar.ts'
+import { haversineMeters } from '../src/engine/geo.ts'
 import { DEFAULT_ROUTE, buildDriveGraph, facesCovered, planRoute, type RouteParams } from '../src/engine/router.ts'
 import { parseSign } from '../src/engine/signs.ts'
 import { driveSteps as stepsOf } from '../src/engine/steps.ts'
@@ -185,6 +186,20 @@ describe('starting mid-block', () => {
       const route = planRoute(ds, walk, cal, params(ds, { start: on(ds, t) }))
       expect(route.path![0]).toMatchObject({ seg: 0, dir })
     }
+  })
+
+  it('draws and measures the drive from the car, not the corner behind it', () => {
+    const ds = gridDataset()
+    const walk = computeWalkZones(ds, ds.nodes[4], zones)
+    const car = on(ds, 0.3)
+    const route = planRoute(ds, walk, cal, params(ds, { start: car }))
+    // The line begins beside the car, at the curb's offset from the centerline.
+    expect(haversineMeters(route.polyline[0], car)).toBeLessThan(6)
+    // The first block starts behind 0 by as far as the car is along it; the rest follow on from there.
+    const [first, second] = route.path!
+    expect(first.startM).toBeLessThan(0)
+    expect(Math.abs(second.startM - (first.startM + first.m))).toBeLessThanOrEqual(1)
+    for (const s of route.stops) expect(s.atM).toBeGreaterThanOrEqual(0)
   })
 
   it('drives a one-way block the legal way, even toward its far end', () => {

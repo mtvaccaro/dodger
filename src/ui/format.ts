@@ -48,7 +48,7 @@ export const REASON_LABEL: Record<DisqualifyReason, string> = {
   reserved: 'Reserved',
   commercial: 'Commercial',
   noData: 'No sign data',
-  notParking: 'Not a parking curb',
+  notParking: 'Not a place to park',
 }
 
 const KIND: Record<string, string> = {

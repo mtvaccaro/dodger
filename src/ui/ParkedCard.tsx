@@ -131,9 +131,9 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
         <span className="move-big">45+ days</span>
         <p>
           {face?.disqualified === 'noData'
-            ? 'No sign data for this curb. Check the signs.'
+            ? 'No sign data for this block. Check the signs.'
             : face?.disqualified === 'notParking'
-              ? 'No signs on file for this curb. Check the signs.'
+              ? 'No signs on file for this block. Check the signs.'
               : 'No sweeping in the next 45 days.'}
         </p>
       </div>

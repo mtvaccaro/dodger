@@ -1,7 +1,7 @@
 import type { Calendar } from './calendar.ts'
 import { haversineMeters, type LngLat } from './geo.ts'
 import { MinHeap } from './heap.ts'
-import { locateOnLine } from './line.ts'
+import { locateOnLine, sliceLine } from './line.ts'
 import { activeCleaningEnd, HORIZON_DAYS, nextTicketable, nextWindow } from './runway.ts'
 import { bestStretch } from './stretch.ts'
 import { nyDay } from './time.ts'
@@ -345,6 +345,8 @@ export function planRoute(
   // Parked mid-block: the drive starts on the car's own block, in a legal direction, so it begins where the car is
   // rather than at the nearest corner. Two-way, it heads for the nearer end.
   let startEdge: Edge | null = null
+  /** How far along the start block the car is: the drive is drawn and measured from there, not the corner behind. */
+  let startAlongM = 0
   if (bestD > START_SNAP_M) {
     let best = { off: START_BLOCK_M, left: Infinity }
     for (const edges of graph.values())
@@ -357,6 +359,7 @@ export function planRoute(
         if (hit.offM < best.off - 1 || (Math.abs(hit.offM - best.off) <= 1 && left < best.left)) {
           best = { off: hit.offM, left }
           startEdge = e
+          startAlongM = Math.max(0, Math.min(hit.alongM, e.m))
         }
       }
     if (startEdge) at = startEdge.from
@@ -506,13 +509,21 @@ export function planRoute(
     }
   }
 
-  const polyline: LngLat[] = []
+  let polyline: LngLat[] = []
   for (const e of driven) {
     const ids = ds.segments[e.seg].nodes
     const pts = (e.dir === 1 ? ids : [...ids].reverse()).map((i) => ds.nodes[i])
     polyline.push(...(polyline.length ? pts.slice(1) : pts))
   }
-  let startM = 0
+  // Parked mid-block: the drive starts at the car. Meters along the route count from there, so the first block
+  // starts behind 0 (its geometry stays whole for anything that maps meters onto a block).
+  const skipM = startEdge && driven[0] === startEdge ? startAlongM : 0
+  if (skipM > 0) {
+    polyline = sliceLine(polyline, skipM, Infinity)
+    totalM -= skipM
+    for (const s of stops) s.atM = Math.max(0, s.atM - skipM)
+  }
+  let startM = -skipM
   const path: DrivenBlock[] = driven.map((e) => {
     const b = { seg: e.seg, dir: e.dir, startM: Math.round(startM), m: Math.round(e.m) }
     startM += e.m

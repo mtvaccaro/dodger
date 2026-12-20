@@ -404,7 +404,9 @@ export function Home() {
     const onRoute = !!hit && hit.offM < 40
     const fromM = onRoute ? Math.min(Math.max(current.fromM, hit.alongM), current.toM) : current.fromM
     const ahead = sliceLine(route.polyline, fromM, Math.max(current.toM, fromM + 120))
-    const origin = onRoute ? null : (me ?? driveFrom)
+    // Until you've joined the route the car is where the drive starts (the parked car); where your phone is doesn't
+    // count until you're driving it.
+    const origin = onRoute ? null : driveFrom
     const legStart = ahead[0]
     const gap = origin ? haversineMeters(origin, legStart) : Infinity
     // Farther than this, you're somewhere else entirely: show the leg on its own.
@@ -512,9 +514,13 @@ export function Home() {
     const home = usePrefs.getState().home
     track('route_requested', { mode: first.mode, near_other: !!first.near, later: first.startAt != null })
     try {
-      // A preview for later starts at the car (or home); driving now starts where you are.
+      // With a spot saved, the drive starts at the car, wherever you are now (walking to it, say). With none, driving
+      // now starts where you are, and a preview for later from home. With a car, location is only asked for while
+      // undecided, so the drive can follow you; a denied answer doesn't stop the plan.
       const later = first.startAt != null
-      const start = later ? (car?.at ?? home!) : ((await locate('route')) ?? car?.at ?? home!)
+      const ask = !later && (!car || geoPermission() === 'prompt')
+      const here = ask ? await locate('route') : null
+      const start = car?.at ?? here ?? home!
       // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
       // offered there plans again from the same start, with a shorter build.
       let req = first
@@ -1001,7 +1007,7 @@ export function Home() {
             <>
               <h2>{face.name}</h2>
               <p className="hint">
-                {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb · {fmtWalk(info.minutes)}
+                {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} side · {fmtWalk(info.minutes)}
               </p>
               {stop && <StopDetail stop={stop} face={face} />}
               {face.disqualified && (
@@ -1009,7 +1015,7 @@ export function Home() {
                   {face.disqualified === 'noData'
                     ? 'No sign data. Check the signs.'
                     : face.disqualified === 'notParking'
-                      ? 'Not a parking curb. No signs on file.'
+                      ? 'Not a place to park. No signs on file.'
                       : REASON_LABEL[face.disqualified]}
                 </Callout>
               )}
@@ -1116,7 +1122,7 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
     <>
       {stop.stretch && (
         <Callout tone="warn" icon={MapPinned} title={`Park ${fmtStretchEnd(stop.stretch, face)}`}>
-          The rest of this curb has {stop.stretch.avoided.map(fmtRule).join('; ')}.
+          The rest of this block has {stop.stretch.avoided.map(fmtRule).join('; ')}.
         </Callout>
       )}
       {stop.justSweptUntil && (

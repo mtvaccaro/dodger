@@ -30,7 +30,7 @@ export function RouteIntro({ again, onDone }: Props) {
             <span className="route-intro-icon good">
               <RouteIcon size={20} />
             </span>
-            <b>Best curbs first</b>
+            <b>Best blocks first</b>
             <span>Ordered by how long each stays legal, so take the first open space you pass.</span>
           </li>
           <li>
@@ -38,7 +38,7 @@ export function RouteIntro({ again, onDone }: Props) {
               <Spline size={20} />
             </span>
             <b>Why it zigzags</b>
-            <span>It goes curb to curb in that order, which is rarely the shortest way.</span>
+            <span>It goes block to block in that order, which is rarely the shortest way.</span>
           </li>
           <li>
             <span className="route-intro-icon">
@@ -98,7 +98,7 @@ function ExplainArt() {
     <svg
       viewBox="0 0 340 250"
       role="img"
-      aria-label="A route on a small street grid passes the green curbs first, then a yellow one, and skips the red ones"
+      aria-label="A route on a small street grid passes the green blocks first, then a yellow one, and skips the red ones"
     >
       {[0, 1, 2, 3].map((i) => (
         <line key={`v${i}`} x1={20 + i * 100} y1={10} x2={20 + i * 100} y2={240} stroke="#1d1d1d" strokeWidth={12} />

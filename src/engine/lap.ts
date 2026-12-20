@@ -51,7 +51,7 @@ export function buildLap(
     if (!face) continue
     const block = driven.find((b) => b.seg === face.segment)
     if (!block) continue
-    checks.push({ atM: Math.min(block.startM + block.m / 2, end), ok: false, side: sideOf(face, block.dir) })
+    checks.push({ atM: Math.max(0, Math.min(block.startM + block.m / 2, end)), ok: false, side: sideOf(face, block.dir) })
   }
   checks.sort((a, b) => a.atM - b.atM)
   return { line, lengthM, checks, blocks: new Set(driven.map((b) => b.seg)).size }

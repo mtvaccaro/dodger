@@ -360,7 +360,7 @@ export class Drive {
           b.startM + Math.min(b.m * 0.35, 30),
           s.side === 'right' ? -1 : 1,
           3.6,
-          `Check ${s.side} curb`,
+          `Check ${s.side} side`,
           BRAND.yellow,
           s.side,
         )

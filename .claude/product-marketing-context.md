@@ -4,7 +4,7 @@ Read this before writing or reviewing any Dodger copy, in the app or on the site
 
 ## Product
 
-Dodger is a phone web app for alternate side parking in Brooklyn: Park Slope and the neighborhoods around it, from Cobble Hill and Carroll Gardens to Prospect Heights and Windsor Terrace. On the site, say Brooklyn. You pick where you want to park near (home by default). Dodger plans one drive past the curbs that stay legal longest and are within your walk, best first, so the first open space you pass is the best one available. It then reminds you before the next sweep: at 8 PM the night before, 45 minutes before with the next route ready, and 10 minutes before.
+Dodger is a phone web app for alternate side parking in Brooklyn: Park Slope and the neighborhoods around it, from Cobble Hill and Carroll Gardens to Prospect Heights and Windsor Terrace. On the site, say Brooklyn. You pick where you want to park near (home by default). Dodger plans one drive past the blocks that stay legal longest and are within your walk, best first, so the first open space you pass is the best one available. It then reminds you before the next sweep: at 8 PM the night before, 45 minutes before with the next route ready, and 10 minutes before.
 
 It runs in the browser. On iPhone it has to be added to the Home Screen for reminders (iOS 16.4+). Android can install it. The fallback is a calendar export.
 
@@ -16,7 +16,7 @@ Brooklyn residents who park on the street and move for alternate side parking ev
 
 ## Proof points (use only these, with the source nearby on the site)
 
-- The best curb within a five-minute walk stays legal 6.1 days on average, against 2.8 for a typical curb (measured from 7 PM, from the city's sign data). Say "about 6 days" when the source isn't next to it.
+- The best block within a five-minute walk stays legal 6.1 days on average, against 2.8 for a typical block (measured from 7 PM, from the city's sign data). Say "about 6 days" when the source isn't next to it.
 - New York writes 1.77 million street-cleaning tickets a year (NYC Open Data, July 2025 to June 2026).
 - The street-cleaning fine is $65.
 - 8,193 parking signs and 1,816 hydrants across the neighborhoods Dodger covers (NYC DOT, NYC Open Data).
@@ -26,7 +26,7 @@ Brooklyn residents who park on the street and move for alternate side parking ev
 ## Claims to avoid
 
 - Don't market Dodger as needing no account or signup. Accounts are coming.
-- Don't promise live availability, guaranteed spots, or "never get a ticket". The sign at the curb always wins.
+- Don't promise live availability, guaranteed spots, or "never get a ticket". The posted sign always wins.
 - Dodger is pro-transit. Never frame transit, bike lanes or the city as the enemy. The enemy is the guesswork.
 - Not affiliated with NYC DOT or DSNY; never imply it.
 - Privacy: describe only what Dodger does today, in the present tense ("Today, GPS stays on the phone"). Make no promises about what it will or won't do later. The privacy note (`src/ui/privacyText.ts`, `/privacy/`) holds the current facts.
@@ -47,14 +47,16 @@ Plain, specific, a little dry. It should sound like a neighbor who has the data.
 
 ## Glossary
 
+Never write "curb" in product or site copy (Matt, 2026-12-20). Say block or street, and "side" when the side matters. Keep it short and plain.
+
 | Use | For | Not |
 |---|---|---|
 | Spot | Where you park or parked | Space (except for "open space") |
-| Curb | One side of one block | Block side, block face |
+| Side (of the street), or just block | One side of one block | Curb (never, anywhere), block face |
 | Block | The street between two corners | |
 | Reminders | Notifications and calendar events about moving | Alerts, pings |
 | Until | Legal through a time ("Good until Tue 9:00 AM") | Till |
-| Good for 5d 11h | How long a curb stays legal | Runway |
+| Good for 5d 11h | How long a block stays legal | Runway |
 | Find a spot | Starting a drive | New route |
 | I moved the car | Leaving a spot | I moved it |
 | Sweep, sweeper | Street cleaning | Broom (fine in the brand line only) |

@@ -99,7 +99,7 @@ function CurbSide({ side, c }: { side: 'left' | 'right'; c: CurbNow }) {
     return (
       <div className={`d3-side ${side} empty`}>
         <span className="txt">
-          <b>No curb</b>
+          <b>No parking</b>
         </span>
       </div>
     )
@@ -550,7 +550,7 @@ export function DriveView(props: Props = {}) {
                   <div className="d3-turn look">{step.sides.length > 1 ? '◀ ▶' : bestSide === 'left' ? '◀' : '▶'}</div>
                   <div className="body">
                     <div className="big">
-                      {step.sides.length > 1 ? 'Check both curbs' : `Check the ${bestSide} curb`}
+                      {step.sides.length > 1 ? 'Check both sides' : `Check the ${bestSide} side`}
                     </div>
                     <div className="sub">{hud.here.street}</div>
                   </div>
@@ -586,7 +586,7 @@ export function DriveView(props: Props = {}) {
             {step && !hud.checking && !inApp && (
               <div className="d3-then">
                 <span className="what">
-                  Then check {step.sides.length > 1 ? 'both curbs' : `the ${bestSide} curb`} on{' '}
+                  Then check {step.sides.length > 1 ? 'both sides' : `the ${bestSide} side`} on{' '}
                   <b>{hud.block ?? hud.here.street}</b>
                 </span>
                 <span className="dist">{fmtDist(step.blockM - hud.m)}</span>

@@ -73,7 +73,7 @@ export function DriveGuide({
     return (
       <>
         <h2>No legal spots on this route</h2>
-        <p className="hint">Every curb within your walk is too short, swept too soon, or ruled out.</p>
+        <p className="hint">Every block within your walk is too short, swept too soon or off limits.</p>
         {retry?.farther && (
           <button className="primary" onClick={() => retry.onRetry('farther')}>
             Search farther blocks
@@ -176,7 +176,7 @@ export function DriveGuide({
     <>
       {stretch && (
         <Callout tone="warn" icon={MapPinned} title={`Park ${fmtStretchEnd(stretch, face)}`}>
-          The rest of this curb has {stretch.avoided.map(fmtRule).join('; ')}.
+          The rest of this block has {stretch.avoided.map(fmtRule).join('; ')}.
         </Callout>
       )}
       {swept && (
@@ -188,7 +188,7 @@ export function DriveGuide({
         <Callout
           tone="warn"
           icon={CircleDollarSign}
-          title={meteredSide ? `The ${meteredSide} curb is metered` : 'Metered: pay to park'}
+          title={meteredSide ? `The ${meteredSide} side is metered` : 'Metered: pay to park'}
         >
           {fmtMeter(metered.meter)}
         </Callout>
@@ -222,7 +222,7 @@ export function DriveGuide({
           {/* Approaching says which block is next; only arriving says "You're here", so the two never blur. */}
           <span className="maneuver-verb">
             {here
-              ? `You're here: check ${s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1 ? 'both curbs' : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} curb`}`
+              ? `You're here: check ${s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1 ? 'both sides' : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} side`}`
               : move.main.turn == null || (move.main.turn === 'straight' && !move.then)
                 ? 'Next block'
                 : verb(move.main.turn)}
@@ -363,7 +363,7 @@ function curbText(c: Curb): { main: string; hint: string } {
   if (c.state === 'cant') {
     if (c.why === 'oncoming') return { main: 'Oncoming', hint: 'Two-way street' }
     if (c.why === 'rightOnly') return { main: 'Right side only', hint: 'Left not checked here' }
-    return { main: 'No curb', hint: 'Nothing to park on' }
+    return { main: 'No parking', hint: 'Nothing to park on' }
   }
   if (c.state !== 'out') return { main: '', hint: '' }
   const w = c.why
@@ -387,7 +387,7 @@ function CurbBox({ curb: c }: { curb: Curb }) {
       className={`side-box ${c.state}`}
       style={c.state === 'best' || c.state === 'look' ? { borderColor: color } : undefined}
     >
-      <span className="side-label" aria-label={c.side === 'left' ? 'Left curb' : 'Right curb'}>
+      <span className="side-label" aria-label={c.side === 'left' ? 'Left side' : 'Right side'}>
         {c.side === 'left' ? '←' : '→'}
       </span>
       <span className={scored ? 'side-score' : 'side-why'} style={scored ? { color } : undefined} title={hint}>

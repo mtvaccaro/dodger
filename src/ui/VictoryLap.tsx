@@ -212,7 +212,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
   }
 
   const [street, ...rest] = car.place.split(', ')
-  const place = `${short(street)}${rest.length ? ` · ${short(rest.join(', ').replace(/ \((left|right) curb\)$/, ''))}` : ''}`
+  const place = `${short(street)}${rest.length ? ` · ${short(rest.join(', ').replace(/ \((left|right) (curb|side)\)$/, ''))}` : ''}`
   const RING = 2 * Math.PI * 30
   const ready = !!video?.file
   const making = wantShare && !ready && !video?.failed

@@ -16,7 +16,7 @@ import { clearSpot, pushStatus, setSyncing, syncSpot } from './push.ts'
 import { isIOS, isStandalone } from './platform.ts'
 import { plan } from './planner.ts'
 
-export const faceLabel = (f: BlockFace) => `${f.name}, ${f.from} → ${f.to} (${f.side === 'L' ? 'left' : 'right'} curb)`
+export const faceLabel = (f: BlockFace) => `${f.name}, ${f.from} → ${f.to} (${f.side === 'L' ? 'left' : 'right'} side)`
 
 const calendarFor = (p: Prefs) => new Calendar({ schoolHolidays: true, edits: p.calendarEdits })
 
@@ -208,7 +208,7 @@ export function leaveSpot(ticket: boolean) {
   void syncReminders()
 }
 
-const calendarDetails = (car: ParkedCar) => `Spot: ${car.place}. Always check the sign at the curb.`
+const calendarDetails = (car: ParkedCar) => `Spot: ${car.place}. Always check the posted sign.`
 
 /**
  * Add the reminders to the phone's calendar. iPhone gets a real URL (api/ics.js): a Home Screen web app can't hand

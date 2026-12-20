@@ -11,7 +11,7 @@ export function reportUrl(place: string, faceId: string) {
     `Block: ${place}`,
     `Block id: ${faceId}`,
     '',
-    'What does the sign at the curb say? A photo helps.',
+    'What does the parking sign say? A photo helps.',
     '',
   ].join('\n')
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`

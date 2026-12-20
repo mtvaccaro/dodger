@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dodger: alternate side parking in Brooklyn</title>
-<meta name="description" content="Find the curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
+<meta name="description" content="Find the block that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Dodger">
 <meta property="og:url" content="https://dodger.nyc/">
 <meta property="og:title" content="Dodger: alternate side parking in Brooklyn">
-<meta property="og:description" content="Find the curb that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
+<meta property="og:description" content="Find the block that stays legal longest, follow one route to it, and get a reminder before the sweeper. About 6 days per park instead of 3.">
 <meta property="og:image" content="https://dodger.nyc/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -544,7 +544,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 
     <div class="stage">
       <div class="phone back2 reveal"><div class="screen"><div class="isl"></div><img src="screens/route-map.jpg" alt="Dodger route map: one loop past the best blocks near home, with the first stop in the drawer below" width="584" height="994"></div></div>
-      <div class="phone reveal"><div class="screen"><div class="isl"></div><video class="hero-drive" src="media/drive-dusk.mp4" poster="media/drive-dusk.jpg" autoplay muted loop playsinline aria-label="Dodger's 3D drive at dusk: the next turn, the curbs on each side and whether they're legal, on a modeled Brooklyn street"></video></div></div>
+      <div class="phone reveal"><div class="screen"><div class="isl"></div><video class="hero-drive" src="media/drive-dusk.mp4" poster="media/drive-dusk.jpg" autoplay muted loop playsinline aria-label="Dodger's 3D drive at dusk: the next turn, both sides of the street and whether they're legal, on a modeled Brooklyn street"></video></div></div>
       <div class="phone back reveal" aria-label="Lock screen with a Dodger reminder to move the car">
         <div class="screen lockscreen">
           <div class="isl"></div>
@@ -600,10 +600,10 @@ section{padding:clamp(72px,10vw,140px) 0}
         </div>
       </article>
       <article class="card feat reveal">
-        <div class="media"><div class="mini" style="--y:44.5%"><div><img src="screens/6-drive.jpg" alt="Drive screen: stop 1 of 13, turn right onto Berkeley Place, curb scores and park-here advice"></div></div></div>
+        <div class="media"><div class="mini" style="--y:44.5%"><div><img src="screens/6-drive.jpg" alt="Drive screen: stop 1 of 13, turn right onto Berkeley Place, block scores and park-here advice"></div></div></div>
         <div class="txt">
           <h3><span class="bul step">2</span>Follow the route</h3>
-          <p>Tap Find a spot. Turn-by-turn directions take you past the best blocks first and tell you which curb to watch.</p>
+          <p>Tap Find a spot. Turn-by-turn directions take you past the best blocks first and tell you which side to watch.</p>
         </div>
       </article>
       <article class="card feat reveal">
@@ -625,8 +625,8 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <div class="d3s-grid">
       <div class="d3s-head reveal">
-        <h2 id="d3-h"><span class="hl-bright">See both curbs' next sweep before you stop.</span> <span class="hl-muted">Avoid the $65 ticket.</span></h2>
-        <p class="lead">Dodger guides you past the best curbs first, in 3D or on the map.</p>
+        <h2 id="d3-h"><span class="hl-bright">See the next sweep on both sides before you stop.</span> <span class="hl-muted">Avoid the $65 ticket.</span></h2>
+        <p class="lead">Dodger guides you past the best blocks first, in 3D or on the map.</p>
       </div>
       <div class="d3s-stage reveal">
         <figure class="d3s-fig">
@@ -647,7 +647,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 <section id="smart-routing">
   <div class="wrap">
     <div class="head reveal">
-      <h2><span class="hl-muted">Dodger ranks every curb near you.</span> <span class="hl-bright">Your route hits the best ones first.</span></h2>
+      <h2><span class="hl-muted">Dodger ranks every block near you.</span> <span class="hl-bright">Your route hits the best ones first.</span></h2>
       <p class="lead">Every block is scored personally for you. Dodger builds the optimal route to help you quickly find a great parking spot.</p>
     </div>
     <div class="eng">
@@ -669,13 +669,13 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <div class="head reveal">
       <h2 id="nyc-h"><span class="hl-muted">Public data, straight from the city.</span> <span class="hl-bright">Every sign, hydrant and sweep on your block.</span></h2>
-      <p class="lead">Every curb Dodger covers, drawn from the city's own data.</p>
+      <p class="lead">Every block Dodger covers, drawn from the city's own data.</p>
     </div>
     <div class="nyc-grid">
       <figure class="curbmap reveal">
-        <div class="days" id="days" role="radiogroup" aria-label="Show the curbs swept on"></div>
-        <svg id="curbs" role="img" aria-label="Map of every curb Dodger covers in Brooklyn. The curbs swept on the chosen day are lit in yellow."></svg>
-        <figcaption><b id="dayN">550</b> <span id="dayT">curbs get swept on Mondays.</span></figcaption>
+        <div class="days" id="days" role="radiogroup" aria-label="Show the blocks swept on"></div>
+        <svg id="curbs" role="img" aria-label="Map of every block Dodger covers in Brooklyn. The blocks swept on the chosen day are lit in yellow."></svg>
+        <figcaption><b id="dayN">550</b> <span id="dayT">blocks get swept on Mondays.</span></figcaption>
       </figure>
       <div class="facts">
         <div class="fact reveal"><b data-countup="8193">8,193</b><p>parking signs</p><a class="src" href="https://data.cityofnewyork.us/d/nfid-uabd">NYC DOT</a></div>
@@ -849,7 +849,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
       let n = 0
       paths.forEach((p, i) => { const on = !!(data[i][1] & (1 << d)); p.classList.toggle('lit', on); if (on) n++ })
       $('dayN').textContent = n
-      $('dayT').textContent = `curbs get swept on ${plural[d - 1]}.`
+      $('dayT').textContent = `blocks get swept on ${plural[d - 1]}.`
     }
     const cycle = () => { clearTimeout(timer); if (auto && visible) timer = setTimeout(() => { show(day % 6 + 1); cycle() }, 2200) }
     days.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; auto = false; clearTimeout(timer); show(+b.dataset.d) })
@@ -931,7 +931,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     ['Does Dodger know which spaces are open?', "No. Nobody has live data on open street spaces. Dodger orders the route so you pass the best blocks first, so the first open space you find is the best one available. If the route ends with nothing, extend it and Dodger picks up from where you are, skipping blocks you've already passed."],
     ['Can I park near somewhere other than home?', "Yes. Home is the default. In Find a spot, tap anywhere on the map to park near that place instead."],
     ['How does it decide which blocks are best?', 'Each block side is weighed on the walk to your destination and how long you can stay before the next sweep. Choose Longest stay, Close to home, or Good until a day you pick, and the route changes to match. Hydrants, bus stops and no-standing zones are left out.'],
-    ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign, matched to the curb each one faces. The sign on the pole always wins, so give it a glance when you park."],
+    ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign, matched to the side of the street it faces. The sign on the pole always wins, so give it a glance when you park."],
     ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls off a sweep for snow, tap It’s suspended on your parked spot (it shows up the evening before) and the countdown moves to the next sweep.'],
     ['Does it work without signal?', 'Yes. Routes and countdowns keep working in a garage or a dead zone.'],
   ]
