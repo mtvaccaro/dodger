@@ -5,7 +5,7 @@
  * Shapes on the wire: prefs are `{ data, updatedAt }` where data is the app's Prefs object; a car is the app's
  * ParkedCar (dates as ISO strings), and a history entry is a car plus `leftAt` and `ticket`.
  */
-import { deleteAuthUser, emailOf, missingAuthConfig, userIdFrom } from './auth.js'
+import { authDeletes, missingAuthConfig, sessionUser } from './auth.js'
 import { missingDbConfig, sql } from './db.js'
 import { deleteUserDevices, json, missingConfig as missingPushConfig, rateLimit } from './push.js'
 
@@ -35,22 +35,21 @@ const redisOn = () => !!(process.env.UPSTASH_REDIS_REST_URL || process.env.KV_RE
 export async function signedIn(req, o = {}) {
   const off = notConfigured()
   if (off) return { res: off }
-  const id = await userIdFrom(req)
-  if (!id) return { res: json({ error: 'sign in' }, 401) }
+  const who = await sessionUser(req)
+  if (!who) return { res: json({ error: 'sign in' }, 401) }
   if (redisOn()) {
-    const limited = await rateLimit('me', id, USER_HOUR, 3600)
+    const limited = await rateLimit('me', who.id, USER_HOUR, 3600)
     if (limited) return { res: limited }
   }
-  const user = await ensureUser(id)
+  const user = await ensureUser(who.id, who.email)
   if (user.deletedAt && !o.allowDeleted) return { res: json({ error: 'account deleted' }, 410) }
   return { user }
 }
 
 /** The user's row, created on their first call. */
-export async function ensureUser(id) {
+export async function ensureUser(id, email) {
   let [row] = await sql()`select id, email, created_at, deleted_at from users where id = ${id}`
   if (!row) {
-    const email = await emailOf(id)
     await sql()`insert into users (id, email) values (${id}, ${email}) on conflict (id) do nothing`
     ;[row] = await sql()`select id, email, created_at, deleted_at from users where id = ${id}`
   }
@@ -155,8 +154,9 @@ export async function leaveCar(userId, id, leftAt, ticket, car) {
 }
 
 /**
- * Delete the account: prefs and cars, the email, the user's push devices and their queued reminders, then the user at
- * the auth provider. The users row stays as a bare tombstone (id and deleted_at). Safe to repeat if a step fails.
+ * Delete the account: prefs and cars, the email, the sign-in (user, sessions) in the auth tables, then the user's push
+ * devices and their queued reminders. Ending the sessions signs out every device at once. The users row stays as a
+ * bare tombstone (id and deleted_at). The same email can sign up again later, as a new user.
  * @param {string} userId @param {string[]} [deviceIds] the calling device, which may not be linked yet
  */
 export async function deleteAccount(userId, deviceIds = []) {
@@ -164,9 +164,9 @@ export async function deleteAccount(userId, deviceIds = []) {
     sql()`delete from cars where user_id = ${userId}`,
     sql()`delete from prefs where user_id = ${userId}`,
     sql()`update users set email = null, deleted_at = coalesce(deleted_at, now()) where id = ${userId}`,
+    ...authDeletes(sql(), userId),
   ])
   const devices = missingPushConfig().length ? 0 : await deleteUserDevices(userId, deviceIds)
-  await deleteAuthUser(userId)
   return { devices }
 }
 

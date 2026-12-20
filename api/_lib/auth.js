@@ -1,74 +1,157 @@
 /**
- * Who is calling: the app sends the auth provider's session token as `Authorization: Bearer <token>`, and this checks
- * it. Clerk for now; everything provider-specific stays in this file, so changing providers changes only it.
+ * Sign-in for accounts: Better Auth, self-hosted on the same Postgres as the account data. Sign-in is an emailed
+ * 6-digit code (no passwords, no links). Codes go out through Resend.
  *
- * Clerk session tokens are short-lived JWTs (about a minute) that the client SDK refreshes. With CLERK_JWT_KEY set,
- * they're checked with no network call; without it, against Clerk's published keys (fetched once and cached).
+ * Better Auth's own endpoints live under /api/auth: only the four the app needs, each its own file in api/auth/
+ * (Vercel has no catch-all routes outside Next.js). Its tables are auth_users, auth_sessions, auth_accounts and
+ * auth_verifications (db/migrations/002_auth.sql); Dodger's own data hangs off `users`, keyed by the same user id.
+ *
+ * Sessions last 60 days and renew while in use. The app keeps the session token and sends it as
+ * `Authorization: Bearer <token>` (the bearer plugin); a same-origin cookie works too.
  */
-import { createClerkClient, verifyToken } from '@clerk/backend'
-import { origin } from './push.js'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { Pool } from '@neondatabase/serverless'
+import { APIError, betterAuth } from 'better-auth'
+import { bearer, emailOTP } from 'better-auth/plugins'
+import { databaseUrl, missingDbConfig } from './db.js'
+import { clientKey, json, origin, rateLimit } from './push.js'
 
 const env = (k) => process.env[k]?.trim() || undefined
+const DAY_S = 86_400
 
-/** The env vars auth needs that aren't set. */
+/** Limits on sending codes: Resend's free plan sends 100 emails a day, shared with the landing page's question alerts. */
+export const CODE_LIMITS = { perDay: 90, perEmailHour: 5, perIpHour: 10 }
+
+/** The env vars auth needs that aren't set. Sending codes also needs RESEND_API_KEY (missingCodeConfig). */
 export function missingAuthConfig() {
-  return env('CLERK_SECRET_KEY') ? [] : ['CLERK_SECRET_KEY']
+  return env('BETTER_AUTH_SECRET') ? [] : ['BETTER_AUTH_SECRET']
 }
+export const missingCodeConfig = () => (env('RESEND_API_KEY') ? [] : ['RESEND_API_KEY'])
+
+/** Sites allowed to call the auth endpoints: the site itself, plus AUTH_TRUSTED_ORIGINS (comma-separated, e.g. dev). */
+export function trustedOrigins() {
+  const extra = (env('AUTH_TRUSTED_ORIGINS') ?? '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+  return [origin(), ...extra]
+}
+
+const redisOn = () => !!(env('UPSTASH_REDIS_REST_URL') ?? env('KV_REST_API_URL'))
 
 /**
- * Origins allowed to have issued the token (Clerk's `azp` claim), so a token minted for another site on a shared
- * parent domain isn't accepted here. CLERK_AUTHORIZED_PARTIES (comma-separated) overrides the default, which is the
- * site's own origin.
+ * Why the current request's code didn't go out. Better Auth logs and swallows an error from sendVerificationOTP and
+ * answers 200, so sendCode notes the failure here and handle() turns it into the response.
+ * @type {AsyncLocalStorage<{ failed?: 'limit' | 'email' }>}
  */
-export function authorizedParties() {
-  const list = env('CLERK_AUTHORIZED_PARTIES')
-  return list ? list.split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean) : [origin()]
+const sending = new AsyncLocalStorage()
+
+function fail(why) {
+  const box = sending.getStore()
+  if (!box) throw new APIError(why === 'limit' ? 'TOO_MANY_REQUESTS' : 'BAD_GATEWAY', { message: why })
+  box.failed = why
 }
 
-/** The bearer token, or null. */
-export function bearer(req) {
-  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '')
-  return m ? m[1] : null
+/** Email one sign-in code, unless this email or the whole day has had its share. */
+async function sendCode({ email, otp }) {
+  if (redisOn()) {
+    const over =
+      (await rateLimit('code-email', email, CODE_LIMITS.perEmailHour, 3600)) ??
+      (await rateLimit('code-day', 'all', CODE_LIMITS.perDay, DAY_S))
+    if (over) return fail('limit')
+  }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    signal: AbortSignal.timeout(8000),
+    headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: env('AUTH_EMAIL_FROM') ?? 'Dodger <hello@dodger.nyc>',
+      to: [email],
+      subject: `${otp} is your Dodger code`,
+      text: `${otp} is your Dodger sign-in code. Enter it in the app within 10 minutes.\n\nIf you didn’t ask for it, ignore this email. No one can sign in without the code.`,
+    }),
+  })
+  if (res.ok) return
+  console.error('code email failed', res.status, (await res.text()).slice(0, 200))
+  fail(res.status === 429 ? 'limit' : 'email')
 }
+
+let _pool = null
+const pool = () => {
+  if (!_pool) {
+    _pool = new Pool({ connectionString: databaseUrl() })
+    // An idle connection dropped by Neon mustn't crash the function; the pool reconnects on the next query.
+    _pool.on('error', (e) => console.error('db pool', e.message))
+  }
+  return _pool
+}
+
+/** Build the auth instance. Exported for tests, which pass their own database. */
+export function makeAuth(database) {
+  return betterAuth({
+    appName: 'Dodger',
+    baseURL: origin(),
+    basePath: '/api/auth',
+    secret: env('BETTER_AUTH_SECRET'),
+    trustedOrigins: trustedOrigins(),
+    database,
+    telemetry: { enabled: false },
+    advanced: { ipAddress: { disableIpTracking: true } },
+    emailAndPassword: { enabled: false },
+    user: { modelName: 'auth_users' },
+    session: { modelName: 'auth_sessions', expiresIn: 60 * DAY_S, updateAge: DAY_S },
+    account: { modelName: 'auth_accounts' },
+    verification: { modelName: 'auth_verifications' },
+    plugins: [
+      emailOTP({ otpLength: 6, expiresIn: 600, allowedAttempts: 5, storeOTP: 'hashed', sendVerificationOTP: sendCode }),
+      bearer(),
+    ],
+  })
+}
+
+/** @type {ReturnType<typeof makeAuth> | null} */
+let _auth = null
+export const auth = () => (_auth ??= makeAuth(pool()))
+/** For tests: use this instance instead. */
+export const setAuth = (a) => void (_auth = a)
 
 /**
- * The signed-in user's id, or null when there's no token or it doesn't verify (expired, wrong key, wrong origin).
- * @param {Request} req @returns {Promise<string | null>}
+ * The signed-in user, or null when there's no valid session (no token, expired, signed out, deleted).
+ * @param {Request} req @returns {Promise<{ id: string, email: string } | null>}
  */
-export async function userIdFrom(req) {
-  const token = bearer(req)
-  if (!token) return null
+export async function sessionUser(req) {
   try {
-    const r = await verifyToken(token, {
-      secretKey: env('CLERK_SECRET_KEY'),
-      jwtKey: env('CLERK_JWT_KEY'),
-      authorizedParties: authorizedParties(),
-    })
-    const sub = /** @type {{ sub?: unknown } | undefined} */ (r.data)?.sub
-    return !r.errors && typeof sub === 'string' ? sub : null
+    const s = await auth().api.getSession({ headers: req.headers })
+    return s ? { id: s.user.id, email: s.user.email } : null
   } catch {
     return null
   }
 }
 
-let _clerk = null
-const clerk = () => (_clerk ??= createClerkClient({ secretKey: env('CLERK_SECRET_KEY') }))
-
-/** The user's primary email, from the provider; null if it can't be read. Session tokens don't carry it. */
-export async function emailOf(userId) {
-  try {
-    const u = await clerk().users.getUser(userId)
-    return u.primaryEmailAddress?.emailAddress ?? null
-  } catch {
-    return null
+/**
+ * Serve one of Better Auth's endpoints (the api/auth/ files). Answers 503 when not set up, and limits code requests
+ * per IP before Better Auth sees them. A code that couldn't be sent answers 429 `{ code: 'CODE_LIMIT' }` (this email,
+ * this IP or the day's sends used up; try later) or 502 `{ code: 'EMAIL_FAILED' }`.
+ * @param {Request} req
+ */
+export async function handle(req) {
+  const missing = [...missingAuthConfig(), ...missingDbConfig(), ...missingCodeConfig()]
+  if (missing.length) return json({ error: 'accounts not configured', missing }, 503)
+  if (redisOn() && new URL(req.url).pathname.endsWith('/send-verification-otp')) {
+    const over = await rateLimit('code-ip', clientKey(req), CODE_LIMITS.perIpHour, 3600)
+    if (over) return json({ error: 'too many codes', code: 'CODE_LIMIT' }, 429)
   }
+  /** @type {{ failed?: 'limit' | 'email' }} */
+  const box = {}
+  const res = await sending.run(box, () => auth().handler(req))
+  if (box.failed === 'limit') return json({ error: 'too many codes', code: 'CODE_LIMIT' }, 429)
+  if (box.failed) return json({ error: 'email failed', code: 'EMAIL_FAILED' }, 502)
+  return res
 }
 
-/** Delete the user at the provider, which ends all of their sessions. A user already gone counts as deleted. */
-export async function deleteAuthUser(userId) {
-  try {
-    await clerk().users.deleteUser(userId)
-  } catch (e) {
-    if (e?.status !== 404) throw e
-  }
-}
+/** SQL that removes the user from the auth tables, for the account delete's transaction. */
+export const authDeletes = (sql, userId) => [
+  sql`delete from auth_sessions where "userId" = ${userId}`,
+  sql`delete from auth_accounts where "userId" = ${userId}`,
+  sql`delete from auth_users where id = ${userId}`,
+]

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pglitePool } from './pgliteShim.ts'
 
-// Real Postgres (PGlite, in process) behind a stand-in for Neon's HTTP driver, so the SQL and the migration are
-// checked for real. Clerk, Upstash Redis and QStash are faked.
+// Real Postgres (PGlite, in process) behind stand-ins for Neon's drivers, so the migrations, the SQL and Better Auth's
+// sign-in run for real. Resend, Upstash Redis and QStash are faked.
 const pg = new PGlite()
 
 type Lazy = PromiseLike<unknown[]> & { text: string; params: unknown[] }
@@ -32,20 +33,16 @@ vi.mock('@neondatabase/serverless', () => ({
   },
 }))
 
-const deletedAtClerk: string[] = []
-vi.mock('@clerk/backend', () => ({
-  verifyToken: async (token: string, o: { authorizedParties: string[] }) => {
-    if (!o.authorizedParties.includes('https://dodger.nyc')) return { errors: [new Error('azp')] }
-    const m = /^tok-(\w+)$/.exec(token)
-    return m ? { data: { sub: `user_${m[1]}` } } : { errors: [new Error('bad token')] }
-  },
-  createClerkClient: () => ({
-    users: {
-      getUser: async (id: string) => ({ primaryEmailAddress: { emailAddress: `${id.slice(5)}@example.com` } }),
-      deleteUser: async (id: string) => void deletedAtClerk.push(id),
-    },
-  }),
-}))
+// Resend: capture each code instead of sending it.
+const mail: { to: string; subject: string; text: string }[] = []
+let resendStatus = 200
+vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+  if (!String(url).startsWith('https://api.resend.com/')) throw new Error(`unexpected fetch ${url}`)
+  if (resendStatus !== 200) return new Response('{}', { status: resendStatus })
+  const b = JSON.parse(String(init.body))
+  mail.push({ to: b.to[0], subject: b.subject, text: b.text })
+  return new Response('{"id":"e1"}')
+})
 
 const kv = new Map<string, unknown>()
 const sets = new Map<string, Set<string>>()
@@ -86,7 +83,8 @@ vi.mock('@upstash/qstash', () => ({
 }))
 
 const ENV = {
-  CLERK_SECRET_KEY: 'sk_test_x',
+  BETTER_AUTH_SECRET: 'test-secret-test-secret-test-secret',
+  RESEND_API_KEY: 're_test',
   DATABASE_URL: 'postgres://test',
   PUBLIC_ORIGIN: 'https://dodger.nyc',
   UPSTASH_REDIS_REST_URL: 'https://redis.test',
@@ -104,6 +102,10 @@ const prefsApi = await import('../api/me/prefs.js')
 const carApi = await import('../api/me/car/index.js')
 const leaveApi = await import('../api/me/car/leave.js')
 const push = await import('../api/_lib/push.js')
+const authLib = await import('../api/_lib/auth.js')
+const sendOtp = await import('../api/auth/email-otp/send-verification-otp.js')
+const signInOtp = await import('../api/auth/sign-in/email-otp.js')
+const getSession = await import('../api/auth/get-session.js')
 const { migrate } = await import('../api/_lib/db.js')
 const { sql } = await import('../api/_lib/db.js')
 
@@ -114,7 +116,7 @@ const call = async (
   o: { token?: string | null; path?: string } = {},
 ) => {
   const headers: Record<string, string> = {}
-  const token = o.token === undefined ? 'tok-alice' : o.token
+  const token = o.token === undefined ? tokens.alice : o.token
   if (token) headers.authorization = `Bearer ${token}`
   const res = await handler(
     new Request(`https://dodger.nyc${o.path ?? '/api/me'}`, {
@@ -137,27 +139,59 @@ const car = (id: string, parkedHoursAgo: number) => ({
   deadline: ago(-20),
 })
 
+const MIGRATIONS = ['001_accounts.sql', '002_auth.sql']
 beforeAll(async () => {
-  expect(await migrate(sql(), [{ name: '001_accounts.sql', text: readFileSync('db/migrations/001_accounts.sql', 'utf8') }])).toEqual(['001_accounts.sql'])
+  const files = MIGRATIONS.map((name) => ({ name, text: readFileSync(`db/migrations/${name}`, 'utf8') }))
+  expect(await migrate(sql(), files)).toEqual(MIGRATIONS)
+  expect(await migrate(sql(), files)).toEqual([])
+  authLib.setAuth(authLib.makeAuth(pglitePool(pg)))
 })
 
+const auth = (handler: { POST?: (r: Request) => Promise<Response>; GET?: (r: Request) => Promise<Response> }, path: string, body?: unknown, ip = '1.2.3.4') =>
+  (handler.POST ?? handler.GET)!(
+    new Request(`https://dodger.nyc/api/auth/${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://dodger.nyc', 'x-real-ip': ip },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  )
+
+/** Sign in with an emailed code, the way the app will; returns the session token. */
+async function signIn(email: string) {
+  const sent = await auth(sendOtp, 'email-otp/send-verification-otp', { email, type: 'sign-in' })
+  expect(sent.status).toBe(200)
+  const otp = /\b(\d{6})\b/.exec(mail.at(-1)!.text)![1]
+  const res = await auth(signInOtp, 'sign-in/email-otp', { email, otp })
+  expect(res.status).toBe(200)
+  return res.headers.get('set-auth-token')!
+}
+
+const tokens: Record<string, string> = {}
 beforeEach(async () => {
-  await pg.exec('delete from cars; delete from prefs; delete from users;')
+  await pg.exec(
+    'delete from cars; delete from prefs; delete from users; delete from auth_sessions; delete from auth_accounts; delete from auth_users; delete from auth_verifications;',
+  )
   kv.clear()
   sets.clear()
   cancelled.length = 0
-  deletedAtClerk.length = 0
+  mail.length = 0
+  resendStatus = 200
+  tokens.alice = await signIn('alice@example.com')
 })
 
 afterEach(() => Object.assign(process.env, ENV))
 
 describe('accounts config and auth', () => {
   it('answers 503 with the missing env vars when accounts aren’t set up', async () => {
-    delete process.env.CLERK_SECRET_KEY
+    delete process.env.BETTER_AUTH_SECRET
     delete process.env.DATABASE_URL
+    delete process.env.RESEND_API_KEY
     const r = await call(me.GET, 'GET')
     expect(r.status).toBe(503)
-    expect(r.body.missing).toEqual(['CLERK_SECRET_KEY', 'DATABASE_URL or POSTGRES_URL'])
+    expect(r.body.missing).toEqual(['BETTER_AUTH_SECRET', 'DATABASE_URL or POSTGRES_URL'])
+    const a = await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'a@b.co', type: 'sign-in' })
+    expect(a.status).toBe(503)
+    expect((await a.json()).missing).toEqual(['BETTER_AUTH_SECRET', 'DATABASE_URL or POSTGRES_URL', 'RESEND_API_KEY'])
   })
 
   it('answers 401 without a valid session token', async () => {
@@ -165,17 +199,51 @@ describe('accounts config and auth', () => {
     expect((await call(me.GET, 'GET', undefined, { token: 'forged' })).status).toBe(401)
   })
 
-  it('rejects tokens issued for another origin', async () => {
-    process.env.CLERK_AUTHORIZED_PARTIES = 'https://elsewhere.example'
-    expect((await call(me.GET, 'GET')).status).toBe(401)
-    delete process.env.CLERK_AUTHORIZED_PARTIES
+  it('emails a 6-digit code, and a wrong one doesn’t sign in', async () => {
+    expect(mail[0]).toMatchObject({ to: 'alice@example.com' })
+    expect(mail[0].subject).toMatch(/^\d{6} /)
+    await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'bob@example.com', type: 'sign-in' })
+    const res = await auth(signInOtp, 'sign-in/email-otp', { email: 'bob@example.com', otp: '000000' })
+    expect(res.status).toBe(400)
+    expect(res.headers.get('set-auth-token')).toBeNull()
   })
 
-  it('creates the user on the first call, with the email from the provider', async () => {
+  it('the session token works as a bearer token for get-session', async () => {
+    const r = await getSession.GET(
+      new Request('https://dodger.nyc/api/auth/get-session', { headers: { authorization: `Bearer ${tokens.alice}` } }),
+    )
+    expect((await r.json()).user.email).toBe('alice@example.com')
+  })
+
+  it('stops sending codes at the daily cap, with a 429 the app can show', async () => {
+    kv.set(`rl:code-day:all:${Math.floor(Date.now() / 1000 / 86_400)}`, authLib.CODE_LIMITS.perDay)
+    const r = await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'bob@example.com', type: 'sign-in' }, '9.9.9.9')
+    expect(r.status).toBe(429)
+    expect((await r.json()).code).toBe('CODE_LIMIT')
+  })
+
+  it('passes on Resend’s own limit as the same 429', async () => {
+    resendStatus = 429
+    const r = await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'bob@example.com', type: 'sign-in' }, '9.9.9.9')
+    expect(r.status).toBe(429)
+    resendStatus = 500
+    const e = await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'cy@example.com', type: 'sign-in' }, '9.9.9.9')
+    expect(e.status).toBe(502)
+    expect((await e.json()).code).toBe('EMAIL_FAILED')
+  })
+
+  it('limits code requests per IP', async () => {
+    let last = 0
+    for (let i = 0; i <= authLib.CODE_LIMITS.perIpHour; i++)
+      last = (await auth(sendOtp, 'email-otp/send-verification-otp', { email: `p${i}@example.com`, type: 'sign-in' }, '5.5.5.5')).status
+    expect(last).toBe(429)
+  })
+
+  it('creates the user on the first call, with the email they signed in with', async () => {
     const r = await call(me.GET, 'GET')
     expect(r.status).toBe(200)
     expect(r.body).toMatchObject({
-      user: { id: 'user_alice', email: 'alice@example.com' },
+      user: { email: 'alice@example.com' },
       prefs: null,
       car: null,
       history: [],
@@ -202,7 +270,8 @@ describe('prefs', () => {
 
   it('keeps users apart', async () => {
     await call(prefsApi.PUT, 'PUT', { data: { home: [1, 2] }, updatedAt: ago(1) })
-    expect((await call(me.GET, 'GET', undefined, { token: 'tok-bob' })).body.prefs).toBeNull()
+    const bob = await signIn('bob@example.com')
+    expect((await call(me.GET, 'GET', undefined, { token: bob })).body.prefs).toBeNull()
   })
 })
 
@@ -287,24 +356,29 @@ describe('delete account', () => {
     await call(carApi.PUT, 'PUT', { car: car('100', 3) })
     await push.putDevice(DEVICE, device(['m1']))
     await push.putDevice(LINKED, device(['m2', 'm3']))
-    await push.linkDevice('user_alice', LINKED)
+    const { id } = (await call(me.GET, 'GET')).body.user
+    await push.linkDevice(id, LINKED)
 
     const r = await call(me.DELETE, 'DELETE', { deviceId: DEVICE })
     expect(r.body).toEqual({ deleted: true, devices: 2 })
     expect(cancelled.sort()).toEqual(['m1', 'm2', 'm3'])
     expect(await push.getDevice(DEVICE)).toBeNull()
     expect(await push.getDevice(LINKED)).toBeNull()
-    expect(deletedAtClerk).toEqual(['user_alice'])
+    expect((await pg.query('select count(*)::int as n from auth_users')).rows).toEqual([{ n: 0 }])
     expect(await pg.query('select count(*)::int as n from cars').then((x) => x.rows)).toEqual([{ n: 0 }])
     const [u] = (await pg.query('select email, deleted_at from users')).rows as { email: null; deleted_at: Date }[]
     expect(u.email).toBeNull()
     expect(u.deleted_at).toBeInstanceOf(Date)
   })
 
-  it('a token still valid after the delete can’t bring the account back, but can repeat the delete', async () => {
+  it('signs out every session, and the same email can start over as a new account', async () => {
+    const { id } = (await call(me.GET, 'GET')).body.user
+    await call(carApi.PUT, 'PUT', { car: car('1', 1) })
     await call(me.DELETE, 'DELETE')
-    expect((await call(me.GET, 'GET')).status).toBe(410)
-    expect((await call(carApi.PUT, 'PUT', { car: car('1', 1) })).status).toBe(410)
-    expect((await call(me.DELETE, 'DELETE')).status).toBe(200)
+    expect((await call(me.GET, 'GET')).status).toBe(401)
+    tokens.alice = await signIn('alice@example.com')
+    const again = (await call(me.GET, 'GET')).body
+    expect(again.user.id).not.toBe(id)
+    expect(again.car).toBeNull()
   })
 })
