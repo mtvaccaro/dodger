@@ -55,6 +55,8 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
 
 // three.js and the street scene load only when you first switch a drive to 3D.
+/** How long the 3D street takes to zoom out into the map; DriveView's own exit runs for the same time. */
+const ZOOM_OUT_MS = 650
 const DriveView3D = lazy(() => import('../drive3d/DriveView.tsx').then((m) => ({ default: m.DriveView })))
 
 export function Home() {
@@ -179,6 +181,17 @@ export function Home() {
   const scoreByFace = useMemo(() => new Map(steps.flatMap((st) => st.sides.map((x) => [x.faceId, x.score]))), [steps])
   useFollowDrive(route, steps, at, setStep)
   const [sheetH, setSheetH] = useState(0)
+  // Switching from 3D to the map: the street zooms out and fades over the map before the 3D view goes.
+  const [leaving3d, setLeaving3d] = useState(false)
+  const switchView = (v: 'map' | '3d') => {
+    if (v === 'map' && prefs.driveView === '3d' && !leaving3d) {
+      setLeaving3d(true)
+      setTimeout(() => {
+        usePrefs.getState().set({ driveView: 'map' })
+        setLeaving3d(false)
+      }, ZOOM_OUT_MS)
+    } else if (!leaving3d) prefs.set({ driveView: v })
+  }
 
   const rings = useMemo(
     () => (ds && walk && prefs.home ? zoneRings(reachTable(ds, walk, prefs.home), prefs.zones) : undefined),
@@ -458,6 +471,17 @@ export function Home() {
   const stop = selected ? stopById.get(selected) : null
   const info = selected ? walk?.get(selected) : null
 
+  // Dev only: `?drive=3d` or `?drive=map` plans a drive from the car (or home) and opens it in that view, skipping the
+  // route reveal. src/dev/driveLink.ts skips onboarding for it.
+  useEffect(() => {
+    const v = import.meta.env.DEV && ds ? new URLSearchParams(location.search).get('drive') : null
+    if (v !== '3d' && v !== 'map') return
+    prefs.set({ driveView: v })
+    const start = car?.at ?? prefs.home ?? PARK_SLOPE_CENTER
+    void plan(prefs, { ...DEFAULT_FIND, start, startAt: new Date() }).then(setRoute)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds])
+
   // Dev only: `?lap` plans a real drive from home and plays the Victory Lap as if you'd parked at its fourth stop;
   // `?lap=hard` parks at the last stop after a 47-minute search with a poor score, to see the calm version.
   useEffect(() => {
@@ -536,6 +560,7 @@ export function Home() {
       {route?.path && current && !parking && prefs.driveView === '3d' && (
         <Suspense fallback={<div className="d3 in-app" style={{ bottom: Math.max(0, sheetH - 24) }} />}>
           <DriveView3D
+            leaving={leaving3d}
             route={route}
             from={me ?? driveFrom}
             gps={!!me}
@@ -684,7 +709,7 @@ export function Home() {
             onPark={(faceId) => void startParking(undefined, faceId)}
             onEnd={() => setRoute(null)}
             onOptions={() => setPanel('options')}
-            view={{ kind: prefs.driveView, onChange: (v) => prefs.set({ driveView: v }) }}
+            view={{ kind: prefs.driveView, onChange: switchView }}
             progressM={follow?.progressM}
             onMore={request ? extendRoute : undefined}
             extending={extending}

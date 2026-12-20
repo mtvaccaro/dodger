@@ -130,7 +130,15 @@ type Props = {
   near?: LngLat | null
   /** Height of the app's drive drawer: the street fills the screen above it. */
   bottomInset?: number
+  /** Switching to the map: zoom out and fade, then the app takes the view away. */
+  leaving?: boolean
 }
+
+/** The camera's swoop between the street and a view from above, for switching to and from the map. */
+const ZOOM_IN_MS = 1100
+const ZOOM_OUT_MS = 650
+const easeOut = (t: number) => 1 - (1 - t) ** 3
+const easeIn = (t: number) => t * t
 
 async function load(given: Props) {
   const prefs = usePrefs.getState()
@@ -171,6 +179,7 @@ async function load(given: Props) {
 export function DriveView(props: Props = {}) {
   const inApp = !!props.route
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState('Planning a route…')
   const [hud, setHud] = useState<Hud | null>(null)
   const [playing, setPlaying] = useState(true)
@@ -185,7 +194,22 @@ export function DriveView(props: Props = {}) {
     gps: inApp && !!props.gps,
     seek: null as number | null,
     startWatch: null as (() => void) | null,
+    /** 0 = the chase camera, 1 = high above the car, looking down like the map. */
+    zoom: inApp ? 1 : 0,
+    /** When the current zoom started, and which way it goes. */
+    zoomFrom: 0,
+    zoomDir: 0 as -1 | 0 | 1,
+    /** Bottom inset, read by resize: the framing that cuts off the road below the car is for the app's view. */
+    inset: props.bottomInset ?? 0,
   })
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    ctl.current.inset = props.bottomInset ?? 0
+  }, [props.bottomInset])
+  useEffect(() => {
+    if (!props.leaving) return
+    Object.assign(ctl.current, { zoomFrom: performance.now(), zoomDir: 1 })
+  }, [props.leaving])
   useEffect(() => {
     Object.assign(ctl.current, { playing, rate, view, gps })
   }, [playing, rate, view, gps])
@@ -288,10 +312,17 @@ export function DriveView(props: Props = {}) {
         const w = canvas.clientWidth
         const h = canvas.clientHeight
         renderer!.setSize(w, h, false)
-        camera.aspect = w / h
         // A tall phone screen gets a wider vertical view so the street ahead still fits.
         // The tuning's field of view is for a tall phone; a wider screen gets proportionally less, so the street keeps its scale.
-        camera.fov = w / h < 0.75 ? tune.fov : tune.fov * (55 / 66)
+        const fov = w / h < 0.75 ? tune.fov : tune.fov * (55 / 66)
+        // In the app, above a short drawer, the chase camera would leave empty, unlit road below the car. Render the
+        // top of a taller view at the same scale instead: the car sits low and the street ahead gets the room.
+        const cut = inApp && ctl.current.inset > 0 ? Math.min(0.4, Math.max(0, (h / w - 1.2) * 0.45)) : 0
+        const fullH = h * (1 + cut)
+        camera.aspect = w / fullH
+        camera.fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (1 + cut)) * 180) / Math.PI
+        if (cut > 0) camera.setViewOffset(w, fullH, 0, 0, w, h)
+        else camera.clearViewOffset()
         camera.updateProjectionMatrix()
       }
       resize()
@@ -338,6 +369,7 @@ export function DriveView(props: Props = {}) {
       let fpsAt = last
       let fps = 0
       let focusW = 0
+      let drawn = 0
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick)
         const dt = Math.min(0.1, (now - last) / 1000)
@@ -383,7 +415,12 @@ export function DriveView(props: Props = {}) {
           focusW += (w * w * (3 - 2 * w) * tune.homeSwing - focusW) * (1 - Math.exp(-dt * 3))
           focus = { at: destination.front, weight: focusW }
         }
-        const p = drive.frame(m, dt, camera, c.view, focus)
+        if (c.zoomDir) {
+          const t = Math.min(1, (now - c.zoomFrom) / (c.zoomDir < 0 ? ZOOM_IN_MS : ZOOM_OUT_MS))
+          c.zoom = c.zoomDir < 0 ? 1 - easeOut(t) : easeIn(t)
+          if (t >= 1) c.zoomDir = 0
+        }
+        const p = drive.frame(m, dt, camera, c.view, focus, c.zoom)
         atmos.frame(dt, now / 1000, drive.car.position, camera)
         if (destination) {
           const pose = drive.pose(m)
@@ -392,6 +429,14 @@ export function DriveView(props: Props = {}) {
         const pending = world.update(p, 1)
         renderer!.render(scene, camera)
         frames++
+        // The first frame compiles the shaders and can take most of a second, so fade in and swoop down from above
+        // (coming from the map) only once frames are flowing; until then the camera holds high above the car.
+        if (++drawn === 2) {
+          // Straight on the element as well: a heavy frame can hold back React's render by a second or more.
+          rootRef.current?.classList.add('ready')
+          setReady(true)
+          if (inApp) Object.assign(c, { zoomFrom: now, zoomDir: -1 })
+        }
         if (now - fpsAt > 1000) {
           fps = Math.round((frames * 1000) / (now - fpsAt))
           frames = 0
@@ -462,7 +507,8 @@ export function DriveView(props: Props = {}) {
   const bestSide = step?.sides[0]?.side
   return (
     <div
-      className={inApp ? 'd3 in-app' : 'd3'}
+      ref={rootRef}
+      className={inApp ? `d3 in-app${ready ? ' ready' : ''}${props.leaving ? ' leaving' : ''}` : 'd3'}
       style={inApp ? { bottom: Math.max(0, (props.bottomInset ?? 0) - 24) } : undefined}
     >
       <canvas ref={canvasRef} className="d3-canvas" />
@@ -473,6 +519,7 @@ export function DriveView(props: Props = {}) {
       )}
       {status && <div className="d3-status">{status}</div>}
       {hud && (
+        // One card: the instruction, then (on the block to check) both curbs beside you, then home when it's here.
         <div className="d3-top">
           <div className={`d3-card ${hud.checking ? 'check' : ''}`}>
             <div className="d3-main">
@@ -489,7 +536,7 @@ export function DriveView(props: Props = {}) {
               ) : (
                 <>
                   <div className="d3-turn">
-                    <TurnIcon turn={hud.next?.turn ?? 'straight'} size={30} />
+                    <TurnIcon turn={hud.next?.turn ?? 'straight'} size={26} />
                   </div>
                   <div className="body">
                     {hud.next ? (
@@ -515,40 +562,42 @@ export function DriveView(props: Props = {}) {
             </div>
             {step && !hud.checking && (
               <div className="d3-then">
-                <span className="lbl">Then</span>
                 <span className="what">
-                  Check {step.sides.length > 1 ? 'both curbs' : `the ${bestSide} curb`} on{' '}
+                  Then check {step.sides.length > 1 ? 'both curbs' : `the ${bestSide} curb`} on{' '}
                   <b>{step.via.at(-1) ?? hud.here.street}</b>
                 </span>
                 <span className="dist">{fmtDist(step.blockM - hud.m)}</span>
               </div>
             )}
-          </div>
-          <div className="d3-curbs">
-            <CurbSide side="left" c={hud.here.left} />
-            <i className="rule" />
-            <CurbSide side="right" c={hud.here.right} />
-          </div>
-          {hud.dest && (
-            <div className="d3-dest">
-              <span className="pin">
-                {hud.dest.label === 'Home' ? (
-                  <House size={15} strokeWidth={2.6} />
+            {/* In the app, the curbs beside you matter on the block to check; on the way there they'd only cover the road. */}
+            {(hud.checking || !inApp) && (
+              <div className="d3-curbs">
+                <CurbSide side="left" c={hud.here.left} />
+                <i className="rule" />
+                <CurbSide side="right" c={hud.here.right} />
+              </div>
+            )}
+            {hud.dest && (hud.dest.ahead < 30 || !inApp) && (
+              <div className="d3-dest">
+                <span className="pin">
+                  {hud.dest.label === 'Home' ? (
+                    <House size={14} strokeWidth={2.6} />
+                  ) : (
+                    <MapPin size={14} strokeWidth={2.6} />
+                  )}
+                </span>
+                {hud.dest.ahead < 30 ? (
+                  <span>
+                    {hud.dest.label === 'Home' ? 'Home' : 'Your destination'} is on your <b>{hud.dest.side}</b>
+                  </span>
                 ) : (
-                  <MapPin size={15} strokeWidth={2.6} />
+                  <span>
+                    {hud.dest.label} on the <b>{hud.dest.side}</b> · {fmtDist(hud.dest.ahead)}
+                  </span>
                 )}
-              </span>
-              {hud.dest.ahead < 30 ? (
-                <span>
-                  {hud.dest.label === 'Home' ? 'Home' : 'Your destination'} is on your <b>{hud.dest.side}</b>
-                </span>
-              ) : (
-                <span>
-                  {hud.dest.label} on the <b>{hud.dest.side}</b> · {fmtDist(hud.dest.ahead)}
-                </span>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       )}
       {hud && !inApp && (

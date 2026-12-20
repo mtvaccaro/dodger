@@ -1,8 +1,11 @@
 import { Callout } from './Callout.tsx'
 import {
+  Box,
+  ChevronDown,
+  ChevronUp,
   CircleDollarSign,
-  Clock,
   Footprints,
+  Map as MapIcon,
   MapPinned,
   Sparkles,
   SlidersHorizontal,
@@ -13,8 +16,9 @@ import type { Curb, DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
-import { ViewSwitch, type DriveViewKind } from './ViewSwitch.tsx'
+import type { DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
+import { useState } from 'react'
 import { fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
 
 type Props = {
@@ -59,6 +63,8 @@ export function DriveGuide({
   view,
   retry,
 }: Props) {
+  // On the map the drawer opens to a short bar, so the map stays in view; Details shows the rest.
+  const [opened, setOpen] = useState(false)
   if (!steps.length)
     return (
       <>
@@ -133,73 +139,12 @@ export function DriveGuide({
   const here = move.arrived
   const note = milestone(steps, at)
   const curbs = s.curbs ?? legacyCurbs(s)
-  // Each curb has its own next sweep; when both are worth a look and they differ, show both.
-  const untils = curbs.map((c) => ('until' in c ? c.until : undefined))
-  const split =
-    untils[0] !== undefined && untils[1] !== undefined && untils[0]?.getTime() !== untils[1]?.getTime()
-      ? (untils as (Date | null)[])
-      : null
-  // Kept to what a driver can take in at a glance: the turn, where to look, how good it is, and two big buttons.
-  return (
-    <div className="driving">
-      <div className="drive-head">
-        <button className="stop-count" onClick={() => onShowList(true)}>
-          Stop {s.n}
-          <span> of {steps.length}</span>
-        </button>
-        {view && <ViewSwitch className="compact" view={view.kind} onChange={view.onChange} />}
-        {onOptions && (
-          <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
-            <SlidersHorizontal size={18} />
-          </button>
-        )}
-        <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
-          <X size={18} />
-        </button>
-      </div>
-      {notice && <p className="drive-notice">{notice}</p>}
-      <div className="maneuver">
-        <div className="maneuver-text">
-          {/* Approaching says which block is next; only arriving says "You're here", so the two never blur. */}
-          <span className="maneuver-verb">
-            {here
-              ? `You're here: check ${s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1 ? 'both curbs' : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} curb`}`
-              : move.main.turn == null || (move.main.turn === 'straight' && !move.then)
-                ? 'Next block'
-                : verb(move.main.turn)}
-          </span>
-          <span className="maneuver-street">{move.main.street}</span>
-          <span className="maneuver-sub">
-            {move.then
-              ? `Then ${move.then.turn === 'straight' ? 'straight' : move.then.turn} onto ${move.then.street}`
-              : capitalize(blockLabel(face))}
-          </span>
-        </div>
-        <div className={here ? 'sides now' : 'sides'}>
-          {curbs.map((c) => (
-            <CurbBox key={c.side} curb={c} />
-          ))}
-        </div>
-      </div>
-      <p className="drive-meta">
-        {split ? (
-          <>
-            <span>
-              <Clock size={14} /> ← <b>{fmtUntil(split[0])}</b>
-            </span>
-            <span>
-              <b>{fmtUntil(split[1])}</b> →
-            </span>
-          </>
-        ) : (
-          <span>
-            <Clock size={14} /> Until <b>{fmtUntil(s.nextTicket)}</b>
-          </span>
-        )}
-        <span>
-          <Footprints size={14} /> <b>{fmtWalk(s.walkMinutes)}</b>
-        </span>
-      </p>
+  // In 3D the street view's top card says where to turn, so the drawer is short enough to show its details always.
+  const in3d = view?.kind === '3d'
+  const open = in3d || opened
+  const block = capitalize(blockLabel(face))
+  const callouts = (
+    <>
       {stretch && (
         <Callout tone="warn" icon={MapPinned} title={`Park ${fmtStretchEnd(stretch, face)}`}>
           The rest of this curb has {stretch.avoided.map(fmtRule).join('; ')}.
@@ -219,7 +164,61 @@ export function DriveGuide({
           {fmtMeter(metered.meter)}
         </Callout>
       )}
-      {note && <Callout tone="info" icon={TrendingDown} title={note} />}
+    </>
+  )
+  const sides = (
+    <div className={here ? 'sides now' : 'sides'}>
+      {curbs.map((c) => (
+        <CurbBox key={c.side} curb={c} />
+      ))}
+    </div>
+  )
+  return (
+    <div className={`driving${open ? ' open' : ''}`}>
+      <div className="drive-head">
+        {onOptions && (
+          <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
+            <SlidersHorizontal size={22} />
+          </button>
+        )}
+        <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
+          <X size={22} />
+        </button>
+      </div>
+      {notice && <p className="drive-notice">{notice}</p>}
+      {!in3d && (
+        <div className="maneuver">
+          {/* Approaching says which block is next; only arriving says "You're here", so the two never blur. */}
+          <span className="maneuver-verb">
+            {here
+              ? `You're here: check ${s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1 ? 'both curbs' : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} curb`}`
+              : move.main.turn == null || (move.main.turn === 'straight' && !move.then)
+                ? 'Next block'
+                : verb(move.main.turn)}
+          </span>
+          <span className="maneuver-street">{move.main.street}</span>
+          {move.then && (
+            <span className="maneuver-sub">
+              Then {move.then.turn === 'straight' ? 'straight' : move.then.turn} onto {move.then.street}
+            </span>
+          )}
+        </div>
+      )}
+      {sides}
+      {here && callouts}
+      {open && (
+        <div className="drive-details">
+          <p className="drive-meta">
+            {in3d && <b>{face.name}</b>}
+            {block && <span>{block}</span>}
+            <span>
+              <Footprints size={14} /> <b>{fmtWalk(s.walkMinutes)}</b>
+            </span>
+          </p>
+          {!here && callouts}
+          {note && <Callout tone="info" icon={TrendingDown} title={note} />}
+        </div>
+      )}
       <div className="drive-buttons">
         <button className="primary" onClick={() => onPark(face.id)}>
           Parked here
@@ -230,12 +229,26 @@ export function DriveGuide({
             {extending ? 'Extending…' : 'Extend route'}
           </button>
         )}
+        {!in3d && (
+          <button
+            className="details-btn"
+            onClick={() => setOpen(!opened)}
+            aria-expanded={opened}
+            aria-label={opened ? 'Hide details' : 'Show details'}
+          >
+            {opened ? <ChevronDown size={22} /> : <ChevronUp size={22} />}
+          </button>
+        )}
       </div>
+      {view && (
+        <button className="view-btn" onClick={() => view.onChange(in3d ? 'map' : '3d')}>
+          {in3d ? <MapIcon size={18} /> : <Box size={18} />}
+          {in3d ? 'Switch to map' : 'Switch to 3D'}
+        </button>
+      )}
     </div>
   )
 }
-
-const fmtUntil = (d: Date | null) => (d ? fmtWhen(d) : '45+ days')
 
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
@@ -341,7 +354,9 @@ function CurbBox({ curb: c }: { curb: Curb }) {
       className={`side-box ${c.state}`}
       style={c.state === 'best' || c.state === 'look' ? { borderColor: color } : undefined}
     >
-      <span className="side-label">{c.side === 'left' ? '← L' : 'R →'}</span>
+      <span className="side-label" aria-label={c.side === 'left' ? 'Left curb' : 'Right curb'}>
+        {c.side === 'left' ? '←' : '→'}
+      </span>
       <span className={scored ? 'side-score' : 'side-why'} style={scored ? { color } : undefined} title={hint}>
         {main}
       </span>

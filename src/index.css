@@ -837,11 +837,11 @@ button.on {
 }
 
 /* Driving: a compact card, so the map keeps most of the screen. */
+/* One gap between every group in the drawer: the curb pills, the block, and each button. */
 .driving {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-top: 2px;
+  gap: 14px;
 }
 .driving > p {
   margin: 0 !important;
@@ -849,8 +849,9 @@ button.on {
 .drive-head {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin: -6px 0 -10px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: -12px -10px -10px 0;
 }
 .stop-count {
   margin-right: auto;
@@ -868,19 +869,13 @@ button.on {
   margin-left: 0;
 }
 .icon-btn.sm {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border: none;
   background: transparent;
   color: var(--text-3);
 }
 .maneuver {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.maneuver-text {
-  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -901,19 +896,19 @@ button.on {
   color: var(--text-2);
   line-height: 1.35;
 }
-/* Left and right curbs: two small pills beside the street name. */
+/* Left and right curbs: two equal pills under the street name, left curb on the left. */
 .sides {
-  flex: none;
-  display: flex;
-  gap: 6px;
-  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 .side-box {
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 9px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 10px;
   border: 1.5px solid var(--line-2);
   border-radius: 999px;
   background: var(--surface-2);
@@ -922,19 +917,24 @@ button.on {
   flex-direction: row-reverse;
 }
 .side-label {
-  font-size: 12px;
+  flex: none;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-3);
 }
 .side-score {
-  font-size: 15px;
+  min-width: 0;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 .side-why {
-  max-width: 64px;
-  font-size: 11px;
+  min-width: 0;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-2);
   white-space: nowrap;
@@ -956,10 +956,15 @@ button.on {
   opacity: 0.6;
 }
 
+.drive-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .drive-meta {
   display: flex;
-  gap: 16px;
-  margin-top: -4px !important;
+  gap: 4px 12px;
+  margin: 0;
   font-size: 14px;
   color: var(--text-2);
   flex-wrap: wrap;
@@ -987,6 +992,17 @@ button.on {
   min-height: 52px;
   border-radius: 999px;
   padding: 0 22px;
+}
+.view-btn {
+  min-height: 52px;
+  border-radius: 999px;
+  gap: 8px;
+  font-size: 16px;
+}
+.drive-buttons > .details-btn {
+  flex: none;
+  width: 52px;
+  padding: 0;
 }
 .drive-notice {
   display: flex;
@@ -1154,7 +1170,7 @@ button.on {
 .home-actions {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 14px;
 }
 .sheet.fixed {
   padding-top: 18px;
@@ -1276,7 +1292,7 @@ button.on {
   gap: 6px;
 }
 
-.drive-meta > span {
+.drive-meta > span:has(svg) {
   white-space: nowrap;
 }
 /* Callouts: one shape for every note, tinted by what it means. */

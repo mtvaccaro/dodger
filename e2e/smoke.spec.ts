@@ -28,19 +28,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it.
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await startDrive(page)
-  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
-  // Stops advance as you drive past them; the list jumps to any of them.
-  await page.getByRole('button', { name: /^Stop 1\b/ }).click()
-  await page.locator('.stops li').nth(1).click()
-  await expect(page.getByRole('button', { name: /^Stop 2\b/ })).toBeVisible()
-  // The drive is a short stretch; from its last stop, plan the next one.
-  await page.getByRole('button', { name: /^Stop 2\b/ }).click()
-  await page.locator('.stops li').last().click()
-  await page.getByRole('button', { name: 'Extend route' }).click()
-  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
-  // Drives open in 3D; the drawer's switch brings the map back.
-  await expect(page.getByRole('radio', { name: '3D' })).toHaveAttribute('aria-checked', 'true')
-  await page.getByRole('radio', { name: 'Map' }).click()
+  await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
+  // Drives open in 3D; the drawer's button brings the map back.
+  await page.getByRole('button', { name: 'Switch to map' }).click()
   // The whole drive, on and off.
   await page.getByRole('switch', { name: 'Full route' }).click()
   await expect(page.getByRole('switch', { name: 'Full route' })).toHaveAttribute('aria-checked', 'true')
@@ -72,12 +62,12 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Find a spot goes straight to a drive; Options in the drive changes the choices and plans again.
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await startDrive(page)
-  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Route options' }).click()
   await page.getByRole('radio', { name: /Close to home/ }).click()
   await page.getByRole('button', { name: 'New route' }).click()
   await startDrive(page)
-  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'End drive' }).click()
 
   // Alerts: on iPhone the calendar opens a served .ics (api/ics.js), one alerting event per remaining stage.
@@ -136,13 +126,13 @@ test('works offline after the first visit', async ({ page, context }) => {
   await page.reload()
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await startDrive(page)
-  await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
 })
 
 /** The route builds on the map and holds for Start driving; with no map (its tiles unreachable) the drive just starts. */
 async function startDrive(page: Page) {
   const start = page.getByRole('button', { name: 'Start driving' })
-  await expect(start.or(page.getByRole('button', { name: /^Stop 1\b/ }))).toBeVisible({ timeout: 15_000 })
+  await expect(start.or(page.getByRole('button', { name: 'Parked here' }))).toBeVisible({ timeout: 15_000 })
   if (await start.isVisible()) await start.click()
 }
 
@@ -176,6 +166,6 @@ test.describe('location not yet allowed', () => {
     await expect(page.getByRole('dialog', { name: /Location is off|Start the route where you are/ })).toBeVisible()
     await page.getByRole('button', { name: 'Start from home' }).click()
     await startDrive(page)
-    await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   })
 })
