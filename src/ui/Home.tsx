@@ -166,7 +166,8 @@ export function Home() {
   const openPrebaked = async (which: 'A' | 'B') => {
     const pre = await loadPrebaked()
     const current = useParking.getState().car
-    if (!pre || !current || pre.carId !== current.id) return setError('No route saved for this spot. Tap Find a spot to plan one.')
+    if (!pre || !current || pre.carId !== current.id)
+      return setError('No route saved for this spot. Tap Find a spot to plan one.')
     if (pre[which].path) return setRoute(pre[which])
     // Saved before drives had step-by-step legs: plan it again from the car, for the same time, and keep that.
     const fresh = await plan(prefs, { start: current.at, startAt: pre.startAt, mode: which === 'A' ? 'max' : 'quick' })
@@ -531,7 +532,8 @@ export function Home() {
       checked.current = new Set()
       setSearchStartedAt(later ? null : Date.now())
       if (!later) startDrive(routeId)
-      if (then === 'drive' && !later) track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView })
+      if (then === 'drive' && !later)
+        track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView })
       if (then === 'elsewhere') setNearMode('other')
       setPanel(then === 'drive' ? null : 'options')
     } catch (e) {
@@ -686,7 +688,9 @@ export function Home() {
   }, [ds])
 
   return (
-    <div className={`app${reveal ? ' revealing' : ''}${held ? ' reveal-held' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}>
+    <div
+      className={`app${reveal ? ' revealing' : ''}${held ? ' reveal-held' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}
+    >
       {reveal && ds && map && (
         <RouteReveal
           key={reveal.id}
@@ -932,9 +936,7 @@ export function Home() {
                   }
                 : undefined
             }
-            notice={
-              rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error
-            }
+            notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error}
           />
         ) : panel === 'settings' ? (
           <SettingsPanel
