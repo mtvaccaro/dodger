@@ -56,3 +56,14 @@ Dodger's backlog lives in Notion (Dodger → Backlog). Follow the Agent Protocol
 - Reference the task ID (DODGER-n) in commits and PRs.
 - At end: set Ready to test (never Done), add the PR link, and overwrite Agent notes with: changed / left / how to test.
 - New work found → new task in Inbox with Source = Agent found.
+
+## Working alongside other sessions
+
+Several Claude sessions work on Dodger at once. One coordinator session owns this folder; everything else works in its own worktree.
+
+1. Only the coordinator works in `/Users/mattvaccaro/dodger` itself. Every other session works in its own worktree, `.claude/worktrees/dodger-<n>-<slug>`, on branch `claude/dodger-<n>-<slug>`, cut from the integration branch: `beta-reminders` until PR #1 merges, then `main`.
+2. Stage and commit files by name. No `git add -A`, `git commit -a`, bare `git stash`, `git reset --hard` or `git checkout --` in a folder another session might use.
+3. One Notion task per session. Before starting, check the In progress tasks for the same files (`src/ui/Home.tsx`, `src/index.css`, `site/index.html` and `src/engine/router.ts` change most often). If one overlaps, set Blocked by instead of working on the same files.
+4. Before handing back, rebase onto the integration branch and pass `npm test`, `npm run lint`, `npm run build` and `npm run e2e`. Push the branch and open a PR against the integration branch. Only the coordinator merges.
+5. After a merge, the coordinator removes the worktree and branch and archives the session.
+6. Don't commit paths specific to one machine, such as worktree entries in `.claude/launch.json`.
