@@ -46,6 +46,7 @@ type Row = {
   faces: number
   viable: number
   noData: number
+  notParking: number
   texts: Map<string, number>
 }
 const rows = new Map<string, Row>()
@@ -54,7 +55,7 @@ const row = (k: string) => {
   if (!r)
     rows.set(
       k,
-      (r = { signs: 0, snapped: 0, unsnapped: 0, unparsed: 0, faces: 0, viable: 0, noData: 0, texts: new Map() }),
+      (r = { signs: 0, snapped: 0, unsnapped: 0, unparsed: 0, faces: 0, viable: 0, noData: 0, notParking: 0, texts: new Map() }),
     )
   return r
 }
@@ -73,14 +74,15 @@ for (const b of faces) {
   r.faces++
   if (!b.disqualified) r.viable++
   if (b.disqualified === 'noData') r.noData++
+  if (b.disqualified === 'notParking') r.notParking++
 }
-console.log('\nneighborhood        signs  snapped  unsnapped  unparsed  faces  viable  noData')
+console.log('\nneighborhood        signs  snapped  unsnapped  unparsed  faces  viable  noData  notParking')
 for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name)]) {
   const r = rows.get(name)
   if (!r) continue
   const pct = (n: number, d: number) => `${n} (${d ? Math.round((n / d) * 100) : 0}%)`
   console.log(
-    `${name.padEnd(18)} ${String(r.signs).padStart(6)} ${pct(r.snapped, r.signs).padStart(11)} ${String(r.unsnapped).padStart(9)} ${String(r.unparsed).padStart(9)} ${String(r.faces).padStart(6)} ${pct(r.viable, r.faces).padStart(11)} ${pct(r.noData, r.faces).padStart(10)}`,
+    `${name.padEnd(18)} ${String(r.signs).padStart(6)} ${pct(r.snapped, r.signs).padStart(11)} ${String(r.unsnapped).padStart(9)} ${String(r.unparsed).padStart(9)} ${String(r.faces).padStart(6)} ${pct(r.viable, r.faces).padStart(11)} ${pct(r.noData, r.faces).padStart(10)} ${pct(r.notParking, r.faces).padStart(11)}`,
   )
   const top = [...r.texts].sort((a, b) => b[1] - a[1]).slice(0, 3)
   for (const [text, n] of top) console.log(`    x${n} ${text}`)

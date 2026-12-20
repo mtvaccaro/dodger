@@ -50,8 +50,18 @@ export type Segment = {
   oneway: 1 | -1 | 0 | null
 }
 
-/** Why a block-face is never offered. noData = no time-based regulation sign was matched to it. */
-export type DisqualifyReason = 'noStanding' | 'noStopping' | 'noParking' | 'reserved' | 'commercial' | 'noData'
+/**
+ * Why a block-face is never offered. noData = no time-based regulation sign was matched to it. notParking = no signs
+ * at all, and it isn't a curb anyone parks on: a median, an arterial, a bridge, a curb with nothing built along it.
+ */
+export type DisqualifyReason =
+  | 'noStanding'
+  | 'noStopping'
+  | 'noParking'
+  | 'reserved'
+  | 'commercial'
+  | 'noData'
+  | 'notParking'
 
 export type BlockFace = {
   /** `${segmentId}${side}` */

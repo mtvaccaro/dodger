@@ -13,7 +13,8 @@ export function loadDataset(): Promise<Dataset> {
   return pending
 }
 
-export type FaceStyle = { color: string; width?: number; opacity?: number; label?: string }
+/** `dashed`: a curb whose rules aren't known, drawn as a dashed line so it reads as unknown rather than empty. */
+export type FaceStyle = { color: string; width?: number; opacity?: number; label?: string; dashed?: boolean }
 
 /**
  * Block-faces as GeoJSON lines, styled by `style` (return null to hide a face).
@@ -32,6 +33,7 @@ export function blockFaceGeoJSON(ds: Dataset, style: (id: string) => FaceStyle |
         color: s.color,
         width: s.width ?? 1,
         opacity: s.opacity ?? 1,
+        dashed: !!s.dashed,
       },
       geometry: { type: 'LineString', coordinates: ds.segments[b.segment].nodes.map((i) => ds.nodes[i]) },
     })

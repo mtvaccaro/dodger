@@ -132,6 +132,8 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onL
                 ? `${fmtWhen(sweep.next.start)}–${fmtTime(sweep.next.end)}`
                 : face?.disqualified === 'noData'
                   ? 'No sign data. Check the signs.'
+                  : face?.disqualified === 'notParking'
+                    ? 'No signs on file. Check the signs.'
                   : 'None in 45 days'}
             </dd>
           </div>

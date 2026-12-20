@@ -23,10 +23,10 @@ import { bearing, bearingAt, clearUntil, locateOnLine, overpassLayers, sliceLine
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { MUTED, ZONE_COLOR } from './colors.ts'
-import { blockFaceGeoJSON, curbCompass, faceMidpoint } from './dataset.ts'
+import { LINE, MUTED, ZONE_COLOR } from './colors.ts'
+import { blockFaceGeoJSON, curbCompass, faceMidpoint, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
-import { fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { AlertsPanel } from './AlertsPanel.tsx'
@@ -60,6 +60,9 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
 // Dev only: `?panel=alerts` or `?panel=settings` opens Reminders or Settings.
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
+
+/** A curb with no sign data: dashed gray, about as bright as a curb that's never offered. */
+const UNKNOWN_CURB: FaceStyle = { color: LINE.gray, opacity: 0.22, dashed: true }
 
 // three.js and the street scene load only when you first switch a drive to 3D.
 /** How long the 3D street takes to zoom out into the map; DriveView's own exit runs for the same time. */
@@ -233,11 +236,15 @@ export function Home() {
       if (parking)
         return id === parking.faceId
           ? { color: '#ffffff', width: 3 }
-          : b.disqualified
-            ? null
-            : { color: MUTED, opacity: 0.6 }
+          : b.disqualified === 'noData'
+            ? UNKNOWN_CURB
+            : b.disqualified
+              ? null
+              : { color: MUTED, opacity: 0.6 }
       if (w.zone === 'out' || (w.zone === 'red' && !prefs.expandRed && w.paint !== 'always')) return null
-      if (b.disqualified) return b.disqualified === 'noData' ? null : { color: MUTED, opacity: 0.5 }
+      // No sign data: dashed gray, so an unknown curb doesn't look like an empty street. Medians, plazas and other
+      // curbs nobody parks on get the muted no-parking line like any other curb that's never offered.
+      if (b.disqualified) return b.disqualified === 'noData' ? UNKNOWN_CURB : { color: MUTED, opacity: 0.5 }
       if (route) {
         const s = stopById.get(id)
         // Guided drive: no curbs at all; the card's left and right boxes say what to look for.
@@ -738,7 +745,11 @@ export function Home() {
             {stop && <StopDetail stop={stop} face={face} />}
             {face.disqualified && (
               <Callout tone="alert" icon={Ban} title="Not offered">
-                {face.disqualified}
+                {face.disqualified === 'noData'
+                  ? 'No sign data. Check the signs.'
+                  : face.disqualified === 'notParking'
+                    ? 'Not a parking curb. No signs on file.'
+                    : REASON_LABEL[face.disqualified]}
               </Callout>
             )}
             <button onClick={() => setSelected(null)}>Back</button>

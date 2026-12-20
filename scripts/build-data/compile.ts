@@ -60,6 +60,9 @@ export type Exclusion =
   | NoSignKind
   | null
 
+/** Exclusions that mean the curb isn't one anyone parks on, as opposed to one whose signs we lack. */
+const NOT_PARKING = new Set<Exclusion>(['structure', 'osmNoParking', 'median', 'arterial', 'noFrontage', 'short'])
+
 type TaggedSegment = Segment & { tags?: Record<string, string> }
 
 type Snap = { seg: number; dist: number; side: Side; along: number; dir: [number, number]; offset: [number, number] }
@@ -638,13 +641,17 @@ export function compile(raw: {
                 ? reason
                 : 'noStanding'
               : null
+      let shown = disqualified
       if (disqualified === 'noData') {
         const kind: NoSignKind = a.zones.some((z) => z.kind === 'noData')
           ? 'unparsed'
           : a.signs > 0 || a.zones.length > 0
             ? 'anytimeOnly'
             : 'zero'
-        stats.noSign.push({ id: `${sg.id}${side}`, kind, exclude: kind === 'zero' ? exclusion(sg, side, a, curbM) : kind })
+        const exclude = kind === 'zero' ? exclusion(sg, side, a, curbM) : kind
+        stats.noSign.push({ id: `${sg.id}${side}`, kind, exclude })
+        // No signs and plainly not a parking curb: say so, rather than draw it as unknown.
+        if (exclude && NOT_PARKING.has(exclude)) shown = 'notParking'
       }
       blockFaces.push({
         id: `${sg.id}${side}`,
@@ -658,7 +665,7 @@ export function compile(raw: {
         hydrants: a.hydrants,
         density: sg.lengthM > 0 ? Math.round((a.units / sg.lengthM) * 100 * 10) / 10 : 0,
         rules,
-        disqualified,
+        disqualified: shown,
         signCount: a.signs,
       })
     }

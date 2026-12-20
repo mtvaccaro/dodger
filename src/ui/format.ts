@@ -1,3 +1,5 @@
+import type { DisqualifyReason } from '../engine/types.ts'
+
 const TZ = 'America/New_York'
 const DAY_TIME = new Intl.DateTimeFormat('en-US', {
   timeZone: TZ,
@@ -37,6 +39,17 @@ export function fmtRunway(hours: number): string {
 }
 
 export const fmtWalk = (minutes: number) => `${Math.max(1, Math.round(minutes))} min walk`
+
+/** Why a curb is never offered, as a short label. */
+export const REASON_LABEL: Record<DisqualifyReason, string> = {
+  noStanding: 'No standing',
+  noStopping: 'No stopping',
+  noParking: 'No parking',
+  reserved: 'Reserved',
+  commercial: 'Commercial',
+  noData: 'No sign data',
+  notParking: 'Not a parking curb',
+}
 
 const KIND: Record<string, string> = {
   cleaning: 'street cleaning',

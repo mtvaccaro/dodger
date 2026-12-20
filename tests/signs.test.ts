@@ -150,8 +150,24 @@ describe('signs from the neighborhoods around Park Slope', () => {
     })
   })
 
-  it('leaves time-limit and parking-permitted signs unparsed', () => {
-    expect(parseSign('2 HOUR PARKING 8:30AM-7PM EXCEPT SUNDAY <->').status).toBe('unparsed')
-    expect(parseSign('PARKING PERMITTED WEDNESDAY 8AM-6PM ONLY -->').status).toBe('unparsed')
+  it('reads a time limit as no parking for a long stay during its window', () => {
+    expect(rules('2 HOUR PARKING 8:30AM-7PM EXCEPT SUNDAY <-> (SUPERSEDES SP-146E)')).toEqual([
+      { kind: 'noParking', anytime: false, days: [1, 2, 3, 4, 5, 6], start: 510, end: 1140 },
+    ])
+    expect(rules('1 HOUR PARKING 9AM-7PM MONDAY-SATURDAY')[0]).toMatchObject({ days: [1, 2, 3, 4, 5, 6], start: 540 })
+  })
+
+  it('reads parking permitted only in a window as no parking at every other time', () => {
+    expect(rules('PARKING PERMITTED WEDNESDAY 8AM-6PM ONLY --> (SUPERSEDES SP-155DA)')).toEqual([
+      // Wednesday 6PM to Thursday 8AM, then 8AM round the clock every other day.
+      { kind: 'noParking', anytime: false, days: [3], start: 1080, end: 480 },
+      { kind: 'noParking', anytime: false, days: [0, 1, 2, 4, 5, 6], start: 480, end: 480 },
+    ])
+    expect(rules('PARKING PERMITTED MONDAY 7AM-7PM ONLY -->')[0]).toMatchObject({ days: [1], start: 1140, end: 420 })
+  })
+
+  it('leaves a parking-permitted sign with no readable window unparsed', () => {
+    expect(parseSign('2 HOUR PARKING').status).toBe('unparsed')
+    expect(parseSign('PARKING PERMITTED 8AM-6PM 10AM-4PM ONLY').status).toBe('unparsed')
   })
 })
