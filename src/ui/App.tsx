@@ -8,6 +8,12 @@ import { Onboarding } from './Onboarding.tsx'
 import { Toasts } from './Toast.tsx'
 import { inAppBrowser, installSkipped, isIOS, isStandalone } from './platform.ts'
 
+// Dev only: ?plan=<lat>,<lng> makes that point home, skips onboarding and opens the route view (Home.tsx).
+if (import.meta.env.DEV) {
+  const [lat, lng] = (new URLSearchParams(location.search).get('plan') ?? '').split(',').map(Number)
+  if (Number.isFinite(lat) && Number.isFinite(lng)) usePrefs.getState().set({ home: [lng, lat], onboarded: true })
+}
+
 export default function App() {
   const onboarded = usePrefs((p) => p.onboarded && !!p.home)
   // iPhone in the browser: install first, before any setup that wouldn't carry over to the Home Screen app.

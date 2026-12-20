@@ -492,6 +492,17 @@ export function Home() {
     void findParking({ ...DEFAULT_FIND, near: p.at, metered: true })
   }
 
+  // Dev only: ?plan=<lat>,<lng> (see App.tsx) opens the route view from home once the map is up, with no location ask.
+  const [planLink] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('plan'))
+  useEffect(() => {
+    if (!planLink || !map || !ds) return
+    history.replaceState(null, '', location.pathname)
+    const id = setTimeout(() => void findParking({ ...DEFAULT_FIND, startAt: new Date() }))
+    return () => clearTimeout(id)
+    // Once per link, when the map and data are ready.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planLink, map, ds])
+
   /** Straight into a drive with the usual choices; Options in the drive changes them. */
   const startDefault = () => {
     setNearMode('home')
