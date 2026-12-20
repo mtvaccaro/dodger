@@ -13,13 +13,14 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByRole('heading', { name: "Where's your car?" })).toBeVisible()
   await page.getByRole('button', { name: "I'm not parked right now" }).click()
 
-  // Home and walk distance on one screen, from Settings.
-  await page.getByRole('button', { name: 'Settings' }).click()
-  await page.getByRole('button', { name: /Home and walking distance/ }).click()
+  // The first Find a spot asks where to park near; Home sets home and walk distance on one screen.
+  await page.getByRole('button', { name: 'Find a spot' }).click()
+  await expect(page.getByRole('heading', { name: 'Park near where?' })).toBeVisible()
+  await page.getByRole('button', { name: /^Home/ }).click()
   await expect(page.getByRole('heading', { name: "Where's home?" })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Plan my route' })).toBeDisabled()
   // Drop the home pin in the middle of the map; the walk question appears with it.
-  const map = page.locator('.map')
+  const map = page.locator('.fr-setup .map')
   const box = (await map.boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3)
   const walk = page.getByRole('radiogroup', { name: 'How far will you walk from the car?' })
@@ -37,11 +38,10 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Rings sized by hand: no walk answer picked, and they're kept.
   await expect(page.getByText('Your rings: 9, 14 and 19 min.')).toBeVisible()
   await walk.getByRole('radio', { name: '5 min', exact: true }).click()
-  await page.getByRole('button', { name: 'Save' }).click()
 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it. The first route opens with how
   // routes work.
-  await page.getByRole('button', { name: 'Find a spot' }).click()
+  await page.getByRole('button', { name: 'Plan my route' }).click()
   await expect(page.getByRole('dialog', { name: 'How your route works' })).toBeVisible()
   await page.getByRole('button', { name: 'Show my route' }).click()
   await startDrive(page)

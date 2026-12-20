@@ -19,6 +19,8 @@ export type SetupStart = 'where' | 'home'
 type Props = {
   /** 'where': the first Find a spot asks where to park near; 'home': straight to home and walk distance. */
   start: SetupStart
+  /** Over Home, rather than in place of it. */
+  overlay?: boolean
   /** The main button: "Plan my route" from Find a spot, "Save" from Settings. */
   doneLabel: string
   /** Home and walk distance are saved; go on (plan the route, or back to the app). */
@@ -35,7 +37,7 @@ type Props = {
  * screen: the rings draw around home as soon as it's picked, and one walk answer (5, 10 or 15 minutes) sizes all
  * three. Adjust rings opens the ring editor for anyone who wants them by hand. Settings → Home opens it too.
  */
-export function HomeSetup({ start, doneLabel, onDone, onBack, onHere, onSomewhere }: Props) {
+export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, onSomewhere }: Props) {
   const prefs = usePrefs()
   const ds = useDataset()
   const [phase, setPhase] = useState<SetupStart>(start)
@@ -72,7 +74,7 @@ export function HomeSetup({ start, doneLabel, onDone, onBack, onHere, onSomewher
 
   if (phase === 'where')
     return (
-      <div className="app first-run">
+      <div className={`app first-run${overlay ? ' fr-overlay' : ''}`}>
         <div className="fr-page fr-where">
           <button className="fr-back" aria-label="Back" onClick={onBack}>
             <ChevronLeft size={20} />
@@ -109,7 +111,7 @@ export function HomeSetup({ start, doneLabel, onDone, onBack, onHere, onSomewher
     )
 
   return (
-    <div className="app first-run fr-setup">
+    <div className={`app first-run fr-setup${overlay ? ' fr-overlay' : ''}`}>
       <MapView
         home={home}
         onMap={setMap}

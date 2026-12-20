@@ -175,3 +175,11 @@ button.fr-back.on-map {
   flex-direction: column;
   gap: 14px;
 }
+
+/* Park near where? over Home, on the first Find a spot. Under the location ask (z-index 70). */
+.first-run.fr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+}

@@ -40,6 +40,7 @@ import { geoPermission, locate, useGeoPermission } from './location.ts'
 import { Wordmark } from './Logo.tsx'
 import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
+import { HomeSetup } from './HomeSetup.tsx'
 import { RouteIntro } from './RouteIntro.tsx'
 import { needsRouteIntro } from './routeIntroSeen.ts'
 import { VictoryLap } from './VictoryLap.tsx'
@@ -507,11 +508,13 @@ export function Home() {
   const findParking = async (first: FindRequest) => {
     setBusy(true)
     setError(null)
+    // Read now, not from this render: home may have been set a moment ago (Park near where?).
+    const home = usePrefs.getState().home
     track('route_requested', { mode: first.mode, near_other: !!first.near, later: first.startAt != null })
     try {
       // A preview for later starts at the car (or home); driving now starts where you are.
       const later = first.startAt != null
-      const start = later ? (car?.at ?? prefs.home!) : ((await locate('route')) ?? car?.at ?? prefs.home!)
+      const start = later ? (car?.at ?? home!) : ((await locate('route')) ?? car?.at ?? home!)
       // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
       // offered there plans again from the same start, with a shorter build.
       let req = first
@@ -519,7 +522,7 @@ export function Home() {
       let then: 'drive' | 'options' | 'elsewhere' = 'drive'
       let routeId = ''
       for (let revising = false; ; revising = true) {
-        const target = req.near ?? prefs.home!
+        const target = req.near ?? home!
         setReveal({ id: ++revealId.current, start, target, route: null, req, revising })
         const choice = new Promise<RevealChoice>((r) => (revealChoice.current = r))
         const startAt = req.startAt ?? new Date()
@@ -629,12 +632,26 @@ export function Home() {
    * drive changes them. The first time, the route explainer comes first.
    */
   const startDefault = () => {
-    const go = () => {
+    // No home yet (the first run is car first): ask where to park near, once, before the first route.
+    if (!prefs.home) return setNearAsk(true)
+    withIntro(() => {
       setNearMode('home')
       void findParking(DEFAULT_FIND)
-    }
+    })
+  }
+  const withIntro = (go: () => void) => {
     if (needsRouteIntro(car, moves)) setIntro({ again: false, then: go })
     else go()
+  }
+  /** Park near where? (HomeSetup), on Find a spot with no home set. */
+  const [nearAsk, setNearAsk] = useState(false)
+  const findNearPlace = (p: LngLat, label: string | null) => {
+    setNearAsk(false)
+    withIntro(() => {
+      setNearMode('other')
+      pickNear(p, label)
+      void findParking({ ...DEFAULT_FIND, near: p })
+    })
   }
 
   // Find a spot is open with "Somewhere else" picked: a tap on the map sets where you're headed.
@@ -766,6 +783,27 @@ export function Home() {
           onChoose={(c) => revealChoice.current(c)}
           onExit={() => setReveal(null)}
           onHowItWorks={() => setIntro({ again: true })}
+        />
+      )}
+      {nearAsk && (
+        <HomeSetup
+          start="where"
+          overlay
+          doneLabel="Plan my route"
+          onBack={() => setNearAsk(false)}
+          onDone={() => {
+            setNearAsk(false)
+            withIntro(() => {
+              setNearMode('home')
+              void findParking(DEFAULT_FIND)
+            })
+          }}
+          onHere={async () => {
+            // Location asks in the app first; without it, stay here for Home or Somewhere else.
+            const here = await locate('route')
+            if (here) findNearPlace(here, null)
+          }}
+          onSomewhere={(p) => findNearPlace(p.at, p.title)}
         />
       )}
       {intro && (
