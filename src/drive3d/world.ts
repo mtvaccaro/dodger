@@ -247,7 +247,7 @@ type Chunk = {
   stats?: DecorStats
 }
 
-/** Park Slope as 3D chunks, built around the car as it drives and dropped behind it. */
+/** The covered neighborhoods as 3D chunks, built around the car as it drives and dropped behind it. */
 export class World {
   readonly root = new THREE.Group()
   readonly lines: Line[]

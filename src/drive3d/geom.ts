@@ -1,6 +1,6 @@
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
 
-/** Local flat coordinates in meters: x east, y north, from the middle of Park Slope. */
+/** Local flat coordinates in meters: x east, y north, from the middle of Park Slope (good to well under 1% across the covered area). */
 export type XY = [number, number]
 
 const KX = 111_320 * Math.cos((PARK_SLOPE_CENTER[1] * Math.PI) / 180)
