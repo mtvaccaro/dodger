@@ -18,7 +18,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await expect(page.getByRole('heading', { name: 'Park near where?' })).toBeVisible()
   await page.getByRole('button', { name: /^Home/ }).click()
-  await expect(page.getByRole('heading', { name: "Where's home?" })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Where’s home?' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Plan my route' })).toBeDisabled()
   // Drop the home pin in the middle of the map; the walk question appears with it.
   const map = page.locator('.fr-setup .map')

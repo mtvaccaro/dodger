@@ -157,7 +157,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
           </>
         ) : (
           <>
-            <h2>Where's home?</h2>
+            <h2>Where’s home?</h2>
             <PlaceSearch
               placeholder="Address or cross streets"
               value={homeLabel ?? undefined}
