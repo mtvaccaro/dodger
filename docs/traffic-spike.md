@@ -97,6 +97,28 @@ Drop the Barclays penalty. No free source separates event nights, and Barclays s
 
 Follow-up worth considering: measure real block times from Dodger's own drives (avenue against side street, school blocks at 2:00-3:15 against other times). If avenues come out much slower than side streets, add one static avenue factor to the edge cost.
 
+## If traffic costing ships: explaining and overriding it
+
+Requirement (tracked in its own Backlog task, blocked by this one): drivers are told that Dodger uses traffic patterns and where they come from, the route says when an expected street was skipped or pushed later because of traffic, and the driver can add that street back or turn avoidance off. This section covers only what the router and dataset would need to support that.
+
+How traffic costing changes a route today: `planRoute` visits every face in a pass and stops only at `maxRouteM`, which stays in meters. So traffic costing never drops a curb outright. It changes two things: the connecting blocks driven between curbs (`pathBefore`), and the order in which curbs are picked (the `pickScore` uses the costed distance). A curb disappears only when reordering pushes it past `maxRouteM`.
+
+What the router would need:
+
+- A meters-only baseline to compare against. Plan the route twice, once with costing off and once with it on, and compare the two. One `planRoute` call took about 20 ms in the spike, so a second call in the worker is cheap. Comparing two finished routes is simpler and more honest than trying to trace each cost change through the greedy planner.
+- A per-face record of what traffic changed, as optional fields on `Route` (older saved routes lack them):
+  - `pushedLater`: faces that are reached later than in the baseline, with how much later (meters or minutes along the drive) and the avenue blocks that made the difference.
+  - `dropped`: faces that were in the baseline but fell past `maxRouteM`.
+  - `avoided`: blocks on the baseline path that the traffic route drove around, each with its cost factor at that hour and the corridor profile it came from.
+- Source attribution in the dataset. `parkslope.json` would carry each costed segment's profile id, plus a top-level record of the source (dataset name and ID, date range, build date), so the UI can say where the pattern comes from without hard-coding it.
+- Override inputs on `RouteParams`:
+  - `traffic: boolean` to turn costing off. That's the same plan as the baseline, so it costs nothing extra.
+  - `keepFaces?: string[]`, the counterpart of the existing `skipFaces`, for streets the driver adds back. Those faces keep their baseline place in the pass order, and their own blocks are costed in meters.
+- A materiality threshold. Report a change, and keep the traffic route, only when it saves real time, say at least 1 minute to the first worth-checking curbs. Below that, return the baseline. Otherwise the route would explain changes that are only reshuffled ties: in the spike, rush-hour costing moved 5–6% of the first 40 blocks while saving about 0.1 min, and sometimes made the sweep slower.
+- Determinism. The explanation is only trustworthy if the same inputs give the same route, so the profile table's version should be stored on the saved route.
+
+Does the override change the recommendation? No, it strengthens it. Time-of-day costing saves about 0.1 min per route at rush hour. With the threshold above, it would almost never pass, so the explanation and override work would ship for routes that look the same as today's. Without the threshold, drivers would be shown traffic reasons for changes that save nothing. The same requirements would apply to the static avenue factor in the follow-up, which saved about 1 min under the pessimistic assumption. If drive-trace measurements support that factor, this section is the router checklist for it.
+
 ## Reproducing
 
 Scripts and downloads from this spike are in the session scratchpad, which isn't committed:
