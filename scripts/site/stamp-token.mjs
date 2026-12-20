@@ -1,11 +1,8 @@
-// Puts the Mixpanel project token into the built landing page (dist/index.html), the way Vite does for the app.
+// Puts the Mixpanel project token into the built landing page script (dist/mp.js), the way Vite does for the app.
 // The token is public: it only lets a page send events. Without VITE_MIXPANEL_TOKEN the placeholder stays and the
-// page sends nothing.
+// pages send nothing.
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const file = new URL('../../dist/index.html', import.meta.url)
+const file = new URL('../../dist/mp.js', import.meta.url)
 const token = process.env.VITE_MIXPANEL_TOKEN ?? ''
-if (token) {
-  const html = readFileSync(file, 'utf8')
-  writeFileSync(file, html.replaceAll('%MIXPANEL_TOKEN%', token))
-}
+if (token) writeFileSync(file, readFileSync(file, 'utf8').replaceAll('%MIXPANEL_TOKEN%', token))

@@ -1,8 +1,12 @@
 # Tracking plan
 
-Events go to Mixpanel with no SDK and no cookies. The app sends them from `src/ui/analytics.ts`, the landing page from the first script in `site/index.html`, and push deliveries from `public/push-sw.js`. All three use the same anonymous device id (`dodger.deviceId` in localStorage) as `distinct_id`. No coordinates, addresses or contact details are sent.
+The app sends events from `src/ui/analytics.ts` straight to Mixpanel's API, with no SDK and no cookies, and never sends coordinates, addresses or contact details. Push deliveries come from `public/push-sw.js`. The landing page and The Curb (`site/index.html`, `site/curb/`) load `site/mp.js`, which runs the Mixpanel JS SDK. All of them use the same anonymous device id (`dodger.deviceId` in localStorage) as `distinct_id`.
 
-`VITE_MIXPANEL_TOKEN` turns it on: Vite builds it into the app, `scripts/site/stamp-token.mjs` stamps it into the landing page, and `api/_lib/push.js` passes it to the service worker inside each push. Without it, the app logs events to the console in dev and nothing is sent.
+## Session replay and heatmaps (landing page and The Curb only)
+
+`site/mp.js` records every visit (`record_sessions_percent: 100`) and collects heatmap data from those replays (clicks, rage and dead clicks, scroll depth). Masking is the least the SDK allows: text, images, video and most inputs are visible. The SDK always masks email, tel, password and hidden inputs, so the FAQ question form's email field stays masked. The SDK keeps its state in localStorage, not cookies. The app has no replay, because it would show where people live and park.
+
+`VITE_MIXPANEL_TOKEN` turns it on: Vite builds it into the app, `scripts/site/stamp-token.mjs` stamps it into `dist/mp.js`, and `api/_lib/push.js` passes it to the service worker inside each push. Without it, the app logs events to the console in dev and nothing is sent.
 
 ## On every app event
 
@@ -14,7 +18,7 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 
 | Event | When | Properties |
 |---|---|---|
-| `landing_page_viewed` | Landing page loads | `utm_*`, `referrer_domain`, `page_context` (URL hash) |
+| `landing_page_viewed` | The landing page or a Curb page loads | `page` (`landing`, `curb`, `sweep_clock`), `utm_*`, `referrer_domain`, `page_context` (URL hash) |
 | `try_dodger_clicked` | Any Try Dodger link on the landing page | `location` (`nav`, `top` for the hero, another section id, or `footer`), `utm_source` |
 | `waitlist_joined` | Waitlist form accepted | `neighborhood` |
 | `install_prompt_shown` | iPhone install screen, in-app browser screen, or Android install button | `surface` |

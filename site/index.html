@@ -17,6 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Landing page for Dodger, a phone app for alternate side street parking in New York City. It explains that Dodger plans one driving route past the blocks near home (or any place you pick) that stay legal longest, best first, so the first open space is the best one available, then reminds you before the next street sweeping. Black and white with subway-yellow glow, real app screenshots in phone frames.">
 <script>document.documentElement.classList.add('js')</script>
+<script src="/mp.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -735,55 +736,6 @@ section{padding:clamp(72px,10vw,140px) 0}
     </div>
   </div>
 </footer>
-
-<script>
-// Analytics: the same anonymous device id and first-touch record the app uses (src/ui/analytics.ts), sent straight to
-// Mixpanel with no SDK or cookies. `npm run build` stamps the token in; without one, nothing is sent.
-const track = (() => {
-  const TOKEN = '%MIXPANEL_TOKEN%'
-  const on = /^[0-9a-f]{32}$/.test(TOKEN)
-  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v) } catch {} }
-  const uuid = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)
-  let id = ls('dodger.deviceId')
-  if (!id) { id = uuid(); ls('dodger.deviceId', id) }
-  if (!ls('dodger.firstSeen')) ls('dodger.firstSeen', String(Date.now()))
-  const q = new URLSearchParams(location.search)
-  const utm = {}
-  for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) utm[k] = q.get(k)
-  let ref = ''
-  try { ref = document.referrer ? new URL(document.referrer).hostname : '' } catch {}
-  if (ref === location.hostname) ref = ''
-  let first = null
-  try { first = JSON.parse(ls('dodger.firstTouch') || 'null') } catch {}
-  if (!first) {
-    first = {first_landing_page: 'landing', first_referrer_domain: ref || null}
-    for (const k in utm) first['first_' + k] = utm[k]
-    ls('dodger.firstTouch', JSON.stringify(first))
-  }
-  return (event, props = {}) => {
-    const properties = {token: TOKEN, distinct_id: id, time: Date.now(), $insert_id: uuid(), page: 'landing', ...first, ...props}
-    if (!on) return
-    fetch('https://api-js.mixpanel.com/track', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json', Accept: 'text/plain'}, body: JSON.stringify([{event, properties}])}).catch(() => {})
-  }
-})()
-{
-  const q = new URLSearchParams(location.search)
-  let ref = ''
-  try { ref = document.referrer ? new URL(document.referrer).hostname : '' } catch {}
-  track('landing_page_viewed', {
-    utm_source: q.get('utm_source'), utm_medium: q.get('utm_medium'), utm_campaign: q.get('utm_campaign'),
-    utm_content: q.get('utm_content'), utm_term: q.get('utm_term'),
-    referrer_domain: ref && ref !== location.hostname ? ref : null, page_context: location.hash.slice(1) || null,
-  })
-  // Every Try Dodger link, with where on the page it was.
-  document.addEventListener('click', (e) => {
-    const a = e.target.closest && e.target.closest('a[href^="/app/"]')
-    if (!a) return
-    const where = a.closest('nav, header, footer, section[id]')
-    track('try_dodger_clicked', {location: where ? (where.id || where.tagName.toLowerCase()) : null, utm_source: new URLSearchParams(location.search).get('utm_source')})
-  })
-}
-</script>
 
 <script>
 // Animations, rotations and fills are skipped for visitors who asked for less motion.
