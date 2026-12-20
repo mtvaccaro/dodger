@@ -43,6 +43,8 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `route_generation_failed` | Planning threw | `mode`, `later`, `failure_reason` |
 | `drive_started` | The drive opens on a new route | `route_id`, `mode`, `view` |
 | `route_follow_abandoned` | End tapped during a drive without saving a spot | `route_id`, `minutes_driving`, `progress_km` |
+| `route_end_reached` | GPS shows the car at the end of the route's last block with no spot saved; the drive offers to keep looking | `route_id`, `view` (`map` or `3d`), `minutes_driving` |
+| `route_extended` | More blocks planned onto a drive | `route_id`, `source` (`end_prompt` or `last_stop`) |
 | `spot_saved` | A parked spot is saved. The first one on the device is activation | `route_id`, `from_drive`, `first_time_activation`, `time_to_value_seconds` (first only, from first seen), `runway_hours`, `search_minutes` |
 
 ## Reminders
