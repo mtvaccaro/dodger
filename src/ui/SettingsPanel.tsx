@@ -1,4 +1,7 @@
 import { ChevronRight } from 'lucide-react'
+import { useRef } from 'react'
+import { lockNotes, unlockNotes, useNotesOn } from './noteTool.ts'
+import { toast } from './toast.ts'
 import { usePushStatus, useReminderChoice } from './push.ts'
 
 /** The gear: reminders, the home pin and walk that onboarding set, and the privacy note. */
@@ -15,6 +18,18 @@ export function SettingsPanel({
 }) {
   const status = usePushStatus()
   const choice = useReminderChoice()
+  const notes = useNotesOn()
+  // Holding the title for a second unlocks Matt's Note tool on this phone (noteTool.ts). Nobody else has the key.
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const startHold = () => {
+    hold.current = setTimeout(async () => {
+      const key = window.prompt('Notes key')?.trim()
+      if (!key) return
+      const err = await unlockNotes(key)
+      toast({ content: err ?? 'Note tool on. Look for the tab on the left edge.' })
+    }, 1000)
+  }
+  const endHold = () => hold.current && clearTimeout(hold.current)
   const reminders =
     status === 'on'
       ? 'On'
@@ -26,7 +41,9 @@ export function SettingsPanel({
   return (
     <>
       <div className="step-title">
-        <h2>Settings</h2>
+        <h2 onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
+          Settings
+        </h2>
         <button className="ghost small" onClick={onBack}>
           Done
         </button>
@@ -53,6 +70,14 @@ export function SettingsPanel({
           </span>
           <ChevronRight size={18} aria-hidden />
         </button>
+        {notes && (
+          <button className="toggle row-link" onClick={lockNotes}>
+            <span className="toggle-text">
+              <b>Note tool</b>
+              <small>On for this phone. Tap to turn off</small>
+            </span>
+          </button>
+        )}
       </div>
     </>
   )

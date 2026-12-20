@@ -1,3 +1,4 @@
+import { notesOn } from './noteTool.ts'
 import { Car, House, MapPin } from 'lucide-react'
 import { createRoot, type Root } from 'react-dom/client'
 import { PAINT_COLOR } from './colors.ts'
@@ -99,6 +100,8 @@ export function MapView({
       center: initialCenter.current ?? PARK_SLOPE_CENTER,
       zoom: initialCenter.current ? 15.5 : 14.3,
       attributionControl: { compact: true },
+      // The Note tool draws the screen; the map only shows up in that picture if its pixels are kept.
+      ...(notesOn() ? { canvasContextAttributes: { preserveDrawingBuffer: true } } : {}),
     })
     if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = m
     m.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'bottom-right')

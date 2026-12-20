@@ -2,10 +2,21 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 import { mockGps } from './scripts/dev/mockGps.ts'
+import { execSync } from 'node:child_process'
+
+/** Which build is running, for the Note tool: the commit and when it was built. */
+const gitSha = (() => {
+  try {
+    return execSync('git rev-parse --short HEAD').toString().trim()
+  } catch {
+    return 'unknown'
+  }
+})()
 
 export default defineConfig({
   // The app lives at /app/; the landing page (site/) is copied to the site root by `npm run build`.
   base: '/app/',
+  define: { __BUILD__: JSON.stringify(`${gitSha} ${new Date().toISOString().slice(0, 16)}Z`) },
   build: { outDir: 'dist/app' },
   plugins: [
     react(),

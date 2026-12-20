@@ -5,6 +5,7 @@ import { Home } from './Home.tsx'
 import { entryFor } from './firstRun.ts'
 import { HomeSetup, type SetupStart } from './HomeSetup.tsx'
 import { LocationAsk } from './LocationAsk.tsx'
+import { NoteTool } from './NoteTool.tsx'
 import { Onboarding, type OnboardStep } from './Onboarding.tsx'
 import { Toasts } from './Toast.tsx'
 import { launch } from './launch.ts'
@@ -72,6 +73,8 @@ export default function App() {
       {/* The location ask, wherever something asks for your position (and for ?ask= previews in dev). */}
       <LocationAsk />
       <Toasts />
+      {/* Matt's Note tool, on his phone only. */}
+      <NoteTool />
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { notesOn } from '../ui/noteTool.ts'
 import {
   ArrowUp,
   Ban,
@@ -271,7 +272,13 @@ export function DriveView(props: Props = {}) {
         .filter((x) => x.turn !== null)
 
       const canvas = canvasRef.current!
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        // Kept for the Note tool's screen picture, on Matt's phone only.
+        preserveDrawingBuffer: notesOn(),
+      })
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.25
