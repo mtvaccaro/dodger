@@ -81,17 +81,5 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
   })
 }
 
-/** Current GPS position, or null after a few seconds or if unavailable. */
-export function currentPosition(timeoutMs = 5000): Promise<LngLat | null> {
-  if (!('geolocation' in navigator)) return Promise.resolve(null)
-  return new Promise((resolve) =>
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve([p.coords.longitude, p.coords.latitude]),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
-    ),
-  )
-}
-
 /** What a one-tap start uses: park near home, longest stay, driving now. */
 export const DEFAULT_FIND: FindRequest = { mode: 'max', target: null, startAt: null, near: null }

@@ -25,7 +25,8 @@ import { driveSteps, type DriveStep } from '../engine/steps.ts'
 import type { Dataset, Scene } from '../engine/types.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { loadDataset } from '../ui/dataset.ts'
-import { currentPosition, plan } from '../ui/planner.ts'
+import { plan } from '../ui/planner.ts'
+import { geoPermission, locate } from '../ui/location.ts'
 import type { CurbState } from './curbs.ts'
 import { DEMO_HOME, demoRoute } from './demo.ts'
 import { Atmosphere, currentConditions, skyTime, type Conditions, type Weather } from './atmosphere.ts'
@@ -112,9 +113,7 @@ function CurbSide({ side, c }: { side: 'left' | 'right'; c: CurbNow }) {
         {p.state === 'good' || p.state === 'soon' ? (
           <span>{p.detail}</span>
         ) : c.next && (c.next.piece.state === 'good' || c.next.piece.state === 'soon') ? (
-          <span>
-            Legal in {fmtDist(c.next.inM)}
-          </span>
+          <span>Legal in {fmtDist(c.next.inM)}</span>
         ) : null}
       </span>
     </div>
@@ -179,7 +178,14 @@ export function DriveView(props: Props = {}) {
   const [view, setView] = useState(0)
   // In the app you're really driving: follow GPS when there's a fix.
   const [gps, setGps] = useState(inApp && !!props.gps)
-  const ctl = useRef({ playing: true, rate: 1, view: 0, gps: inApp && !!props.gps, seek: null as number | null })
+  const ctl = useRef({
+    playing: true,
+    rate: 1,
+    view: 0,
+    gps: inApp && !!props.gps,
+    seek: null as number | null,
+    startWatch: null as (() => void) | null,
+  })
   useEffect(() => {
     Object.assign(ctl.current, { playing, rate, view, gps })
   }, [playing, rate, view, gps])
@@ -302,8 +308,11 @@ export function DriveView(props: Props = {}) {
       if (debug) console.log(`drive3d ready in ${Math.round(performance.now() - t0)} ms`)
       setStatus('')
 
-      watch =
-        navigator.geolocation?.watchPosition(
+      // Only follow GPS once location is allowed: the drive never opens the system prompt itself. The Follow GPS
+      // button asks first and then starts the watch.
+      const startWatch = () => {
+        if (watch !== null || geoPermission() !== 'granted') return
+        watch = navigator.geolocation.watchPosition(
           (pos) => {
             if (!ctl.current.gps) return
             const hit = locateOnLine(
@@ -316,7 +325,10 @@ export function DriveView(props: Props = {}) {
           },
           () => {},
           { enableHighAccuracy: true },
-        ) ?? null
+        )
+      }
+      ctl.current.startWatch = startWatch
+      startWatch()
 
       const looping = new URLSearchParams(location.search).has('demo')
       let endedAt = 0
@@ -473,7 +485,6 @@ export function DriveView(props: Props = {}) {
                     </div>
                     <div className="sub">{hud.here.street}</div>
                   </div>
-
                 </>
               ) : (
                 <>
@@ -570,7 +581,10 @@ export function DriveView(props: Props = {}) {
           <button
             className={`d3-btn ${gps ? 'on' : ''}`}
             onClick={async () => {
-              if (!gps) await currentPosition(3000)
+              if (!gps) {
+                if (!(await locate('follow'))) return
+                ctl.current.startWatch?.()
+              }
               setGps(!gps)
             }}
             aria-label="Follow GPS"

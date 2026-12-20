@@ -1,0 +1,132 @@
+import { useSyncExternalStore } from 'react'
+import type { LngLat } from '../engine/geo.ts'
+import { track } from './analytics.ts'
+
+/**
+ * Location permission, asked for in the product first and only then from the system.
+ *
+ * Nothing here calls the system location prompt until someone taps a button that needs their position and has
+ * read why. GPS watches (auto-park, the drive's blue dot) only run once permission is already granted, so they
+ * never open the system prompt on their own.
+ */
+
+export type GeoPermission = 'granted' | 'prompt' | 'denied' | 'unsupported'
+/** Why the app wants your position right now; picks the words on the ask. */
+export type LocateReason = 'park' | 'route' | 'follow'
+
+const KEY = 'dodger.geo'
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+function remembered(): GeoPermission {
+  try {
+    const v = localStorage.getItem(KEY)
+    return v === 'granted' || v === 'denied' ? v : 'prompt'
+  } catch {
+    return 'prompt'
+  }
+}
+
+let state: GeoPermission = typeof navigator !== 'undefined' && 'geolocation' in navigator ? remembered() : 'unsupported'
+
+function set(next: GeoPermission) {
+  if (next === state) return
+  state = next
+  try {
+    if (next === 'granted' || next === 'denied') localStorage.setItem(KEY, next)
+    else localStorage.removeItem(KEY)
+  } catch {
+    // Private mode: the Permissions API below still keeps this current.
+  }
+  emit()
+}
+
+// The browser's own answer wins over what we remembered, and follows changes made in Settings.
+if (state !== 'unsupported' && navigator.permissions?.query) {
+  navigator.permissions
+    .query({ name: 'geolocation' })
+    .then((s) => {
+      set(s.state as GeoPermission)
+      s.onchange = () => set(s.state as GeoPermission)
+    })
+    .catch(() => {})
+}
+
+export const geoPermission = () => state
+
+export function useGeoPermission(): GeoPermission {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => state,
+  )
+}
+
+/** One position fix. Opens the system prompt if permission hasn't been decided, so only call it after the ask. */
+function fix(timeoutMs = 8000): Promise<LngLat | null> {
+  if (state === 'unsupported') return Promise.resolve(null)
+  return new Promise((resolve) =>
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        set('granted')
+        resolve([p.coords.longitude, p.coords.latitude])
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          set('denied')
+          track('location_denied')
+        }
+        resolve(null)
+      },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
+    ),
+  )
+}
+
+type Pending = { reason: LocateReason; denied: boolean; resolve: (allow: boolean) => void }
+let pending: Pending | null = null
+const pendingListeners = new Set<() => void>()
+
+export function useLocationAsk(): Pending | null {
+  return useSyncExternalStore(
+    (l) => {
+      pendingListeners.add(l)
+      return () => pendingListeners.delete(l)
+    },
+    () => pending,
+  )
+}
+
+/** The ask's buttons call this: true to go on to the system prompt, false to use the fallback. */
+export function answerLocationAsk(allow: boolean) {
+  const p = pending
+  pending = null
+  pendingListeners.forEach((l) => l())
+  p?.resolve(allow)
+}
+
+/** Said no already: explain how to turn it back on, once per session; after that, go straight to the fallback. */
+let deniedShown = false
+
+/**
+ * Your position for something you just tapped, or null to use that action's fallback (pick on the map, start from
+ * the car or home). Asks in the product first when the system prompt would otherwise appear cold.
+ */
+export async function locate(reason: LocateReason): Promise<LngLat | null> {
+  if (state === 'unsupported') return null
+  if (state === 'granted') return fix()
+  const denied = state === 'denied'
+  if (denied && deniedShown) return null
+  if (denied) deniedShown = true
+  track('location_ask_shown', { reason, denied })
+  const allow = await new Promise<boolean>((resolve) => {
+    pending = { reason, denied, resolve }
+    pendingListeners.forEach((l) => l())
+  })
+  track(allow ? 'location_ask_accepted' : 'location_ask_skipped', { reason, denied })
+  if (!allow) return null
+  // After a no, the browser won't ask again, but a fix still works if they've just switched it on in Settings.
+  return fix()
+}

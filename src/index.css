@@ -2149,3 +2149,51 @@ button.on {
   flex-direction: column;
   gap: 8px;
 }
+
+/* Location ask: the in-product moment before the system prompt. */
+.ask-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 16px 12px calc(env(safe-area-inset-bottom) + 12px);
+  background: #0009;
+  animation: lap-fade 0.2s ease-out;
+}
+.ask-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 20px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 24px 60px #000c;
+}
+.ask-card h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+}
+.ask-card p {
+  margin: 0;
+}
+.ask-card .ghost.small {
+  align-self: center;
+}
+.ask-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--go) 18%, transparent);
+  color: var(--go);
+}
+.ask-icon.off {
+  background: color-mix(in srgb, var(--text-2) 18%, transparent);
+  color: var(--text-2);
+}

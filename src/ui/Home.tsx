@@ -35,7 +35,9 @@ import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
-import { currentPosition, DEFAULT_FIND, plan } from './planner.ts'
+import { DEFAULT_FIND, plan } from './planner.ts'
+import { geoPermission, locate, useGeoPermission } from './location.ts'
+import { LocationAsk } from './LocationAsk.tsx'
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { Logo } from './Logo.tsx'
 import type { Place } from '../engine/places.ts'
@@ -116,7 +118,9 @@ export function Home() {
   const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
     null,
   )
-  const auto = useAutoPark(!car && !parking)
+  const geo = useGeoPermission()
+  // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
+  const auto = useAutoPark(!car && !parking && geo === 'granted')
   const [showStats, setShowStats] = useState(false)
 
   // Opening a reminder link (?route=A or ?route=B) shows the route pre-baked when the car was parked.
@@ -151,7 +155,7 @@ export function Home() {
   /** `guess`: the block to assume when there's no GPS fix (the guide's current stop). */
   const startParking = async (at?: LngLat, guess?: string) => {
     setParking({ point: null, faceId: null, locating: !at })
-    const p = at ?? (await currentPosition())
+    const p = at ?? (await locate('park'))
     const hit = p && ds ? nearestFace(ds, p) : null
     const g = !hit && guess && ds ? byId.get(guess) : undefined
     if (g && ds) setParking({ point: faceMidpoint(ds, g.segment), faceId: g.id, locating: false })
@@ -351,7 +355,7 @@ export function Home() {
     try {
       // A preview for later starts at the car (or home); driving now starts where you are.
       const later = first.startAt != null
-      const start = later ? (car?.at ?? prefs.home!) : ((await currentPosition()) ?? car?.at ?? prefs.home!)
+      const start = later ? (car?.at ?? prefs.home!) : ((await locate('route')) ?? car?.at ?? prefs.home!)
       // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
       // offered there plans again from the same start, with a shorter build.
       let req = first
@@ -502,6 +506,7 @@ export function Home() {
           onExit={() => setReveal(null)}
         />
       )}
+      <LocationAsk />
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
       <MapView
         home={prefs.home}
@@ -766,7 +771,7 @@ function useFollowDrive(route: Route | null, steps: DriveStep[], at: number, set
     latest.current = { steps, at, setStep }
   })
   useEffect(() => {
-    if (!route?.path || !('geolocation' in navigator)) return
+    if (!route?.path || geoPermission() !== 'granted') return
     const id = navigator.geolocation.watchPosition(
       (pos) => {
         const { steps, at, setStep } = latest.current
@@ -791,7 +796,7 @@ function useFollowDrive(route: Route | null, steps: DriveStep[], at: number, set
 function useMyPosition(active: boolean): LngLat | null {
   const [me, setMe] = useState<LngLat | null>(null)
   useEffect(() => {
-    if (!active || !('geolocation' in navigator)) return
+    if (!active || geoPermission() !== 'granted') return
     const id = navigator.geolocation.watchPosition(
       (pos) => setMe([pos.coords.longitude, pos.coords.latitude]),
       undefined,

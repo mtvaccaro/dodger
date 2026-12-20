@@ -18,6 +18,10 @@ export type FunnelEvent =
   | 'push_opened'
   | 'moved_car'
   | 'returned_next_cleaning_day'
+  | 'location_ask_shown'
+  | 'location_ask_accepted'
+  | 'location_ask_skipped'
+  | 'location_denied'
 
 const TOKEN = import.meta.env.VITE_MIXPANEL_TOKEN as string | undefined
 

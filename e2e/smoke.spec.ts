@@ -145,3 +145,37 @@ async function startDrive(page: Page) {
   await expect(start.or(page.getByRole('button', { name: /^Stop 1\b/ }))).toBeVisible({ timeout: 15_000 })
   if (await start.isVisible()) await start.click()
 }
+
+test.describe('location not yet allowed', () => {
+  test.use({ permissions: [] })
+
+  test('asks in the app before the system prompt, and has a way on without it', async ({ page }) => {
+    await page.goto('/app/')
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'dodger.prefs',
+        JSON.stringify({
+          state: {
+            onboarded: true,
+            home: [-73.9795, 40.6748],
+            zones: { green: 5, yellow: 9, red: 14 },
+            calendarEdits: {},
+            expandRed: false,
+          },
+          version: 1,
+        }),
+      ),
+    )
+    await page.reload()
+    // Opening the app asks for nothing.
+    await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    // Driving now needs a start: the app says why first. (Headless Chromium reports location as blocked, so this is
+    // the turn-it-back-on version of the ask.)
+    await page.getByRole('button', { name: 'Find a spot' }).click()
+    await expect(page.getByRole('dialog', { name: /Location is off|Start the route where you are/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Start from home' }).click()
+    await startDrive(page)
+    await expect(page.getByRole('button', { name: /^Stop 1\b/ })).toBeVisible({ timeout: 15_000 })
+  })
+})
