@@ -18,6 +18,10 @@ type Props = {
   routeScore?: number
   /** When the drive that found this spot started (ms), to time the search. */
   searchStartedAt?: number | null
+  /** Both curbs of this block, with a compass label ("north"), for the driver to say which one the car is on. */
+  sides?: { face: BlockFace; label: string }[]
+  /** The driver picked a curb. */
+  onSide?: (faceId: string) => void
   onCancel: () => void
   onDone: () => void
 }
@@ -31,10 +35,15 @@ export function ParkFlow({
   locating,
   routeScore,
   searchStartedAt,
+  sides = [],
+  onSide,
   onCancel,
   onDone,
 }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
+  // GPS can't tell one side of a street from the other, and each side has its own rules, so the driver says which
+  // one. A tap on another block on the map asks again.
+  const [picked, setPicked] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [openedAt] = useState(() => Date.now())
   const preview = face ? deadlineFor(face, new Date(openedAt), undefined, alongM) : null
@@ -48,6 +57,8 @@ export function ParkFlow({
       </>
     )
 
+  const choices = sides.length > 1 ? sides : []
+  const confirmed = !choices.length || picked === face.id
   const save = async () => {
     // The Victory Lap plays sound after the save; iOS only allows starting audio from this tap.
     unlockLapSound()
@@ -66,11 +77,46 @@ export function ParkFlow({
           <p className="eyebrow">Save this spot</p>
           <h2>{face.name}</h2>
           <p className="hint">
-            {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb
+            {face.from} → {face.to}
             {walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
           </p>
         </div>
       </div>
+      {choices.length > 0 && (
+        <div className="side-pick" role="radiogroup" aria-label="Which side did you park on?">
+          <p className="side-ask">Which side did you park on?</p>
+          <div className="side-pick-row">
+            {choices.map(({ face: f, label }) => {
+              const until = f.disqualified ? null : deadlineFor(f, new Date(openedAt), undefined, alongM).deadline
+              return (
+                <button
+                  key={f.id}
+                  role="radio"
+                  aria-checked={picked === f.id && face.id === f.id}
+                  className={picked === f.id && face.id === f.id ? 'on' : ''}
+                  onClick={() => {
+                    setPicked(f.id)
+                    onSide?.(f.id)
+                  }}
+                >
+                  <b>{capitalize(label)} side</b>
+                  <span>
+                    {f.disqualified === 'noData'
+                      ? 'No sign data'
+                      : f.disqualified === 'notParking'
+                        ? 'Not a parking curb'
+                      : f.disqualified
+                        ? 'No parking'
+                        : until
+                          ? `Move by ${fmtWhen(until)}`
+                          : 'No sweep for 45+ days'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
       {face.disqualified && face.disqualified !== 'noData' && face.disqualified !== 'notParking' && (
         <Callout tone="alert" icon={TriangleAlert} title="This curb may not be legal parking">
           Dodger has it as {REASON_LABEL[face.disqualified].toLowerCase()}. Check the signs before you leave the car.
@@ -87,7 +133,7 @@ export function ParkFlow({
           Check the signs yourself. Dodger won't set a move time or remind you.
         </Callout>
       )}
-      {preview && !face.disqualified && (
+      {preview && !face.disqualified && !choices.length && (
         <dl className="countdown-facts flat">
           <div>
             <dt>Move in</dt>
@@ -124,7 +170,7 @@ export function ParkFlow({
       </label>
       <div className="row">
         <button onClick={onCancel}>Cancel</button>
-        <button className="primary" disabled={saving} onClick={save}>
+        <button className="primary" disabled={saving || !confirmed} onClick={save}>
           {saving ? 'Saving…' : 'Save spot'}
         </button>
       </div>
@@ -133,3 +179,5 @@ export function ParkFlow({
 }
 
 const MAX_SEARCH_MIN = 120
+
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)

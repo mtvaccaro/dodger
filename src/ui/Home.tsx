@@ -66,8 +66,10 @@ const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 const UNKNOWN_CURB: FaceStyle = { color: LINE.gray, opacity: 0.22, dashed: true }
 
 // three.js and the street scene load only when you first switch a drive to 3D.
-/** How long the 3D street takes to zoom out into the map; DriveView's own exit runs for the same time. */
-const ZOOM_OUT_MS = 650
+const SIDE_ORDER = ['west', 'north', 'east', 'south']
+/** Switching between 3D and the map: the street's crossfade (drive3d.css fades in 0.25s, with room for a late first frame), and the map's zoom. */
+const FADE_MS = 380
+const ZOOM_MS = 900
 const DriveView3D = lazy(() => import('../drive3d/DriveView.tsx').then((m) => ({ default: m.DriveView })))
 
 export function Home() {
@@ -201,6 +203,15 @@ export function Home() {
   const parkingFace = parking?.faceId ? byId.get(parking.faceId) : null
   const parkingAlongM =
     parkingFace && parking?.point && ds ? alongSegment(ds, parkingFace.segment, parking.point) : undefined
+  // Both curbs of the block being saved, west or north side first, for the driver to pick one.
+  const parkingSides = useMemo(() => {
+    if (!ds || !parkingFace) return []
+    return (['L', 'R'] as const)
+      .map((side) => byId.get(`${parkingFace.segment}${side}`))
+      .filter((f) => !!f)
+      .map((f) => ({ face: f, label: curbCompass(ds, f) }))
+      .sort((a, b) => SIDE_ORDER.indexOf(a.label) - SIDE_ORDER.indexOf(b.label))
+  }, [ds, parkingFace, byId])
   const stopById = useMemo(() => new Map(route?.stops.map((s) => [s.faceId, s]) ?? []), [route])
   // The drive as stops in driving order; the guide shows one at a time.
   const steps = useMemo(() => (route && ds ? driveSteps(route, ds, prefs.zones) : []), [route, ds, prefs.zones])
@@ -212,17 +223,77 @@ export function Home() {
   const scoreByFace = useMemo(() => new Map(steps.flatMap((st) => st.sides.map((x) => [x.faceId, x.score]))), [steps])
   useFollowDrive(route, steps, at, setStep)
   const [sheetH, setSheetH] = useState(0)
-  // Switching from 3D to the map: the street zooms out and fades over the map before the 3D view goes.
+  // Switching views is one zoom, done by the map: to 3D, the map tilts and zooms in to the car, then the street fades
+  // in over it; to the map, the map jumps (hidden) to the car, the street fades out, and the map zooms back out.
   const [leaving3d, setLeaving3d] = useState(false)
+  const [held3d, setHeld3d] = useState(false)
+  const along3d = useRef<number | null>(null)
+  const overview = useRef<maplibregl.CameraOptions | null>(null)
+  const streetCam = (): maplibregl.EaseToOptions | null => {
+    if (!route || !map) return null
+    const from = me ?? driveFrom
+    const hit = from ? locateOnLine(route.polyline, from, 0, route.totalM) : null
+    const m = along3d.current ?? (hit && hit.offM < 60 ? hit.alongM : 0)
+    // The 3D view puts the car low, about four fifths of the way down the street above the drawer.
+    const above = map.getContainer().clientHeight - sheetH
+    return {
+      center: sliceLine(route.polyline, m, m + 1)[0],
+      zoom: 19,
+      pitch: 60,
+      bearing: bearingAt(route.polyline, m),
+      offset: [0, above * 0.8 - map.getContainer().clientHeight / 2],
+    }
+  }
+  const cameraNow = (m: maplibregl.Map): maplibregl.CameraOptions => ({
+    center: m.getCenter(),
+    zoom: m.getZoom(),
+    pitch: m.getPitch(),
+    bearing: m.getBearing(),
+  })
+  // While the street shows, the hidden map keeps up with the car every couple of seconds, so its tiles are loaded
+  // and the switch back starts with no jump (a jump to a new street-level view can stall a frame for half a second).
+  const synced = useRef(0)
+  const onAlong3d = (m: number) => {
+    along3d.current = m
+    if (!map || leaving3d || held3d || performance.now() - synced.current < 2000) return
+    const cam = streetCam()
+    if (!cam) return
+    synced.current = performance.now()
+    overview.current ??= cameraNow(map)
+    map.easeTo({ ...cam, duration: 0 })
+  }
   const switchView = (v: 'map' | '3d') => {
-    if (v === 'map' && prefs.driveView === '3d' && !leaving3d) {
+    if (leaving3d || held3d || v === prefs.driveView) return
+    const cam = streetCam()
+    if (!map || !cam) return prefs.set({ driveView: v })
+    if (v === 'map') {
+      const back = overview.current ?? cameraNow(map)
+      map.easeTo({ ...cam, duration: 0 })
       setLeaving3d(true)
       setTimeout(() => {
         usePrefs.getState().set({ driveView: 'map' })
         setLeaving3d(false)
-      }, ZOOM_OUT_MS)
-    } else if (!leaving3d) prefs.set({ driveView: v })
+        along3d.current = null
+        overview.current = null
+        map.easeTo({ ...back, duration: ZOOM_MS, essential: true })
+      }, FADE_MS)
+    } else {
+      overview.current = cameraNow(map)
+      map.easeTo({ ...cam, duration: ZOOM_MS, essential: true })
+      setHeld3d(true)
+      setTimeout(() => setHeld3d(false), ZOOM_MS)
+      prefs.set({ driveView: '3d' })
+    }
   }
+
+  const show3d = !!route?.path && !!current && !parking && prefs.driveView === '3d'
+  // The street closed some other way (parked, drive ended): put the map back as it was before it followed the car.
+  useEffect(() => {
+    if (show3d || !map || !overview.current) return
+    map.easeTo({ ...overview.current, duration: 600 })
+    overview.current = null
+    along3d.current = null
+  }, [show3d, map])
 
   const rings = useMemo(
     () => (ds && walk && prefs.home ? zoneRings(reachTable(ds, walk, prefs.home), prefs.zones) : undefined),
@@ -666,10 +737,12 @@ export function Home() {
         onFaceClick={(id, p) => (parking ? pickForParking(p, id) : choosingNear ? pickNear(p) : setSelected(id))}
         onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? pickNear(p) : setSelected(null))}
       />
-      {route?.path && current && !parking && prefs.driveView === '3d' && (
+      {show3d && (
         <Suspense fallback={<div className="d3 in-app" style={{ bottom: Math.max(0, sheetH - 24) }} />}>
           <DriveView3D
             leaving={leaving3d}
+            held={held3d}
+            onAlong={onAlong3d}
             route={route}
             from={me ?? driveFrom}
             gps={!!me}
@@ -750,6 +823,8 @@ export function Home() {
             locating={parking.locating}
             routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
             searchStartedAt={route && request ? searchStartedAt : null}
+            sides={parkingSides}
+            onSide={(faceId) => setParking((p) => p && { ...p, faceId })}
             onCancel={() => setParking(null)}
             onDone={() => {
               const parked = useParking.getState().car

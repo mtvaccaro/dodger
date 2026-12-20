@@ -15,7 +15,7 @@
   user-select: none;
   -webkit-user-select: none;
 }
-/* Fades in over the map once the street is built, and out again as it zooms out to the map. */
+/* Crossfades with the map at street level, once the street is built and the map has zoomed in to meet it. */
 .d3.in-app {
   opacity: 0;
   transition: opacity 0.35s ease-out;
@@ -23,10 +23,13 @@
 .d3.in-app.ready {
   opacity: 1;
 }
+.d3.in-app.held {
+  opacity: 0;
+}
 .d3.in-app.leaving {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease-in 0.3s;
+  transition: opacity 0.25s ease-out;
 }
 .d3.in-app.leaving .d3-top {
   opacity: 0;

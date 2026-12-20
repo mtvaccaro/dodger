@@ -40,6 +40,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Park where GPS says the car is.
   await page.getByRole('button', { name: 'Parked here' }).click()
   await expect(page.getByText('Save this spot')).toBeVisible()
+  // GPS can't tell the two sides of a street apart, so saving waits for the driver to say which.
+  await expect(page.getByRole('button', { name: 'Save spot' })).toBeDisabled()
+  await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
   await page.getByRole('button', { name: 'Save spot' }).click()
   // The reminders ask comes first, once. Push can't work here (Playwright's iPhone 13 reports iOS 15, and it's in the
   // browser), so it says so and offers the calendar.

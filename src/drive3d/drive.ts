@@ -399,14 +399,12 @@ export class Drive {
    * `focus` turns the chase camera toward a point (home, as you arrive) by `weight` 0..1: it swings out to the far
    * side and looks across, so the building stays in frame as you pull up beside it.
    */
-  /** `zoom` 0..1 lifts the camera from its view to high above the car, looking down, and it follows without lag. */
   frame(
     m: number,
     dt: number,
     camera: THREE.PerspectiveCamera,
     view: number,
     focus?: { at: XY; weight: number },
-    zoom = 0,
   ) {
     const { p, t } = this.pose(m)
     const targetYaw = Math.atan2(t[0], t[1])
@@ -438,16 +436,8 @@ export class Drive {
     this.camPos.lerp(pos, k)
     this.camLook.lerp(look, k)
     this.primed = true
-    if (zoom > 0) {
-      // Straight up over the car, a little behind so north stays "ahead" on the way up.
-      const high = new THREE.Vector3(p[0] - f[0] * 30, 240, -(p[1] - f[1] * 30))
-      const below = new THREE.Vector3(p[0], 0, -p[1])
-      camera.position.copy(this.camPos).lerp(high, zoom)
-      camera.lookAt(this.camLook.clone().lerp(below, zoom))
-    } else {
-      camera.position.copy(this.camPos)
-      camera.lookAt(this.camLook)
-    }
+    camera.position.copy(this.camPos)
+    camera.lookAt(this.camLook)
 
     // Route ahead only: hide what's been driven.
     const from = Math.max(0, Math.floor((m - 2) / this.ribbonStep))
