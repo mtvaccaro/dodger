@@ -1557,7 +1557,9 @@ button.on {
 }
 .app.revealing .topbar,
 .app.revealing .maplibregl-ctrl-bottom-right,
-.app.revealing .recenter {
+.app.revealing .recenter,
+.app.reveal-held .map-toggle,
+.app.reveal-held .d3.in-app {
   opacity: 0;
   pointer-events: none;
 }
@@ -1678,9 +1680,6 @@ button.on {
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.01em;
-}
-.reveal-payoff b {
-  color: var(--green);
 }
 .reveal-payoff + .reveal-summary {
   margin-top: -8px;

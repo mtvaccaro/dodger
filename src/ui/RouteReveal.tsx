@@ -10,7 +10,6 @@ import type { Dataset } from '../engine/types.ts'
 import type { ZoneLimits } from '../engine/zones.ts'
 import { faceMidpoint } from './dataset.ts'
 import { Logo } from './Logo.tsx'
-import { fmtWalk, fmtWhen } from './format.ts'
 
 /**
  * The route being built, played out on the map itself. Planning takes well under a second, but a drive is a lot to
@@ -121,14 +120,6 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       .map(([r]) => r.toLowerCase())
     const reachM = Math.max(200, ...kept.map((f) => f.d), ...ruled.map((r) => r.face.d))
     const steps = driveSteps(route, ds, zones)
-    // The payoff: the stop that's good the longest (nearest walk breaks a tie).
-    const best = steps.reduce<(typeof steps)[0] | null>(
-      (b, x) =>
-        !b || x.runwayHours > b.runwayHours || (x.runwayHours === b.runwayHours && x.walkMinutes < b.walkMinutes)
-          ? x
-          : b,
-      null,
-    )
     return {
       kept,
       ruled,
@@ -138,10 +129,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       // Stretches of the drive that never cross themselves, drawn in order so later passes go over earlier ones.
       layers: overpassLayers(route.polyline, 0, route.totalM),
       startsOn: steps[0]?.via[0] ?? null,
-      best: best ? { until: best.nextTicket, walk: best.walkMinutes } : null,
       stops: steps.length,
-      // Searching speed on Park Slope's side streets, about 10 mph with the looking.
-      driveMin: Math.max(1, Math.round(route.totalM / 4.5 / 60)),
     }
   }, [route, faces, ds, zones, start, target])
 
@@ -542,23 +530,21 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
             <Logo size={24} />
             <b>Your route</b>
           </div>
-          {facts.best && (
-            <p className="reveal-payoff">
-              {/* The best curb on the route, by its posted signs. Where they park is up to which spaces are open. */}
-              Best curb: {facts.best.until ? 'legal until ' : 'no sweep for '}
-              <b>{facts.best.until ? fmtWhen(facts.best.until) : '45+ days'}</b> · {fmtWalk(facts.best.walk)}
-            </p>
+          {facts.stops ? (
+            <>
+              {facts.startsOn && (
+                <p className="reveal-payoff">
+                  Starts on <b>{facts.startsOn}</b>
+                </p>
+              )}
+              {/* How the drive works, and nothing that depends on which spaces are open when you get there. */}
+              <p className="reveal-summary">
+                The curbs legal longest come first, so take the first open space you pass.
+              </p>
+            </>
+          ) : (
+            <p className="reveal-summary">No legal spots within your walk. Try one of the changes below.</p>
           )}
-          <p className="reveal-summary">
-            {facts.stops ? (
-              <>
-                {facts.stops} {facts.stops === 1 ? 'stop' : 'stops'} · about {facts.driveMin} min of driving
-                {facts.startsOn && ` · starts on ${facts.startsOn}`}
-              </>
-            ) : (
-              'No legal spots within your walk. Try one of the changes below.'
-            )}
-          </p>
           <div className="reveal-changes" role="group" aria-label="Change the route">
             {changes.map((c) => (
               <button key={c.id} className="reveal-change" onClick={() => onChoose({ kind: 'change', id: c.id })}>

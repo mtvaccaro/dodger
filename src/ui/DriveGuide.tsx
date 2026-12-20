@@ -91,7 +91,7 @@ export function DriveGuide({
     return (
       <>
         <div className="row-between">
-          <h2>All stops, in driving order</h2>
+          <h2>Every block, in driving order</h2>
           <button className="ghost small" onClick={() => onShowList(false)}>
             Back
           </button>
@@ -329,7 +329,8 @@ function curbText(c: Curb): { main: string; hint: string } {
   if (c.state !== 'out') return { main: '', hint: '' }
   const w = c.why
   if (w.why === 'noParking' && w.rule === 'noData') return { main: REASON_LABEL.noData, hint: 'Check the signs' }
-  if (w.why === 'noParking' && w.rule === 'notParking') return { main: REASON_LABEL.notParking, hint: 'No signs on file' }
+  if (w.why === 'noParking' && w.rule === 'notParking')
+    return { main: REASON_LABEL.notParking, hint: 'No signs on file' }
   if (w.why === 'noParking') return { main: REASON_LABEL[w.rule] ?? 'No parking', hint: 'Not allowed' }
   if (w.why === 'tooShort') return { main: 'Too short', hint: 'For your car' }
   if (w.why === 'far') return { main: 'Too far', hint: 'To walk home' }
