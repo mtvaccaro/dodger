@@ -12,7 +12,7 @@ export default defineConfig({
     mockGps(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'icon-180.png', 'badge-96.png'],
       manifest: {
         name: 'Dodger',
         short_name: 'Dodger',
@@ -23,10 +23,20 @@ export default defineConfig({
         orientation: 'portrait',
         start_url: '/app/',
         scope: '/app/',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        id: '/app/',
+        icons: [
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,json}'],
+        globPatterns: ['**/*.{js,css,html,svg,json,png}'],
+        // Push and notification-click handlers (public/push-sw.js), added to the generated service worker.
+        importScripts: ['push-sw.js'],
+        // The API lives on the same origin; never answer it from the app shell.
+        navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         clientsClaim: true,
         skipWaiting: true,

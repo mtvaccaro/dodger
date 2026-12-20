@@ -10,8 +10,11 @@ import { PlaceSearch } from './PlaceSearch.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
 import { reachTable } from './zoneRings.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
+import { track } from './analytics.ts'
+import { AndroidInstall } from './InstallGate.tsx'
+import { canPromptInstall, isStandalone } from './platform.ts'
 
-type Step = 'home' | 'zones'
+type Step = 'home' | 'zones' | 'install'
 
 export function Onboarding() {
   const prefs = usePrefs()
@@ -83,6 +86,12 @@ export function Onboarding() {
   >)
 
   const finish = () => {
+    // Android shares storage between Chrome and the installed app, so offer install after setup, not before.
+    if (step === 'zones' && canPromptInstall() && !isStandalone()) {
+      setStep('install')
+      return
+    }
+    track('onboarding_completed', { painted: cellsPref != null })
     prefs.set({
       home,
       zones,
@@ -135,6 +144,16 @@ export function Onboarding() {
             <button className="primary" disabled={!home} onClick={() => setStep('zones')}>
               Next
             </button>
+          </>
+        )}
+        {step === 'install' && (
+          <>
+            <h2>Put Dodger on your Home Screen</h2>
+            <p className="hint">One tap to open it next time, and your reminders come from Dodger instead of Chrome.</p>
+            <div className="row">
+              <button onClick={finish}>Not now</button>
+              <AndroidInstall surface="onboarding" onDone={finish} />
+            </div>
           </>
         )}
         {step === 'zones' && (

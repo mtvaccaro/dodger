@@ -1,0 +1,68 @@
+/* Push handlers, loaded into the Workbox service worker with importScripts (see vite.config.ts). */
+
+self.addEventListener('push', (event) => {
+  let d = {}
+  try {
+    d = event.data ? event.data.json() : {}
+  } catch {
+    d = { body: event.data ? event.data.text() : '' }
+  }
+  const options = {
+    body: d.body || '',
+    tag: d.tag || 'dodger',
+    renotify: true,
+    icon: '/app/icon-192.png',
+    badge: '/app/badge-96.png',
+    timestamp: Date.now(),
+    data: { url: d.url || '/app/', kind: d.kind || null, deviceId: d.deviceId || null, version: d.version || null },
+  }
+  // Buttons show on Android and desktop Chrome. iPhone ignores them, so a tap on the notification itself always
+  // does the main job (opens the right screen).
+  if (d.actions) {
+    options.actions = [
+      { action: 'moved', title: 'I moved it' },
+      { action: 'snooze', title: 'Snooze 10 min' },
+    ]
+  }
+  event.waitUntil(self.registration.showNotification(d.title || 'Dodger', options))
+})
+
+async function openApp(url) {
+  const target = new URL(url, self.location.origin)
+  const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const c of all) {
+    if (new URL(c.url).pathname.startsWith('/app/')) {
+      await c.focus()
+      return c.navigate ? c.navigate(target.href) : c.postMessage({ type: 'open', url: target.href })
+    }
+  }
+  return self.clients.openWindow(target.href)
+}
+
+self.addEventListener('notificationclick', (event) => {
+  const n = event.notification
+  const data = n.data || {}
+  n.close()
+  const mark = (u, extra) => {
+    const url = new URL(u, self.location.origin)
+    url.searchParams.set('from', 'push')
+    if (data.kind) url.searchParams.set('kind', data.kind)
+    if (extra) url.searchParams.set('action', extra)
+    return url.href
+  }
+  if (event.action === 'snooze' && data.deviceId) {
+    event.waitUntil(
+      fetch('/api/push/snooze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ deviceId: data.deviceId, version: data.version, kind: data.kind }),
+      }).catch(() => {}),
+    )
+    return
+  }
+  if (event.action === 'moved') {
+    event.waitUntil(openApp(mark('/app/', 'moved')))
+    return
+  }
+  event.waitUntil(openApp(mark(data.url || '/app/')))
+})
