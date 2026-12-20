@@ -8,7 +8,7 @@ Useful while testing: the Upstash console shows each device record (`dev:<id>`) 
 
 - [ ] Open https://dodger.nyc/app/ in Safari. The first screen is "Put Dodger on your Home Screen" with three steps.
 - [ ] Follow them: Share (or ••• then Share on iOS 26) → Add to Home Screen → Add. The icon is the yellow Dodger mark, not a screenshot.
-- [ ] Open Dodger from the Home Screen. Onboarding starts fresh with "Where do you live?" and no install screen.
+- [ ] Open Dodger from the Home Screen. Onboarding starts fresh with "Where do you park most nights?" and no install screen.
 - [ ] Finish onboarding, then Already parked? Save the spot → tap your block → the save sheet says "Always check the sign at the curb."
 - [ ] Save spot. The next screen is "Spot saved · Move by …" with "Want a heads-up before the sweeper?". No Victory Lap.
 - [ ] Turn on reminders → iOS permission prompt → Allow.

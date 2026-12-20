@@ -6,7 +6,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // iPhone in the browser opens on the Add to Home Screen guide; this test carries on in the browser.
   await expect(page.getByRole('heading', { name: 'Put Dodger on your Home Screen' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue in browser' }).click()
-  await expect(page.getByRole('heading', { name: 'Where do you live?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Where do you park most nights?' })).toBeVisible()
 
   // Drop the home pin in the middle of the map.
   const map = page.locator('.map')

@@ -126,9 +126,9 @@ export function Onboarding() {
       <div className="sheet">
         {step === 'home' && (
           <>
-            <h2>Where do you live?</h2>
+            <h2>Where do you park most nights?</h2>
             <PlaceSearch
-              placeholder="Your address or cross streets"
+              placeholder="Cross streets, like 7th Ave & Union"
               value={homeLabel ?? undefined}
               onPick={(p) => {
                 setHome(p.at)
@@ -138,8 +138,8 @@ export function Onboarding() {
             />
             <p className="hint">
               {home
-                ? 'Tap the map to move the pin to your door. Walk times are measured along streets from here.'
-                : 'Or tap the map to drop your home pin. Walk times are measured along streets from here.'}
+                ? 'Tap the map to move the pin. Walk times are measured along streets from here. Saved only on this phone.'
+                : 'Dodger looks for curbs within a short walk of here. A corner is enough, or tap the map. Saved only on this phone.'}
             </p>
             <button className="primary" disabled={!home} onClick={() => setStep('zones')}>
               Next
