@@ -13,6 +13,8 @@ The milestone plan lives in `docs/plan.md`.
 - `src/ui/` React screens and components. `src/store/` Zustand stores; preferences in localStorage, routes/history/photos in IndexedDB.
 - `tests/` Vitest tests for the engine; `tests/fixture.ts` is a 3x3 street grid for router and zone tests.
 - `e2e/` Playwright smoke tests.
+- `api/` Vercel functions for push reminders (plain JS with JSDoc, not TypeScript: Vercel's Node builder can't compile with TypeScript 7). `api/_lib/push.js` holds the device records (Upstash Redis), scheduling (QStash delayed messages; past 6.5 days they wait for the daily `api/cron/promote.js`) and sending (web-push, VAPID). Also `api/ics.js` (served .ics for iPhone) and `api/waitlist.js`. Tests in `tests/pushServer.test.ts` mock all three services.
+- `public/push-sw.js` push and notification-click handlers, pulled into the generated service worker by Workbox `importScripts`.
 - `site/` the landing page, served at `/`. `npm run build` copies it into `dist/`; the app itself builds to `dist/app/` and is served at `/app/`. `site/sw.js` retires the service worker from when the app lived at `/`.
 
 ## Commands
@@ -28,6 +30,10 @@ The milestone plan lives in `docs/plan.md`.
 All times are computed in `America/New_York`.
 
 ## Gotchas
+
+- Push env vars (Vercel): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`, `PUBLIC_ORIGIN`, plus Upstash's `UPSTASH_REDIS_REST_URL`/`_TOKEN` (or `KV_REST_API_URL`/`_TOKEN`) and `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`. Missing ones make the endpoints answer 503 with a list. `VITE_MIXPANEL_TOKEN` at build time turns on funnel analytics (`src/ui/analytics.ts`).
+- The app only says reminders are on when they'll arrive: push confirmed by the server for this spot (`car.pushFor`) or a calendar export for the current move time (`src/ui/useAlertState.ts`).
+- On iPhone a Home Screen web app has its own storage, apart from Safari, so the install screen comes before onboarding (`src/ui/InstallGate.tsx`). `?ua=ios` or `?ua=instagram` previews those screens on the dev server.
 
 - DOT sign coordinates sit on the street centerline, so the curb comes from the sign's `side_of_street`, not geometry.
 - MapLibre finds its worker through a computed URL Vite can't see; `src/ui/MapView.tsx` bundles it with `?worker&url` and calls `setWorkerUrl`. Without that, the production map is blank.
