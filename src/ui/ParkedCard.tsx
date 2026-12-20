@@ -15,7 +15,7 @@ import { leaveSpot, markSuspended, remindersFor } from './parkActions.ts'
 import { pushStatus } from './push.ts'
 import { AndroidInstall } from './InstallGate.tsx'
 import { isStandalone, useCanInstall } from './platform.ts'
-import { reportUrl } from './report.ts'
+import { ReportSheet } from './ReportSheet.tsx'
 import { takeMovedAction } from './launch.ts'
 import { useCalendar } from './useDataset.ts'
 
@@ -48,6 +48,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   // Opened from "I moved the car" on a notification: ask about the ticket straight away, once.
   const [asking, setAsking] = useState(takeMovedAction)
   const [now, setNow] = useState(() => Date.now())
+  const [reporting, setReporting] = useState(false)
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000)
@@ -253,10 +254,13 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
         ) : (
           <span />
         )}
-        <a className="report-link" href={reportUrl(car.place, face?.id ?? car.faceId)}>
+        <button className="ghost report-link" onClick={() => setReporting(true)}>
           <Flag size={14} /> This looks wrong
-        </a>
+        </button>
       </div>
+      {reporting && (
+        <ReportSheet place={car.place} faceId={face?.id ?? car.faceId} onClose={() => setReporting(false)} />
+      )}
     </>
   )
 }

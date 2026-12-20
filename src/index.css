@@ -2933,3 +2933,43 @@ button.primary.signal {
   font-size: 15px;
   line-height: 1.4;
 }
+
+/* This looks wrong: the in-app report form. */
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.report-reason {
+  min-height: 48px;
+  padding: 0 14px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
+.report-reason.on {
+  color: var(--text);
+  border-color: var(--signal);
+  background: color-mix(in srgb, var(--signal) 14%, transparent);
+}
+.report-note {
+  width: 100%;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  resize: none;
+}
+.report-error {
+  color: var(--red);
+  margin: 0;
+  font-size: 14px;
+}

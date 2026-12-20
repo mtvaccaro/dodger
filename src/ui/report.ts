@@ -1,18 +1,25 @@
-/** Where reports of wrong sign data go during the beta. */
-export const SUPPORT_EMAIL = 'help@dodger.nyc'
+/** What can be wrong with a block's data. The server accepts only these. */
+export const REPORT_REASONS = [
+  'The sign says something else',
+  'Wrong sweep time',
+  'Wrong block or side',
+  'Something else',
+] as const
+export type ReportReason = (typeof REPORT_REASONS)[number]
 
 /**
- * "This looks wrong": an email to support, filled in with the block (its label and id, never coordinates) so the
- * report can be matched to the data. The person adds what the sign actually says, ideally with a photo.
+ * "This looks wrong": sends the block (its name and id, never coordinates), the reason and an optional note to Dodger.
+ * Resolves true when the server took it.
  */
-export function reportUrl(place: string, faceId: string) {
-  const subject = `Wrong sign: ${place}`
-  const body = [
-    `Block: ${place}`,
-    `Block id: ${faceId}`,
-    '',
-    'What does the parking sign say? A photo helps.',
-    '',
-  ].join('\n')
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+export async function sendReport(r: { place: string; faceId: string; reason: ReportReason; note: string }) {
+  try {
+    const res = await fetch('/api/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(r),
+    })
+    return res.ok
+  } catch {
+    return false
+  }
 }

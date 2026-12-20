@@ -61,3 +61,53 @@ export async function notifyQuestion(q) {
     if (r.status === 'rejected') console.error(`question alert (${jobs[i][0]}) failed:`, r.reason?.message ?? r.reason)
   })
 }
+
+/**
+ * A "This looks wrong" report from the app: a Notion row in the same Site questions database, titled so it reads as a
+ * report, and an email when Resend is set up. Never throws. No location beyond the block's name and id.
+ * @param {{ place: string, faceId: string, reason: string, note: string, at: string }} r
+ */
+export async function notifyReport(r) {
+  const title = `Wrong sign: ${r.place}. ${r.reason}${r.note ? `: ${r.note}` : ''}`
+  const text = `${r.reason}\n\n${r.note || '(no note)'}\n\nBlock: ${r.place}\nBlock id: ${r.faceId}\nSent: ${r.at}`
+  const token = process.env.NOTION_TOKEN
+  const db = process.env.NOTION_QUESTIONS_DB
+  const key = process.env.RESEND_API_KEY
+  const jobs = [
+    [
+      'notion',
+      token && db
+        ? post('https://api.notion.com/v1/pages', {
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Notion-Version': '2022-06-28' },
+            body: JSON.stringify({
+              parent: { database_id: db },
+              properties: {
+                Question: { title: [{ text: { content: title.slice(0, 2000) } }] },
+                Status: { select: { name: 'New' } },
+                Sent: { date: { start: r.at } },
+              },
+              children: [{ paragraph: { rich_text: [{ text: { content: text.slice(0, 2000) } }] } }],
+            }),
+          })
+        : null,
+    ],
+    [
+      'email',
+      key
+        ? post('https://api.resend.com/emails', {
+            headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              from: process.env.QUESTION_ALERT_FROM || 'Dodger <questions@dodger.nyc>',
+              to: [process.env.QUESTION_ALERT_TO || 'hello@dodger.nyc'],
+              subject: title.slice(0, 90),
+              text,
+            }),
+          })
+        : null,
+    ],
+  ].filter(([, p]) => p)
+  const results = await Promise.allSettled(jobs.map(([, p]) => p))
+  results.forEach((res, i) => {
+    if (res.status === 'rejected') console.error(`report alert (${jobs[i][0]}) failed:`, res.reason?.message ?? res.reason)
+  })
+}

@@ -37,6 +37,7 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `home_set` | Home and walk distance saved (HomeSetup: first Find a spot, or Settings → Home) | `home_from_search`, `walk_minutes` (5, 10, 15 or null), `custom_rings` |
 | `location_permission_prompted` | Dodger's own location ask is shown | `permission_context` (`park`, `route`, `follow`), `previously_denied` |
 | `location_ask_skipped` | Not now on that ask | `permission_context`, `previously_denied` |
+| `report_sent` | This looks wrong form sent and accepted | `reason` |
 | `location_permission_granted` | First position fix after it wasn't granted | `permission_context` |
 | `location_permission_denied` | The system prompt was refused | `permission_context` |
 | `route_requested` | Find a spot (or a preview for later) tapped | `mode`, `near_other`, `later` |

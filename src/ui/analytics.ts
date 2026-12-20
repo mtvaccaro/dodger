@@ -21,6 +21,7 @@ export type TrackEvent =
   // Location
   | 'location_permission_prompted'
   | 'location_ask_skipped'
+  | 'report_sent'
   | 'location_permission_granted'
   | 'location_permission_denied'
   // Routes and drives
