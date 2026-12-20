@@ -167,9 +167,10 @@ export function DriveGuide({
   const here = move.arrived
   const note = milestone(steps, at)
   const curbs = s.curbs ?? legacyCurbs(s)
-  // In 3D the street view's top card says where to turn, so the drawer is short enough to show its details always.
+  // In 3D the street view's top card says where to turn and which curbs to check, so the drawer stays one row (Parked
+  // here) until Details opens it: the street keeps most of the screen.
   const in3d = view?.kind === '3d'
-  const open = in3d || opened
+  const open = opened
   const block = capitalize(blockLabel(face))
   const callouts = (
     <>
@@ -202,17 +203,19 @@ export function DriveGuide({
     </div>
   )
   return (
-    <div className={`driving${open ? ' open' : ''}`}>
-      <div className="drive-head">
-        {onOptions && (
-          <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
-            <SlidersHorizontal size={22} />
+    <div className={`driving${open ? ' open' : ''}${in3d ? ' in3d' : ''}`}>
+      {(!in3d || open) && (
+        <div className="drive-head">
+          {onOptions && (
+            <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
+              <SlidersHorizontal size={22} />
+            </button>
+          )}
+          <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
+            <X size={22} />
           </button>
-        )}
-        <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
-          <X size={22} />
-        </button>
-      </div>
+        </div>
+      )}
       {notice && <p className="drive-notice">{notice}</p>}
       {!in3d && (
         <div className="maneuver">
@@ -232,8 +235,8 @@ export function DriveGuide({
           )}
         </div>
       )}
-      {sides}
-      {here && callouts}
+      {(!in3d || open) && sides}
+      {here && !in3d && callouts}
       {open && (
         <div className="drive-details">
           <p className="drive-meta">
@@ -243,35 +246,43 @@ export function DriveGuide({
               <Footprints size={14} /> <b>{fmtWalk(s.walkMinutes)}</b>
             </span>
           </p>
-          {!here && callouts}
+          {(!here || in3d) && callouts}
           {note && <Callout tone="info" icon={TrendingDown} title={note} />}
+          {in3d && last && onMore && (
+            <button disabled={extending} onClick={onMore}>
+              {extending ? 'Extending…' : 'Extend route'}
+            </button>
+          )}
         </div>
       )}
       <div className="drive-buttons">
         <button className="primary" onClick={() => onPark(face.id)}>
           Parked here
         </button>
-        {/* Driving past a block moves on by itself; at the end, plan more. */}
-        {last && onMore && (
+        {/* Driving past a block moves on by itself; at the end, plan more. In 3D the row stays one line: it's in Details. */}
+        {last && onMore && !in3d && (
           <button disabled={extending} onClick={onMore}>
             {extending ? 'Extending…' : 'Extend route'}
           </button>
         )}
-        {!in3d && (
-          <button
-            className="details-btn"
-            onClick={() => setOpen(!opened)}
-            aria-expanded={opened}
-            aria-label={opened ? 'Hide details' : 'Show details'}
-          >
-            {opened ? <ChevronDown size={22} /> : <ChevronUp size={22} />}
+        {in3d && view && (
+          <button className="details-btn" onClick={() => view.onChange('map')} aria-label="Switch to map">
+            <MapIcon size={20} />
           </button>
         )}
+        <button
+          className="details-btn"
+          onClick={() => setOpen(!opened)}
+          aria-expanded={opened}
+          aria-label={opened ? 'Hide details' : 'Show details'}
+        >
+          {opened ? <ChevronDown size={22} /> : <ChevronUp size={22} />}
+        </button>
       </div>
-      {view && (
-        <button className="view-btn" onClick={() => view.onChange(in3d ? 'map' : '3d')}>
-          {in3d ? <MapIcon size={18} /> : <Box size={18} />}
-          {in3d ? 'Switch to map' : 'Switch to 3D'}
+      {view && !in3d && (
+        <button className="view-btn" onClick={() => view.onChange('3d')}>
+          <Box size={18} />
+          Switch to 3D
         </button>
       )}
     </div>
