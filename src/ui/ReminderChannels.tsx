@@ -83,7 +83,7 @@ export function ReminderChannels({ car, mode }: Props) {
 
   const google = !isIOS ? googleCalendarLink(car) : null
   const calendar = (
-    <div className="row">
+    <div className="calendar-buttons">
       <button onClick={() => exportIcs(car)} className={state.summary === 'calendar' ? '' : undefined}>
         {state.calendar ? (
           <>
@@ -91,13 +91,13 @@ export function ReminderChannels({ car, mode }: Props) {
           </>
         ) : (
           <>
-            <CalendarPlus size={18} /> {isIOS ? 'Add to my calendar' : 'Download .ics'}
+            <CalendarPlus size={18} /> {isIOS ? 'Add to my calendar' : 'Add to my calendar (.ics)'}
           </>
         )}
       </button>
       {google && (
         <a className="button" href={google} target="_blank" rel="noreferrer" onClick={() => markGoogleCalendar(car)}>
-          <CalendarPlus size={18} /> Google Calendar
+          <CalendarPlus size={18} /> Add to Google Calendar
         </a>
       )}
     </div>

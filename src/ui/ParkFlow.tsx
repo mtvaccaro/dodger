@@ -103,7 +103,9 @@ export function ParkFlow({
           . Tap exactly where the car is.
         </p>
       )}
-      <p className="hint small">Wrong block? Tap the right one on the map.</p>
+      <p className="hint small">
+        <b>Always check the sign at the curb.</b> Wrong block? Tap the right one on the map.
+      </p>
       <label className="photo-btn">
         {photo ? <Check size={18} /> : <Camera size={18} />}
         {photo ? 'Sign photo added' : 'Add a photo of the sign'}
