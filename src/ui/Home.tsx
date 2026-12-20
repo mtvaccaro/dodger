@@ -54,7 +54,7 @@ import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { parkCar } from './parkActions.ts'
 import { useLaunch } from './launch.ts'
 import { currentDrive, endDrive, startDrive, track } from './analytics.ts'
-import { AwayFromCar } from './AwayFromCar.tsx'
+import { WaitForCar } from './WaitForCar.tsx'
 import { uuid } from './device.ts'
 import { buildLap, type Lap } from '../engine/lap.ts'
 import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
@@ -112,8 +112,8 @@ export function Home() {
   const [map, setMap] = useState<maplibregl.Map | null>(null)
   /** Where the current drive was planned from (you, the car or home), so the map can start you there without GPS. */
   const [driveFrom, setDriveFrom] = useState<LngLat | null>(null)
-  /** Find a spot in the 3D view, away from the car: waits on Start anyway or Not yet. */
-  const [awayAsk, setAwayAsk] = useState<{ m: number; go: (start: boolean) => void } | null>(null)
+  /** Find a spot before the map is up, away from the car: waits until you're at it, or Cancel. */
+  const [awayAsk, setAwayAsk] = useState<{ at: LngLat; go: (start: boolean) => void } | null>(null)
   // A new version waits until the route or drive ends (appUpdate.ts).
   useEffect(() => holdUpdate('route', !!route || !!reveal), [route, reveal])
   /** What the current drive was planned for; null for a preview, which never reroutes. */
@@ -556,10 +556,10 @@ export function Home() {
           stops: planned.stops.length,
           route_distance_km: Math.round(planned.totalM / 100) / 10,
         })
-        // Without the map (the 3D view) there's no route card to start from, so the not-at-your-car check asks here.
+        // Without the map yet there's no route card to start from, so the wait for the car happens here.
         if (!map && car && !later) {
           const m = await phoneDistanceFrom(car.at)
-          if (m != null && m > AT_CAR_M && !(await new Promise<boolean>((go) => setAwayAsk({ m, go })))) {
+          if (m != null && m > AT_CAR_M && !(await new Promise<boolean>((go) => setAwayAsk({ at: car.at, go })))) {
             setReveal(null)
             return
           }
@@ -803,25 +803,21 @@ export function Home() {
           onChoose={(c) => revealChoice.current(c)}
           onExit={() => setReveal(null)}
           onHowItWorks={() => setIntro({ again: true })}
-          awayFromCar={car && !reveal.req.startAt ? () => phoneDistanceFrom(car.at) : undefined}
+          car={car && !reveal.req.startAt ? car.at : null}
         />
       )}
       {awayAsk && (
-        <div className="ask-backdrop">
-          <div className="ask-card" role="dialog" aria-modal="true" aria-label="You’re not at your car yet">
-            <AwayFromCar
-              meters={awayAsk.m}
-              onStart={() => {
-                awayAsk.go(true)
-                setAwayAsk(null)
-              }}
-              onWait={() => {
-                awayAsk.go(false)
-                setAwayAsk(null)
-              }}
-            />
-          </div>
-        </div>
+        <WaitForCar
+          car={awayAsk.at}
+          onArrive={() => {
+            awayAsk.go(true)
+            setAwayAsk(null)
+          }}
+          onCancel={() => {
+            awayAsk.go(false)
+            setAwayAsk(null)
+          }}
+        />
       )}
       {nearAsk && (
         <HomeSetup

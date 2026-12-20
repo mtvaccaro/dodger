@@ -2,8 +2,8 @@ import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, type LucideIcon } f
 import type * as maplibregl from 'maplibre-gl'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AwayFromCar } from './AwayFromCar.tsx'
-import { AT_CAR_M } from './location.ts'
+import { AT_CAR_M, phoneDistanceFrom } from './location.ts'
+import { WaitForCar } from './WaitForCar.tsx'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { LeftOut, Route } from '../engine/router.ts'
 import { overpassLayers, sliceLine } from '../engine/line.ts'
@@ -53,8 +53,8 @@ type Props = {
   onExit: () => void
   /** Open the route explainer again. */
   onHowItWorks?: () => void
-  /** How far the phone is from the parked car, in meters, or null when it can't tell (no car, no location). */
-  awayFromCar?: () => Promise<number | null>
+  /** The parked car, when the drive must start there: Start waits until the phone is at it. */
+  car?: LngLat | null
 }
 
 export type RouteChange = { id: string; label: string; icon: LucideIcon }
@@ -91,15 +91,15 @@ export function RouteReveal({
   onChoose,
   onExit,
   onHowItWorks,
-  awayFromCar,
+  car,
 }: Props) {
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const total = reduce ? 1800 : revising ? 3200 : REVEAL_MS
   /** The route is drawn and held for a look, until Start or a change. */
   const [review, setReview] = useState(false)
   const started = useRef(false)
-  /** Meters from the car when Start found the phone away from it: the card asks before starting. */
-  const [away, setAway] = useState<number | null>(null)
+  /** Start found the phone away from the car: wait for it there. */
+  const [waiting, setWaiting] = useState(false)
   const [checking, setChecking] = useState(false)
   const beginDrive = () => {
     if (started.current) return
@@ -107,11 +107,11 @@ export function RouteReveal({
     onChoose({ kind: 'start' })
   }
   const checkThenStart = async () => {
-    if (!awayFromCar) return beginDrive()
+    if (!car) return beginDrive()
     setChecking(true)
-    const m = await awayFromCar()
+    const m = await phoneDistanceFrom(car)
     setChecking(false)
-    if (m != null && m > AT_CAR_M) setAway(m)
+    if (m != null && m > AT_CAR_M) setWaiting(true)
     else beginDrive()
   }
   const [k, setK] = useState(0)
@@ -600,13 +600,10 @@ export function RouteReveal({
               </button>
             ))}
           </div>
-          {away != null ? (
-            <AwayFromCar meters={away} onStart={beginDrive} onWait={() => setAway(null)} />
-          ) : (
-            <button className="primary big" disabled={checking} onClick={checkThenStart}>
-              {checking ? 'Finding you…' : 'Start driving'}
-            </button>
-          )}
+          <button className="primary big" disabled={checking} onClick={checkThenStart}>
+            {checking ? 'Finding you…' : 'Start driving'}
+          </button>
+          {waiting && car && <WaitForCar car={car} onArrive={beginDrive} onCancel={() => setWaiting(false)} />}
         </div>
       </div>,
       document.body,

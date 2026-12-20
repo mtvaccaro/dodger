@@ -1732,32 +1732,89 @@ button.on {
   font-variant-numeric: tabular-nums;
 }
 /* A row that scrolls freely sideways and runs off both edges of the card. */
-.reveal-away {
+.wait-car {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--orange);
-  background: color-mix(in srgb, var(--orange) 10%, var(--surface-2));
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 24px calc(env(safe-area-inset-bottom) + 24px);
+  text-align: center;
+  background: var(--bg);
+  animation: lap-fade 0.2s ease-out;
 }
-.reveal-away p {
+.wait-car h2 {
+  margin: 28px 0 0;
+  font-size: 28px;
+  font-weight: var(--weight-headline);
+}
+.wait-car p {
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 15px;
-  line-height: 1.35;
+  font-size: 17px;
   color: var(--text-2);
 }
-.reveal-away b {
-  font-size: 17px;
-  color: var(--text);
+.wait-car .wait-car-away {
+  min-height: 24px;
+  font-weight: var(--weight-strong);
+  color: var(--signal);
 }
-.reveal-away-actions {
+.wait-car-radar {
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+}
+.wait-car-radar span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--signal);
+  color: #000;
+}
+.wait-car-radar i {
+  position: absolute;
+  inset: 42px;
+  border-radius: 50%;
+  border: 2px solid var(--signal);
+  animation: wait-car-ping 2.4s ease-out infinite;
+}
+.wait-car-radar i + i {
+  animation-delay: 1.2s;
+}
+.wait-car-radar.arrived span {
+  background: var(--green);
+}
+.wait-car-radar.arrived i {
+  display: none;
+}
+@keyframes wait-car-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait-car-radar i {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+.wait-car-cancel {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
 }
 .reveal-changes {
   display: flex;
