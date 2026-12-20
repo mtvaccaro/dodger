@@ -13,6 +13,11 @@ const TWO_WAY_LANE_M = 2.6
 /** Labels show for features this far ahead of the car. */
 /** Callouts show from this far ahead (the far end comes from the tuning). */
 const LABEL_AHEAD = [6] as const
+/** Gap kept between a label and the side of the screen, as a share of half the screen's width. */
+const LABEL_EDGE = 0.03
+const right = new THREE.Vector3()
+const ndc = new THREE.Vector3()
+const ndcEdge = new THREE.Vector3()
 
 type LabelSpec = { m: number; xy: XY; h: number; text: string; bullet: string; icon: IconName; sprite?: THREE.Sprite }
 
@@ -448,6 +453,8 @@ export class Drive {
     const map = (this.ribbon.material as THREE.MeshBasicMaterial).map!
     map.offset.y = (map.offset.y - dt * 0.35) % 1
 
+    camera.updateMatrixWorld()
+    right.setFromMatrixColumn(camera.matrixWorld, 0)
     for (const l of this.labels) {
       const d = l.m - m
       const show = d > LABEL_AHEAD[0] && d < tune.calloutRange
@@ -467,6 +474,7 @@ export class Drive {
         l.sprite.visible = show
         const mat = l.sprite.material
         mat.opacity = show ? Math.min(1, (d - LABEL_AHEAD[0]) / 8, (tune.calloutRange - d) / 30) : 0
+        if (show) mat.opacity *= this.keepOnScreen(l, camera)
         if (!show && (d < -50 || d > tune.calloutRange + 200)) {
           this.group.remove(l.sprite)
           mat.map?.dispose()
@@ -476,5 +484,27 @@ export class Drive {
       }
     }
     return p
+  }
+
+  /**
+   * Keeps a label inside the screen: one that would run off the side slides back in along the screen's horizontal, and
+   * one whose spot is well off screen fades out. Returns how much to show it, 0 to 1.
+   */
+  private keepOnScreen(l: LabelSpec, camera: THREE.PerspectiveCamera): number {
+    const s = l.sprite!
+    s.position.set(l.xy[0], l.h, -l.xy[1])
+    const half = s.scale.x / 2
+    ndc.copy(s.position).project(camera)
+    if (ndc.z > 1) return 1
+    ndcEdge.copy(s.position).addScaledVector(right, half).project(camera)
+    const halfNdc = Math.abs(ndcEdge.x - ndc.x)
+    if (!halfNdc) return 1
+    const lo = -1 + LABEL_EDGE + halfNdc
+    const hi = 1 - LABEL_EDGE - halfNdc
+    const shift = ndc.x < lo ? lo - ndc.x : ndc.x > hi ? hi - ndc.x : 0
+    if (!shift) return 1
+    s.position.addScaledVector(right, (shift / halfNdc) * half)
+    // Slid in by up to its own width: fully shown; then it fades out, gone at twice its width.
+    return Math.max(0, Math.min(1, 2 - Math.abs(shift) / halfNdc))
   }
 }
