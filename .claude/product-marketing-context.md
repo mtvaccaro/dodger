@@ -1,0 +1,66 @@
+# Dodger product and voice context
+
+Read this before writing or reviewing any Dodger copy, in the app or on the site. The ux-copy and copywriting skills both point here. Where this file and a skill disagree, this file wins.
+
+## Product
+
+Dodger is a phone web app for alternate side parking in Park Slope, Brooklyn. You pick where you want to park near (home by default). Dodger plans one drive past the curbs that stay legal longest and are within your walk, best first, so the first open space you pass is the best one available. It then reminds you before the next sweep: at 8 PM the night before, 45 minutes before with the next route ready, and 10 minutes before.
+
+It runs in the browser. On iPhone it has to be added to the Home Screen for reminders (iOS 16.4+). Android can install it. The fallback is a calendar export.
+
+It does not know which spaces are open. Nobody has that data. Never imply it does.
+
+## Audience
+
+Park Slope residents who park on the street and move for alternate side parking every week. They know the signs and the sweep days already. Their pain is the time spent circling, moving two or three times a week, and the $65 ticket when they forget. They're reading on a phone, often outside or in the car.
+
+## Proof points (use only these, with the source nearby on the site)
+
+- The best curb within a five-minute walk stays legal 6.1 days on average, against 2.8 for a typical curb (measured from 7 PM, from the city's sign data). Say "about 6 days" when the source isn't next to it.
+- New York writes 1.77 million street-cleaning tickets a year (NYC Open Data, July 2025 to June 2026).
+- The street-cleaning fine is $65.
+- 2,820 parking signs and 600 hydrants in Park Slope (NYC DOT, NYC Open Data).
+- Every scheduled ASP suspension through 2027 is built in.
+- No testimonials or usage numbers exist yet. Don't invent any, even as placeholders that could ship.
+
+## Claims to avoid
+
+- Don't market Dodger as needing no account or signup. Accounts are coming.
+- Don't promise live availability, guaranteed spots, or "never get a ticket". The sign at the curb always wins.
+- Dodger is pro-transit. Never frame transit, bike lanes or the city as the enemy. The enemy is the guesswork.
+- Not affiliated with NYC DOT or DSNY; never imply it.
+
+## Voice
+
+Plain, specific, a little dry. It should sound like a neighbor who has the data. Short sentences, concrete nouns (street names, times, dollar amounts), active verbs.
+
+- Lead with the answer or the action. No preamble.
+- Specific over vague: "legal until Thursday 11:30 AM", not "a great spot".
+- No filler or hype words: "great", "optimal", "seamless", "peace of mind", "takes the guesswork out", "smart", "leverage", "robust".
+- No rhetorical questions, punchy fragments, formulaic triples, "not X but Y" contrasts, or dramatic em dashes. A heading that labels a real choice ("Not in Park Slope?") is fine.
+- No exclamation points.
+- Sentence case for headings, buttons and labels.
+- No small uppercase kicker labels above headings.
+- Errors say what happened and what to do next, in that order. Never show raw error text.
+- Buttons say the action ("Save spot", "Not parked"), never "Yes"/"No"/"OK"/"Submit".
+
+## Glossary
+
+| Use | For | Not |
+|---|---|---|
+| Spot | Where you park or parked | Space (except for "open space") |
+| Curb | One side of one block | Block side, block face |
+| Block | The street between two corners | |
+| Reminders | Notifications and calendar events about moving | Alerts, pings |
+| Until | Legal through a time ("Good until Tue 9:00 AM") | Till |
+| Good for 5d 11h | How long a curb stays legal | Runway |
+| Find a spot | Starting a drive | New route |
+| I moved the car | Leaving a spot | I moved it |
+| Sweep, sweeper | Street cleaning | Broom (fine in the brand line only) |
+| Alternate side parking | First mention on any page; ASP after | |
+
+## Where copy lives
+
+- App: `src/ui/`, notifications in `src/engine/reminders.ts`, notification buttons in `public/push-sw.js`, calendar text in `api/ics.js`.
+- Site: `site/index.html` (landing page, FAQ in its script), `site/curb/` (The Curb, editorial).
+- Latest audit: `docs/copy-audit.md`.
