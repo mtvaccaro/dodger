@@ -3,27 +3,41 @@ import { GET as icsHandler } from '../api/ics.js'
 
 test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ page }) => {
   await page.goto('/app/')
-  // iPhone in the browser opens on the Add to Home Screen guide; this test carries on in the browser.
+  // The first run says what Dodger does before it asks for anything.
+  await expect(page.getByRole('heading', { name: 'Move your car less often' })).toBeVisible()
+  await page.getByRole('button', { name: 'Get started' }).click()
+  // iPhone in the browser gets the Add to Home Screen guide next; this test carries on in the browser.
   await expect(page.getByRole('heading', { name: 'Put Dodger on your Home Screen' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue in browser' }).click()
-  await expect(page.getByRole('heading', { name: 'Where do you park most nights?' })).toBeVisible()
+  // Car first; home waits. Not parked: straight to the app.
+  await expect(page.getByRole('heading', { name: "Where's your car?" })).toBeVisible()
+  await page.getByRole('button', { name: "I'm not parked right now" }).click()
 
-  // Drop the home pin in the middle of the map.
+  // Home and walk distance on one screen, from Settings.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: /Home and walking distance/ }).click()
+  await expect(page.getByRole('heading', { name: "Where's home?" })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+  // Drop the home pin in the middle of the map; the walk question appears with it.
   const map = page.locator('.map')
   const box = (await map.boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3)
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('heading', { name: 'How far will you walk?' })).toBeVisible()
-  // The zones are rings on the map; each handle also takes the arrow keys.
+  const walk = page.getByRole('radiogroup', { name: 'How far will you walk from the car?' })
+  await expect(walk.getByRole('radio', { name: '5 min', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await walk.getByRole('radio', { name: '10 min' }).click()
+  await expect(walk.getByRole('radio', { name: '10 min' })).toHaveAttribute('aria-checked', 'true')
+  // Adjust rings keeps the ring editor; each handle also takes the arrow keys.
+  await page.getByRole('button', { name: 'Adjust rings' }).click()
   const green = page.getByRole('slider', { name: 'Green walk' })
+  await expect(green).toHaveAttribute('aria-valuenow', '10')
   await green.focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(green).toHaveAttribute('aria-valuenow', '6')
   await page.keyboard.press('ArrowLeft')
-  await expect(green).toHaveAttribute('aria-valuenow', '5')
-  // Marked squares are switched off for now (MARK_AREAS in src/engine/cells.ts); zones are walk time only.
-  await expect(page.getByRole('radio', { name: 'Mark areas' })).toHaveCount(0)
+  await expect(green).toHaveAttribute('aria-valuenow', '9')
   await page.getByRole('button', { name: 'Done' }).click()
+  // Rings sized by hand: no walk answer picked, and they're kept.
+  await expect(page.getByText('Your rings: 9, 14 and 19 min.')).toBeVisible()
+  await walk.getByRole('radio', { name: '5 min', exact: true }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it. The first route opens with how
   // routes work.
@@ -147,6 +161,51 @@ test('works offline after the first visit', async ({ page, context }) => {
   await page.getByRole('button', { name: 'Show my route' }).click()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
+})
+
+test('first run saves where the car is, then asks about reminders', async ({ page }) => {
+  await page.goto('/app/')
+  await page.getByRole('button', { name: 'Get started' }).click()
+  await page.getByRole('button', { name: 'Continue in browser' }).click()
+  // Location is allowed in this browser, so Use my location finds the block straight away (6th Ave near Union).
+  await page.getByRole('button', { name: /Use my location/ }).click()
+  await expect(page.getByRole('button', { name: 'Save spot' })).toBeDisabled()
+  await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
+  await page.getByRole('button', { name: 'Save spot' }).click()
+  // No home pin yet, and saving still works; the reminders ask comes next (the calendar version here, as above).
+  const ask = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
+  await expect(ask).toBeVisible()
+  await ask.getByRole('button', { name: 'Not now' }).click()
+  await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
+})
+
+test('someone set up before the car-first run keeps their home and rings', async ({ page }) => {
+  await page.goto('/app/')
+  // dodger.prefs as the old onboarding saved it: home and rings sized by hand.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'dodger.prefs',
+      JSON.stringify({
+        state: {
+          onboarded: true,
+          home: [-73.9795, 40.6748],
+          zones: { green: 6, yellow: 11, red: 17 },
+          calendarEdits: {},
+          expandRed: false,
+        },
+        version: 2,
+      }),
+    ),
+  )
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Find a spot/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Move your car less often' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: /Home and walking distance/ }).click()
+  await expect(page.getByText('Your rings: 6, 11 and 17 min.')).toBeVisible()
+  await page.getByRole('button', { name: 'Save' }).click()
+  const zones = await page.evaluate(() => JSON.parse(localStorage.getItem('dodger.prefs')!).state.zones)
+  expect(zones).toEqual({ green: 6, yellow: 11, red: 17 })
 })
 
 /** The route builds on the map and holds for Start driving; with no map (its tiles unreachable) the drive just starts. */

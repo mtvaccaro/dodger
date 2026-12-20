@@ -109,3 +109,12 @@ export function computeWalkZones(
   }
   return out
 }
+
+/** The walk question's answers, in minutes to the edge of green. */
+export const WALK_CHOICES = [5, 10, 15] as const
+/** One walk answer sets all three rings: yellow 4 minutes past green, red 9 (5 gives the default 5, 9, 14). */
+export const zonesForWalk = (green: number): ZoneLimits => ({ green, yellow: green + 4, red: green + 9 })
+/** Which walk answer these rings came from, or null for rings sized by hand. */
+export function walkChoice(z: ZoneLimits): number | null {
+  return WALK_CHOICES.find((g) => z.green === g && z.yellow === g + 4 && z.red === g + 9) ?? null
+}

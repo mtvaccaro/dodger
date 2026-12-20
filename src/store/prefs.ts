@@ -7,6 +7,8 @@ import { DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
 
 export type Prefs = {
   onboarded: boolean
+  /** Went through the car-first first run (Welcome), so Settings → Home opens home setup, not Welcome again. */
+  welcomed: boolean
   home: LngLat | null
   zones: ZoneLimits
   /** Squares painted always OK or never, overriding walk time; null until you paint (the suggested ones apply). */
@@ -26,6 +28,7 @@ type Actions = { set: (patch: Partial<Prefs>) => void; reset: () => void }
 
 const DEFAULTS: Prefs = {
   onboarded: false,
+  welcomed: false,
   home: null,
   zones: DEFAULT_ZONES,
   paintedCells: null,

@@ -17,6 +17,7 @@ export type TrackEvent =
   | 'walkthrough_step_completed'
   | 'walkthrough_skipped'
   | 'walkthrough_completed'
+  | 'home_set'
   // Location
   | 'location_permission_prompted'
   | 'location_ask_skipped'

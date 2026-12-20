@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { usePrefs } from '../store/prefs.ts'
 import { captureAttribution, secondsSinceFirstSeen, track, trackOnce } from './analytics.ts'
 import { Home } from './Home.tsx'
-import { InstallGate } from './InstallGate.tsx'
+import { entryFor } from './firstRun.ts'
+import { HomeSetup, type SetupStart } from './HomeSetup.tsx'
 import { LocationAsk } from './LocationAsk.tsx'
-import { Onboarding } from './Onboarding.tsx'
+import { Onboarding, type OnboardStep } from './Onboarding.tsx'
 import { Toasts } from './Toast.tsx'
 import { launch } from './launch.ts'
-import { inAppBrowser, installSkipped, isIOS, isStandalone } from './platform.ts'
+import { isStandalone } from './platform.ts'
 
 // Before anything rewrites the URL: keep the UTM tags of a first launch from a tagged link.
 captureAttribution()
@@ -18,11 +19,22 @@ if (import.meta.env.DEV) {
   if (Number.isFinite(lat) && Number.isFinite(lng)) usePrefs.getState().set({ home: [lng, lat], onboarded: true })
 }
 
+// Dev only: ?first=welcome|install|car|pick opens that onboarding screen, and ?first=where|home that HomeSetup screen,
+// whatever this browser has saved. On a first run, ?ua=ios (or another ?ua=) opens on the install guide, as before.
+const devQuery = import.meta.env.DEV ? new URLSearchParams(location.search) : null
+const devUa = !!devQuery?.get('ua')
+const devFirst = devQuery
+  ? (() => {
+      const f = devQuery.get('first')
+      if (f === 'welcome' || f === 'install' || f === 'car' || f === 'pick') return { onboard: f as OnboardStep }
+      if (f === 'where' || f === 'home') return { setup: f as SetupStart }
+      return null
+    })()
+  : null
+
 export default function App() {
-  const onboarded = usePrefs((p) => p.onboarded && !!p.home)
-  // iPhone in the browser: install first, before any setup that wouldn't carry over to the Home Screen app.
-  // Any in-app browser gets sent out to a real one first.
-  const [gate, setGate] = useState(() => !onboarded && ((isIOS && !isStandalone()) || inAppBrowser) && !installSkipped())
+  // Set up before (home and walk distance, or the car-first run): the app. Settings → Home: home setup. Else Welcome.
+  const entry = usePrefs(entryFor)
 
   useEffect(() => {
     // Once per session: the event weekly retention counts.
@@ -41,7 +53,22 @@ export default function App() {
 
   return (
     <>
-      {gate ? <InstallGate onSkip={() => setGate(false)} /> : onboarded ? <Home /> : <Onboarding />}
+      {devFirst?.onboard ? (
+        <Onboarding initial={devFirst.onboard} />
+      ) : devFirst?.setup ? (
+        <HomeSetup start={devFirst.setup} doneLabel="Plan my route" onDone={() => {}} onBack={() => {}} onHere={() => {}} onSomewhere={() => {}} />
+      ) : entry === 'app' ? (
+        <Home />
+      ) : entry === 'homeSetup' ? (
+        <HomeSetup
+          start="home"
+          doneLabel="Save"
+          onDone={() => usePrefs.getState().set({ onboarded: true })}
+          onBack={() => usePrefs.getState().set({ onboarded: true })}
+        />
+      ) : (
+        <Onboarding initial={devUa ? 'install' : 'welcome'} />
+      )}
       {/* The location ask, wherever something asks for your position (and for ?ask= previews in dev). */}
       <LocationAsk />
       <Toasts />

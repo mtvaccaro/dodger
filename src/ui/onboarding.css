@@ -1,0 +1,177 @@
+/* The first run (Onboarding.tsx) and home setup (HomeSetup.tsx). Brand v0.1 tokens from index.css. */
+
+/* A full page on black: Welcome, Park near where?, Android install. */
+.fr-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  height: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 44px) 20px calc(env(safe-area-inset-bottom) + 24px);
+  overflow-y: auto;
+}
+.fr-page .logo {
+  border-radius: 14px;
+}
+.fr-grow {
+  flex: 1;
+}
+.fr-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fr-head h1 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.05;
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.02em;
+}
+.fr-head p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.fr-page > .hint.small {
+  margin: 0;
+}
+.fr-page > .ghost.small {
+  align-self: center;
+}
+
+/* Three things Dodger does, each with an icon tile. */
+.fr-feats {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.fr-feats li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: start;
+}
+.fr-feats .fr-ic {
+  grid-row: span 2;
+}
+.fr-feats b {
+  font-size: 17px;
+  line-height: 1.25;
+}
+.fr-feats span:not(.fr-ic) {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.fr-ic {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  flex: none;
+}
+
+/* A choice as a tappable row: icon, title and reason, chevron. */
+button.fr-opt {
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 14px 16px;
+  text-align: left;
+  font-weight: var(--weight-body);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+button.fr-opt .fr-ic {
+  background: var(--surface-3);
+}
+button.fr-opt > svg:last-child {
+  color: var(--text-3);
+}
+.fr-opt-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fr-opt-text b {
+  font-size: 17px;
+  font-weight: var(--weight-strong);
+}
+.fr-opt-text span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+/* Where's your car?: the map peeks above a tall sheet. */
+.fr-car-sheet {
+  min-height: 62dvh;
+}
+.fr-car-sheet .fr-head h1 {
+  font-size: 30px;
+}
+.fr-car-sheet > .ghost.small {
+  align-self: center;
+}
+
+/* Round back button, on the page or over the map. */
+button.fr-back {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  align-self: flex-start;
+  flex: none;
+}
+.fr-where {
+  padding-top: calc(env(safe-area-inset-top) + 18px);
+}
+button.fr-back.on-map {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 16px);
+  left: 16px;
+  z-index: 3;
+}
+
+/* Home and walk: the walk question as three chips. */
+.fr-walk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fr-walk > b {
+  font-size: 16px;
+}
+.fr-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.fr-chips button {
+  min-height: 48px;
+  border-radius: var(--radius-sm);
+}
+.fr-chips button.picked {
+  background: var(--go);
+  border-color: var(--go);
+  color: var(--go-ink);
+}
+.fr-privacy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}

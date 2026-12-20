@@ -30,10 +30,11 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | Event | When | Properties |
 |---|---|---|
 | `walkthrough_started` | Onboarding opens | `entry_point` (`browser` or `home_screen`) |
-| `walkthrough_step_viewed` | Each onboarding step shown | `step_name` (`home`, `zones`, `install`), `step_index` |
-| `walkthrough_step_completed` | A step finished | `step_name`, `step_index`, `home_from_search`, `painted` |
+| `walkthrough_step_viewed` | Each onboarding step shown | `step_name` (`welcome`, `install`, `car`, `pick`, `reminders`, `android`), `step_index` |
+| `walkthrough_step_completed` | A step finished | `step_name`, `step_index`, `method` (on `car`: `location`, `map` or `not_parked`) |
 | `walkthrough_skipped` | Not now on the Android install step | `step_name`, `step_index` |
-| `walkthrough_completed` | Onboarding saved | `steps_completed_count`, `time_on_walkthrough_seconds`, `painted` |
+| `walkthrough_completed` | Onboarding finished | `steps_completed_count`, `time_on_walkthrough_seconds`, `parked` (a spot was saved) |
+| `home_set` | Home and walk distance saved (HomeSetup: first Find a spot, or Settings → Home) | `home_from_search`, `walk_minutes` (5, 10, 15 or null), `custom_rings` |
 | `location_permission_prompted` | Dodger's own location ask is shown | `permission_context` (`park`, `route`, `follow`), `previously_denied` |
 | `location_ask_skipped` | Not now on that ask | `permission_context`, `previously_denied` |
 | `location_permission_granted` | First position fix after it wasn't granted | `permission_context` |

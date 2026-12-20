@@ -73,10 +73,11 @@ export function planErrorText(e: unknown, fallback: string): string {
 
 /** Plan a sweep off the main thread. */
 export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
-  if (!prefs.home) return Promise.reject(new PlanError('No home pin yet. Tap the gear to set your home.'))
+  const home = input.near ?? prefs.home
+  if (!home) return Promise.reject(new PlanError('No home pin yet. Tap the gear to set your home.'))
   const req: PlanRequest = {
     id: nextId++,
-    home: input.near ?? prefs.home,
+    home,
     zones: prefs.zones,
     paintedCells: MARK_AREAS ? prefs.paintedCells : {},
     schoolHolidays: true,
