@@ -1,10 +1,10 @@
 # Tracking plan
 
-The app sends events from `src/ui/analytics.ts` straight to Mixpanel's API, with no SDK and no cookies, and never sends coordinates, addresses or contact details. Push deliveries come from `public/push-sw.js`. The landing page and The Curb (`site/index.html`, `site/curb/`) load `site/mp.js`, which runs the Mixpanel JS SDK. All of them use the same anonymous device id (`dodger.deviceId` in localStorage) as `distinct_id`.
+The app sends events from `src/ui/analytics.ts` through the Mixpanel SDK (`mixpanel-browser`, loaded in its own chunk), and puts no coordinates, addresses or contact details in event properties. If the SDK can't load, events go straight to the ingestion API. Push deliveries come from `public/push-sw.js`. The landing page and The Curb (`site/index.html`, `site/curb/`) load `site/mp.js`, which runs the Mixpanel JS SDK. All of them use the same anonymous device id (`dodger.deviceId` in localStorage) as `distinct_id`.
 
-## Session replay and heatmaps (landing page and The Curb only)
+## Session replay and heatmaps
 
-`site/mp.js` records every visit (`record_sessions_percent: 100`) and collects heatmap data from those replays (clicks, rage and dead clicks, scroll depth). Masking is the least the SDK allows: text, images, video and most inputs are visible. The SDK always masks email, tel, password and hidden inputs, so the FAQ question form's email field stays masked. The SDK keeps its state in localStorage, not cookies. The app has no replay, because it would show where people live and park.
+The app (`src/ui/analytics.ts`) and the landing page and The Curb (`site/mp.js`) record every session (`record_sessions_percent: 100`) and collect heatmap data from those replays (clicks, rage and dead clicks, scroll depth). Masking is the least the SDK allows: text, images, video and most inputs are visible. The SDK always masks email, tel, password and hidden inputs, so the FAQ question form's email field stays masked. The SDK keeps its state in localStorage, not cookies. In the app, the map is a WebGL canvas, which replay doesn't capture, so it shows blank; everything drawn in HTML (sheets, search, buttons, the drive drawer) is recorded, including typed addresses.
 
 `VITE_MIXPANEL_TOKEN` turns it on: Vite builds it into the app, `scripts/site/stamp-token.mjs` stamps it into `dist/mp.js`, and `api/_lib/push.js` passes it to the service worker inside each push. Without it, the app logs events to the console in dev and nothing is sent.
 
