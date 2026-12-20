@@ -3,8 +3,8 @@
  * message delayed to its exact minute. QStash's free plan delays at most 7 days, so reminders further out wait in
  * a sorted set until the daily cron (api/cron/promote.ts) hands them to QStash.
  *
- * No accounts: a device is a random id plus its push subscription. No coordinates are stored, only the block's
- * id and label.
+ * A device is a random id plus its push subscription. No coordinates are stored, only the block's id and label. A
+ * signed-in user's devices are also listed under the user (linkDevice), so deleting the account can remove them.
  */
 import { Client, Receiver } from '@upstash/qstash'
 import { Redis } from '@upstash/redis'
@@ -97,6 +97,29 @@ export async function deleteDevice(id) {
   const d = await getDevice(id)
   if (d?.spot) await unschedule(d.spot)
   await redis().del(key(id))
+}
+// A signed-in user's devices, so deleting the account can find them. Filled when a device subscribes while signed in.
+const userDevicesKey = (userId) => `user:${userId}:devices`
+/** @param {string} userId @param {string} deviceId */
+export async function linkDevice(userId, deviceId) {
+  await redis().sadd(userDevicesKey(userId), deviceId)
+  await redis().expire(userDevicesKey(userId), DEVICE_TTL_S)
+}
+/**
+ * Delete every device linked to the user, plus `alsoIds` (the device making the request), cancelling their queued
+ * reminders. Returns how many device records were removed.
+ * @param {string} userId @param {string[]} [alsoIds]
+ */
+export async function deleteUserDevices(userId, alsoIds = []) {
+  const linked = /** @type {string[]} */ ((await redis().smembers(userDevicesKey(userId))) ?? [])
+  const ids = [...new Set([...linked, ...alsoIds.filter(validId)])]
+  let n = 0
+  for (const id of ids) {
+    if (await getDevice(id)) n++
+    await deleteDevice(id)
+  }
+  await redis().del(userDevicesKey(userId))
+  return n
 }
 /** Whether the device chose to get this kind of reminder for the spot. Skip, cleanup and test always go. */
 export const wants = (spot, kind) => !(kind in KIND_DEFAULTS) || spot.kinds?.[kind] !== false
