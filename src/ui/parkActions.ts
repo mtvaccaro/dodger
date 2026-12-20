@@ -98,9 +98,11 @@ export async function afterDeadlineChange(car: ParkedCar) {
   if (!car.deadline) return
   const prefs = usePrefs.getState()
   const startAt = new Date(Math.max(Date.now(), car.deadline.getTime() - 45 * 60_000))
+  // No home yet (the car-first run defers it): the next drive looks near where the car is now.
+  const near = prefs.home ? null : car.at
   const [A, B] = await Promise.all([
-    plan(prefs, { start: car.at, startAt, mode: 'max' }),
-    plan(prefs, { start: car.at, startAt, mode: 'quick' }),
+    plan(prefs, { start: car.at, startAt, mode: 'max', near }),
+    plan(prefs, { start: car.at, startAt, mode: 'quick', near }),
   ])
   await savePrebaked({ carId: car.id, startAt, A, B })
 }

@@ -19,13 +19,15 @@ type Props = {
   /** Reach of each walk time from home, in meters (see reachTable). */
   table: number[]
   onChange: (z: ZoneLimits) => void
+  /** Just draw the rings and their minutes: the map stays free (taps move home), and nothing can be dragged. */
+  readOnly?: boolean
 }
 
 /**
  * The walk zones as a glow around home that you size by hand: drag a ring's handle, or pinch near a ring, and its walk
  * time follows. The map holds still meanwhile, so every gesture goes to the rings.
  */
-export function ZoneEditor({ map, home, zones, table, onChange }: Props) {
+export function ZoneEditor({ map, home, zones, table, onChange, readOnly = false }: Props) {
   const [, redraw] = useState(0)
   const [active, setActive] = useState<Ring | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -38,6 +40,13 @@ export function ZoneEditor({ map, home, zones, table, onChange }: Props) {
 
   // Hold the map still and frame the rings while editing; give it back after.
   useEffect(() => {
+    const onMove = () => redraw((n) => n + 1)
+    if (readOnly) {
+      map.on('move', onMove)
+      return () => {
+        map.off('move', onMove)
+      }
+    }
     const handlers = [map.dragPan, map.scrollZoom, map.touchZoomRotate, map.doubleClickZoom, map.boxZoom]
     for (const h of handlers) h.disable()
     const outer = table[Math.min(MAX_ZONE_MIN, latest.current.zones.red + 4)]
@@ -54,13 +63,12 @@ export function ZoneEditor({ map, home, zones, table, onChange }: Props) {
         bearing: 0,
       },
     )
-    const onMove = () => redraw((n) => n + 1)
     map.on('move', onMove)
     return () => {
       map.off('move', onMove)
       for (const h of handlers) h.enable()
     }
-  }, [map, home, table])
+  }, [map, home, table, readOnly])
 
   const c = map.project(home)
   const pxPerM = (512 * 2 ** map.getZoom()) / (40_075_016.686 * Math.cos((home[1] * Math.PI) / 180))
@@ -131,6 +139,32 @@ export function ZoneEditor({ map, home, zones, table, onChange }: Props) {
   }
 
   const R = glowRadius(rings) * pxPerM
+  if (readOnly)
+    return (
+      <svg className="zone-editor read-only" aria-hidden>
+        <defs>
+          <radialGradient id="zone-glow-ro" gradientUnits="userSpaceOnUse" cx={c.x} cy={c.y} r={R}>
+            {glowStops(rings).map((st, i) => (
+              <stop key={i} offset={st.at} stopColor={rgba(st.color, 1)} stopOpacity={Math.min(1, st.opacity * 1.6)} />
+            ))}
+          </radialGradient>
+        </defs>
+        <circle cx={c.x} cy={c.y} r={R} fill="url(#zone-glow-ro)" />
+        {RINGS.map((z) => {
+          const a = (HANDLE_ANGLE[z] * Math.PI) / 180
+          const x = c.x + radiusPx(z) * Math.cos(a)
+          const y = c.y + radiusPx(z) * Math.sin(a)
+          return (
+            <g key={z} className={`zone-handle ${z}`}>
+              <circle cx={c.x} cy={c.y} r={radiusPx(z)} className={`zone-edge ${z}`} />
+              <text x={x + 6} y={y - 6}>
+                {zones[z]} min
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+    )
   return (
     <svg
       className="zone-editor"

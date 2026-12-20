@@ -1,51 +1,48 @@
+import { BellRing, ChevronRight, LocateFixed, Map as MapIcon, Route, Signpost } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
-import { type BlockPaint, DEFAULT_ZONES, type ZoneLimits } from '../engine/zones.ts'
+import { alongSegment, nearestFace } from '../engine/snap.ts'
+import { useParking, type ParkedCar } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { PAINT_COLOR, ZONE_COLOR } from './colors.ts'
-import { cellIndex, cellOf, cellRing, gridFor, MARK_AREAS, type PaintedCells, resolveCells } from '../engine/cells.ts'
-import type * as maplibregl from 'maplibre-gl'
-import { MapView } from './MapView.tsx'
-import { PlaceSearch } from './PlaceSearch.tsx'
-import { PrivacyNote } from './PrivacyNote.tsx'
-import { ZoneEditor } from './ZoneEditor.tsx'
-import { reachTable } from './zoneRings.ts'
-import { useDataset, useWalkZones } from './useDataset.ts'
 import { track } from './analytics.ts'
-import { AndroidInstall } from './InstallGate.tsx'
-import { canPromptInstall, isStandalone } from './platform.ts'
+import { MUTED } from './colors.ts'
+import { blockFaceGeoJSON, curbCompass, loadDataset } from './dataset.ts'
+import { AndroidInstall, InstallGate } from './InstallGate.tsx'
+import { locate } from './location.ts'
+import { Logo } from './Logo.tsx'
+import { MapView } from './MapView.tsx'
+import { ParkFlow } from './ParkFlow.tsx'
+import { canPromptInstall, inAppBrowser, installSkipped, isIOS, isStandalone } from './platform.ts'
+import { PrivacyNote } from './PrivacyNote.tsx'
+import { ReminderAsk } from './ReminderAsk.tsx'
+import { reminderStepFor, resumePush } from './reminderFlow.ts'
+import { SavedToastText } from './SavedToast.tsx'
+import { toast } from './toast.ts'
+import { useDataset } from './useDataset.ts'
+import './onboarding.css'
 
-type Step = 'home' | 'zones' | 'install'
-const STEP_INDEX: Record<Step, number> = { home: 1, zones: 2, install: 3 }
+/**
+ * The first run, car first: Welcome says what Dodger does, then (iPhone in the browser) the install guide, then
+ * where the car is, which side, and the reminders ask. Home and walk distance wait for the first Find a spot
+ * (HomeSetup). Android offers install last, since Chrome and the installed app share storage there.
+ */
+export type OnboardStep = 'welcome' | 'install' | 'car' | 'pick' | 'reminders' | 'android'
+const STEP_INDEX: Record<OnboardStep, number> = { welcome: 1, install: 2, car: 3, pick: 4, reminders: 5, android: 6 }
+const SIDE_ORDER = ['west', 'north', 'east', 'south']
 
-export function Onboarding() {
-  const prefs = usePrefs()
+/** iPhone in the browser, or any in-app browser: the install (or open-in-Safari) guide comes right after Welcome. */
+const needsGate = () => ((isIOS && !isStandalone()) || inAppBrowser) && !installSkipped()
+
+export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   const ds = useDataset()
-  const [step, setStep] = useState<Step>('home')
+  const [step, setStep] = useState<OnboardStep>(initial)
   const [privacy, setPrivacy] = useState(false)
-  const [home, setHome] = useState<LngLat | null>(prefs.home)
-  /** What search found for home, until the pin is moved by hand. */
-  const [homeLabel, setHomeLabel] = useState<string | null>(null)
-  const [focus, setFocus] = useState<LngLat | null>(null)
-  const [zones, setZones] = useState<ZoneLimits>(prefs.zones ?? DEFAULT_ZONES)
-  // null: the suggested squares, until you tap one.
-  const [cellsPref, setCells] = useState<PaintedCells | null>(prefs.paintedCells ?? null)
-  const grid = useMemo(() => (ds ? gridFor(ds) : null), [ds])
-  const index = useMemo(() => (ds && grid ? cellIndex(ds, grid) : null), [ds, grid])
-  const cells = useMemo(() => (ds ? resolveCells(ds, cellsPref) : {}), [ds, cellsPref])
-  /** Zones step: size the rings, or paint exceptions block by block. */
-  const [tool, setTool] = useState<'rings' | 'paint'>('rings')
-  const [brush, setBrush] = useState<BlockPaint>('always')
-  /** The stroke under way: marking squares with the brush, or clearing them; pending until it reaches one. */
-  const stroke = useRef<'paint' | 'clear' | 'pending'>('pending')
-  const [pops, setPops] = useState<{ id: number; x: number; y: number; color: string }[]>([])
-  const popId = useRef(0)
-
-  // Walk times don't depend on the zone limits, so this stays put while the rings are being resized.
-  const walk = useWalkZones(ds, home, DEFAULT_ZONES)
-  const table = useMemo(() => (ds && walk && home ? reachTable(ds, walk, home) : null), [ds, walk, home])
-  const [map, setMap] = useState<maplibregl.Map | null>(null)
-  const painting = step === 'zones' && tool === 'paint'
+  /** The block being saved: where GPS or a tap put the car, and which curb. */
+  const [spot, setSpot] = useState<{ point: LngLat | null; faceId: string | null }>({ point: null, faceId: null })
+  const [locating, setLocating] = useState(false)
+  /** Where a GPS fix put the car, for the map to fly to; taps on the map leave the camera alone. */
+  const [fix, setFix] = useState<LngLat | null>(null)
+  const [saved, setSaved] = useState<ParkedCar | null>(null)
 
   // The walkthrough funnel: started, each step seen and finished, then done.
   const startedAt = useRef(0)
@@ -55,238 +52,228 @@ export function Onboarding() {
     startedAt.current = Date.now()
     track('walkthrough_started', { entry_point: isStandalone() ? 'home_screen' : 'browser' })
   }, [])
-  const lastViewed = useRef<Step | null>(null)
+  const lastViewed = useRef<OnboardStep | null>(null)
   useEffect(() => {
     if (lastViewed.current === step) return
     lastViewed.current = step
     track('walkthrough_step_viewed', { step_name: step, step_index: STEP_INDEX[step] })
   }, [step])
-  const completeStep = (s: Step, props: Record<string, string | boolean | null> = {}) => {
+  const go = (next: OnboardStep, props: Record<string, string | boolean | null> = {}) => {
     stepsDone.current++
-    track('walkthrough_step_completed', { step_name: s, step_index: STEP_INDEX[s], ...props })
+    track('walkthrough_step_completed', { step_name: step, step_index: STEP_INDEX[step], ...props })
+    setStep(next)
   }
-
-  // Mark mode: just the squares on the plain map.
-  const squares = useMemo(() => {
-    if (!painting || !grid || !index) return undefined
-    return {
-      type: 'FeatureCollection' as const,
-      features: [...index.cells].map((key) => ({
-        type: 'Feature' as const,
-        properties: { key, state: cells[key] ?? '' },
-        geometry: { type: 'Polygon' as const, coordinates: [cellRing(grid, key)] },
-      })),
-    }
-  }, [painting, grid, index, cells])
-  /** Tap a square to paint it, tap it again to clear it; drag to do a run of them the same way. */
-  const paint = (p: LngLat, start: boolean) => {
-    if (!grid || !index) return
-    if (start) stroke.current = 'pending'
-    const key = cellOf(grid, p)
-    if (!index.cells.has(key)) return
-    // The first square a stroke reaches decides it: a marked one starts clearing, an empty one starts marking.
-    if (stroke.current === 'pending') stroke.current = cells[key] ? 'clear' : 'paint'
-    const mode = stroke.current
-    const want = mode === 'clear' ? undefined : brush
-    if (cells[key] === want) return
-    const next = { ...cells }
-    if (want) next[key] = want
-    else delete next[key]
-    setCells(next)
-    // A little pop where it changed, and a tick on phones that can.
-    if (map) {
-      const c = map.project(p)
-      const id = ++popId.current
-      setPops((ps) => [...ps, { id, x: c.x, y: c.y, color: want ? PAINT_COLOR[want] : '#ffffff' }])
-      setTimeout(() => setPops((ps) => ps.filter((q) => q.id !== id)), 450)
-    }
-    navigator.vibrate?.(want ? 12 : 6)
-  }
-  const counts = Object.values(cells).reduce((n, v) => ({ ...n, [v]: n[v] + 1 }), { always: 0, never: 0 } as Record<
-    BlockPaint,
-    number
-  >)
 
   const finish = (how: 'done' | 'skipped' = 'done') => {
     if (how === 'skipped') track('walkthrough_skipped', { step_name: step, step_index: STEP_INDEX[step] })
-    else completeStep(step, step === 'zones' ? { painted: cellsPref != null } : {})
-    // Android shares storage between Chrome and the installed app, so offer install after setup, not before.
-    if (step === 'zones' && canPromptInstall() && !isStandalone()) {
-      setStep('install')
-      return
-    }
+    else stepsDone.current++
     track('walkthrough_completed', {
       steps_completed_count: stepsDone.current,
       time_on_walkthrough_seconds: Math.round((Date.now() - startedAt.current) / 1000),
-      painted: cellsPref != null,
+      parked: !!useParking.getState().car,
     })
-    prefs.set({
-      home,
-      zones,
-      paintedCells: cellsPref,
-      onboarded: true,
-    })
+    usePrefs.getState().set({ onboarded: true, welcomed: true })
+    if (useParking.getState().car) toast({ content: <SavedToastText /> })
+  }
+  /** Reminders are settled (or there was nothing to ask): offer install on Android, else Home. */
+  const afterReminders = () => {
+    if (canPromptInstall() && !isStandalone()) setStep('android')
+    else finish()
   }
 
-  return (
-    <div className="app">
-      <MapView
-        home={home}
-        onMap={setMap}
-        onPaint={painting ? paint : undefined}
-        squares={squares}
-        focus={focus}
-        onMapClick={
-          step === 'home'
-            ? (p) => {
-                setHome(p)
-                setHomeLabel(null)
-              }
-            : undefined
-        }
-      />
-      {step === 'zones' && tool === 'rings' && map && home && table && (
-        <ZoneEditor map={map} home={home} zones={zones} table={table} onChange={setZones} />
-      )}
-      {pops.map((q) => (
-        <span key={q.id} className="paint-pop" style={{ left: q.x, top: q.y, borderColor: q.color }} />
-      ))}
-      <div className="sheet">
-        {step === 'home' && privacy && <PrivacyNote onBack={() => setPrivacy(false)} backLabel="Back" />}
-        {step === 'home' && !privacy && (
-          <>
-            <h2>Where do you park most nights?</h2>
-            <PlaceSearch
-              placeholder="Cross streets, like 7th Ave & Union"
-              value={homeLabel ?? undefined}
-              onPick={(p) => {
-                setHome(p.at)
-                setHomeLabel(p.title)
-                setFocus(p.at)
-              }}
-            />
-            <p className="hint">
-              {home
-                ? 'Tap the map to move the pin. Walk times are measured along streets from here. Saved on this phone.'
-                : 'Dodger looks for curbs within a short walk of here. A corner is enough, or tap the map. Saved on this phone.'}{' '}
-              <button className="text-link" onClick={() => setPrivacy(true)}>
-                What Dodger stores
-              </button>
-            </p>
-            <button className="primary" disabled={!home} onClick={() => {
-                completeStep('home', { home_from_search: homeLabel != null })
-                setStep('zones')
-              }}>
-              Next
-            </button>
-          </>
-        )}
-        {step === 'install' && (
-          <>
-            <h2>Put Dodger on your Home Screen</h2>
-            <p className="hint">One tap to open it next time, and your reminders come from Dodger instead of Chrome.</p>
-            <div className="row">
-              <button onClick={() => finish('skipped')}>Not now</button>
-              <AndroidInstall surface="onboarding" onDone={() => finish()} />
+  const byId = useMemo(() => new Map(ds?.blockFaces.map((b) => [b.id, b]) ?? []), [ds])
+  const face = spot.faceId ? (byId.get(spot.faceId) ?? null) : null
+  const alongM = face && spot.point && ds ? alongSegment(ds, face.segment, spot.point) : undefined
+  const sides = useMemo(() => {
+    if (!ds || !face) return []
+    return (['L', 'R'] as const)
+      .map((side) => byId.get(`${face.segment}${side}`))
+      .filter((f) => !!f)
+      .map((f) => ({ face: f, label: curbCompass(ds, f) }))
+      .sort((a, b) => SIDE_ORDER.indexOf(a.label) - SIDE_ORDER.indexOf(b.label))
+  }, [ds, face, byId])
+  // Every curb quiet, the one being saved in white, so a tap on the map can move it.
+  const faces = useMemo(
+    () =>
+      ds && step === 'pick'
+        ? blockFaceGeoJSON(ds, (id) =>
+            id === spot.faceId ? { color: '#ffffff', width: 3 } : { color: MUTED, width: 1, opacity: 0.5 },
+          )
+        : undefined,
+    [ds, step, spot.faceId],
+  )
+  const pickAt = (p: LngLat, faceId?: string) => {
+    const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
+    if (id) setSpot({ point: p, faceId: id })
+  }
+  /** "Use my location": the in-product ask, then the system prompt; no fix means pick it on the map instead. */
+  const useLocation = async () => {
+    go('pick', { method: 'location' })
+    setLocating(true)
+    const p = await locate('park')
+    // The map data may still be loading on a first visit; wait for it rather than drop the fix.
+    const data = p ? (ds ?? (await loadDataset().catch(() => null))) : null
+    const hit = p && data ? nearestFace(data, p) : null
+    setSpot({ point: hit ? p : null, faceId: hit?.face.id ?? null })
+    if (hit) setFix(p)
+    setLocating(false)
+  }
+
+  if (step === 'install') return <InstallGate onSkip={() => go('car')} />
+  if (step === 'reminders' && saved) return <ReminderAsk car={saved} onDone={afterReminders} />
+
+  if (step === 'welcome')
+    return (
+      <div className="app first-run">
+        <div className="fr-page">
+          {privacy ? (
+            <div className="fr-privacy">
+              <PrivacyNote onBack={() => setPrivacy(false)} backLabel="Back" />
             </div>
-          </>
-        )}
-        {step === 'zones' && (
-          <>
-            <h2>How far will you walk?</h2>
-            {MARK_AREAS && (
-              <div className="segmented" role="radiogroup" aria-label="Zone tool">
-                {(
-                  [
-                    ['rings', 'By walk time'],
-                    ['paint', 'Mark areas'],
-                  ] as const
-                ).map(([t, label]) => (
-                  <button
-                    key={t}
-                    role="radio"
-                    aria-checked={tool === t}
-                    className={tool === t ? 'on' : ''}
-                    onClick={() => setTool(t)}
-                  >
-                    {label}
-                  </button>
-                ))}
+          ) : (
+            <>
+              <Logo size={56} />
+              <div className="fr-head">
+                <h1>Move your car less often</h1>
+                <p>Dodger finds the curbs near you that stay legal longest and reminds you before the sweep.</p>
               </div>
-            )}
-            {tool === 'paint' ? (
-              <>
-                <p className="hint">
-                  Tap a square to mark it, tap again to clear it, or drag across a few. Two fingers move the map. Marked
-                  squares win over walk time.
-                </p>
-                <div className="segmented brushes" role="radiogroup" aria-label="Brush">
-                  {(
-                    [
-                      ['always', 'Always OK'],
-                      ['never', 'Never'],
-                    ] as const
-                  ).map(([b, label]) => (
-                    <button
-                      key={b}
-                      role="radio"
-                      aria-checked={brush === b}
-                      className={brush === b ? 'on' : ''}
-                      onClick={() => setBrush(b)}
-                    >
-                      <i style={{ background: PAINT_COLOR[b] }} />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="hint paint-count">
-                  <span>
-                    {counts.always + counts.never === 0
-                      ? 'Nothing marked.'
-                      : `${counts.always} square${counts.always === 1 ? '' : 's'} always OK · ${counts.never} never`}
+              <ul className="fr-feats">
+                <li>
+                  <span className="fr-ic">
+                    <Route size={20} />
                   </span>
-                  {cellsPref === null ? (
-                    <span>Suggested: 4th Ave and Flatbush never, Prospect Park West always</span>
-                  ) : (
-                    <button className="ghost small" onClick={() => setCells(null)}>
-                      Back to suggested
-                    </button>
-                  )}
-                  {counts.always + counts.never > 0 && (
-                    <button className="ghost small" onClick={() => setCells({})}>
-                      Clear all
-                    </button>
-                  )}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="hint">
-                  Drag a ring, or pinch near it, to set how far each zone reaches. Green is a spot you'd always take;
-                  red, only when nothing closer turns up.
-                </p>
-                <div className="legend zone-values">
-                  <span>
-                    <i style={{ background: ZONE_COLOR.green }} />≤ {zones.green} min
+                  <b>One drive past the best curbs</b>
+                  <span>Ordered by how long each stays legal.</span>
+                </li>
+                <li>
+                  <span className="fr-ic">
+                    <BellRing size={20} />
                   </span>
-                  <span>
-                    <i style={{ background: ZONE_COLOR.yellow }} />≤ {zones.yellow} min
+                  <b>A reminder before the sweep</b>
+                  <span>Holidays and suspensions through 2027 are built in.</span>
+                </li>
+                <li>
+                  <span className="fr-ic">
+                    <Signpost size={20} />
                   </span>
-                  <span>
-                    <i style={{ background: ZONE_COLOR.red }} />≤ {zones.red} min
-                  </span>
-                </div>
-              </>
-            )}
-            <div className="row">
-              <button onClick={() => setStep('home')}>Back</button>
-              <button className="primary" onClick={() => finish()}>
-                Done
+                  <b>From the city's sign data</b>
+                  <span>The sign at the curb always wins.</span>
+                </li>
+              </ul>
+              <div className="fr-grow" />
+              <p className="hint small">
+                Today, your spot and home pin are saved on this phone.{' '}
+                <button className="text-link" onClick={() => setPrivacy(true)}>
+                  What Dodger stores
+                </button>
+              </p>
+              <button className="primary big" onClick={() => go(needsGate() ? 'install' : 'car')}>
+                Get started
               </button>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
+    )
+
+  if (step === 'android')
+    return (
+      <div className="app first-run">
+        <div className="fr-page">
+          <Logo size={56} />
+          <div className="fr-head">
+            <h1>Put Dodger on your Home Screen</h1>
+            <p>One tap to open it next time, and your reminders come from Dodger instead of Chrome.</p>
+          </div>
+          <div className="fr-grow" />
+          <AndroidInstall surface="onboarding" onDone={() => finish()} />
+          <button className="ghost small" onClick={() => finish('skipped')}>
+            Not now
+          </button>
+        </div>
+      </div>
+    )
+
+  return (
+    <div className={`app first-run ${step === 'car' ? 'fr-car' : ''}`}>
+      <MapView
+        faces={faces}
+        car={step === 'pick' ? spot.point : null}
+        focus={fix}
+        bottomInset={step === 'pick' ? 400 : 0}
+        onFaceClick={step === 'pick' ? (id, p) => pickAt(p, id) : undefined}
+        onMapClick={step === 'pick' ? (p) => pickAt(p) : undefined}
+      />
+      {step === 'car' ? (
+        <div className="sheet fr-car-sheet">
+          <div className="fr-head">
+            <h1>Where's your car?</h1>
+            <p>Dodger reads that curb's signs and tells you when to move.</p>
+          </div>
+          <button className="fr-opt" onClick={useLocation}>
+            <span className="fr-ic">
+              <LocateFixed size={20} />
+            </span>
+            <span className="fr-opt-text">
+              <b>Use my location</b>
+              <span>Finds the block you're on</span>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+          <button
+            className="fr-opt"
+            onClick={() => {
+              setSpot({ point: null, faceId: null })
+              go('pick', { method: 'map' })
+            }}
+          >
+            <span className="fr-ic">
+              <MapIcon size={20} />
+            </span>
+            <span className="fr-opt-text">
+              <b>Pick it on the map</b>
+              <span>Tap the block where you parked</span>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+          <div className="fr-grow" />
+          <p className="hint small">Today, your location stays on this phone.</p>
+          <button
+            className="ghost small"
+            onClick={() => {
+              stepsDone.current++
+              track('walkthrough_step_completed', { step_name: 'car', step_index: STEP_INDEX.car, method: 'not_parked' })
+              afterReminders()
+            }}
+          >
+            I'm not parked right now
+          </button>
+        </div>
+      ) : (
+        <div className="sheet">
+          <ParkFlow
+            face={face}
+            point={spot.point}
+            alongM={alongM}
+            walk={undefined}
+            locating={locating}
+            sides={sides}
+            onSide={(faceId) => setSpot((s) => ({ ...s, faceId }))}
+            onCancel={() => setStep('car')}
+            onDone={() => {
+              const car = useParking.getState().car
+              stepsDone.current++
+              track('walkthrough_step_completed', { step_name: 'pick', step_index: STEP_INDEX.pick })
+              if (!car) return finish()
+              setSaved(car)
+              const next = reminderStepFor(car)
+              if (next === 'silent') void resumePush()
+              if (next === 'ask') setStep('reminders')
+              else afterReminders()
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 }
