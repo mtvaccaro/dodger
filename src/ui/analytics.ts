@@ -105,7 +105,9 @@ let sdk: Promise<Mixpanel | null> | null = null
 /**
  * The Mixpanel SDK, loaded in its own chunk on first use. It records every session for replay and heatmaps with the
  * least masking it allows: all text and inputs visible, images not blocked. (The SDK always masks email, tel,
- * password and hidden inputs.) The map is a WebGL canvas, which replay doesn't capture, so it shows as blank.
+ * password and hidden inputs.) Anything under `.mp-mask` is masked: the address search, so a typed home address
+ * never reaches Mixpanel, and the device id on the privacy note. The map is a WebGL canvas, which replay doesn't
+ * capture, so it shows as blank. The privacy note (privacyText.ts) describes this; keep them in step.
  */
 function mixpanel(): Promise<Mixpanel | null> {
   if (!TOKEN) return Promise.resolve(null)
@@ -119,6 +121,8 @@ function mixpanel(): Promise<Mixpanel | null> {
         record_heatmap_data: true,
         record_mask_all_text: false,
         record_mask_all_inputs: false,
+        record_mask_text_selector: '.mp-mask',
+        record_mask_input_selector: '.mp-mask',
         record_block_selector: '',
         record_collect_fonts: true,
       })

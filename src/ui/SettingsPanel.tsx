@@ -1,14 +1,16 @@
 import { ChevronRight } from 'lucide-react'
 import { usePushStatus, useReminderChoice } from './push.ts'
 
-/** The gear: reminders, and the home pin and walk that onboarding set. */
+/** The gear: reminders, the home pin and walk that onboarding set, and the privacy note. */
 export function SettingsPanel({
   onReminders,
   onHome,
+  onPrivacy,
   onBack,
 }: {
   onReminders: () => void
   onHome: () => void
+  onPrivacy: () => void
   onBack: () => void
 }) {
   const status = usePushStatus()
@@ -41,6 +43,13 @@ export function SettingsPanel({
           <span className="toggle-text">
             <b>Home and walking distance</b>
             <small>Where Dodger looks for curbs</small>
+          </span>
+          <ChevronRight size={18} aria-hidden />
+        </button>
+        <button className="toggle row-link" onClick={onPrivacy}>
+          <span className="toggle-text">
+            <b>Privacy</b>
+            <small>What Dodger stores and when it’s deleted</small>
           </span>
           <ChevronRight size={18} aria-hidden />
         </button>

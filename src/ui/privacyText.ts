@@ -1,0 +1,94 @@
+/**
+ * The privacy note: what Dodger stores today, where, and when it's deleted. Shown in the app (PrivacyNote.tsx, from
+ * Settings and the home step of onboarding) and on the site (site/privacy/index.html, made from this file by
+ * scripts/site/privacy-page.mjs; tests/privacyNote.test.ts checks they match).
+ *
+ * Describe what the code does now, in the present tense, and make no promises about the future: no "never" or
+ * "won't". Every claim is backed by code:
+ * - phone: src/store/ (prefs in localStorage, spot, photos and history in IndexedDB), src/ui/device.ts
+ * - server: api/_lib/push.js (device record, 120-day expiry, spot cleared at the move-by time), api/push/,
+ *   api/waitlist.js and api/_lib/notify.js (questions)
+ * - shared: src/ui/geocode.ts (only the typed text and the coverage area go out), src/drive3d/atmosphere.ts (fixed
+ *   point), api/ics.js (nothing stored), src/engine/ics.ts, src/ui/analytics.ts and site/mp.js (replays mask
+ *   `.mp-mask`, the search box), docs/tracking-plan.md
+ * Change this when any of those change, and move PRIVACY_UPDATED.
+ */
+export const PRIVACY_UPDATED = 'December 20, 2026'
+
+export const PRIVACY_HEADLINE = 'Where your data lives'
+
+export const PRIVACY_LEAD = 'This is how Dodger works today. We’ll update this note when that changes.'
+
+/** One line of a card's details; `name` is set in bold before the text. */
+export type PrivacyDetail = { name?: string; text: string }
+
+export type PrivacyCard = {
+  id: 'phone' | 'server' | 'shared'
+  title: string
+  /** The one line shown before the card is opened. */
+  summary: string
+  details: PrivacyDetail[]
+}
+
+export const PRIVACY_CARDS: PrivacyCard[] = [
+  {
+    id: 'phone',
+    title: 'On your phone',
+    summary: 'Your home pin, parked spot, photos and move history.',
+    details: [
+      {
+        text: 'Your home pin, walk settings, parked spot, spot photos and move history are saved in this browser on this phone.',
+      },
+      { text: 'Today, GPS stays on the phone. Dodger uses it there to plan drives and follow you along them.' },
+      { text: 'All of it stays until you delete the Home Screen app or clear this site’s data in your browser.' },
+    ],
+  },
+  {
+    id: 'server',
+    title: 'On Dodger’s server',
+    summary: 'What it needs to send reminders, and questions you send us.',
+    details: [
+      {
+        name: 'Reminders',
+        text: 'When reminders are on, the server keeps a random device ID, your browser’s push address and your phone type. For a saved spot it keeps the block’s name, your move-by time and the reminders’ times and text. It doesn’t keep GPS coordinates or an address.',
+      },
+      {
+        name: 'When it’s deleted',
+        text: 'The spot is cleared when you move the car or when the move-by time passes. The whole record is deleted when you turn off reminders, when your phone stops accepting Dodger’s notifications, or 120 days after you last open Dodger.',
+      },
+      {
+        name: 'Questions',
+        text: 'A question you send from dodger.nyc is kept with your email, emailed to us and added to our task list in Notion. It stays until we delete it.',
+      },
+    ],
+  },
+  {
+    id: 'shared',
+    title: 'Shared with',
+    summary: 'Search, maps, reminder delivery and usage analytics.',
+    details: [
+      {
+        name: 'Address search',
+        text: 'What you type goes to NYC GeoSearch and to Photon, run by Komoot, without your location. Cross streets like 7th Ave & Union are matched on the phone.',
+      },
+      {
+        name: 'Maps and weather',
+        text: 'Map tiles come from OpenFreeMap. Weather in the 3D drive view comes from Open-Meteo, for the neighborhood.',
+      },
+      {
+        name: 'Reminders',
+        text: 'QStash queues each reminder with only the device ID. Apple, Google or Mozilla deliver it to your phone, encrypted. Calendar reminders live in your calendar; on iPhone their text passes through dodger.nyc to make the file and isn’t kept.',
+      },
+      {
+        name: 'Usage analytics',
+        text: 'Mixpanel records events, like a route planned or a spot saved, and a replay of the screen, tied to the device ID. Events don’t include coordinates or addresses, and replays leave out the map and the search box. Mixpanel also gets your IP address, which it uses to estimate your city. Data stays there until it’s deleted.',
+      },
+    ],
+  },
+]
+
+export const PRIVACY_EMAIL = 'help@dodger.nyc'
+
+export const PRIVACY_ID_TITLE = 'Your device ID'
+
+export const PRIVACY_ID_HELP = `To delete usage data or a question you sent, email ${PRIVACY_EMAIL} with this ID. Turn off reminders to delete the server record.`

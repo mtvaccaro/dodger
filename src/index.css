@@ -2428,3 +2428,170 @@ button.ghost.small.danger {
   flex: none;
   color: var(--text-2);
 }
+
+/* Privacy note (PrivacyNote.tsx): three cards that open for details, then the device ID. */
+.privacy-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.privacy-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: border-color 0.2s ease;
+}
+.privacy-card.open {
+  border-color: var(--line-2);
+}
+.privacy-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 14px 14px 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+  font-weight: var(--weight-body);
+}
+.privacy-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text);
+}
+.privacy-card.open .privacy-icon {
+  background: var(--signal);
+  color: var(--curb-black);
+}
+.privacy-card-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.privacy-card-text b {
+  font-size: 16px;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.01em;
+}
+.privacy-card-text small {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.privacy-chevron {
+  flex: none;
+  color: var(--text-2);
+  transition: transform 0.25s ease;
+}
+.privacy-card.open .privacy-chevron {
+  transform: rotate(180deg);
+}
+.privacy-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 14px;
+  padding: 14px 0 16px 54px;
+  list-style: none;
+  border-top: 1px solid var(--line);
+  animation: privacy-open 0.25s ease;
+}
+.privacy-details li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.privacy-details b {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: var(--weight-strong);
+}
+@keyframes privacy-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .privacy-details {
+    animation: none;
+  }
+  .privacy-chevron {
+    transition: none;
+  }
+}
+.privacy-id {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--line-2);
+}
+.privacy-id-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.privacy-id-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.privacy-id-text b {
+  font-size: 15px;
+  font-weight: var(--weight-strong);
+}
+.privacy-id code {
+  font-size: 11px;
+  letter-spacing: -0.02em;
+  color: var(--text-2);
+  word-break: break-all;
+}
+.privacy-id button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.privacy-id p {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.privacy-id a {
+  color: var(--text);
+}
+.sheet .privacy-updated {
+  color: var(--text-3);
+  font-size: 13px;
+}
+/* A button that reads as a link inside a line of text. */
+button.text-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

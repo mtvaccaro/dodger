@@ -7,6 +7,7 @@ import { cellIndex, cellOf, cellRing, gridFor, MARK_AREAS, type PaintedCells, re
 import type * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView.tsx'
 import { PlaceSearch } from './PlaceSearch.tsx'
+import { PrivacyNote } from './PrivacyNote.tsx'
 import { ZoneEditor } from './ZoneEditor.tsx'
 import { reachTable } from './zoneRings.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
@@ -21,6 +22,7 @@ export function Onboarding() {
   const prefs = usePrefs()
   const ds = useDataset()
   const [step, setStep] = useState<Step>('home')
+  const [privacy, setPrivacy] = useState(false)
   const [home, setHome] = useState<LngLat | null>(prefs.home)
   /** What search found for home, until the pin is moved by hand. */
   const [homeLabel, setHomeLabel] = useState<string | null>(null)
@@ -150,7 +152,8 @@ export function Onboarding() {
         <span key={q.id} className="paint-pop" style={{ left: q.x, top: q.y, borderColor: q.color }} />
       ))}
       <div className="sheet">
-        {step === 'home' && (
+        {step === 'home' && privacy && <PrivacyNote onBack={() => setPrivacy(false)} backLabel="Back" />}
+        {step === 'home' && !privacy && (
           <>
             <h2>Where do you park most nights?</h2>
             <PlaceSearch
@@ -164,8 +167,11 @@ export function Onboarding() {
             />
             <p className="hint">
               {home
-                ? 'Tap the map to move the pin. Walk times are measured along streets from here. Saved only on this phone.'
-                : 'Dodger looks for curbs within a short walk of here. A corner is enough, or tap the map. Saved only on this phone.'}
+                ? 'Tap the map to move the pin. Walk times are measured along streets from here. Saved on this phone.'
+                : 'Dodger looks for curbs within a short walk of here. A corner is enough, or tap the map. Saved on this phone.'}{' '}
+              <button className="text-link" onClick={() => setPrivacy(true)}>
+                What Dodger stores
+              </button>
             </p>
             <button className="primary" disabled={!home} onClick={() => {
                 completeStep('home', { home_from_search: homeLabel != null })

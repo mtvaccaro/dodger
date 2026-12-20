@@ -44,6 +44,7 @@ import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { VictoryLap } from './VictoryLap.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
+import { PrivacyNote } from './PrivacyNote.tsx'
 import { SettingsPanel } from './SettingsPanel.tsx'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
@@ -59,7 +60,7 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 
 // Dev only: `?film` takes the drawer off the 3D drive, for recording the landing page's clips.
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
-// Dev only: `?panel=alerts` or `?panel=settings` opens Reminders or Settings.
+// Dev only: `?panel=alerts`, `?panel=settings` or `?panel=privacy` opens Reminders, Settings or the privacy note.
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
 
 /** A curb with no sign data: dashed gray, about as bright as a curb that's never offered. */
@@ -78,8 +79,8 @@ export function Home() {
   const walk = useWalkZones(ds, prefs.home, prefs.zones, MARK_AREAS ? prefs.paintedCells : {})
   const [selected, setSelected] = useState<string | null>(null)
   /** Extra screens: route options in a drive; Reminders and Settings over the parked car or home. */
-  const [panel, setPanel] = useState<'options' | 'alerts' | 'settings' | null>(() =>
-    devPanel === 'alerts' || devPanel === 'settings' ? devPanel : null,
+  const [panel, setPanel] = useState<'options' | 'alerts' | 'settings' | 'privacy' | null>(() =>
+    devPanel === 'alerts' || devPanel === 'settings' || devPanel === 'privacy' ? devPanel : null,
   )
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
@@ -814,7 +815,7 @@ export function Home() {
                 ? `face:${selected}`
                 : route
                   ? `route:${showList ? 'list' : at}`
-                  : panel === 'settings' || panel === 'alerts'
+                  : panel === 'settings' || panel === 'alerts' || panel === 'privacy'
                     ? panel
                     : car
                       ? 'car'
@@ -939,8 +940,11 @@ export function Home() {
           <SettingsPanel
             onReminders={() => setPanel('alerts')}
             onHome={() => prefs.set({ onboarded: false })}
+            onPrivacy={() => setPanel('privacy')}
             onBack={() => setPanel(null)}
           />
+        ) : panel === 'privacy' ? (
+          <PrivacyNote onBack={() => setPanel('settings')} backLabel="Back" />
         ) : panel === 'alerts' ? (
           <AlertsPanel car={car} onBack={() => setPanel(null)} />
         ) : car ? (
