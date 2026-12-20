@@ -1,8 +1,10 @@
+import { notifyQuestion } from './_lib/notify.js'
 import { LIMITS, clientKey, json, rateLimit, readJson, redis } from './_lib/push.js'
 
 /**
  * The landing page's Ask your own question form, under the FAQ: a question and an email for the answer. Keeps them in one
- * Redis list, nothing else (no IP, no user agent; the rate limit keeps only a hash of the IP, for an hour). Read it with LRANGE waitlist 0 -1.
+ * Redis list (no IP, no user agent; the rate limit keeps only a hash of the IP, for an hour). Read it with LRANGE waitlist 0 -1.
+ * Each question is also emailed to hello@dodger.nyc and added to the Notion Site questions database (`_lib/notify.js`).
  */
 /** @param {Request} req */
 export async function POST(req) {
@@ -18,6 +20,8 @@ export async function POST(req) {
   const email = typeof b.email === 'string' ? b.email.trim().slice(0, 120) : ''
   const message = typeof b.message === 'string' ? b.message.trim().slice(0, 500) : ''
   if (!message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Add your question and your email.' }, 400)
-  await redis().rpush('waitlist', JSON.stringify({ email, message, at: new Date().toISOString() }))
+  const q = { email, message, at: new Date().toISOString() }
+  await redis().rpush('waitlist', JSON.stringify(q))
+  await notifyQuestion(q)
   return json({ ok: true })
 }
