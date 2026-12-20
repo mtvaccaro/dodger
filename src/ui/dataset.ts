@@ -4,7 +4,7 @@ import type { Dataset } from '../engine/types.ts'
 
 let pending: Promise<Dataset> | null = null
 
-/** Load the bundled Park Slope dataset once per session. The service worker caches it for offline use. */
+/** Load the bundled dataset (Park Slope and its neighbors) once per session. The service worker caches it for offline use. */
 export function loadDataset(): Promise<Dataset> {
   pending ??= fetch(`${import.meta.env.BASE_URL}data/parkslope.json`).then((r) => {
     if (!r.ok) throw new Error(`dataset ${r.status}`)

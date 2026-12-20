@@ -41,14 +41,17 @@ const IGNORE = [
   /REAL TIME PUBLIC INFORMATION/,
   /CURBSIDE EV CHARGING SIGN/,
   /^SIGN NOT REQUIRED/,
+  /^(ATTENTION DRIVERS \d+ MINUTE IDLING|NO ENGINE IDLING)/, // the idling law, not a curb rule
+  /LIMITED PARKING IS NOT IN EFFECT/, // a note under another sign
+  /^BIKE \(SYMBOL\)/,
 ]
 
 function classify(text: string): RuleKind | 'busStop' | null {
   if (/SANITATION BROOM/.test(text)) return 'cleaning'
-  if (/BUS STOP/.test(text)) return 'busStop'
+  if (/BUS STOP|BUS LAYOVER/.test(text)) return 'busStop'
   if (/COMMERCIAL|LOADING ONLY|TRUCK LOADING/.test(text)) return 'commercial'
   if (
-    /\bAVO\b|AMBULANCE|CARSHARE PARKING ONLY|ELECTRIC VEHICLE CHARGING ONLY|FIRE ZONE|HIDDEN DRIVEWAY|FARMERS MARKET|AUTHORIZED VEHICLES/.test(
+    /\bAVO\b|AMBULANCE|AMBULETTE|DOCTOR LICENSE PLATES|CARSHARE PARKING ONLY|ELECTRIC VEHICLE CHARGING ONLY|FIRE ZONE|HIDDEN DRIVEWAY|FARMERS MARKET|AUTHORIZED VEHICLE|\bFHV\b|FOR-HIRE VEHICLES|TAXI/.test(
       text,
     )
   )
@@ -70,10 +73,25 @@ function parseClock(t: string): number | null {
   return h * 60 + Number(m[2] ?? 0)
 }
 
+/**
+ * "8:30-10PM" leaves AM or PM off the start. Street cleaning is always a short window, so it takes the end's
+ * ("9:30-11AM" is 9:30AM). Anything else takes the reading that lasts longer: a rule read too short would call the
+ * curb legal when it isn't.
+ */
+function bareStart(bare: string, end: number | null, kind: RuleKind): number | null {
+  const am = parseClock(`${bare}AM`)
+  const pm = parseClock(`${bare}PM`)
+  if (am == null || pm == null || end == null) return null
+  const length = (start: number) => (end - start + 1440) % 1440 || 1440
+  if (kind === 'cleaning') return length(am) <= length(pm) ? am : pm
+  return length(am) >= length(pm) ? am : pm
+}
+
 const CLOCK = String.raw`(?:\d{1,2}(?::\d{2})?\s?(?:AM|PM)|NOON|MIDNIGHT)`
 const TOKEN = new RegExp(
   [
     String.raw`(?<range>${CLOCK})\s*-\s*(?<rangeEnd>${CLOCK})`,
+    String.raw`(?<bareRange>(?<bare>\d{1,2}(?::\d{2})?))\s*-\s*(?<bareEnd>${CLOCK})`,
     String.raw`(?<dayRange>(?:${DAY_NAMES.join('|')}))\s*-\s*(?<dayRangeEnd>(?:${DAY_NAMES.join('|')}))`,
     String.raw`(?<monthRange>(?:${MONTHS.join('|')}))\s*-\s*(?<monthRangeEnd>(?:${MONTHS.join('|')}))`,
     String.raw`(?<except>EXCEPT\s+(?:${DAY_NAMES.join('|')})(?:\s*(?:&|AND|,)?\s*(?:${DAY_NAMES.join('|')}))*)`,
@@ -124,7 +142,12 @@ export function parseSign(description: string | undefined): ParsedSign {
   if (!cls) return { status: 'unparsed' }
   const kind: RuleKind = cls === 'busStop' ? 'noStanding' : cls
 
-  if (cls === 'busStop' || /ANYTIME|AT ALL TIMES/.test(text) || (cls === 'reserved' && !new RegExp(CLOCK).test(text))) {
+  const noHours = !new RegExp(CLOCK).test(text)
+  if (
+    cls === 'busStop' ||
+    /ANYTIME|AT ALL TIMES/.test(text) ||
+    ((cls === 'reserved' || cls === 'commercial') && noHours)
+  ) {
     return { status: 'rules', rules: [{ kind, anytime: true, days: ALL_DAYS, start: 0, end: 0 }] }
   }
 
@@ -137,9 +160,9 @@ export function parseSign(description: string | undefined): ParsedSign {
 
   for (const m of text.matchAll(TOKEN)) {
     const g = m.groups!
-    if (g.range) {
-      const start = parseClock(g.range.replace(/\s/g, ''))
-      const end = parseClock(g.rangeEnd.replace(/\s/g, ''))
+    if (g.range || g.bareRange) {
+      const end = parseClock((g.rangeEnd ?? g.bareEnd).replace(/\s/g, ''))
+      const start = g.range ? parseClock(g.range.replace(/\s/g, '')) : bareStart(g.bare, end, kind)
       if (start == null || end == null) return { status: 'unparsed' }
       const rule: Rule = { kind, anytime: false, days: pendingDays, start, end }
       if (pendingDays.length === 0) undated.push(rule)

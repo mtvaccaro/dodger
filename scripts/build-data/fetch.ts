@@ -102,6 +102,7 @@ export async function fetchAll(refresh = false) {
       socrata(
         `${SOURCES.pluto}`,
         `borough='BK' AND latitude between ${s} and ${n} AND longitude between ${w} and ${e}`,
+        'address,unitsres,latitude,longitude,bldgclass,numfloors,numbldgs,lotfront,lotdepth,bldgfront,bldgdepth',
       ),
     refresh,
   )

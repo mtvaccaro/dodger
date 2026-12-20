@@ -167,7 +167,7 @@ async function load(given: Props) {
   return { ds, scene, route, prefs, dest }
 }
 
-/** Driving mode: the car from behind in a 3D Park Slope, with the next move and the curbs beside you. */
+/** Driving mode: the car from behind in a 3D Brooklyn, with the next move and the curbs beside you. */
 export function DriveView(props: Props = {}) {
   const inApp = !!props.route
   const canvasRef = useRef<HTMLCanvasElement>(null)
