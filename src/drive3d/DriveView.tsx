@@ -473,6 +473,7 @@ export function DriveView(props: Props = {}) {
       )}
       {status && <div className="d3-status">{status}</div>}
       {hud && (
+        // One card: the instruction, then (on the block to check) both curbs beside you, then home when it's here.
         <div className="d3-top">
           <div className={`d3-card ${hud.checking ? 'check' : ''}`}>
             <div className="d3-main">
@@ -489,7 +490,7 @@ export function DriveView(props: Props = {}) {
               ) : (
                 <>
                   <div className="d3-turn">
-                    <TurnIcon turn={hud.next?.turn ?? 'straight'} size={30} />
+                    <TurnIcon turn={hud.next?.turn ?? 'straight'} size={26} />
                   </div>
                   <div className="body">
                     {hud.next ? (
@@ -515,40 +516,42 @@ export function DriveView(props: Props = {}) {
             </div>
             {step && !hud.checking && (
               <div className="d3-then">
-                <span className="lbl">Then</span>
                 <span className="what">
-                  Check {step.sides.length > 1 ? 'both curbs' : `the ${bestSide} curb`} on{' '}
+                  Then check {step.sides.length > 1 ? 'both curbs' : `the ${bestSide} curb`} on{' '}
                   <b>{step.via.at(-1) ?? hud.here.street}</b>
                 </span>
                 <span className="dist">{fmtDist(step.blockM - hud.m)}</span>
               </div>
             )}
-          </div>
-          <div className="d3-curbs">
-            <CurbSide side="left" c={hud.here.left} />
-            <i className="rule" />
-            <CurbSide side="right" c={hud.here.right} />
-          </div>
-          {hud.dest && (
-            <div className="d3-dest">
-              <span className="pin">
-                {hud.dest.label === 'Home' ? (
-                  <House size={15} strokeWidth={2.6} />
+            {/* In the app, the curbs beside you matter on the block to check; on the way there they'd only cover the road. */}
+            {(hud.checking || !inApp) && (
+              <div className="d3-curbs">
+                <CurbSide side="left" c={hud.here.left} />
+                <i className="rule" />
+                <CurbSide side="right" c={hud.here.right} />
+              </div>
+            )}
+            {hud.dest && (hud.dest.ahead < 30 || !inApp) && (
+              <div className="d3-dest">
+                <span className="pin">
+                  {hud.dest.label === 'Home' ? (
+                    <House size={14} strokeWidth={2.6} />
+                  ) : (
+                    <MapPin size={14} strokeWidth={2.6} />
+                  )}
+                </span>
+                {hud.dest.ahead < 30 ? (
+                  <span>
+                    {hud.dest.label === 'Home' ? 'Home' : 'Your destination'} is on your <b>{hud.dest.side}</b>
+                  </span>
                 ) : (
-                  <MapPin size={15} strokeWidth={2.6} />
+                  <span>
+                    {hud.dest.label} on the <b>{hud.dest.side}</b> · {fmtDist(hud.dest.ahead)}
+                  </span>
                 )}
-              </span>
-              {hud.dest.ahead < 30 ? (
-                <span>
-                  {hud.dest.label === 'Home' ? 'Home' : 'Your destination'} is on your <b>{hud.dest.side}</b>
-                </span>
-              ) : (
-                <span>
-                  {hud.dest.label} on the <b>{hud.dest.side}</b> · {fmtDist(hud.dest.ahead)}
-                </span>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       )}
       {hud && !inApp && (

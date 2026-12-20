@@ -52,19 +52,19 @@
 .d3-main {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px 14px 14px;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
 }
 .d3-turn {
   flex: none;
-  width: 56px;
-  height: 56px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: #fff;
   color: #000;
   display: grid;
   place-items: center;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.08em;
 }
@@ -76,18 +76,18 @@
   min-width: 0;
 }
 .d3-main .big {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .d3-card.check .big {
-  font-size: 24px;
+  font-size: 22px;
 }
 .d3-main .sub {
-  margin-top: 5px;
-  font-size: 16px;
+  margin-top: 3px;
+  font-size: 15px;
   color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
@@ -113,17 +113,10 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 10px 16px 11px;
+  padding: 8px 14px 9px;
   border-top: 1px solid var(--line);
   font-size: 14px;
   color: var(--text-2);
-}
-.d3-then .lbl {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--text-3);
 }
 .d3-then .what {
   flex: 1;
@@ -141,19 +134,15 @@
   font-weight: 700;
 }
 
-/* Both curbs beside you, left and right of a hairline, like the two halves of a station sign. */
+/* Both curbs beside you, left and right of a hairline, like the two halves of a station sign: the card's lower half. */
 .d3-curbs {
   display: flex;
   align-items: stretch;
-  background: rgb(0 0 0 / 0.82);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  border-top: 1px solid var(--line);
 }
 .d3-curbs .rule {
   width: 1px;
-  margin: 10px 0;
+  margin: 8px 0;
   background: var(--line-2);
 }
 .d3-side {
@@ -161,8 +150,8 @@
   min-width: 0;
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 8px 12px 9px;
 }
 .d3-side.right {
   flex-direction: row-reverse;
@@ -192,10 +181,10 @@
   line-height: 1.2;
 }
 .d3-side b {
-  font-size: 17px;
+  font-size: 16px;
 }
 .d3-side .txt > span {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -209,25 +198,26 @@
   color: var(--text-3);
 }
 
-/* Home: white like the app's home marker. */
+/* Home, as the card's last line: a white pin like the app's home marker. */
 .d3-dest {
-  align-self: center;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 16px 6px 6px;
-  background: #fff;
-  color: #000;
-  border-radius: 999px;
+  padding: 7px 14px 8px 12px;
+  border-top: 1px solid var(--line);
   font-size: 15px;
-  box-shadow: 0 8px 30px rgb(0 0 0 / 0.6);
+  color: var(--text-2);
+}
+.d3-dest b {
+  color: #fff;
 }
 .d3-dest .pin {
-  width: 28px;
-  height: 28px;
+  flex: none;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: #000;
-  color: #fff;
+  background: #fff;
+  color: #000;
   display: grid;
   place-items: center;
 }

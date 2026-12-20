@@ -458,6 +458,17 @@ export function Home() {
   const stop = selected ? stopById.get(selected) : null
   const info = selected ? walk?.get(selected) : null
 
+  // Dev only: `?drive=3d` or `?drive=map` plans a drive from the car (or home) and opens it in that view, skipping the
+  // route reveal. src/dev/driveLink.ts skips onboarding for it.
+  useEffect(() => {
+    const v = import.meta.env.DEV && ds ? new URLSearchParams(location.search).get('drive') : null
+    if (v !== '3d' && v !== 'map') return
+    prefs.set({ driveView: v })
+    const start = car?.at ?? prefs.home ?? PARK_SLOPE_CENTER
+    void plan(prefs, { ...DEFAULT_FIND, start, startAt: new Date() }).then(setRoute)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds])
+
   // Dev only: `?lap` plans a real drive from home and plays the Victory Lap as if you'd parked at its fourth stop;
   // `?lap=hard` parks at the last stop after a 47-minute search with a poor score, to see the calm version.
   useEffect(() => {
