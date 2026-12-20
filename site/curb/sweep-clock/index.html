@@ -6,9 +6,15 @@
 <title>Following the broom · The Curb</title>
 <meta name="description" content="Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.">
 <script>document.documentElement.classList.add('js')</script>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-title" content="Dodger">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/curb/curb.css">
 <style>
 /* The clock: a map of every curb, lit by what's being swept in the chosen half hour, and a week strip to pick it. */
@@ -29,7 +35,7 @@
 .legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
 .strip{margin-top:26px;display:grid;grid-template-columns:34px repeat(12,minmax(0,1fr));gap:3px;touch-action:none;user-select:none;-webkit-user-select:none}
 .strip .d{font:600 12px var(--font-sans);color:var(--text-tertiary);align-self:center}
-.strip .c{height:26px;border-radius:4px;background:rgba(252,204,10,var(--a));cursor:pointer;outline:0;position:relative}
+.strip .c{height:26px;border-radius:4px;background:rgba(255,214,10,var(--a));cursor:pointer;outline:0;position:relative}
 .strip .c.on{box-shadow:0 0 0 2px #fff;z-index:1}
 .strip:focus-visible{outline:2px solid var(--accent-bright);outline-offset:6px;border-radius:6px}
 .axis{display:grid;grid-template-columns:34px repeat(6,minmax(0,1fr));margin-top:6px;font:500 11px var(--font-mono);color:var(--text-tertiary)}
@@ -37,7 +43,7 @@
 .play{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--border-medium);background:none;cursor:pointer;font-weight:700;font-size:14px}
 .play:hover{border-color:rgba(255,255,255,.4)}
 .controls span{font-size:13px;color:var(--text-tertiary)}
-.tip{position:absolute;z-index:5;pointer-events:none;max-width:240px;padding:10px 12px;border-radius:10px;background:rgba(22,22,22,.96);box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:13px;line-height:1.4}
+.tip{position:absolute;z-index:5;pointer-events:none;max-width:240px;padding:10px 12px;border-radius:var(--r-sm);background:rgba(22,22,22,.96);box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:13px;line-height:1.4}
 .tip b{display:block;font-size:14px}
 .tip span{display:block;color:var(--text-body)}
 .tip em{display:block;font-style:normal;color:var(--accent);margin-top:4px}
@@ -62,10 +68,9 @@
 <script src="/mp.js"></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="dodger-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#fccc0a"/><circle cx="11" cy="11.5" r="3" fill="#000"/><path d="M10 25.5c0-6 12-5.5 12-13.5V8" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><path d="M17.5 12l4.5-4.5 4.5 4.5" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
 
 <nav class="nav"><div class="in">
-  <a class="mark" href="/curb/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger<span class="pub">The Curb</span></a>
+  <a class="mark" href="/curb/"><span class="wm" role="img" aria-label="Dodger"></span><span class="pub">The Curb</span></a>
   <a class="btn" href="/app/">Try Dodger</a>
 </div></nav>
 
@@ -141,7 +146,7 @@
 
 <div class="end">
   <div class="end-card">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>
+    <img class="logo" src="/favicon.svg" alt="">
     <div class="end-t"><b>Stop watching the clock.</b><span>Dodger finds a spot near home you can keep for days, and tells you when to move.</span></div>
     <a class="end-go" href="/app/">Try Dodger <span aria-hidden="true">→</span></a>
   </div>
