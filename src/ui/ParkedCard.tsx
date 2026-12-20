@@ -1,13 +1,14 @@
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, CalendarCheck, CircleAlert, Flag, Play, Snowflake } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, Play, Snowflake } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
 import { rulesAt } from '../engine/stretch.ts'
-import type { BlockFace } from '../engine/types.ts'
+import type { BlockFace, Dataset } from '../engine/types.ts'
+import type { LngLat } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
-import { SCORE_COLOR } from './colors.ts'
-import { fmtAgo, fmtRule, fmtTime, fmtWhen } from './format.ts'
+import { LINE, SCORE_COLOR } from './colors.ts'
+import { fmtAgo, fmtRule, fmtTime, fmtWhen, fmtWhenShort } from './format.ts'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
 import { leaveSpot, markSuspended, remindersFor } from './parkActions.ts'
@@ -23,6 +24,8 @@ const ASP_DOT = 'https://www.nyc.gov/dot/asprules'
 
 type Props = {
   car: ParkedCar
+  /** For the small map of the spot. */
+  ds: Dataset | null
   face: BlockFace | undefined
   /** "north side" */
   side: string | null
@@ -33,10 +36,12 @@ type Props = {
   onAlerts: () => void
   /** Replay the Victory Lap for this spot, when it was found on a drive. */
   onLap?: () => void
+  /** Show the spot on the full map. */
+  onMap: () => void
 }
 
-/** The parked car at a glance: where, for how long, the next sweep, and one way forward. */
-export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onLap }: Props) {
+/** Home while parked: how long the car is good for, whether reminders will come, the spot, and one thing to do. */
+export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onLap, onMap }: Props) {
   const cal = useCalendar()
   const alerts = useAlertState(car)
   const canInstall = useCanInstall()
@@ -72,79 +77,90 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onL
 
   const rules = face ? (car.alongM == null ? face.rules : rulesAt(face.rules, car.alongM)) : []
   const sweep = sweepOutlook(rules, new Date(now), cal)
-  const hoursLeft = car.deadline ? (car.deadline.getTime() - now) / 3600_000 : Infinity
-  const late = hoursLeft <= 0
+  const minutesLeft = car.deadline ? (car.deadline.getTime() - now) / 60_000 : Infinity
+  // The page follows the clock: calm until the last 45 minutes, then the move is the thing to do.
+  const stage: Stage = minutesLeft <= 0 ? 'late' : minutesLeft <= DUE_MINUTES ? 'due' : 'calm'
   const deadlineIsSweep = !!car.deadline && !!sweep.next && car.deadline.getTime() === sweep.next.start.getTime()
   // The rule behind the deadline, when it isn't the sweep.
   const due = car.deadline && !deadlineIsSweep ? nextTicketable(rules, new Date(now), cal) : null
   const otherRule = due && due.at.getTime() === car.deadline!.getTime() ? due.rule : undefined
+  const ruleName =
+    deadlineIsSweep || car.deadlineKind === 'cleaning' ? 'Sweeping' : otherRule ? fmtRule(otherRule) : 'The next rule'
   // Snow suspensions are announced the evening before or early that morning.
-  const showSnowCheck = car.deadline && hoursLeft < 14 && !late && car.deadlineKind === 'cleaning'
+  const showSnowCheck = car.deadline && minutesLeft < 14 * 60 && stage !== 'late' && car.deadlineKind === 'cleaning'
+  const next = alerts.delivered ? remindersFor(car).find((r) => r.at.getTime() > now) : undefined
+
+  const hero =
+    stage === 'late' ? (
+      <div className="move-hero late">
+        <span className="move-label">Move now</span>
+        <span className="move-big">Ticketable</span>
+        <p>
+          {ruleName} started {fmtTime(car.deadline!)}.
+        </p>
+      </div>
+    ) : stage === 'due' ? (
+      <div className="move-hero due">
+        <span className="move-label">Move in</span>
+        <span className="move-big">
+          {Math.max(1, Math.ceil(minutesLeft))}
+          <small>min</small>
+        </span>
+        <p>
+          {ruleName} starts {fmtTime(car.deadline!)}.
+        </p>
+      </div>
+    ) : car.deadline ? (
+      <div className="move-hero">
+        <span className="move-label">Good until</span>
+        <span className="move-big">{fmtWhenShort(car.deadline, new Date(now))}</span>
+        <p>
+          {sweep.skipped.length > 0 ? (
+            <span className="move-why">{skippedWhy(sweep.skipped)}</span>
+          ) : (
+            <>
+              Good for <Runway hours={minutesLeft / 60} />
+              {!deadlineIsSweep && otherRule && ` · then ${fmtRule(otherRule)}`}
+            </>
+          )}
+        </p>
+      </div>
+    ) : (
+      <div className="move-hero">
+        <span className="move-label">Good for</span>
+        <span className="move-big">45+ days</span>
+        <p>
+          {face?.disqualified === 'noData'
+            ? 'No sign data for this curb. Check the signs.'
+            : face?.disqualified === 'notParking'
+              ? 'No signs on file for this curb. Check the signs.'
+              : 'No sweeping in the next 45 days.'}
+        </p>
+      </div>
+    )
+
+  const findFirst = stage !== 'calm'
+  const find = (
+    <button
+      key={`find-${findFirst}`}
+      className={findFirst ? 'primary big signal' : 'ghost'}
+      onClick={onFind}
+      disabled={busy}
+    >
+      {busy ? 'Planning…' : 'Find a spot'}
+    </button>
+  )
+  const moved = (
+    <button key={`moved-${findFirst}`} className={findFirst ? 'ghost' : 'primary big'} onClick={() => setAsking(true)}>
+      I moved the car
+    </button>
+  )
 
   return (
     <>
-      <div className="card-head">
-        <div>
-          <h2>
-            {face?.name ?? 'Parked'}
-            {/* A label, not a control: flat, small, square-cornered. */}
-            {car.score != null && (
-              <span className="score-tag" title="Spot score">
-                <i style={{ background: SCORE_COLOR[band(car.score)] }} />
-                {fmtScore(car.score)}
-              </span>
-            )}
-          </h2>
-          <p className="hint">
-            {face ? `${face.from} → ${face.to}` : car.place}
-            {side && ` · ${side} side`}
-          </p>
-        </div>
-        <button
-          className={`alert-badge${alerts.summary === 'none' ? ' attention' : ''}`}
-          onClick={onAlerts}
-          aria-label={`${ALERT_LABEL[alerts.summary]}. Manage reminders`}
-        >
-          {alerts.summary === 'push' || alerts.summary === 'calendar' ? <Bell size={18} /> : <BellOff size={18} />}
-          <span>{ALERT_LABEL[alerts.summary]}</span>
-        </button>
-      </div>
+      {hero}
 
-      {/* The countdown leads; the rule behind it sits under it as labeled facts. */}
-      <div className={late ? 'countdown late' : 'countdown'}>
-        <span className="eyebrow">{late ? 'Move now' : 'Move in'}</span>
-        <span className="countdown-big">
-          {late ? 'Ticketable' : car.deadline ? <Runway hours={hoursLeft} /> : '45+ days'}
-        </span>
-        {/* A long hold looks like a bug unless the reason sits right next to it. */}
-        {!late && sweep.skipped.length > 0 && <span className="countdown-why">{skippedWhy(sweep.skipped)}</span>}
-        <dl className="countdown-facts">
-          {car.deadline && !deadlineIsSweep && (
-            <div>
-              <dt>{otherRule ? fmtRule(otherRule) : 'Ticketable'}</dt>
-              <dd>{fmtWhen(car.deadline)}</dd>
-            </div>
-          )}
-          <div>
-            <dt>Street sweeping</dt>
-            <dd>
-              {sweep.next
-                ? `${fmtWhen(sweep.next.start)}–${fmtTime(sweep.next.end)}`
-                : face?.disqualified === 'noData'
-                  ? 'No sign data. Check the signs.'
-                  : face?.disqualified === 'notParking'
-                    ? 'No signs on file. Check the signs.'
-                  : 'None in 45 days'}
-            </dd>
-          </div>
-          <div>
-            <dt>Parked</dt>
-            <dd>{fmtAgo(now - car.parkedAt.getTime())} ago</dd>
-          </div>
-        </dl>
-      </div>
-
-      {sweep.skipped.length > 0 && (
+      {sweep.skipped.length > 0 && stage === 'calm' && (
         <Callout tone="good" icon={CalendarCheck} title="Sweeping is suspended, so you can stay put">
           No sweeping{' '}
           {sweep.skipped.map((s, i) => (
@@ -175,20 +191,66 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onL
         </Callout>
       )}
 
-      {onLap && (
-        <button className="ghost small lap-teaser" onClick={onLap}>
-          <Play size={18} /> Replay your lap
+      {alerts.summary !== 'nothing' && (
+        <button
+          className={`home-line${alerts.delivered ? '' : ' off'}`}
+          onClick={onAlerts}
+          aria-label={`${alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}. Manage reminders`}
+        >
+          <span className="home-line-icon">{alerts.delivered ? <Bell size={20} /> : <BellOff size={20} />}</span>
+          <span className="home-line-text">
+            <b>{alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}</b>
+            <span>
+              {alerts.delivered
+                ? next
+                  ? `Next ${fmtWhenShort(next.at, new Date(now))}`
+                  : 'None left before this move'
+                : 'Nothing will remind you to move'}
+            </span>
+          </span>
+          {alerts.delivered ? <ChevronRight size={18} /> : <span className="home-line-pill">Turn on</span>}
         </button>
       )}
-      {canInstall && !isStandalone() && <AndroidInstall surface="parked_card" />}
-      <button className="primary parked-go" onClick={onFind} disabled={busy}>
-        {busy ? 'Planning…' : 'Find a spot'}
+
+      <button className="spot-card" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
+        {ds && face && <SpotMap ds={ds} face={face} at={car.at} color={CURB_COLOR[stage]} />}
+        <span className="spot-card-text">
+          <span className="spot-card-title">
+            <b>
+              {face?.name ?? car.place}
+              {side && `, ${side} side`}
+            </b>
+            {/* A label, not a control: flat, small, square-cornered. */}
+            {car.score != null && (
+              <span className="score-tag" title="Spot score">
+                <i style={{ background: SCORE_COLOR[band(car.score)] }} />
+                {fmtScore(car.score)}
+              </span>
+            )}
+          </span>
+          <span>
+            {face ? `${face.from} → ${face.to}` : 'Parked'}
+            {' · '}
+            {sweep.next
+              ? `sweeping ${fmtWhenShort(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
+              : `parked ${fmtAgo(now - car.parkedAt.getTime())} ago`}
+          </span>
+        </span>
+        <ChevronRight size={18} />
       </button>
+
+      <div className="home-grow" />
+      {canInstall && !isStandalone() && <AndroidInstall surface="parked_card" />}
       {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
-      <div className="row-between">
-        <button className="ghost small" onClick={() => setAsking(true)}>
-          I moved the car
-        </button>
+      <div className="home-buttons">{findFirst ? [find, moved] : [moved, find]}</div>
+      <div className="home-foot">
+        {onLap ? (
+          <button className="ghost small lap-teaser" onClick={onLap}>
+            <Play size={16} /> Replay your lap
+          </button>
+        ) : (
+          <span />
+        )}
         <a className="report-link" href={reportUrl(car.place, face?.id ?? car.faceId)}>
           <Flag size={14} /> This looks wrong
         </a>
@@ -196,6 +258,11 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onL
     </>
   )
 }
+
+type Stage = 'calm' | 'due' | 'late'
+/** Minutes before the deadline when Find a spot takes over as the main button. */
+const DUE_MINUTES = 45
+const CURB_COLOR: Record<Stage, string> = { calm: LINE.green, due: '#ffd60a', late: LINE.red }
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' })
 
@@ -232,5 +299,51 @@ function Runway({ hours }: { hours: number }) {
       {Math.round(h)}
       <small>h</small>
     </>
+  )
+}
+
+const SPOT_W = 320
+const SPOT_H = 120
+/** Meters per pixel in the spot's small map: about three blocks across. */
+const SPOT_M = 1.2
+
+/** A small north-up map of the streets around the car, drawn from the dataset so it works offline. */
+function SpotMap({ ds, face, at, color }: { ds: Dataset; face: BlockFace; at: LngLat; color: string }) {
+  const drawn = useMemo(() => {
+    const kx = 84_300 / SPOT_M
+    const ky = 110_540 / SPOT_M
+    const proj = ([lng, lat]: LngLat): [number, number] => [
+      SPOT_W / 2 + (lng - at[0]) * kx,
+      SPOT_H / 2 - (lat - at[1]) * ky,
+    ]
+    const inView = ([x, y]: [number, number]) => x > -60 && x < SPOT_W + 60 && y > -60 && y < SPOT_H + 60
+    const line = (pts: [number, number][]) =>
+      pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('')
+    const streets: string[] = []
+    for (const sg of ds.segments) {
+      const pts = sg.nodes.map((n) => proj(ds.nodes[n]))
+      if (pts.some(inView)) streets.push(line(pts))
+    }
+    // The car's curb, set off the centerline toward its side of the street.
+    const pts = ds.segments[face.segment].nodes.map((n) => proj(ds.nodes[n]))
+    const [ax, ay] = pts[0]
+    const [bx, by] = pts.at(-1)!
+    const len = Math.hypot(bx - ax, by - ay) || 1
+    const k = (face.side === 'L' ? 1 : -1) * 5
+    const [ox, oy] = [((by - ay) / len) * k, (-(bx - ax) / len) * k]
+    const curb = line(pts.map(([x, y]) => [x + ox, y + oy]))
+    return { streets, curb, car: proj(at) }
+  }, [ds, face, at])
+  return (
+    <svg className="spot-map" viewBox={`0 0 ${SPOT_W} ${SPOT_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
+      {drawn.streets.map((d, i) => (
+        <path key={i} d={d} fill="none" stroke="#222" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+      <path d={drawn.curb} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" />
+      <g transform={`translate(${drawn.car[0]} ${drawn.car[1]})`}>
+        <circle r={14} fill="#ffd60a" stroke="#000" strokeWidth={3} />
+        <Car x={-8} y={-8} size={16} color="#000" strokeWidth={2.4} />
+      </g>
+    </svg>
   )
 }

@@ -37,11 +37,11 @@ import { Sheet } from './Sheet.tsx'
 import { StatsSheet, StreakChip } from './StatsSheet.tsx'
 import { DEFAULT_FIND, plan, PlanError, planErrorText } from './planner.ts'
 import { geoPermission, locate, useGeoPermission } from './location.ts'
-import { PlaceSearch } from './PlaceSearch.tsx'
 import { Wordmark } from './Logo.tsx'
-import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
+import { RouteIntro } from './RouteIntro.tsx'
+import { needsRouteIntro } from './routeIntroSeen.ts'
 import { VictoryLap } from './VictoryLap.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
@@ -62,6 +62,12 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
 // Dev only: `?panel=alerts`, `?panel=settings` or `?panel=privacy` opens Reminders, Settings or the privacy note.
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
+// Dev only: `?intro=first` or `?intro=again` opens the route explainer as it shows before the first route, or from a
+// route card's "How routes work".
+const devIntro = import.meta.env.DEV ? new URLSearchParams(location.search).get('intro') : null
+// Dev only: `?parked=calm|due|late` saves a spot near home and sets its move time a day out, 42 minutes out or 10
+// minutes past, to see Home in each state; add `&map` to open the spot on the full map.
+const devParked = import.meta.env.DEV ? new URLSearchParams(location.search).get('parked') : null
 
 /** A curb with no sign data: dashed gray, about as bright as a curb that's never offered. */
 const UNKNOWN_CURB: FaceStyle = { color: BRAND.unknown, opacity: 0.22, dashed: true }
@@ -162,6 +168,12 @@ export function Home() {
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
   const auto = useAutoPark(!car && !parking && geo === 'granted')
   const [showStats, setShowStats] = useState(false)
+  /** Parked: the spot on the full map, opened from the spot on Home. */
+  const [mapOpen, setMapOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('map'))
+  /** The route explainer: before the first route (with what to do after it), or opened again from a route card. */
+  const [intro, setIntro] = useState<{ again: boolean; then?: () => void } | null>(() =>
+    devIntro === 'first' || devIntro === 'again' ? { again: devIntro === 'again' } : null,
+  )
 
   // Opening a reminder link (?route=A or ?route=B) shows the route pre-baked when the car was parked.
   const openPrebaked = async (which: 'A' | 'B') => {
@@ -601,14 +613,6 @@ export function Home() {
     ]
   }
 
-  /** Straight into a drive that parks near a place picked in search. */
-  const findNear = (p: Place) => {
-    setNearMode('other')
-    pickNear(p.at, p.title)
-    // An errand: metered spots are fine for a short stop.
-    void findParking({ ...DEFAULT_FIND, near: p.at, metered: true })
-  }
-
   // Dev only: ?plan=<lat>,<lng> (see App.tsx) opens the route view from home once the map is up, with no location ask.
   const [planLink] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('plan'))
   useEffect(() => {
@@ -620,16 +624,28 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planLink, map, ds])
 
-  /** Straight into a drive with the usual choices; Options in the drive changes them. */
+  /**
+   * Find a spot, from Home (parked or not): straight into a drive near home with the usual choices; Options in the
+   * drive changes them. The first time, the route explainer comes first.
+   */
   const startDefault = () => {
-    setNearMode('home')
-    void findParking(DEFAULT_FIND)
+    const go = () => {
+      setNearMode('home')
+      void findParking(DEFAULT_FIND)
+    }
+    if (needsRouteIntro(car, moves)) setIntro({ again: false, then: go })
+    else go()
   }
 
   // Find a spot is open with "Somewhere else" picked: a tap on the map sets where you're headed.
   const choosingNear = nearMode === 'other' && !!route && panel === 'options' && !parking && !showStats && !selected
 
   const face = selected ? byId.get(selected) : null
+  // Home is a page of its own over the map; the map shows for a drive, saving a spot, a tapped curb or the spot itself.
+  const onHome = !route && !parking && !selected && !reveal && !(mapOpen && car)
+  const sheetOpen = !onHome || showStats || panel === 'settings' || panel === 'alerts' || panel === 'privacy'
+  const carFace = car ? byId.get(car.faceId) : undefined
+  const carSide = ds && carFace ? curbCompass(ds, carFace) : null
   const stop = selected ? stopById.get(selected) : null
   const info = selected ? walk?.get(selected) : null
 
@@ -684,6 +700,24 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ds])
 
+  // Dev only: `?parked=calm|due|late` (see devParked) parks at the nearest curb to home that has signs.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !ds || !walk || (devParked !== 'calm' && devParked !== 'due' && devParked !== 'late'))
+      return
+    const home = prefs.home ?? PARK_SLOPE_CENTER
+    const near = ds.blockFaces
+      .filter((b) => !b.disqualified && b.rules.length)
+      .map((b) => ({ b, d: haversineMeters(home, faceMidpoint(ds, b.segment)) }))
+      .sort((x, y) => x.d - y.d)[0]?.b
+    if (!near) return
+    void parkCar(near, faceMidpoint(ds, near.segment), undefined, walk.get(near.id)).then(() => {
+      const offset = { calm: 26 * 60, due: 42, late: -10 }[devParked]
+      useParking.getState().updateCar({ deadline: new Date(Date.now() + offset * 60_000), deadlineKind: 'cleaning' })
+    })
+    // Once, when the data is in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds, !!walk])
+
   // Dev only: `?lap` plans a real drive from home and plays the Victory Lap as if you'd parked at its fourth stop;
   // `?lap=hard` parks at the last stop after a 47-minute search with a poor score, to see the calm version.
   useEffect(() => {
@@ -731,6 +765,16 @@ export function Home() {
           changes={routeChanges(reveal.req)}
           onChoose={(c) => revealChoice.current(c)}
           onExit={() => setReveal(null)}
+          onHowItWorks={() => setIntro({ again: true })}
+        />
+      )}
+      {intro && (
+        <RouteIntro
+          again={intro.again}
+          onDone={() => {
+            setIntro(null)
+            intro.then?.()
+          }}
         />
       )}
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
@@ -823,6 +867,40 @@ export function Home() {
           </button>
         </div>
       )}
+      {onHome && (
+        <main className="home-page">
+          {car ? (
+            <ParkedCard
+              car={car}
+              ds={ds}
+              face={carFace}
+              side={carSide}
+              onFind={startDefault}
+              busy={busy}
+              error={error}
+              onAlerts={() => setPanel('alerts')}
+              onLap={replay && replay.car.id === car.id ? () => setLap(replay) : undefined}
+              onMap={() => setMapOpen(true)}
+            />
+          ) : (
+            <>
+              <StreakChip onClick={() => setShowStats(true)} />
+              <h1 className="home-title">Where’s your car?</h1>
+              <p className="home-sub">Save where you parked and Dodger tells you when to move.</p>
+              <div className="home-grow" />
+              {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
+              <div className="home-buttons">
+                <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
+                  {busy ? 'Planning…' : 'Find a spot'}
+                </button>
+                <button className="big" onClick={() => startParking()}>
+                  Save where I parked
+                </button>
+              </div>
+            </>
+          )}
+        </main>
+      )}
       <div className="topbar" hidden={!!route}>
         <Wordmark />
         <span className="actions">
@@ -834,177 +912,163 @@ export function Home() {
           </button>
         </span>
       </div>
-      <Sheet
-        fixed={!!route && !parking && !selected && !showStats}
-        screen={
-          showStats
-            ? 'stats'
-            : parking
-              ? 'park'
-              : selected
-                ? `face:${selected}`
-                : route
-                  ? `route:${showList ? 'list' : at}`
-                  : panel === 'settings' || panel === 'alerts' || panel === 'privacy'
-                    ? panel
-                    : car
-                      ? 'car'
-                      : 'home'
-        }
-        onInset={setSheetH}
-      >
-        {showStats ? (
-          <StatsSheet onClose={() => setShowStats(false)} />
-        ) : parking ? (
-          <ParkFlow
-            face={parking.faceId ? (byId.get(parking.faceId) ?? null) : null}
-            point={parking.point}
-            alongM={parkingAlongM}
-            walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
-            locating={parking.locating}
-            routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
-            searchStartedAt={route && request ? searchStartedAt : null}
-            sides={parkingSides}
-            onSide={(faceId) => setParking((p) => p && { ...p, faceId })}
-            onCancel={() => setParking(null)}
-            onDone={() => {
-              const parked = useParking.getState().car
-              // Saved from a drive: the lap replays it up to the stretch the guide was on. Saved by hand: no lap.
-              const lap =
-                route && parked && route.polyline.length > 1
-                  ? buildLap(route, parked.at, byId, current ? { fromM: current.fromM, toM: current.toM } : undefined)
-                  : null
-              setParking(null)
-              setRoute(null)
-              setPanel(null)
-              afterSave(lap)
-            }}
-          />
-        ) : face && info ? (
-          <>
-            <h2>{face.name}</h2>
-            <p className="hint">
-              {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb · {fmtWalk(info.minutes)}
-            </p>
-            {stop && <StopDetail stop={stop} face={face} />}
-            {face.disqualified && (
-              <Callout tone="alert" icon={Ban} title="Not offered">
-                {face.disqualified === 'noData'
-                  ? 'No sign data. Check the signs.'
-                  : face.disqualified === 'notParking'
-                    ? 'Not a parking curb. No signs on file.'
-                    : REASON_LABEL[face.disqualified]}
-              </Callout>
-            )}
-            <button onClick={() => setSelected(null)}>Back</button>
-          </>
-        ) : route && panel === 'options' ? (
-          <FindSpot
-            near={near}
-            nearMode={nearMode}
-            onNearMode={setNearMode}
-            nearLabel={nearLabel}
-            onNearPick={(p) => {
-              pickNear(p.at, p.title)
-              setFocus(p.at)
-            }}
-            car={car}
-            busy={busy}
-            disabled={!ds}
-            error={error}
-            onPlan={findParking}
-            onBack={() => setPanel(null)}
-            initial={request}
-          >
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={prefs.expandRed}
-                onChange={(e) => prefs.set({ expandRed: e.target.checked })}
-              />
-              <span className="toggle-text">
-                <b>Search farther blocks</b>
-                <small>Up to a {prefs.zones.red} min walk</small>
-              </span>
-            </label>
-          </FindSpot>
-        ) : route ? (
-          <DriveGuide
-            steps={steps}
-            at={at}
-            byId={byId}
-            showList={showList}
-            onStep={setStep}
-            onShowList={(list) => setGuide({ route, at, list })}
-            onPark={(faceId) => void startParking(undefined, faceId)}
-            onEnd={() => {
-              const d = endDrive()
-              if (d && request)
-                track('route_follow_abandoned', {
-                  route_id: d.routeId,
-                  minutes_driving: Math.round((Date.now() - d.startedAt) / 60_000),
-                  progress_km: follow?.progressM != null ? Math.round(follow.progressM / 100) / 10 : null,
-                })
-              setRoute(null)
-            }}
-            onOptions={() => setPanel('options')}
-            view={{ kind: prefs.driveView, onChange: switchView }}
-            progressM={follow?.progressM}
-            onMore={request ? extendRoute : undefined}
-            extending={extending}
-            ended={ended}
-            retry={
-              request
-                ? {
-                    farther: !prefs.expandRed,
-                    shorter: request.mode !== 'max',
-                    onRetry: (change) => {
-                      if (change === 'farther') prefs.set({ expandRed: true })
-                      void findParking(change === 'shorter' ? { ...request, mode: 'max', target: null } : request)
-                    },
-                  }
-                : undefined
-            }
-            notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error}
-          />
-        ) : panel === 'settings' ? (
-          <SettingsPanel
-            onReminders={() => setPanel('alerts')}
-            onHome={() => prefs.set({ onboarded: false })}
-            onPrivacy={() => setPanel('privacy')}
-            onBack={() => setPanel(null)}
-          />
-        ) : panel === 'privacy' ? (
-          <PrivacyNote onBack={() => setPanel('settings')} backLabel="Back" />
-        ) : panel === 'alerts' ? (
-          <AlertsPanel car={car} onBack={() => setPanel(null)} />
-        ) : car ? (
-          <ParkedCard
-            car={car}
-            face={byId.get(car.faceId)}
-            side={ds && byId.get(car.faceId) ? curbCompass(ds, byId.get(car.faceId)!) : null}
-            onFind={startDefault}
-            busy={busy}
-            error={error}
-            onAlerts={() => setPanel('alerts')}
-            onLap={replay && replay.car.id === car.id ? () => setLap(replay) : undefined}
-          />
-        ) : (
-          <>
-            <StreakChip onClick={() => setShowStats(true)} />
-            <div className="home-actions">
-              <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
-                {busy ? 'Planning…' : 'Find a spot near home'}
-              </button>
-              <PlaceSearch placeholder="Or park near somewhere else" onPick={findNear} />
-              {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
-              <button className="ghost small" onClick={() => startParking()}>
-                Already parked? Save the spot
-              </button>
-            </div>
-          </>
-        )}
-      </Sheet>
+      {sheetOpen && (
+        <Sheet
+          fixed={!!route && !parking && !selected && !showStats}
+          screen={
+            showStats
+              ? 'stats'
+              : parking
+                ? 'park'
+                : selected
+                  ? `face:${selected}`
+                  : route
+                    ? `route:${showList ? 'list' : at}`
+                    : panel === 'settings' || panel === 'alerts' || panel === 'privacy'
+                      ? panel
+                      : car
+                        ? 'car'
+                        : 'home'
+          }
+          onInset={setSheetH}
+        >
+          {showStats ? (
+            <StatsSheet onClose={() => setShowStats(false)} />
+          ) : parking ? (
+            <ParkFlow
+              face={parking.faceId ? (byId.get(parking.faceId) ?? null) : null}
+              point={parking.point}
+              alongM={parkingAlongM}
+              walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
+              locating={parking.locating}
+              routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
+              searchStartedAt={route && request ? searchStartedAt : null}
+              sides={parkingSides}
+              onSide={(faceId) => setParking((p) => p && { ...p, faceId })}
+              onCancel={() => setParking(null)}
+              onDone={() => {
+                const parked = useParking.getState().car
+                // Saved from a drive: the lap replays it up to the stretch the guide was on. Saved by hand: no lap.
+                const lap =
+                  route && parked && route.polyline.length > 1
+                    ? buildLap(route, parked.at, byId, current ? { fromM: current.fromM, toM: current.toM } : undefined)
+                    : null
+                setParking(null)
+                setRoute(null)
+                setPanel(null)
+                afterSave(lap)
+              }}
+            />
+          ) : face && info ? (
+            <>
+              <h2>{face.name}</h2>
+              <p className="hint">
+                {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} curb · {fmtWalk(info.minutes)}
+              </p>
+              {stop && <StopDetail stop={stop} face={face} />}
+              {face.disqualified && (
+                <Callout tone="alert" icon={Ban} title="Not offered">
+                  {face.disqualified === 'noData'
+                    ? 'No sign data. Check the signs.'
+                    : face.disqualified === 'notParking'
+                      ? 'Not a parking curb. No signs on file.'
+                      : REASON_LABEL[face.disqualified]}
+                </Callout>
+              )}
+              <button onClick={() => setSelected(null)}>Back</button>
+            </>
+          ) : route && panel === 'options' ? (
+            <FindSpot
+              near={near}
+              nearMode={nearMode}
+              onNearMode={setNearMode}
+              nearLabel={nearLabel}
+              onNearPick={(p) => {
+                pickNear(p.at, p.title)
+                setFocus(p.at)
+              }}
+              car={car}
+              busy={busy}
+              disabled={!ds}
+              error={error}
+              onPlan={findParking}
+              onBack={() => setPanel(null)}
+              initial={request}
+            >
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={prefs.expandRed}
+                  onChange={(e) => prefs.set({ expandRed: e.target.checked })}
+                />
+                <span className="toggle-text">
+                  <b>Search farther blocks</b>
+                  <small>Up to a {prefs.zones.red} min walk</small>
+                </span>
+              </label>
+            </FindSpot>
+          ) : route ? (
+            <DriveGuide
+              steps={steps}
+              at={at}
+              byId={byId}
+              showList={showList}
+              onStep={setStep}
+              onShowList={(list) => setGuide({ route, at, list })}
+              onPark={(faceId) => void startParking(undefined, faceId)}
+              onEnd={() => {
+                const d = endDrive()
+                if (d && request)
+                  track('route_follow_abandoned', {
+                    route_id: d.routeId,
+                    minutes_driving: Math.round((Date.now() - d.startedAt) / 60_000),
+                    progress_km: follow?.progressM != null ? Math.round(follow.progressM / 100) / 10 : null,
+                  })
+                setRoute(null)
+              }}
+              onOptions={() => setPanel('options')}
+              view={{ kind: prefs.driveView, onChange: switchView }}
+              progressM={follow?.progressM}
+              onMore={request ? extendRoute : undefined}
+              extending={extending}
+              ended={ended}
+              retry={
+                request
+                  ? {
+                      farther: !prefs.expandRed,
+                      shorter: request.mode !== 'max',
+                      onRetry: (change) => {
+                        if (change === 'farther') prefs.set({ expandRed: true })
+                        void findParking(change === 'shorter' ? { ...request, mode: 'max', target: null } : request)
+                      },
+                    }
+                  : undefined
+              }
+              notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error}
+            />
+          ) : panel === 'settings' ? (
+            <SettingsPanel
+              onReminders={() => setPanel('alerts')}
+              onHome={() => prefs.set({ onboarded: false })}
+              onPrivacy={() => setPanel('privacy')}
+              onBack={() => setPanel(null)}
+            />
+          ) : panel === 'privacy' ? (
+            <PrivacyNote onBack={() => setPanel('settings')} backLabel="Back" />
+          ) : panel === 'alerts' ? (
+            <AlertsPanel car={car} onBack={() => setPanel(null)} />
+          ) : car ? (
+            <>
+              <h2>{carFace?.name ?? 'Your spot'}</h2>
+              <p className="hint">
+                {carFace ? `${carFace.from} → ${carFace.to}` : car.place}
+                {carSide && ` · ${carSide} side`}
+              </p>
+              <button onClick={() => setMapOpen(false)}>Back</button>
+            </>
+          ) : null}
+        </Sheet>
+      )}
     </div>
   )
 }

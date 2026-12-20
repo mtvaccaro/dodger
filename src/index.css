@@ -1218,12 +1218,6 @@ button.on {
   }
 }
 
-/* Home: one action, one quiet alternative. */
-.home-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 .sheet.fixed {
   padding-top: 18px;
 }
@@ -1302,13 +1296,6 @@ button.on {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-}
-/* Parked: room above the action, and a standard-height button. */
-.parked-go {
-  margin-top: 10px;
-}
-.parked-go + .ghost.small {
-  margin-top: -4px;
 }
 
 .sheet .step-title h2 {
@@ -2224,25 +2211,6 @@ button.on {
   color: var(--green);
   flex: none;
 }
-.alert-badge {
-  min-height: 36px;
-  padding: 0 12px;
-  font-size: 13px;
-  border-radius: 999px;
-  white-space: nowrap;
-  flex: none;
-}
-.alert-badge.attention {
-  border-color: var(--signal);
-  color: var(--signal);
-}
-.countdown-why {
-  display: block;
-  color: var(--green);
-  font-size: 14px;
-  font-weight: 700;
-  margin-top: 2px;
-}
 button.ghost.small.lap-teaser {
   align-self: center;
   color: var(--signal);
@@ -2630,4 +2598,336 @@ button.text-link {
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Home: a page of its own over the map. Parked, it leads with how long the car is good for; not parked, it asks. */
+.home-page {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 68px) 20px calc(env(safe-area-inset-bottom) + 12px);
+  background: var(--bg);
+  overflow-y: auto;
+}
+.home-page h2 {
+  margin: 12px 0 0;
+  font-size: 28px;
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.home-title {
+  margin: 16px 0 0;
+  font-size: 34px;
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.home-sub {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 17px;
+  line-height: 1.45;
+}
+.home-grow {
+  flex: 1;
+  min-height: 8px;
+}
+.home-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home-buttons button.big {
+  min-height: 56px;
+  font-size: 17px;
+  border-radius: var(--radius-pill);
+}
+.home-buttons button.ghost {
+  min-height: 48px;
+  color: var(--text-2);
+}
+button.primary.signal {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: #000;
+}
+.home-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px;
+}
+.home-foot .lap-teaser {
+  align-self: auto;
+}
+
+/* The move time: a label, the time big, and one line of why. */
+.move-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.move-label {
+  font-size: 18px;
+  font-weight: var(--weight-strong);
+  color: var(--text-2);
+}
+.move-big {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 44px;
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.move-big small {
+  font-size: 22px;
+  color: var(--text-2);
+}
+.move-hero p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: 16px;
+}
+.move-hero p small {
+  font-size: inherit;
+  margin-right: 0.25em;
+}
+.move-hero p small:last-of-type {
+  margin-right: 0;
+}
+.move-why {
+  color: var(--green);
+  font-weight: var(--weight-strong);
+}
+.move-hero.due {
+  background: var(--signal);
+  color: #000;
+}
+.move-hero.due .move-label,
+.move-hero.due p,
+.move-hero.due .move-big small {
+  color: #000b;
+}
+.move-hero.late {
+  background: #2a0b0a;
+}
+.move-hero.late .move-big {
+  color: #ff6b63;
+}
+
+/* Reminders on Home: one line that says whether they'll come, and opens Reminders. */
+.home-line {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  text-align: left;
+  border-color: var(--line);
+}
+.home-line-icon {
+  display: grid;
+  color: var(--text);
+}
+.home-line.off .home-line-icon {
+  color: var(--signal);
+}
+.home-line-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.home-line-text b {
+  font-size: 16px;
+}
+.home-line-text span {
+  font-size: 14px;
+  font-weight: var(--weight-body);
+  color: var(--text-2);
+}
+.home-line > svg {
+  color: var(--text-3);
+}
+.home-line-pill {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 13px;
+}
+
+/* The spot: a small map of the block, then the street and the next sweep. Tap for the full map. */
+.spot-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border-color: var(--line);
+}
+.spot-map {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 120px;
+  background: #0a0a0a;
+}
+.spot-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0 14px 16px;
+  font-size: 14px;
+  font-weight: var(--weight-body);
+  color: var(--text-2);
+}
+.spot-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+.spot-card-title b {
+  font-size: 16px;
+}
+.spot-card-title .score-tag {
+  margin-left: 8px;
+  vertical-align: 0;
+}
+.spot-card > svg.lucide {
+  margin-right: 16px;
+  color: var(--text-3);
+}
+
+/* How routes work: a full screen before the first route, and from "How routes work" on a route card. */
+.route-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: calc(env(safe-area-inset-top) + 36px) 20px calc(env(safe-area-inset-bottom) + 20px);
+  background: var(--bg);
+  overflow-y: auto;
+}
+.route-intro-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.route-intro h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.route-intro-art {
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: #0d0d0d;
+}
+.route-intro-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.route-intro-line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  opacity: 0.9;
+  /* The path's length, 820 units: the line draws on as the car drives it. */
+  stroke-dasharray: 820;
+  animation: route-intro-draw 4.5s ease-in-out infinite;
+}
+.route-intro-car {
+  fill: var(--signal);
+  stroke: #000;
+  stroke-width: 2.5;
+  offset-rotate: 0deg;
+  animation: route-intro-move 4.5s ease-in-out infinite;
+}
+.route-intro-labels {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: var(--weight-strong);
+}
+@keyframes route-intro-draw {
+  from {
+    stroke-dashoffset: 820;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes route-intro-move {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-intro-line {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .route-intro-car {
+    display: none;
+  }
+}
+.route-intro-points {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.route-intro-points li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: start;
+}
+.route-intro-icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.route-intro-icon.good {
+  background: #6cbe4522;
+  color: var(--green);
+}
+.route-intro-points b {
+  font-size: 17px;
+  line-height: 1.25;
+}
+.route-intro-points span:not(.route-intro-icon) {
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.4;
 }

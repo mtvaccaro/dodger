@@ -25,8 +25,11 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByRole('radio', { name: 'Mark areas' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Done' }).click()
 
-  // Plan a Max Runway sweep from the simulated GPS position, then step through it.
+  // Plan a Max Runway sweep from the simulated GPS position, then step through it. The first route opens with how
+  // routes work.
   await page.getByRole('button', { name: 'Find a spot' }).click()
+  await expect(page.getByRole('dialog', { name: 'How your route works' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show my route' }).click()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   // Drives open in 3D; the drawer's button brings the map back.
@@ -55,16 +58,21 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(lap).toBeVisible()
   await lap.getByRole('button', { name: 'Done' }).click()
   await expect(lap).toBeHidden()
-  // Then a toast that goes away by itself, and the parked card, which says nothing will remind you yet.
+  // Then a toast that goes away by itself, and Home, which says nothing will remind you yet.
   await expect(page.getByRole('status')).toContainText('Reminders off')
-  await expect(page.getByRole('button', { name: /No reminders\. Set up/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Reminders off\. Manage reminders/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Replay your lap' })).toBeVisible()
-  // Wait for the parked card, not the "Move by" preview on the confirmation sheet.
+  // Home leads with the move time. Until the last 45 minutes, I moved the car is the main button.
   await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
-  await expect(page.locator('.countdown')).toContainText(/Move in|Good for/)
+  await expect(page.locator('.move-hero')).toContainText(/Good until|Good for|Move in|Move now/)
   await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
+  // The spot opens on the full map, and Back returns to Home.
+  await page.locator('.spot-card').click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
 
-  // Find a spot goes straight to a drive; Options in the drive changes the choices and plans again.
+  // After the first route, Find a spot goes straight to a drive; Options in the drive changes the choices and plans
+  // again.
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
@@ -136,6 +144,7 @@ test('works offline after the first visit', async ({ page, context }) => {
   await context.setOffline(true)
   await page.reload()
   await page.getByRole('button', { name: 'Find a spot' }).click()
+  await page.getByRole('button', { name: 'Show my route' }).click()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
 })
@@ -174,6 +183,7 @@ test.describe('location not yet allowed', () => {
     // Driving now needs a start: the app says why first. (Headless Chromium reports location as blocked, so this is
     // the turn-it-back-on version of the ask.)
     await page.getByRole('button', { name: 'Find a spot' }).click()
+    await page.getByRole('button', { name: 'Show my route' }).click()
     await expect(page.getByRole('dialog', { name: /Location is off|Start the route where you are/ })).toBeVisible()
     await page.getByRole('button', { name: 'Start from home' }).click()
     await startDrive(page)
