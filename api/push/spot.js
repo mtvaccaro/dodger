@@ -1,0 +1,68 @@
+import { createHash } from 'node:crypto'
+import { getDevice, json, notConfigured, putDevice, readJson, schedule, unschedule, validId } from '../_lib/push.js'
+const KINDS = new Set(['nightBefore', 'soon', 'now'])
+const DAY = 86_400_000
+const str = (v, max) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null)
+function cleanReminders(v) {
+  if (!Array.isArray(v) || v.length > 3) return null
+  const out = []
+  for (const r of v) {
+    const at = str(r.at, 40)
+    const title = str(r.title, 90)
+    const body = str(r.body, 240)
+    const path = str(r.path, 120)
+    if (!at || !title || !body || !path || !KINDS.has(r.kind) || !path.startsWith('/app/')) return null
+    const t = Date.parse(at)
+    if (!Number.isFinite(t) || t > Date.now() + 60 * DAY) return null
+    out.push({ kind: r.kind, at: new Date(t).toISOString(), title, body, path })
+  }
+  return out
+}
+/** Set the parked spot and its reminders, replacing (and cancelling) whatever was scheduled before. */
+export async function PUT(req) {
+  const off = notConfigured()
+  if (off) return off
+  const b = await readJson(req)
+  if (!b || !validId(b.deviceId) || !b.spot) return json({ error: 'bad request' }, 400)
+  const carId = str(b.spot.carId, 40)
+  const faceId = str(b.spot.faceId, 80)
+  const label = str(b.spot.label, 140)
+  const deadline = str(b.spot.deadline, 40)
+  const reminders = cleanReminders(b.spot.reminders)
+  if (!carId || !faceId || !label || !deadline || !Number.isFinite(Date.parse(deadline)) || !reminders)
+    return json({ error: 'bad request' }, 400)
+  const d = await getDevice(b.deviceId)
+  if (!d) return json({ error: 'not subscribed' }, 404)
+  const version = createHash('sha256')
+    .update(JSON.stringify([carId, faceId, deadline, reminders]))
+    .digest('base64url')
+    .slice(0, 16)
+  if (d.spot?.version === version) return json({ ok: true, version, unchanged: true })
+  if (d.spot) await unschedule(d.spot)
+  const spot = await schedule(b.deviceId, {
+    version,
+    carId,
+    faceId,
+    label,
+    deadline: new Date(Date.parse(deadline)).toISOString(),
+    reminders,
+    queued: [],
+    waiting: [],
+  })
+  await putDevice(b.deviceId, { ...d, spot })
+  return json({ ok: true, version, scheduled: reminders.map((r) => r.at) })
+}
+/** The car moved (or reminders were turned off): cancel everything for the spot. */
+export async function DELETE(req) {
+  const off = notConfigured()
+  if (off) return off
+  const b = await readJson(req)
+  if (!b || !validId(b.deviceId)) return json({ error: 'bad request' }, 400)
+  const d = await getDevice(b.deviceId)
+  if (d?.spot) {
+    await unschedule(d.spot)
+    delete d.spot
+    await putDevice(b.deviceId, d)
+  }
+  return json({ ok: true })
+}

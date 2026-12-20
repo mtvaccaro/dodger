@@ -1,12 +1,9 @@
-import { Callout } from './Callout.tsx'
-import { BellOff, CalendarPlus, Check } from 'lucide-react'
-import { useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs, type AlertKinds } from '../store/prefs.ts'
 import { fmtWhen } from './format.ts'
-import { enableNotifications, notificationsSupported } from './notify.ts'
-import { exportIcs, refreshReminders, remindersFor } from './parkActions.ts'
+import { refreshReminders, remindersFor } from './parkActions.ts'
+import { ReminderChannels } from './ReminderChannels.tsx'
 import { useAlertState } from './useAlertState.ts'
 
 const KINDS: { key: keyof AlertKinds; label: string; detail?: string }[] = [
@@ -20,7 +17,6 @@ export function AlertsPanel({ car, onBack }: { car: ParkedCar; onBack: () => voi
   const prefs = usePrefs()
   const updateCar = useParking((s) => s.updateCar)
   const state = useAlertState(car)
-  const [, rerender] = useState(0)
   const upcoming = remindersFor(car)
 
   const setKind = (key: keyof AlertKinds, v: boolean) => {
@@ -72,42 +68,7 @@ export function AlertsPanel({ car, onBack }: { car: ParkedCar; onBack: () => voi
       {state.on && (
         <>
           <p className="label">How they reach you</p>
-          <div className="row">
-            {notificationsSupported() &&
-              (state.notifications ? (
-                <span className="pill">Notifications on</span>
-              ) : (
-                <button
-                  onClick={async () => {
-                    await enableNotifications()
-                    refreshReminders()
-                    rerender((n) => n + 1)
-                  }}
-                >
-                  Turn on notifications
-                </button>
-              ))}
-            <button onClick={() => exportIcs(car)} disabled={!car.deadline}>
-              {state.calendar ? (
-                <>
-                  <Check size={18} /> Added to calendar
-                </>
-              ) : (
-                <>
-                  <CalendarPlus size={18} /> Add to my calendar
-                </>
-              )}
-            </button>
-          </div>
-          <p className="hint">
-            Notifications only arrive while Dodger is open. Your calendar alerts work with it closed; add them again if
-            your move time changes.
-          </p>
-          {!state.delivered && (
-            <Callout tone="warn" icon={BellOff} title="Nothing will remind you yet">
-              Turn on notifications or add the reminders to your calendar.
-            </Callout>
-          )}
+          <ReminderChannels car={car} mode="manage" />
         </>
       )}
     </>

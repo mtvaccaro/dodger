@@ -207,7 +207,8 @@ svg.lucide {
   gap: 12px;
 }
 
-/* Buttons: white for the thing to do, quiet gray for the rest. */
+/* Buttons: white for the thing to do, quiet gray for the rest. (a.button: a link that looks like one.) */
+a.button,
 button {
   font: inherit;
   font-weight: 700;
@@ -229,6 +230,10 @@ button {
     background 0.15s ease,
     border-color 0.15s ease;
 }
+a.button {
+  text-decoration: none;
+}
+a.button:active,
 button:active:not(:disabled) {
   transform: scale(0.97);
 }
@@ -2058,4 +2063,72 @@ button.on {
 }
 .inline-icon {
   vertical-align: -3px;
+}
+
+/* Reminder channels: push, calendar, and what to do when neither is on. */
+.channels {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.channels h3 {
+  margin: 0;
+}
+.channels > .ghost.small {
+  align-self: center;
+}
+.install-more summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 6px 0;
+}
+.install-more[open] summary {
+  margin-bottom: 8px;
+}
+.saved-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.saved-head h2 {
+  margin: 0;
+}
+.saved-check {
+  color: var(--green);
+  flex: none;
+}
+.alert-badge {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex: none;
+}
+.alert-badge.attention {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+.countdown-why {
+  display: block;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.lap-teaser {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+.report-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  min-height: 36px;
 }

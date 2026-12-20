@@ -29,6 +29,12 @@ export type ParkedCar = {
   alertsOff?: boolean
   /** The deadline (ISO) whose reminders were last added to the calendar, to spot a stale export. */
   calendarFor?: string
+  /** The reminders (see reminderKey) the push server last confirmed it scheduled; absent if it hasn't. */
+  pushFor?: string
+  /** The street, for reminder text ("President Street gets swept…"). */
+  street?: string
+  /** When the sweep that sets the deadline ends, for "swept 9:00–10:30 AM". */
+  sweepEnd?: Date | null
 }
 
 export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }

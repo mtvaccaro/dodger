@@ -42,6 +42,8 @@ import type { Place } from '../engine/places.ts'
 import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { VictoryLap } from './VictoryLap.tsx'
+import { SavedStep } from './SavedStep.tsx'
+import { launch, useLaunch } from './launch.ts'
 import { buildLap, type Lap } from '../engine/lap.ts'
 import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
@@ -99,6 +101,11 @@ export function Home() {
   const moves = useParking((s) => s.history)
   /** The victory lap after saving a spot from a drive: the drive replayed, then the score and how long you're good for. */
   const [lap, setLap] = useState<{ lap: Lap; car: ParkedCar } | null>(null)
+  /** The lap waits on the parked card ("See your lap") until reminders are set up and the move time has been seen. */
+  const [lapReady, setLapReady] = useState<{ lap: Lap; car: ParkedCar } | null>(null)
+  /** Just saved a spot: reminders come next, before the parked card. */
+  const [saved, setSaved] = useState(false)
+  useLaunch()
   const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
     null,
   )
@@ -579,7 +586,9 @@ export function Home() {
                 : route
                   ? `route:${showList ? 'list' : at}`
                   : car
-                    ? `car:${panel ?? ''}`
+                    ? saved
+                      ? 'saved'
+                      : `car:${panel ?? ''}`
                     : 'home'
         }
         onInset={setSheetH}
@@ -598,8 +607,12 @@ export function Home() {
             onCancel={() => setParking(null)}
             onDone={() => {
               const parked = useParking.getState().car
-              if (route && parked && route.polyline.length > 1)
-                setLap({ lap: buildLap(route, parked.at, byId), car: parked })
+              setLapReady(
+                route && parked && route.polyline.length > 1
+                  ? { lap: buildLap(route, parked.at, byId), car: parked }
+                  : null,
+              )
+              setSaved(true)
               setParking(null)
               setRoute(null)
             }}
@@ -666,7 +679,9 @@ export function Home() {
             notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : null}
           />
         ) : car ? (
-          panel === 'alerts' ? (
+          saved ? (
+            <SavedStep car={car} onDone={() => setSaved(false)} />
+          ) : panel === 'alerts' ? (
             <AlertsPanel car={car} onBack={() => setPanel(null)} />
           ) : (
             <ParkedCard
@@ -677,6 +692,8 @@ export function Home() {
               busy={busy}
               error={error}
               onAlerts={() => setPanel('alerts')}
+              onLap={lapReady && lapReady.car.id === car.id ? () => setLap(lapReady) : undefined}
+              askMoved={launch.action === 'moved'}
             />
           )
         ) : (

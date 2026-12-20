@@ -1,17 +1,20 @@
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, CalendarCheck, CircleAlert, Snowflake } from 'lucide-react'
+import { Bell, BellOff, CalendarCheck, CircleAlert, Flag, Play, Snowflake } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
 import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
-import { useParking } from '../store/parking.ts'
 import { SCORE_COLOR } from './colors.ts'
 import { fmtAgo, fmtRule, fmtTime, fmtWhen } from './format.ts'
 import { scheduleInApp } from './notify.ts'
-import { useAlertState } from './useAlertState.ts'
-import { markSuspended, remindersFor } from './parkActions.ts'
+import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
+import { leaveSpot, markSuspended, remindersFor } from './parkActions.ts'
+import { pushStatus } from './push.ts'
+import { AndroidInstall } from './InstallGate.tsx'
+import { isStandalone, useCanInstall } from './platform.ts'
+import { reportUrl } from './report.ts'
 import { useCalendar } from './useDataset.ts'
 
 const ASP_X = 'https://x.com/NYCASP'
@@ -27,21 +30,28 @@ type Props = {
   busy?: boolean
   error?: string | null
   onAlerts: () => void
+  /** Play the Victory Lap for this spot, when it was found on a drive. */
+  onLap?: () => void
+  /** Opened from "I moved it" on a notification: ask about the ticket straight away. */
+  askMoved?: boolean
 }
 
 /** The parked car at a glance: where, for how long, the next sweep, and one way forward. */
-export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: Props) {
-  const leave = useParking((s) => s.leave)
+export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onLap, askMoved }: Props) {
   const cal = useCalendar()
   const alerts = useAlertState(car)
-  const [asking, setAsking] = useState(false)
+  const canInstall = useCanInstall()
+  const [asking, setAsking] = useState(!!askMoved)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(id)
   }, [])
-  useEffect(() => scheduleInApp(remindersFor(car)), [car])
+  // Without push, reminders are in-app timers; with it, the server sends them.
+  useEffect(() => {
+    if (pushStatus() !== 'on') scheduleInApp(remindersFor(car))
+  }, [car])
 
   if (asking)
     return (
@@ -49,8 +59,8 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
         <h2>Did you get a ticket?</h2>
         <p className="hint">This keeps your Zero-Ticket Streak honest.</p>
         <div className="row">
-          <button onClick={() => leave(true)}>Yes, ticketed</button>
-          <button className="primary" onClick={() => leave(false)}>
+          <button onClick={() => leaveSpot(true)}>Yes, ticketed</button>
+          <button className="primary" onClick={() => leaveSpot(false)}>
             No ticket
           </button>
         </div>
@@ -91,11 +101,12 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
           </p>
         </div>
         <button
-          className={`icon-btn${alerts.on && !alerts.delivered ? ' attention' : ''}`}
+          className={`alert-badge${alerts.summary === 'none' ? ' attention' : ''}`}
           onClick={onAlerts}
-          aria-label={alerts.on ? 'Alerts on. Manage alerts' : 'Alerts off. Manage alerts'}
+          aria-label={`${ALERT_LABEL[alerts.summary]}. Manage reminders`}
         >
-          {alerts.on ? <Bell size={22} /> : <BellOff size={22} />}
+          {alerts.summary === 'push' || alerts.summary === 'calendar' ? <Bell size={18} /> : <BellOff size={18} />}
+          <span>{ALERT_LABEL[alerts.summary]}</span>
         </button>
       </div>
 
@@ -105,6 +116,8 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
         <span className="countdown-big">
           {late ? 'Ticketable' : car.deadline ? <Runway hours={hoursLeft} /> : '45+ days'}
         </span>
+        {/* A long hold looks like a bug unless the reason sits right next to it. */}
+        {!late && sweep.skipped.length > 0 && <span className="countdown-why">{skippedWhy(sweep.skipped)}</span>}
         <dl className="countdown-facts">
           {car.deadline && !deadlineIsSweep && (
             <div>
@@ -160,15 +173,37 @@ export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts }: P
         </Callout>
       )}
 
+      {onLap && (
+        <button className="lap-teaser" onClick={onLap}>
+          <Play size={18} /> See your lap
+        </button>
+      )}
+      {canInstall && !isStandalone() && <AndroidInstall surface="parked_card" />}
       <button className="primary parked-go" onClick={onFind} disabled={busy}>
         {busy ? 'Planning…' : 'Find a spot'}
       </button>
       {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
-      <button className="ghost small" onClick={() => setAsking(true)}>
-        I moved the car
-      </button>
+      <div className="row-between">
+        <button className="ghost small" onClick={() => setAsking(true)}>
+          I moved the car
+        </button>
+        <a className="report-link" href={reportUrl(car.place, face?.id ?? car.faceId)}>
+          <Flag size={14} /> This looks wrong
+        </a>
+      </div>
     </>
   )
+}
+
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' })
+
+/** "2 Fridays skipped for holidays", or "Friday's sweep skipped (Christmas Day)". */
+function skippedWhy(skipped: { start: Date; reason: string }[]) {
+  const days = [...new Set(skipped.map((s) => WEEKDAY.format(s.start)))]
+  if (skipped.length === 1) return `${days[0]}'s sweep skipped (${skipped[0].reason})`
+  return days.length === 1
+    ? `${skipped.length} ${days[0]}s skipped for holidays`
+    : `${skipped.length} sweeps skipped for holidays`
 }
 
 /** "5d 11h" with the units set small, so the numbers carry the line. */

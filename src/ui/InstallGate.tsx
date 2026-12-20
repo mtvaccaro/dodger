@@ -2,7 +2,7 @@ import { Copy, Download, Ellipsis, Share, SquarePlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { track } from './analytics.ts'
 import { Logo } from './Logo.tsx'
-import { inAppBrowser, promptInstall, skipInstall } from './platform.ts'
+import { inAppBrowser, isIOS, promptInstall, skipInstall } from './platform.ts'
 
 
 /** The three taps to put Dodger on an iPhone's Home Screen, drawn as Safari shows them. */
@@ -56,11 +56,11 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
       <div className="install-card">
         {inAppBrowser ? (
           <>
-            <h1>Open Dodger in Safari</h1>
+            <h1>Open Dodger in {isIOS ? 'Safari' : 'Chrome'}</h1>
             <p>
               This browser is inside another app, so it can't add Dodger to your Home Screen or send reminders. Tap{' '}
-              <Ellipsis size={16} className="inline-icon" /> or the share menu and choose <b>Open in Safari</b> (or
-              Open in browser).
+              <Ellipsis size={16} className="inline-icon" /> or the share menu and choose <b>Open in {isIOS ? 'Safari' : 'Chrome'}</b>{' '}
+              (or Open in browser).
             </p>
             <button
               className="primary big"
@@ -69,7 +69,7 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
                 setCopied(true)
               }}
             >
-              <Copy size={18} /> {copied ? 'Link copied. Paste it in Safari' : 'Copy the link'}
+              <Copy size={18} /> {copied ? `Link copied. Paste it in ${isIOS ? 'Safari' : 'Chrome'}` : 'Copy the link'}
             </button>
           </>
         ) : (

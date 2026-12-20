@@ -1,0 +1,41 @@
+import { useEffect } from 'react'
+import { nyDay } from '../engine/time.ts'
+import { useParking } from '../store/parking.ts'
+import { track, trackOnce } from './analytics.ts'
+import { reminderKey, syncReminders } from './parkActions.ts'
+import { refreshPush } from './push.ts'
+
+/** How the app was opened, read before anything rewrites the URL. */
+const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
+export const launch = {
+  fromPush: params.get('from') === 'push',
+  /** Which reminder was tapped. */
+  kind: params.get('kind'),
+  /** A notification button: "moved" (I moved it). */
+  action: params.get('action'),
+}
+
+const ymd = (d: Date) => {
+  const x = nyDay(d, 0)
+  return `${x.year}-${x.month}-${x.day}`
+}
+
+/**
+ * Once per launch, after the parked car has loaded: count push opens and returns on move day, refresh the push
+ * subscription, and re-send the spot if the server never confirmed it (offline when it was saved, say).
+ */
+export function useLaunch() {
+  useEffect(() => {
+    const run = async () => {
+      if (launch.fromPush) track('push_opened', { kind: launch.kind })
+      const car = useParking.getState().car
+      if (car?.deadline && ymd(car.deadline) === ymd(new Date()))
+        trackOnce('returned_next_cleaning_day', car.id, { from_push: launch.fromPush })
+      await refreshPush()
+      const now = useParking.getState().car
+      if (!now || now.pushFor !== reminderKey(now)) await syncReminders()
+    }
+    if (useParking.persist.hasHydrated()) void run()
+    else return useParking.persist.onFinishHydration(() => void run())
+  }, [])
+}
