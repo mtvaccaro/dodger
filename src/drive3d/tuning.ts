@@ -14,36 +14,36 @@ export const DEFAULTS = {
   /** Hanukkah night to show (1–8); 0 follows the calendar. */
   hanukkahNight: 0,
   /** Chance each floor of a row house (one household) decorates a window. */
-  windowRateRow: 0.22,
+  windowRateRow: 0.8,
   /** The same for each floor of an apartment building. */
-  windowRateApt: 0.07,
+  windowRateApt: 0.63,
   /** When both holidays are on, the share of decorated windows that are menorahs. */
-  menorahShare: 0.4,
+  menorahShare: 0.25,
   /** Share of tree windows with a strand of colored lights around the frame (what reads from the car). */
-  treeStrandShare: 0.7,
+  treeStrandShare: 0.75,
   /** Share of menorah windows with blue and white lights around the frame. */
-  menorahStrandShare: 0.3,
+  menorahStrandShare: 0.55,
   /** Share of tree rooms with the lamps off, lit only by the tree. */
-  lampOffShare: 0.5,
+  lampOffShare: 0.8,
   /** How far behind the glass trees stand, in meters. */
-  treeSetbackMin: 0.15,
-  treeSetbackMax: 0.6,
+  treeSetbackMin: 0.9,
+  treeSetbackMax: 1.95,
   /** Share of trees off to one side of the window, half behind the wall. */
-  treeOffCenterShare: 0.25,
+  treeOffCenterShare: 0.4,
   /** Share of row-house doors with a wreath (or bunting, or a spring wreath). */
-  wreathShare: 0.25,
+  wreathShare: 0.5,
   /** Share of wreathed doors with string lights around the frame. */
-  doorLightsShare: 0.4,
+  doorLightsShare: 0.6,
   /** Share of stoops with lights along the rails. */
-  railLightsShare: 0.22,
+  railLightsShare: 0.66,
   /** Share of stoops with blue and white rail lights during Hanukkah. */
-  hanukkahRailShare: 0.08,
+  hanukkahRailShare: 0.16,
   /** Share of stoops with pumpkins up the steps at Halloween. */
   pumpkinShare: 0.4,
   /** Bulb size on window and door strands, in meters. */
-  bulbSize: 0.32,
+  bulbSize: 0.45,
   /** Brightness of all holiday lights at night (1 = default). */
-  lightsBrightness: 1,
+  lightsBrightness: 0.55,
   /** Porch light glow on decorated doors (0 = none). */
   porchGlow: 0.75,
 
@@ -53,44 +53,44 @@ export const DEFAULTS = {
   winterEnd: '01-06',
   halloweenStart: '10-01',
   halloweenEnd: '11-01',
-  july4Start: '06-28',
-  july4End: '07-05',
+  july4Start: '06-24',
+  july4End: '07-11',
   easterDaysBefore: 14,
-  easterDaysAfter: 1,
+  easterDaysAfter: 2,
   /** Pretend today is this date (YYYY-MM-DD) for the holidays; blank uses today. */
   previewDate: '',
 
   // Sky and weather.
   sky: 'auto' as SkyMode,
   /** Hour of day for sky = custom (0–24, decimals ok). */
-  skyHour: 21,
+  skyHour: 11.75,
   weather: 'auto' as WeatherMode,
   /** Overall exposure (1 = default). */
   exposure: 1,
   /** Fog distance (1 = default; higher sees farther). */
-  fogDistance: 1,
+  fogDistance: 0.6,
   /** Rain or snow density (1 = default). */
-  precipDensity: 1,
+  precipDensity: 0.5,
   /** Share of ordinary windows with a light on. Applies on reload. */
-  litWindowShare: 0.22,
+  litWindowShare: 0.42,
   /** How bright lit windows glow at night (1 = default). */
-  windowGlow: 1,
+  windowGlow: 0.3,
   /** How bright open storefronts glow at night (1 = as bright as an apartment window). */
-  storeGlow: 0.35,
+  storeGlow: 0.25,
   /** Share of storefronts still open after 10 pm (bars, delis). */
   shopsOpenLate: 0.2,
 
   // Camera and drive.
   /** Chase camera distance behind the car, meters. */
-  cameraBack: 13.5,
+  cameraBack: 11.5,
   /** Chase camera height, meters. */
-  cameraHeight: 6.2,
+  cameraHeight: 9,
   /** How far ahead of the car the camera looks, meters. */
   cameraLookAhead: 24,
   /** Vertical field of view on a phone, degrees. */
   fov: 66,
   /** Demo drive speed, mph. */
-  demoSpeedMph: 15,
+  demoSpeedMph: 11,
   /** How strongly the camera turns toward home on arrival (0 = not at all). */
   homeSwing: 1,
 
@@ -106,7 +106,7 @@ export const DEFAULTS = {
 
   // Home.
   /** Share of home's windows lit. Applies on reload. */
-  homeLitShare: 0.45,
+  homeLitShare: 0.55,
 }
 
 export type Tuning = typeof DEFAULTS
