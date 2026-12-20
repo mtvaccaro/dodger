@@ -6,6 +6,7 @@ import { pieceAt, type CurbPiece } from './curbs.ts'
 import { Line, leftOf, toXY, type XY } from './geom.ts'
 import { CHEVRON_M, labelTexture, routeTexture, type IconName } from './textures.ts'
 import { STATE_COLOR, type World } from './world.ts'
+import { BRAND } from '../ui/colors.ts'
 
 /** Lane offset to the right of the centerline on a two-way street. */
 const TWO_WAY_LANE_M = 2.6
@@ -355,7 +356,7 @@ export class Drive {
           s.side === 'right' ? -1 : 1,
           3.6,
           `Check ${s.side} curb`,
-          '#FCCC0A',
+          BRAND.yellow,
           s.side,
         )
       }

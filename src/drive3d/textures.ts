@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { CANVAS_FONT } from '../ui/colors.ts'
 
 /** Facade texture: BAYS window bays by FLOORS floors on a white wall, tinted per building by vertex color. */
 export const FACADE_BAYS = 4
@@ -257,7 +258,7 @@ export function drawIcon(
   g.restore()
 }
 
-const FONT = '700 40px "Helvetica Neue", Helvetica, Arial, sans-serif'
+const FONT = `700 40px ${CANVAS_FONT}`
 
 /**
  * A billboard in the app's style: a black pill with a hairline edge, a round colored bullet with an icon, white type,

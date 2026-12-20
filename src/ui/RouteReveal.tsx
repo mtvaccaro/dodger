@@ -8,6 +8,7 @@ import { overpassLayers, sliceLine } from '../engine/line.ts'
 import { driveSteps } from '../engine/steps.ts'
 import type { Dataset } from '../engine/types.ts'
 import type { ZoneLimits } from '../engine/zones.ts'
+import { BRAND, CANVAS_FONT as FONT } from './colors.ts'
 import { faceMidpoint } from './dataset.ts'
 import { Logo } from './Logo.tsx'
 
@@ -20,8 +21,9 @@ import { Logo } from './Logo.tsx'
  */
 
 export const REVEAL_MS = 6000
-const YELLOW = '#ffd60a'
-const RED = '#ee352e'
+const YELLOW = BRAND.yellow
+/** Sweep red, always drawn dashed (brand rule: green and red differ by pattern, not just hue). */
+const RED = BRAND.sweep
 /** Where each step starts on the timeline (0–1). */
 const STEPS = [0, 0.17, 0.36, 0.55, 0.73]
 /** The route is drawn by here; the drive takes over the map, and this fades away. */
@@ -275,7 +277,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       if (a <= 0) return
       g.save()
       g.globalAlpha = a
-      g.font = '600 12px Gabarito, system-ui, "Helvetica Neue", Arial, sans-serif'
+      g.font = `600 12px ${FONT}`
       const w = g.measureText(text).width + 30
       const h = 26
       const px = x - w / 2
@@ -332,8 +334,8 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       if (p > STEPS[1] && p < STEPS[2] + 0.05) {
         const fade = 1 - ph(p, STEPS[2] - 0.03, STEPS[2] + 0.05)
         const grad = g.createRadialGradient(tc[0], tc[1], r * 0.6, tc[0], tc[1], Math.max(1, r))
-        grad.addColorStop(0, 'rgba(252,204,10,0)')
-        grad.addColorStop(1, `rgba(252,204,10,${0.16 * fade})`)
+        grad.addColorStop(0, 'rgba(255,214,10,0)')
+        grad.addColorStop(1, `rgba(255,214,10,${0.16 * fade})`)
         g.fillStyle = grad
         g.beginPath()
         g.arc(tc[0], tc[1], Math.max(1, r), 0, Math.PI * 2)
@@ -357,8 +359,10 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
         g.strokeStyle = red > 0.05 ? RED : '#fff'
         g.globalAlpha = out * (red > 0.05 ? red : 0.85 - 0.75 * gone) * quiet
         g.lineWidth = 2.5 + red * 1.5 - gone
+        if (red > 0.05) g.setLineDash([6, 4])
         curb(rr.face, 4)
         g.stroke()
+        g.setLineDash([])
       })
       g.globalAlpha = out
       // 4. The rest turn yellow, best first.
@@ -451,7 +455,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       if (draw >= 1) return
       const glow = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 22)
       glow.addColorStop(0, 'rgba(252,204,10,0.55)')
-      glow.addColorStop(1, 'rgba(252,204,10,0)')
+      glow.addColorStop(1, 'rgba(255,214,10,0)')
       g.fillStyle = glow
       g.beginPath()
       g.arc(head[0], head[1], 22, 0, Math.PI * 2)

@@ -23,7 +23,7 @@ import { bearing, bearingAt, clearUntil, locateOnLine, overpassLayers, sliceLine
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { LINE, MUTED, ZONE_COLOR } from './colors.ts'
+import { BRAND, MUTED } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, faceMidpoint, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
 import { REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
@@ -64,7 +64,7 @@ const film = import.meta.env.DEV && new URLSearchParams(location.search).has('fi
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
 
 /** A curb with no sign data: dashed gray, about as bright as a curb that's never offered. */
-const UNKNOWN_CURB: FaceStyle = { color: LINE.gray, opacity: 0.22, dashed: true }
+const UNKNOWN_CURB: FaceStyle = { color: BRAND.unknown, opacity: 0.22, dashed: true }
 
 // three.js and the street scene load only when you first switch a drive to 3D.
 const SIDE_ORDER = ['west', 'north', 'east', 'south']
@@ -332,7 +332,8 @@ export function Home() {
         return { color: MUTED, width: id === selected ? 2.4 : 1, opacity: 0.35 }
       }
       // Outside a drive, curbs stay quiet: the rings around home say how far, the streets just where you can park.
-      return id === selected ? { color: ZONE_COLOR[w.zone], width: 2.4 } : { color: MUTED, width: 1, opacity: 0.35 }
+      // The picked curb is white, like the parked one: the rings already say which walk band it's in.
+      return id === selected ? { color: '#ffffff', width: 2.4 } : { color: MUTED, width: 1, opacity: 0.35 }
     })
   }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking])
 

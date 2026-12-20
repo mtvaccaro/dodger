@@ -32,10 +32,10 @@
   --signal: var(--dodger-yellow); /* the brand, the car, "look here" */
   --link: #fff;
   --info: #3d8bff;
-  --green: #6cbe45;
+  --green: #32ae71; /* legal green, lifted for the dark UI */
   --yellow: var(--dodger-yellow);
-  --orange: #ff6319;
-  --red: #ee352e;
+  --orange: #f4a636;
+  --red: #e97762; /* sweep red, lifted for the dark UI */
   --purple: #b933ad;
   --radius: var(--radius-md);
   --radius-lg: 24px;
@@ -569,6 +569,7 @@ button.on {
 }
 .marker-dest {
   background: var(--red);
+  color: var(--curb-black);
 }
 .marker-car.active {
   /* No transform here: MapLibre positions markers with it. */

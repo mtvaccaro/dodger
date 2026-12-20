@@ -1,6 +1,7 @@
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Lap } from '../engine/lap.ts'
 import type { Dataset } from '../engine/types.ts'
+import { BRAND, CANVAS_FONT, SCORE_COLOR } from './colors.ts'
 
 /**
  * The Victory Lap map, drawn as a pure function of time: `draw(g, t)` paints the frame `t` ms after the start, with
@@ -9,10 +10,9 @@ import type { Dataset } from '../engine/types.ts'
  * exported video. Sounds come out as a list of timed events, played on the audio clock.
  */
 
-export const YELLOW = '#ffd60a'
-const GREEN = '#6cbe45'
-const CONFETTI = [YELLOW, '#ffffff', GREEN, '#ff9f1c', YELLOW]
-export const FONT = 'Gabarito, system-ui, "Helvetica Neue", Arial, sans-serif'
+export const YELLOW = BRAND.yellow
+const CONFETTI = [YELLOW, '#ffffff', BRAND.legal, SCORE_COLOR[6], YELLOW]
+export const FONT = CANVAS_FONT
 
 /** After landing: the score starts counting after this many ms and takes this long. */
 export const SCORE_DELAY = 250

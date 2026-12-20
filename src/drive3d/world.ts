@@ -6,6 +6,7 @@ import { curbPieces, indexScene, type CurbPiece, type CurbState, type SceneIndex
 import { distToLine, hash01, leftOf, Line, toXY, vertexNormals, type XY } from './geom.ts'
 import { DecorKind, WindowRooms, decorAtlas, windowRoomMaterial } from './windowRooms.ts'
 import { tune } from './tuning.ts'
+import { BRAND } from '../ui/colors.ts'
 import {
   BULB_COLOR,
   HANUKKAH_BULB,
@@ -54,13 +55,22 @@ export const SIDEWALK_M = 4.2
 const CURB_H = 0.15
 const CHUNK_M = 150
 
+/**
+ * Curb paint, in the brand's map colors (see ui/colors.ts): legal green solid, sweep red dashed, no parking gray,
+ * no sign data gray dashed, bare concrete for a curb nobody parks on.
+ */
 export const STATE_COLOR: Record<CurbState | 'none', string> = {
-  good: '#6CBE45',
-  soon: '#FCCC0A',
-  no: '#EE352E',
-  unknown: '#8a8a8a',
-  none: '#a3a19c',
+  good: BRAND.legal,
+  soon: BRAND.sweep,
+  no: BRAND.noParking,
+  unknown: BRAND.unknown,
+  none: BRAND.concrete,
 }
+/** Curb states drawn dashed, so green and red never differ by hue alone. */
+const DASHED: ReadonlySet<CurbState | 'none'> = new Set(['soon', 'unknown'])
+/** Dash and gap along a dashed curb, in meters. */
+const DASH_M = 2.2
+const GAP_M = 1.4
 
 /**
  * Building tints, kept quiet on purpose: brownstone, brick and limestone pulled toward warm gray, so the only
@@ -901,13 +911,20 @@ export class World {
         for (const pc of pieces) {
           const lo = Math.max(t0, pc.lo * k)
           const hi = Math.min(line.length - t1, pc.hi * k)
-          const pts = line.slice(lo, hi)
-          if (pts.length < 2) continue
+          if (hi - lo < 0.05) continue
           const cc = col(STATE_COLOR[pc.state])
-          info.ribbon(pts, sgn * hw, sgn * hw, 0, CURB_H, cc)
-          info.ribbon(pts, sgn * hw, sgn * (hw + 0.25), CURB_H, CURB_H, cc)
-          // The parking lane, tinted, so you can read the curb from far back.
-          if (pc.state !== 'none') overlay.ribbon(pts, sgn * (hw - 2.3), sgn * (hw - 0.02), 0.03, 0.03, cc)
+          // Sweeps and unknown curbs in dashes, the rest solid.
+          const runs: [number, number][] = []
+          if (DASHED.has(pc.state)) for (let d = lo; d < hi; d += DASH_M + GAP_M) runs.push([d, Math.min(d + DASH_M, hi)])
+          else runs.push([lo, hi])
+          for (const [a, b] of runs) {
+            const pts = line.slice(a, b)
+            if (pts.length < 2) continue
+            info.ribbon(pts, sgn * hw, sgn * hw, 0, CURB_H, cc)
+            info.ribbon(pts, sgn * hw, sgn * (hw + 0.25), CURB_H, CURB_H, cc)
+            // The parking lane, tinted, so you can read the curb from far back.
+            if (pc.state !== 'none') overlay.ribbon(pts, sgn * (hw - 2.3), sgn * (hw - 0.02), 0.03, 0.03, cc)
+          }
         }
       }
     }
