@@ -1,36 +1,96 @@
 import { deviceId, uuid } from './device.ts'
 import { browser, isStandalone, platform } from './platform.ts'
 
-/** The beta funnel, from the landing page to coming back on the next cleaning day. */
-export type FunnelEvent =
+/**
+ * The tracking plan: acquisition (landing page, install), activation (onboarding, first route, first saved spot) and
+ * retention (opens, moving the car, coming back on cleaning day). The landing page sends its own events from
+ * site/index.html with the same device id and first-touch record.
+ */
+export type TrackEvent =
+  // Acquisition and install
   | 'install_prompt_shown'
   | 'install_prompt_dismissed'
-  | 'install_accepted'
-  | 'app_launched_standalone'
-  | 'onboarding_completed'
-  | 'route_built'
+  | 'install_added_to_home_screen'
+  // Onboarding
+  | 'walkthrough_started'
+  | 'walkthrough_step_viewed'
+  | 'walkthrough_step_completed'
+  | 'walkthrough_skipped'
+  | 'walkthrough_completed'
+  // Location
+  | 'location_permission_prompted'
+  | 'location_ask_skipped'
+  | 'location_permission_granted'
+  | 'location_permission_denied'
+  // Routes and drives
+  | 'route_requested'
+  | 'route_generated'
+  | 'route_generation_failed'
   | 'drive_started'
+  | 'route_follow_abandoned'
+  // Activation
   | 'spot_saved'
+  // Reminders
   | 'reminder_soft_ask_shown'
   | 'reminder_soft_ask_dismissed'
   | 'push_permission_granted'
   | 'push_permission_denied'
-  | 'calendar_exported'
-  | 'push_opened'
+  | 'reminder_created'
+  | 'reminder_opened'
+  // Retention
+  | 'app_opened'
   | 'moved_car'
   | 'returned_next_cleaning_day'
-  | 'location_ask_shown'
-  | 'location_ask_accepted'
-  | 'location_ask_skipped'
-  | 'location_denied'
+
+type Props = Record<string, string | number | boolean | null>
 
 const TOKEN = import.meta.env.VITE_MIXPANEL_TOKEN as string | undefined
+
+const FIRST_TOUCH = 'dodger.firstTouch'
+const FIRST_SEEN = 'dodger.firstSeen'
+const UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const
+
+/**
+ * Where this device first came from, kept for good: the UTM tags and referring site of the first visit, to the landing
+ * page or straight to the app. The landing page writes the same record (site/index.html), and they share storage
+ * except in an iPhone Home Screen app, which starts its own.
+ */
+function firstTouch(): Props {
+  try {
+    const saved = localStorage.getItem(FIRST_TOUCH)
+    if (saved) return JSON.parse(saved) as Props
+    const q = new URLSearchParams(location.search)
+    const ref = document.referrer ? new URL(document.referrer).hostname : ''
+    const touch: Props = {
+      first_landing_page: location.pathname.startsWith('/app') ? 'app' : 'landing',
+      first_referrer_domain: ref && ref !== location.hostname ? ref : null,
+    }
+    for (const k of UTM) touch[`first_${k}`] = q.get(k)
+    localStorage.setItem(FIRST_TOUCH, JSON.stringify(touch))
+    return touch
+  } catch {
+    return {}
+  }
+}
+
+/** When this device first opened the landing page or the app, for time to value. */
+export function firstSeen(): number {
+  try {
+    const v = Number(localStorage.getItem(FIRST_SEEN))
+    if (v > 0) return v
+    const now = Date.now()
+    localStorage.setItem(FIRST_SEEN, String(now))
+    return now
+  } catch {
+    return Date.now()
+  }
+}
 
 /**
  * Send one event to Mixpanel's ingestion API. No SDK, no cookies: the anonymous device id is the distinct id, and
  * no coordinates or addresses ever go in properties. Without a token (local dev) events go to the console.
  */
-export function track(event: FunnelEvent, props: Record<string, string | number | boolean | null> = {}) {
+export function track(event: TrackEvent, props: Props = {}) {
   // Analytics must never take the app down with it.
   try {
     send(event, props)
@@ -39,7 +99,8 @@ export function track(event: FunnelEvent, props: Record<string, string | number 
   }
 }
 
-function send(event: FunnelEvent, props: Record<string, string | number | boolean | null>) {
+function send(event: TrackEvent, props: Props) {
+  firstSeen()
   const properties = {
     token: TOKEN,
     distinct_id: deviceId(),
@@ -48,6 +109,7 @@ function send(event: FunnelEvent, props: Record<string, string | number | boolea
     platform,
     browser,
     standalone: isStandalone(),
+    ...firstTouch(),
     ...props,
   }
   if (!TOKEN) {
@@ -62,10 +124,33 @@ function send(event: FunnelEvent, props: Record<string, string | number | boolea
   }).catch(() => {})
 }
 
-/** Track an event once per key for this device (e.g. once per parked spot). */
-export function trackOnce(event: FunnelEvent, key: string, props?: Record<string, string | number | boolean | null>) {
+/** Track an event once per key for this device (e.g. once per parked spot). Returns whether it was sent. */
+export function trackOnce(event: TrackEvent, key: string, props?: Props) {
   const k = `dodger.tracked.${event}.${key}`
-  if (localStorage.getItem(k)) return
+  if (localStorage.getItem(k)) return false
   localStorage.setItem(k, '1')
   track(event, props)
+  return true
 }
+
+/** Read the first-touch record now, so a launch from a tagged link is kept before anything rewrites the URL. */
+export function captureAttribution() {
+  firstTouch()
+  firstSeen()
+}
+
+/** Seconds since this device was first seen. */
+export const secondsSinceFirstSeen = () => Math.round((Date.now() - firstSeen()) / 1000)
+
+/** The route being driven right now, so a spot saved from it can say which route led there. */
+let drive: { routeId: string; startedAt: number } | null = null
+export function startDrive(routeId: string) {
+  drive = { routeId, startedAt: Date.now() }
+}
+/** The drive ended: returns what it was, for the event that ends it. */
+export function endDrive() {
+  const d = drive
+  drive = null
+  return d
+}
+export const currentDrive = () => drive

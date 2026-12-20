@@ -1,6 +1,6 @@
 import { Copy, Download, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { track } from './analytics.ts'
+import { track, trackOnce } from './analytics.ts'
 import { Logo } from './Logo.tsx'
 import { browser, browserName, inAppBrowser, iosNeedsSafari, isIOS, promptInstall, skipInstall } from './platform.ts'
 
@@ -172,7 +172,8 @@ export function AndroidInstall({ surface, onDone }: { surface: string; onDone?: 
       className="primary"
       onClick={async () => {
         const ok = await promptInstall()
-        track(ok ? 'install_accepted' : 'install_prompt_dismissed', { surface })
+        if (ok) trackOnce('install_added_to_home_screen', 'device', { method: 'prompt', surface })
+        else track('install_prompt_dismissed', { surface })
         onDone?.()
       }}
     >

@@ -9,7 +9,7 @@ import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
 import { usePrefs, type Prefs } from '../store/prefs.ts'
 import { savePrebaked, useParking, type ParkedCar } from '../store/parking.ts'
-import { track } from './analytics.ts'
+import { endDrive, secondsSinceFirstSeen, track } from './analytics.ts'
 import { downloadIcs, scheduleInApp } from './notify.ts'
 import { clearSpot, pushStatus, setSyncing, syncSpot } from './push.ts'
 import { isIOS, isStandalone } from './platform.ts'
@@ -76,8 +76,15 @@ export async function parkCar(
       }),
   }
   await useParking.getState().park(car, photo)
+  // Activation: the first spot saved on this device, and how long it took from the first visit.
+  const first = !localStorage.getItem('dodger.activated')
+  if (first) localStorage.setItem('dodger.activated', String(Date.now()))
+  const drive = endDrive()
   track('spot_saved', {
+    route_id: drive?.routeId ?? null,
     from_drive: routeScore != null,
+    first_time_activation: first,
+    time_to_value_seconds: first ? secondsSinceFirstSeen() : null,
     runway_hours: Number.isFinite(runwayHours) ? Math.round(runwayHours) : null,
     search_minutes: searchMinutes ?? null,
   })
@@ -144,7 +151,22 @@ export async function syncReminders() {
   // The car may have changed while the request was out.
   const now = useParking.getState().car
   const pushFor = ok ? key : undefined
-  if (now?.id === car.id && now.pushFor !== pushFor) useParking.getState().updateCar({ pushFor })
+  if (now?.id === car.id && now.pushFor !== pushFor) {
+    useParking.getState().updateCar({ pushFor })
+    if (pushFor)
+      track('reminder_created', {
+        reminder_type: 'push',
+        reminders_count: reminders.length,
+        lead_time_minutes: leadMinutes(car, reminders),
+      })
+  }
+}
+
+/** How long before the move deadline the earliest reminder comes. */
+function leadMinutes(car: ParkedCar, reminders: { at: Date }[]) {
+  if (!car.deadline || !reminders.length) return null
+  const earliest = Math.min(...reminders.map((r) => r.at.getTime()))
+  return Math.round((car.deadline.getTime() - earliest) / 60_000)
 }
 
 /** Re-arm reminders after the alert settings change. */
@@ -182,7 +204,12 @@ export function exportIcs(car: ParkedCar) {
     else location.assign(url)
   } else downloadIcs(remindersToIcs(reminders, uid, new Date(), calendarDetails(car)), 'dodger-move-reminders.ics')
   useParking.getState().updateCar({ calendarFor: car.deadline?.toISOString() })
-  track('calendar_exported', { method: isIOS ? 'ics_url' : 'ics' })
+  track('reminder_created', {
+    reminder_type: 'calendar',
+    method: isIOS ? 'ics_url' : 'ics',
+    reminders_count: reminders.length,
+    lead_time_minutes: leadMinutes(car, reminders),
+  })
 }
 
 /** One Google Calendar event 45 minutes before the move (or the next reminder still ahead). */
@@ -194,7 +221,14 @@ export function googleCalendarLink(car: ParkedCar): string | null {
 
 export function markGoogleCalendar(car: ParkedCar) {
   useParking.getState().updateCar({ calendarFor: car.deadline?.toISOString() })
-  track('calendar_exported', { method: 'google' })
+  const r = remindersFor(car)
+  const pick = r.find((x) => x.kind === 'soon') ?? r[0]
+  track('reminder_created', {
+    reminder_type: 'calendar',
+    method: 'google',
+    reminders_count: 1,
+    lead_time_minutes: pick ? leadMinutes(car, [pick]) : null,
+  })
 }
 
 /**

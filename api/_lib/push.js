@@ -213,7 +213,9 @@ export async function deliver(job) {
 export async function push(id, d, payload) {
   vapid()
   try {
-    await webpush.sendNotification(d.sub, JSON.stringify({ ...payload, deviceId: id }), {
+    // The Mixpanel project token (public; it's in the app bundle too) lets the service worker count the delivery.
+    const mp = process.env.VITE_MIXPANEL_TOKEN || undefined
+    await webpush.sendNotification(d.sub, JSON.stringify({ ...payload, deviceId: id, mp }), {
       TTL: 60 * 60,
       urgency: 'high',
     })

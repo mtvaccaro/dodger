@@ -35,7 +35,7 @@ const ymd = (d: Date) => {
 export function useLaunch() {
   useEffect(() => {
     const run = async () => {
-      if (launch.fromPush) track('push_opened', { kind: launch.kind })
+      if (launch.fromPush) track('reminder_opened', { reminder_type: 'push', kind: launch.kind, action: launch.action })
       const car = useParking.getState().car
       if (car?.deadline && ymd(car.deadline) === ymd(new Date()))
         trackOnce('returned_next_cleaning_day', car.id, { from_push: launch.fromPush })

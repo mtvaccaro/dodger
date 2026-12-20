@@ -70,13 +70,14 @@ function fix(timeoutMs = 8000): Promise<LngLat | null> {
   return new Promise((resolve) =>
     navigator.geolocation.getCurrentPosition(
       (p) => {
+        if (state !== 'granted') track('location_permission_granted', { permission_context: lastReason })
         set('granted')
         resolve([p.coords.longitude, p.coords.latitude])
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
+          if (state !== 'denied') track('location_permission_denied', { permission_context: lastReason })
           set('denied')
-          track('location_denied')
         }
         resolve(null)
       },
@@ -107,6 +108,9 @@ export function answerLocationAsk(allow: boolean) {
   p?.resolve(allow)
 }
 
+/** What the last ask was for, so the system's answer can say which action it came from. */
+let lastReason: LocateReason | null = null
+
 /** Said no already: explain how to turn it back on, once per session; after that, go straight to the fallback. */
 let deniedShown = false
 
@@ -120,12 +124,13 @@ export async function locate(reason: LocateReason): Promise<LngLat | null> {
   const denied = state === 'denied'
   if (denied && deniedShown) return null
   if (denied) deniedShown = true
-  track('location_ask_shown', { reason, denied })
+  lastReason = reason
+  track('location_permission_prompted', { permission_context: reason, previously_denied: denied })
   const allow = await new Promise<boolean>((resolve) => {
     pending = { reason, denied, resolve }
     pendingListeners.forEach((l) => l())
   })
-  track(allow ? 'location_ask_accepted' : 'location_ask_skipped', { reason, denied })
+  if (!allow) track('location_ask_skipped', { permission_context: reason, previously_denied: denied })
   if (!allow) return null
   // After a no, the browser won't ask again, but a fix still works if they've just switched it on in Settings.
   return fix()

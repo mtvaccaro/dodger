@@ -1,0 +1,67 @@
+# Tracking plan
+
+Events go to Mixpanel with no SDK and no cookies. The app sends them from `src/ui/analytics.ts`, the landing page from the first script in `site/index.html`, and push deliveries from `public/push-sw.js`. All three use the same anonymous device id (`dodger.deviceId` in localStorage) as `distinct_id`. No coordinates, addresses or contact details are sent.
+
+`VITE_MIXPANEL_TOKEN` turns it on: Vite builds it into the app, `scripts/site/stamp-token.mjs` stamps it into the landing page, and `api/_lib/push.js` passes it to the service worker inside each push. Without it, the app logs events to the console in dev and nothing is sent.
+
+## On every app event
+
+`platform`, `browser`, `standalone`, plus the device's first touch, recorded once on the first visit to the landing page or the app: `first_landing_page` (`landing` or `app`), `first_referrer_domain`, `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_utm_content`, `first_utm_term`. Landing page events carry the same first-touch properties.
+
+On iPhone, a Home Screen app has its own storage, so after install it gets a new device id and first touch. The iPhone funnel splits at install until accounts can join the two.
+
+## Acquisition
+
+| Event | When | Properties |
+|---|---|---|
+| `landing_page_viewed` | Landing page loads | `utm_*`, `referrer_domain`, `page_context` (URL hash) |
+| `try_dodger_clicked` | Any Try Dodger link on the landing page | `location` (`nav`, `top` for the hero, another section id, or `footer`), `utm_source` |
+| `waitlist_joined` | Waitlist form accepted | `neighborhood` |
+| `install_prompt_shown` | iPhone install screen, in-app browser screen, or Android install button | `surface` |
+| `install_prompt_dismissed` | Continue in browser, or the Android prompt declined | `surface` |
+| `install_added_to_home_screen` | Android prompt accepted, or the first launch from the Home Screen (iPhone has no install event). Once per device | `method` (`prompt` or `first_launch`), `surface` |
+
+## Activation
+
+| Event | When | Properties |
+|---|---|---|
+| `walkthrough_started` | Onboarding opens | `entry_point` (`browser` or `home_screen`) |
+| `walkthrough_step_viewed` | Each onboarding step shown | `step_name` (`home`, `zones`, `install`), `step_index` |
+| `walkthrough_step_completed` | A step finished | `step_name`, `step_index`, `home_from_search`, `painted` |
+| `walkthrough_skipped` | Not now on the Android install step | `step_name`, `step_index` |
+| `walkthrough_completed` | Onboarding saved | `steps_completed_count`, `time_on_walkthrough_seconds`, `painted` |
+| `location_permission_prompted` | Dodger's own location ask is shown | `permission_context` (`park`, `route`, `follow`), `previously_denied` |
+| `location_ask_skipped` | Not now on that ask | `permission_context`, `previously_denied` |
+| `location_permission_granted` | First position fix after it wasn't granted | `permission_context` |
+| `location_permission_denied` | The system prompt was refused | `permission_context` |
+| `route_requested` | Find a spot (or a preview for later) tapped | `mode`, `near_other`, `later` |
+| `route_generated` | A route is planned, including each revision on the reveal | `route_id`, `mode`, `near_other`, `revision`, `stops`, `route_distance_km` |
+| `route_generation_failed` | Planning threw | `mode`, `later`, `failure_reason` |
+| `drive_started` | The drive opens on a new route | `route_id`, `mode`, `view` |
+| `route_follow_abandoned` | End tapped during a drive without saving a spot | `route_id`, `minutes_driving`, `progress_km` |
+| `spot_saved` | A parked spot is saved. The first one on the device is activation | `route_id`, `from_drive`, `first_time_activation`, `time_to_value_seconds` (first only, from first seen), `runway_hours`, `search_minutes` |
+
+## Reminders
+
+| Event | When | Properties |
+|---|---|---|
+| `reminder_soft_ask_shown` | The push pitch is shown | `surface` |
+| `push_permission_granted` / `push_permission_denied` | Answer to the system push prompt | `surface` |
+| `reminder_created` | Push confirmed by the server for a spot, or reminders added to a calendar | `reminder_type` (`push` or `calendar`), `method`, `reminders_count`, `lead_time_minutes` |
+| `reminder_received` | A push arrives on the device (service worker) | `reminder_type` (`push` or `test`), `kind` |
+| `reminder_opened` | The app opens from a notification | `reminder_type`, `kind`, `action` |
+
+## Retention
+
+| Event | When | Properties |
+|---|---|---|
+| `app_opened` | Once per app session; use it for weekly retention | `from_push`, `onboarded`, `days_since_first_seen` |
+| `moved_car` | The car left its spot | `ticket` |
+| `returned_next_cleaning_day` | The app opened on the parked car's move day. Once per spot | `from_push` |
+
+## Key reports
+
+- Acquisition funnel: `landing_page_viewed` → `try_dodger_clicked` → `walkthrough_started` → `walkthrough_completed` → `route_generated` → `spot_saved`, broken down by `first_utm_source` or `first_referrer_domain`.
+- Activation: `spot_saved` where `first_time_activation` is true, and the median of `time_to_value_seconds`.
+- Weekly retention: first event `spot_saved`, return event `app_opened` (or `spot_saved` for repeat parks).
+- Reminder health: `reminder_created` (push) → `reminder_received` → `reminder_opened` → `moved_car`.
