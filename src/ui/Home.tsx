@@ -107,6 +107,12 @@ export function Home() {
   /** Just saved a spot: reminders come next, before the parked card. */
   const [saved, setSaved] = useState(false)
   useLaunch()
+  // A drive leaves the map heading-up (south can end up on top); back to north-up once it's over.
+  const driving = !!route
+  useEffect(() => {
+    if (!driving && map && (map.getBearing() !== 0 || map.getPitch() !== 0))
+      map.easeTo({ bearing: 0, pitch: 0, duration: 600 })
+  }, [driving, map])
   const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
     null,
   )

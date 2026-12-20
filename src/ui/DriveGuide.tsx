@@ -15,7 +15,7 @@ import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import { ViewSwitch, type DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
-import { fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
 
 type Props = {
   steps: DriveStep[]
@@ -144,7 +144,14 @@ export function DriveGuide({
       {notice && <p className="drive-notice">{notice}</p>}
       <div className="maneuver">
         <div className="maneuver-text">
-          <span className="maneuver-verb">{here ? 'Look for a spot on' : verb(move.main.turn)}</span>
+          {/* Approaching says which block is next; only arriving says "You're here", so the two never blur. */}
+          <span className="maneuver-verb">
+            {here
+              ? `You're here: check ${s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1 ? 'both curbs' : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} curb`}`
+              : move.main.turn == null || (move.main.turn === 'straight' && !move.then)
+                ? 'Next block'
+                : verb(move.main.turn)}
+          </span>
           <span className="maneuver-street">{move.main.street}</span>
           <span className="maneuver-sub">
             {move.then
@@ -262,21 +269,21 @@ function bandLabel(b: number): string {
   return b >= 9 ? '9 and up' : b <= 5 ? 'Under 6' : `${b}s`
 }
 
-/** A note when the score band changes: "Next stop is a 7.4; 8s again at stop 7." */
+/**
+ * A plain note when this block beats the rest of the drive: "Best block left on your route. The rest are only
+ * good till Tue." Said in terms of time, not scores.
+ */
 function milestone(steps: DriveStep[], at: number): string | null {
-  const here = band(steps[at].score)
-  const prev = at > 0 ? band(steps[at - 1].score) : null
-  const next = steps[at + 1] ? band(steps[at + 1].score) : null
-  if (next !== null && next < here) {
-    const back = steps.findIndex((x, i) => i > at + 1 && band(x.score) >= here)
-    const nextScore = fmtScore(steps[at + 1].score)
-    return back > 0
-      ? `Next stop is a ${nextScore}. ${bandLabel(here)} again at stop ${back + 1}.`
-      : `After this block, spots drop to ${bandLabel(next).toLowerCase()}.`
-  }
-  if (prev !== null && prev > here)
-    return `The ${bandLabel(prev).toLowerCase()} are behind you; these are ${bandLabel(here).toLowerCase()}.`
-  return null
+  const here = steps[at]
+  const rest = steps.slice(at + 1)
+  if (!rest.length || !here.nextTicket) return null
+  const restBest = rest.reduce((b, x) => (x.runwayHours > b.runwayHours ? x : b))
+  // Only worth saying when the drop is real: at least a day.
+  if (here.runwayHours - restBest.runwayHours < 24) return null
+  const till = restBest.nextTicket ? fmtWhenShort(restBest.nextTicket) : null
+  return till
+    ? `Best block left on your route. The rest are only good till ${till}.`
+    : 'Best block left on your route.'
 }
 
 const RULE_LABEL: Record<string, string> = {
@@ -292,7 +299,7 @@ const RULE_LABEL: Record<string, string> = {
 function curbText(c: Curb): { main: string; hint: string } {
   if (c.state === 'best' || c.state === 'look' || c.state === 'worse') {
     const hint = c.state === 'best' ? 'Look here' : c.state === 'look' ? 'Also good' : 'Backup'
-    return { main: fmtScore(c.score), hint }
+    return { main: c.until === undefined ? hint : `Till ${fmtWhenShort(c.until)}`, hint }
   }
   if (c.state === 'cant') {
     if (c.why === 'oncoming') return { main: 'Oncoming', hint: 'Two-way street' }

@@ -1611,6 +1611,18 @@ button.on {
   pointer-events: auto;
   gap: 14px;
 }
+.reveal-payoff {
+  margin: -4px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.reveal-payoff b {
+  color: var(--green);
+}
+.reveal-payoff + .reveal-summary {
+  margin-top: -8px;
+}
 .reveal-summary {
   margin: -4px 0 0;
   color: var(--text-2);

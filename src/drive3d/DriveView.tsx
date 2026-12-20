@@ -106,14 +106,16 @@ function CurbSide({ side, c }: { side: 'left' | 'right'; c: CurbNow }) {
       <span className={`d3-bullet ${p.state}`} style={{ background: STATE_COLOR[p.state] }}>
         <Icon size={13} strokeWidth={3} />
       </span>
+      {/* One idea per curb, readable at a glance: legal and until when, or what's in the way and what's next. */}
       <span className="txt">
         <b>{p.label}</b>
-        <span>{p.detail}</span>
-        {c.next && (
-          <small>
-            {c.next.piece.label} in {fmtDist(c.next.inM)}
-          </small>
-        )}
+        {p.state === 'good' || p.state === 'soon' ? (
+          <span>{p.detail}</span>
+        ) : c.next && (c.next.piece.state === 'good' || c.next.piece.state === 'soon') ? (
+          <span>
+            Legal in {fmtDist(c.next.inM)}
+          </span>
+        ) : null}
       </span>
     </div>
   )
@@ -471,7 +473,7 @@ export function DriveView(props: Props = {}) {
                     </div>
                     <div className="sub">{hud.here.street}</div>
                   </div>
-                  <div className="d3-score">{(step.score / 10).toFixed(1)}</div>
+
                 </>
               ) : (
                 <>
@@ -490,7 +492,7 @@ export function DriveView(props: Props = {}) {
                       <>
                         <div className="big">{fmtDist(hud.remainingM)}</div>
                         <div className="sub">
-                          Continue on <b>{hud.here.street}</b>
+                          Next block on <b>{hud.here.street}</b>
                         </div>
                       </>
                     ) : (
