@@ -15,6 +15,7 @@ import { pushStatus } from './push.ts'
 import { AndroidInstall } from './InstallGate.tsx'
 import { isStandalone, useCanInstall } from './platform.ts'
 import { reportUrl } from './report.ts'
+import { takeMovedAction } from './launch.ts'
 import { useCalendar } from './useDataset.ts'
 
 const ASP_X = 'https://x.com/NYCASP'
@@ -32,16 +33,15 @@ type Props = {
   onAlerts: () => void
   /** Play the Victory Lap for this spot, when it was found on a drive. */
   onLap?: () => void
-  /** Opened from "I moved it" on a notification: ask about the ticket straight away. */
-  askMoved?: boolean
 }
 
 /** The parked car at a glance: where, for how long, the next sweep, and one way forward. */
-export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onLap, askMoved }: Props) {
+export function ParkedCard({ car, face, side, onFind, busy, error, onAlerts, onLap }: Props) {
   const cal = useCalendar()
   const alerts = useAlertState(car)
   const canInstall = useCanInstall()
-  const [asking, setAsking] = useState(!!askMoved)
+  // Opened from "I moved it" on a notification: ask about the ticket straight away, once.
+  const [asking, setAsking] = useState(takeMovedAction)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {

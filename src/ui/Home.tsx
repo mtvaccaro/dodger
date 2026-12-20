@@ -43,7 +43,7 @@ import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { VictoryLap } from './VictoryLap.tsx'
 import { SavedStep } from './SavedStep.tsx'
-import { launch, useLaunch } from './launch.ts'
+import { useLaunch } from './launch.ts'
 import { track } from './analytics.ts'
 import { buildLap, type Lap } from '../engine/lap.ts'
 import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
@@ -702,7 +702,6 @@ export function Home() {
               error={error}
               onAlerts={() => setPanel('alerts')}
               onLap={lapReady && lapReady.car.id === car.id ? () => setLap(lapReady) : undefined}
-              askMoved={launch.action === 'moved'}
             />
           )
         ) : (

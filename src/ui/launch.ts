@@ -15,6 +15,14 @@ export const launch = {
   action: params.get('action'),
 }
 
+let movedTaken = false
+/** "I moved it" from a notification, answered once: true the first time it's asked, then false. */
+export function takeMovedAction() {
+  if (launch.action !== 'moved' || movedTaken) return false
+  movedTaken = true
+  return true
+}
+
 const ymd = (d: Date) => {
   const x = nyDay(d, 0)
   return `${x.year}-${x.month}-${x.day}`
