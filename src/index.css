@@ -2723,7 +2723,7 @@ button.primary.signal {
   background: #2a0b0a;
 }
 .move-hero.late .move-big {
-  color: #ff6b63;
+  color: var(--red);
 }
 
 /* Reminders on Home: one line that says whether they'll come, and opens Reminders. */
@@ -2919,7 +2919,7 @@ button.primary.signal {
   background: var(--surface-2);
 }
 .route-intro-icon.good {
-  background: #6cbe4522;
+  background: #32ae7122;
   color: var(--green);
 }
 .route-intro-points b {

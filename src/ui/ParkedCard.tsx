@@ -7,7 +7,7 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
-import { LINE, SCORE_COLOR } from './colors.ts'
+import { BRAND, SCORE_COLOR } from './colors.ts'
 import { fmtAgo, fmtRule, fmtTime, fmtWhen, fmtWhenShort } from './format.ts'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -213,7 +213,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       )}
 
       <button className="spot-card" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
-        {ds && face && <SpotMap ds={ds} face={face} at={car.at} color={CURB_COLOR[stage]} />}
+        {ds && face && <SpotMap ds={ds} face={face} at={car.at} color={CURB_COLOR[stage]} dashed={stage === 'late'} />}
         <span className="spot-card-text">
           <span className="spot-card-title">
             <b>
@@ -262,7 +262,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
 type Stage = 'calm' | 'due' | 'late'
 /** Minutes before the deadline when Find a spot takes over as the main button. */
 const DUE_MINUTES = 45
-const CURB_COLOR: Record<Stage, string> = { calm: LINE.green, due: '#ffd60a', late: LINE.red }
+const CURB_COLOR: Record<Stage, string> = { calm: BRAND.legal, due: BRAND.yellow, late: BRAND.sweep }
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' })
 
@@ -308,7 +308,20 @@ const SPOT_H = 120
 const SPOT_M = 1.2
 
 /** A small north-up map of the streets around the car, drawn from the dataset so it works offline. */
-function SpotMap({ ds, face, at, color }: { ds: Dataset; face: BlockFace; at: LngLat; color: string }) {
+function SpotMap({
+  ds,
+  face,
+  at,
+  color,
+  dashed,
+}: {
+  ds: Dataset
+  face: BlockFace
+  at: LngLat
+  color: string
+  /** Past the move time: a sweep is drawn dashed. */
+  dashed: boolean
+}) {
   const drawn = useMemo(() => {
     const kx = 84_300 / SPOT_M
     const ky = 110_540 / SPOT_M
@@ -339,7 +352,14 @@ function SpotMap({ ds, face, at, color }: { ds: Dataset; face: BlockFace; at: Ln
       {drawn.streets.map((d, i) => (
         <path key={i} d={d} fill="none" stroke="#222" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
       ))}
-      <path d={drawn.curb} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" />
+      <path
+        d={drawn.curb}
+        fill="none"
+        stroke={color}
+        strokeWidth={5}
+        strokeLinecap="round"
+        strokeDasharray={dashed ? '8 9' : undefined}
+      />
       <g transform={`translate(${drawn.car[0]} ${drawn.car[1]})`}>
         <circle r={14} fill="#ffd60a" stroke="#000" strokeWidth={3} />
         <Car x={-8} y={-8} size={16} color="#000" strokeWidth={2.4} />

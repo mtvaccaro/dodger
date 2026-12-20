@@ -2,7 +2,7 @@ import { Flag, Route as RouteIcon, Spline } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { markRouteIntroSeen } from './routeIntroSeen.ts'
-import { LINE } from './colors.ts'
+import { BRAND } from './colors.ts'
 
 type Props = {
   /** Opened again from "How routes work" on a route card, rather than before the first route. */
@@ -57,9 +57,9 @@ export function RouteIntro({ again, onDone }: Props) {
   )
 }
 
-const G = LINE.green
-const Y = '#ffd60a'
-const R = LINE.red
+const G = BRAND.legal
+const Y = BRAND.yellow
+const R = BRAND.sweep
 const D = '#2a2a2a'
 /** Start bottom left, take the greens, then the yellow, and leave the reds. */
 const PATH = 'M20 230 V90 H120 V160 H220 V20 H320 V90 H220'
@@ -67,7 +67,18 @@ const PATH = 'M20 230 V90 H120 V160 H220 V20 H320 V90 H220'
 /** A small grid with curbs colored by how long they stay legal, and a car driving the route past the green ones first. */
 function ExplainArt() {
   const curb = (x: number, y: number, c: string) => (
-    <line key={`${x},${y}`} x1={x} y1={y} x2={x + 80} y2={y} stroke={c} strokeWidth={5} strokeLinecap="round" />
+    <line
+      key={`${x},${y}`}
+      x1={x}
+      y1={y}
+      x2={x + 80}
+      y2={y}
+      stroke={c}
+      strokeWidth={5}
+      strokeLinecap="round"
+      // A sweep is dashed, so red never differs from green by hue alone.
+      strokeDasharray={c === R ? '8 9' : undefined}
+    />
   )
   const curbs: [number, number, string][] = [
     [30, 90, G],
