@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { splitIntoTiles, TILE_M, type Coverage, type TileEntry } from '../../src/engine/tiles.ts'
+import { LOAD_ALL_BYTES, splitIntoTiles, TILE_M, type Coverage, type Tile, type TileEntry } from '../../src/engine/tiles.ts'
 import type { Dataset } from '../../src/engine/types.ts'
 
 export function writeTiles(ds: Dataset, outDir: string): Coverage {
@@ -17,7 +17,9 @@ export function writeTiles(ds: Dataset, outDir: string): Coverage {
   const entries: TileEntry[] = []
   let gz = 0
   let largest = 0
+  const all: Tile[] = []
   for (const [key, tile] of [...splitIntoTiles(ds)].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    all.push(tile)
     const json = JSON.stringify(tile)
     const hash = createHash('sha256').update(json).digest('hex').slice(0, 8)
     const file = `${key}-${hash}.json`
@@ -35,6 +37,11 @@ export function writeTiles(ds: Dataset, outDir: string): Coverage {
     nodeCount: ds.nodes.length,
     segmentCount: ds.segments.length,
     tiles: entries,
+  }
+  if (entries.reduce((t, e) => t + e.bytes, 0) <= LOAD_ALL_BYTES) {
+    const json = JSON.stringify(all)
+    cov.bundle = `all-${createHash('sha256').update(json).digest('hex').slice(0, 8)}.json`
+    writeFileSync(join(tileDir, cov.bundle), json)
   }
   writeFileSync(join(outDir, 'coverage.json'), JSON.stringify(cov))
   console.log(

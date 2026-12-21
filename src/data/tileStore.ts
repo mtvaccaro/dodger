@@ -1,6 +1,7 @@
 import type { LngLat } from '../engine/geo.ts'
 import {
   addTiles,
+  LOAD_ALL_BYTES,
   emptyDataset,
   shallowCopy,
   tileKeysNear,
@@ -10,8 +11,6 @@ import {
 } from '../engine/tiles.ts'
 import type { Dataset } from '../engine/types.ts'
 
-/** When every tile together is this small (Park Slope is about 2.8 MB), load them all and skip the area logic. */
-export const LOAD_ALL_BYTES = 4 * 1024 * 1024
 /** Tiles within this distance of the car and home are loaded: routes planned on this disc match whole-borough ones. */
 export const AREA_M = 2500
 
@@ -55,6 +54,15 @@ export class TileStore {
     return found.length || this.ds ? found : near([centroid(cov.boundary)])
   }
 
+  private bundle: Promise<Tile[]> | null = null
+  private fetchBundle(file: string): Promise<Tile[]> {
+    this.bundle ??= getJSON<Tile[]>(`${base()}tiles/${file}`).catch((e) => {
+      this.bundle = null
+      throw e
+    })
+    return this.bundle
+  }
+
   private fetchTile(e: TileEntry): Promise<Tile> {
     let p = this.fetching.get(e.key)
     if (!p) {
@@ -72,7 +80,13 @@ export class TileStore {
   async ensure(points: LngLat[]): Promise<{ ds: Dataset; grew: boolean }> {
     const cov = await this.coverage()
     const missing = this.wanted(cov, points).filter((e) => !this.loaded.has(e.key))
-    const results = await Promise.allSettled(missing.map((e) => this.fetchTile(e)))
+    const results: PromiseSettledResult<Tile>[] =
+      cov.bundle && missing.length === cov.tiles.length
+        ? await this.fetchBundle(cov.bundle).then(
+            (tiles) => tiles.map((value) => ({ status: 'fulfilled', value })),
+            (reason) => [{ status: 'rejected', reason }],
+          )
+        : await Promise.allSettled(missing.map((e) => this.fetchTile(e)))
     // Another call may have added some of these while this one waited.
     const fresh = results.flatMap((r) => (r.status === 'fulfilled' && !this.loaded.has(r.value.key) ? [r.value] : []))
     if (!fresh.length) {

@@ -10,6 +10,11 @@ import type { BlockFace, Dataset, Segment } from './types.ts'
  */
 
 export const TILE_M = 1000
+/**
+ * While every tile together is this small (Park Slope is about 2.8 MB), the app loads them all, from one bundle file:
+ * one request instead of dozens, as fast as the single file it replaced.
+ */
+export const LOAD_ALL_BYTES = 4 * 1024 * 1024
 /** Southwest corner of the grid, past Tottenville, so every NYC tile has a non-negative x and y. */
 const ORIGIN: LngLat = [-74.27, 40.49]
 /** Meters per degree at NYC's latitude, the same flat approximation the app uses elsewhere. */
@@ -43,6 +48,8 @@ export type Coverage = {
   nodeCount: number
   segmentCount: number
   tiles: TileEntry[]
+  /** Every tile in one file (a Tile[]), written while the coverage is under LOAD_ALL_BYTES. */
+  bundle?: string
 }
 
 export function tileXY(p: LngLat): [number, number] {
