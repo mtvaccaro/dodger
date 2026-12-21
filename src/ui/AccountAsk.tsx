@@ -2,6 +2,7 @@ import { CircleCheck, Loader2, Mail } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { requestCode, setOnWall, submitCode, wallRelaxed } from './account.ts'
+import type { GateTrigger } from './accountGate.ts'
 import { CodeBoxes } from './CodeBoxes.tsx'
 import { track } from './analytics.ts'
 import { Callout } from './Callout.tsx'
@@ -16,12 +17,17 @@ export function AccountAsk({
   car,
   surface,
   required = false,
+  trigger,
+  onBack,
   onDone,
 }: {
   car?: ParkedCar | null
-  surface: 'after_save' | 'you'
-  /** The wall (accountGate.ts): free-account copy, no Not now; signing in is the only way on. */
+  surface: 'after_save' | 'you' | 'gate'
+  /** The wall (accountGate.ts): free-account copy, no Not now; Back cancels what was tapped. */
   required?: boolean
+  /** What was tapped when the account was asked for (Find a spot, a drive, Save spot). */
+  trigger?: GateTrigger
+  onBack?: () => void
   onDone: (signedIn: boolean) => void
 }) {
   const [email, setEmail] = useState('')
@@ -33,16 +39,19 @@ export function AccountAsk({
   const [relaxed, setRelaxed] = useState(() => required && wallRelaxed())
   useEffect(() => {
     if (!required) return
-    setOnWall(true)
-    return () => setOnWall(false)
-  }, [required])
+    setOnWall(trigger ?? 'save')
+    return () => setOnWall(null)
+  }, [required, trigger])
   const fail = (err: string) => {
     setError(err)
     if (required && wallRelaxed()) setRelaxed(true)
   }
   const codeInput = useRef<HTMLInputElement>(null)
-  useEffect(() => track(required ? 'account_wall_shown' : 'account_ask_shown', { surface }), [surface, required])
-  // At the wall there's no button to leave, so leaving is the app going to the background. Counted once per showing.
+  useEffect(
+    () => track(required ? 'account_wall_shown' : 'account_ask_shown', { surface, trigger: trigger ?? null }),
+    [surface, required, trigger],
+  )
+  // Leaving the wall: Back (below), or the app going to the background, counted once per showing.
   const stepNow = useRef(step)
   useEffect(() => {
     stepNow.current = step
@@ -53,11 +62,11 @@ export function AccountAsk({
     const onHide = () => {
       if (document.visibilityState !== 'hidden' || left) return
       left = true
-      track('account_wall_left', { step: stepNow.current })
+      track('account_wall_left', { trigger: trigger ?? null, step: stepNow.current, reason: 'background' })
     }
     document.addEventListener('visibilitychange', onHide)
     return () => document.removeEventListener('visibilitychange', onHide)
-  }, [required])
+  }, [required, trigger])
   useEffect(() => {
     if (step === 'code') codeInput.current?.focus()
   }, [step])
@@ -80,7 +89,7 @@ export function AccountAsk({
     setBusy(false)
     if (err) return fail(err)
     track('signed_in', { surface })
-    if (required) track('account_wall_signed_in', { step: 'code' })
+    if (required) track('account_wall_signed_in', { trigger: trigger ?? null })
     toast({ content: `Signed in as ${email.trim().toLowerCase()}.` })
     onDone(true)
   }
@@ -109,8 +118,8 @@ export function AccountAsk({
               <>
                 <h1 id="account-ask-title">Create your free account to keep using Dodger</h1>
                 <p>
-                  Your first spot didn’t need one. To keep saving spots, sign in with your email. Your spot, moves and
-                  settings come with you to any phone.
+                  Your free day is up. To keep finding spots, driving routes and saving where you parked, sign in with
+                  your email. Your spot, moves and settings come with you to any phone.
                 </p>
               </>
             ) : (
@@ -121,7 +130,7 @@ export function AccountAsk({
                   if you clear Safari or switch phones.
                 </p>
                 <p>
-                  <b>Your next saved spot needs a free account.</b>
+                  <b>In 24 hours, you’ll need a free account to find and save spots.</b>
                 </p>
               </>
             )}
@@ -184,12 +193,24 @@ export function AccountAsk({
             </button>
           </>
         )}
+        {required && !relaxed && onBack && (
+          <button
+            type="button"
+            className="ghost small"
+            onClick={() => {
+              track('account_wall_left', { trigger: trigger ?? null, step, reason: 'back' })
+              onBack()
+            }}
+          >
+            Back
+          </button>
+        )}
         {(!required || relaxed) && (
           <button
             type="button"
             className="ghost small"
             onClick={() => {
-              track('account_ask_dismissed', { surface, step })
+              track('account_ask_dismissed', { surface, step, trigger: trigger ?? null })
               onDone(false)
             }}
           >
@@ -198,7 +219,7 @@ export function AccountAsk({
         )}
         {step === 'email' && (
           <p className="hint small">
-            {required ? 'This spot stays saved on this phone while you sign in.' : 'Sign photos stay on this phone unless you send them.'}
+            {required ? 'Your parked spot, its reminders, Stats and You work without an account.' : 'Sign photos stay on this phone unless you send them.'}
           </p>
         )}
       </form>

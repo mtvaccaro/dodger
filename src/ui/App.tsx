@@ -1,3 +1,4 @@
+import { AccountGate } from './AccountGate.tsx'
 import { useEffect } from 'react'
 import { usePrefs } from '../store/prefs.ts'
 import { captureAttribution, secondsSinceFirstSeen, track, trackOnce } from './analytics.ts'
@@ -72,6 +73,8 @@ export default function App() {
       )}
       {/* The location ask, wherever something asks for your position (and for ?ask= previews in dev). */}
       <LocationAsk />
+      {/* The account ask or wall, before a route, a drive or a saved spot (accountGate.ts). */}
+      <AccountGate />
       <Toasts />
       {/* Matt's Note tool, on his phone only. */}
       <NoteTool />
