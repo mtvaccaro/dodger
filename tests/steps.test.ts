@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Calendar } from '../src/engine/calendar.ts'
 import { DEFAULT_ROUTE, planRoute } from '../src/engine/router.ts'
-import { driveSteps, legAt } from '../src/engine/steps.ts'
+import { aimSide, curbHours, driveSteps, legAt, type Curb } from '../src/engine/steps.ts'
 import { nyInstant } from '../src/engine/time.ts'
 import { computeWalkZones } from '../src/engine/zones.ts'
 import { gridDataset } from './fixture.ts'
@@ -51,5 +51,43 @@ describe('legAt', () => {
     const { ds, steps } = drive()
     const name = new Map(ds.blockFaces.map((f) => [f.id, f.name]))
     for (const s of steps) expect(s.via.at(-1)).toBe(name.get(s.stops[0].faceId))
+  })
+})
+
+describe('aimSide', () => {
+  const now = new Date('2026-12-21T12:00:00Z')
+  const at = (h: number) => new Date(now.getTime() + h * 3_600_000)
+  const legal = (side: 'left' | 'right', state: 'best' | 'look' | 'worse', h: number | null): Curb => ({
+    side,
+    faceId: side,
+    state,
+    score: 80,
+    until: h === null ? null : at(h),
+  })
+  const out: Curb = { side: 'left', faceId: 'left', state: 'out', why: { why: 'checked' } }
+
+  it('points to the side that stays legal at least a day longer', () => {
+    expect(aimSide([legal('left', 'look', 20), legal('right', 'best', 60)], now)).toBe('right')
+    expect(aimSide([legal('left', 'best', 20), legal('right', 'look', 90)], now)).toBe('right')
+    expect(aimSide([legal('left', 'best', null), legal('right', 'look', 30)], now)).toBe('left')
+  })
+
+  it('stays quiet when the sides are about even', () => {
+    expect(aimSide([legal('left', 'best', 40), legal('right', 'look', 50)], now)).toBeNull()
+    expect(aimSide([legal('left', 'best', null), legal('right', 'look', null)], now)).toBeNull()
+  })
+
+  it('points to the best side when the other scored well below it', () => {
+    expect(aimSide([legal('left', 'worse', 40), legal('right', 'best', 40)], now)).toBe('right')
+  })
+
+  it('has nothing to choose between with one legal side', () => {
+    expect(aimSide([out, legal('right', 'best', 10)], now)).toBeNull()
+  })
+
+  it('counts hours left from now', () => {
+    expect(curbHours(legal('left', 'best', 5), now)).toBe(5)
+    expect(curbHours(legal('left', 'best', null), now)).toBe(Infinity)
+    expect(curbHours(out, now)).toBeNull()
   })
 })

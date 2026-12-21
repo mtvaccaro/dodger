@@ -1089,64 +1089,124 @@ button.on {
   background: transparent;
   color: var(--text-3);
 }
-/* Left and right curbs: two equal pills under the street name, left curb on the left. */
-.sides {
+/* Left and right sides of the block to check, placed as they are on the street, sized to read from a dash mount in
+   under a second (DODGER-193). Sizes are in em off the body text style, so they follow the iOS text size setting where
+   the browser exposes it; the key figure is capped so two cards still fit side by side. */
+.side-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  font-size: 17px;
 }
-.side-box {
+@supports (font: -apple-system-body) {
+  .side-cards {
+    font: -apple-system-body;
+    font-family: var(--font);
+  }
+}
+.side-card {
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 4px 10px;
-  border: 1.5px solid var(--line-2);
-  border-radius: 999px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2em;
+  padding: 0.5em 0.7em 0.6em;
+  border: 2px solid var(--line-2);
+  border-radius: var(--radius-md);
   background: var(--surface-2);
+  color: var(--text);
+  line-height: 1.15;
 }
-.side-box:last-child {
+.side-card-right {
+  align-items: flex-end;
+  text-align: right;
+}
+.side-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.3em;
+  min-width: 0;
+}
+.side-card-right .side-card-head {
   flex-direction: row-reverse;
 }
-.side-label {
+.side-card-arrow {
   flex: none;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-3);
+  width: min(1.4em, 7vw);
+  height: min(1.4em, 7vw);
 }
-.side-score {
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.side-card-stay {
+  font-size: min(1.15em, 6.4vw);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
-.side-why {
+/* The key figure: 34px bold at the default text size, never under 28px. */
+.side-card-stay b {
+  font-size: max(28px, min(1.75em, 12vw));
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.side-card-until {
+  max-width: 100%;
+  font-size: min(1em, 6.4vw);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+.side-card-why {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   min-width: 0;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: min(1.05em, 5.4vw);
+  font-weight: var(--weight-headline);
+  line-height: 1.15;
+}
+.side-card-right .side-card-why {
+  flex-direction: row-reverse;
+}
+.side-card-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+/* The side to aim for: the brand's "look here" yellow around it, and a tag that says so in words. */
+.side-card-aimed {
+  border-width: 3px;
+  border-color: var(--signal);
+}
+.side-card-aim {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-top: 0.2em;
+  padding: 0.15em 0.55em;
+  border-radius: var(--radius-pill);
+  background: var(--signal);
+  color: var(--signal-ink);
+  font-size: min(0.9em, 5.6vw);
+  font-weight: var(--weight-headline);
+}
+.side-card-aim svg {
+  width: 1em;
+  height: 1em;
+}
+/* Legal, but a shorter stay than the other side: same contrast, quieter border. */
+.side-card[data-state='worse'] .side-card-stay {
   color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.side-box.worse .side-score {
-  opacity: 0.7;
-}
-/* Legal, but not worth it: dashed, dimmed, with the reason. */
-.side-box.out {
+/* Legal, but not worth it: dashed, with the reason in words. */
+.side-card[data-state='out'] {
   border-style: dashed;
-  opacity: 0.7;
+  color: var(--text-2);
 }
 /* Nothing to look for from this lane: flat and hatched, like a disabled control. */
-.side-box.cant {
+.side-card[data-state='cant'] {
   border-color: transparent;
   background: repeating-linear-gradient(135deg, #111 0 8px, #1a1a1a 8px 16px);
-  opacity: 0.6;
+  color: var(--text-3);
 }
 
 .drive-meta {

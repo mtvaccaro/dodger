@@ -1,7 +1,12 @@
 import { Callout } from './Callout.tsx'
+import { useNow } from './useNow.ts'
 import {
+  ArrowLeft,
+  ArrowRight,
+  Ban,
   Box,
   CircleDollarSign,
+  Crosshair,
   Flag,
   Footprints,
   Map as MapIcon,
@@ -12,7 +17,7 @@ import {
   TrendingDown,
   X,
 } from 'lucide-react'
-import type { Curb, DriveStep } from '../engine/steps.ts'
+import { aimSide, curbHours, type Curb, type DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
@@ -68,6 +73,8 @@ export function DriveGuide({
   retry,
   fullRoute,
 }: Props) {
+  // Each side's stay counts down from now.
+  const now = useNow()
   if (!steps.length)
     return (
       <>
@@ -169,13 +176,16 @@ export function DriveGuide({
   // the same in both views.
   const in3d = view?.kind === '3d'
   const block = blockLabel(face)
-  const look =
-    s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1
+  // When both sides are legal but one stays legal a day longer, the drive points to it.
+  const aim = aimSide(curbs, now)
+  const look = aim
+    ? `the ${aim} side`
+    : s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1
       ? 'both sides'
       : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} side`
   // Approaching says which turn is next; only arriving says "You're here", so the two never blur.
   const instruction = here
-    ? `You're here: check ${look}`
+    ? `You're here: ${aim ? 'aim for' : 'check'} ${look}`
     : move.main.street === face.name && (move.main.turn == null || move.main.turn === 'straight')
       ? null
       : `${move.main.turn == null || move.main.turn === 'straight' ? 'Keep going on' : verb(move.main.turn)} ${move.main.street}${
@@ -214,9 +224,10 @@ export function DriveGuide({
           <X size={20} />
         </button>
       </div>
-      <div className={here ? 'sides now' : 'sides'}>
+      {/* Left card on the left, right on the right, as the street is. Big enough to read from a dash mount. */}
+      <div className={here ? 'side-cards now' : 'side-cards'}>
         {curbs.map((c) => (
-          <CurbBox key={c.side} curb={c} />
+          <SideCard key={c.side} curb={c} aim={aim === c.side} now={now} />
         ))}
       </div>
       {/* Notes about the block matter once you're on it; on the way they'd only push the map up. */}
@@ -365,21 +376,64 @@ function curbText(c: Curb): { main: string; hint: string } {
   return { main: 'Checked', hint: 'Already passed' }
 }
 
-function CurbBox({ curb: c }: { curb: Curb }) {
-  const { main, hint } = curbText(c)
+/** How long a side stays legal, as a figure and a unit for a big display: ["2", "days"], ["19", "hrs"], ["45", "min"]. */
+function stayParts(hours: number): [string, string] {
+  if (!isFinite(hours)) return ['45+', 'days']
+  if (hours < 1) return [String(Math.floor(hours * 60)), 'min']
+  if (hours < 48) return [String(Math.floor(hours)), Math.floor(hours) === 1 ? 'hr' : 'hrs']
+  return [String(Math.floor(hours / 24)), 'days']
+}
+
+const SPOKEN_UNIT: Record<string, string> = { hr: 'hour', hrs: 'hours', min: 'minutes' }
+
+/**
+ * One side of the block, placed where it is on the street: how long it stays legal and until when, or why there's
+ * nothing to look for. Read at a glance from a dash mount, so it's big, high contrast, and never relies on color alone:
+ * the arrow and its place say which side, an icon and words say the state.
+ */
+function SideCard({ curb: c, aim, now }: { curb: Curb; aim: boolean; now: Date }) {
+  const side = c.side === 'left' ? 'Left' : 'Right'
+  const Arrow = c.side === 'left' ? ArrowLeft : ArrowRight
+  const hours = curbHours(c, now)
   const scored = c.state === 'best' || c.state === 'look' || c.state === 'worse'
-  const color = scored ? SCORE_COLOR[band(c.score)] : undefined
+  const stay = hours != null ? stayParts(hours) : null
+  const until = 'until' in c ? c.until : null
+  // A legal side: how long it's good for, big, and until when. Anything else: why there's nothing to look for.
+  const { main, hint } = stay
+    ? { main: '', hint: until ? `until ${fmtWhenShort(until, now).replace(/ (AM|PM)$/, '\u00a0$1')}` : 'no sweep for 45 days' }
+    : scored
+      ? { main: 'Legal', hint: c.state === 'best' ? 'Look here' : c.state === 'look' ? 'Also good' : 'Backup' }
+      : curbText(c)
+  const said = stay ? `good for ${stay[0]} ${SPOKEN_UNIT[stay[1]] ?? stay[1]}, ${hint}` : `${main}, ${hint}`
   return (
     <div
-      className={`side-box ${c.state}`}
-      style={c.state === 'best' || c.state === 'look' ? { borderColor: color } : undefined}
+      className={`side-card side-card-${c.side}${aim ? ' side-card-aimed' : ''}`}
+      data-state={c.state}
+      style={scored && c.state !== 'worse' && !aim ? { borderColor: SCORE_COLOR[band(c.score)] } : undefined}
+      role="group"
+      aria-label={`${side} side: ${said}.${aim ? ' Aim here.' : ''}`}
     >
-      <span className="side-label" aria-label={c.side === 'left' ? 'Left side' : 'Right side'}>
-        {c.side === 'left' ? '←' : '→'}
+      <div className="side-card-head" aria-hidden>
+        <Arrow className="side-card-arrow" strokeWidth={3} />
+        {stay ? (
+          <span className="side-card-stay">
+            <b>{stay[0]}</b> {stay[1]}
+          </span>
+        ) : (
+          <span className="side-card-why">
+            {!scored && <Ban className="side-card-icon" strokeWidth={2.6} />}
+            {main}
+          </span>
+        )}
+      </div>
+      <span className="side-card-until" aria-hidden>
+        {hint}
       </span>
-      <span className={scored ? 'side-score' : 'side-why'} style={scored ? { color } : undefined} title={hint}>
-        {main}
-      </span>
+      {aim && (
+        <span className="side-card-aim" aria-hidden>
+          <Crosshair strokeWidth={2.6} /> Aim here
+        </span>
+      )}
     </div>
   )
 }
