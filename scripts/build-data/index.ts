@@ -5,6 +5,7 @@ import type { LngLat } from '../../src/engine/geo.ts'
 import { compile, halfway } from './compile.ts'
 import { NEIGHBORHOODS, OUT_FILE, PARK_SLOPE, SCENE_FILE } from './config.ts'
 import { pointInPolygon } from './geo.ts'
+import { writeTiles } from './tiles.ts'
 import { fetchAll } from './fetch.ts'
 
 const refresh = process.argv.includes('--refresh')
@@ -122,3 +123,5 @@ writeFileSync(fileURLToPath(SCENE_FILE), sceneJson)
 console.log(
   `wrote ${SCENE_FILE.pathname}: ${scene.lots.length} buildings, ${scene.hydrants.length} hydrants, ${scene.trees.length} trees, ${scene.zones.length} zones, ${(gzipSync(sceneJson).length / 1024).toFixed(0)} KB gzipped`,
 )
+
+writeTiles(dataset, fileURLToPath(new URL('.', OUT_FILE)))

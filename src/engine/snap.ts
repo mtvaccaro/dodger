@@ -18,7 +18,7 @@ export function nearestFace(ds: Dataset, p: LngLat, maxM = 40): FaceHit | null {
   const faces = new Map(ds.blockFaces.map((f) => [f.id, f]))
   let best: FaceHit | null = null
   for (const sg of ds.segments) {
-    if (sg.oneway === null) continue
+    if (!sg || sg.oneway === null) continue
     if (!faces.has(`${sg.id}L`)) continue
     let walked = 0
     for (let i = 1; i < sg.nodes.length; i++) {
