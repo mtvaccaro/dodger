@@ -46,6 +46,13 @@ export type TrackEvent =
   | 'push_permission_denied'
   | 'reminder_created'
   | 'reminder_opened'
+  // Accounts
+  | 'account_ask_shown'
+  | 'account_ask_dismissed'
+  | 'account_code_sent'
+  | 'signed_in'
+  | 'signed_out'
+  | 'account_deleted'
   // Retention
   | 'app_opened'
   | 'moved_car'

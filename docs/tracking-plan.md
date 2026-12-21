@@ -64,6 +64,17 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `reminder_received` | A push arrives on the device (service worker) | `reminder_type` (`push` or `test`), `kind` (`nightBefore`, `soon`, `now`, `skip` for "no sweeping tomorrow", or `test`) |
 | `reminder_opened` | The app opens from a notification | `reminder_type`, `kind`, `action` |
 
+## Accounts
+
+| Event | When | Properties |
+|---|---|---|
+| `account_ask_shown` | The sign-in screen opens | `surface` (`after_save` or `you`) |
+| `account_ask_dismissed` | Not now on the sign-in screen | `surface`, `step` (`email` or `code`) |
+| `account_code_sent` | A sign-in code was emailed | `surface`, `again` |
+| `signed_in` | Signed in with the code | `surface` |
+| `signed_out` | Sign out in the You tab | |
+| `account_deleted` | Delete account went through | |
+
 ## Retention
 
 | Event | When | Properties |
