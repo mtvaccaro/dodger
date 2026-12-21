@@ -39,7 +39,7 @@ import { forgottenSpot, guessFace } from '../engine/parkGuess.ts'
 import { useViewSwitch } from './useViewSwitch.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { HomeSetup } from './HomeSetup.tsx'
-import { isFirstRoute, markFirstRouteSeen } from './firstRoute.ts'
+import { isFirstRoute } from './firstRoute.ts'
 import { VictoryLap } from './VictoryLap.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { SavedToastText } from './SavedToast.tsx'
@@ -95,6 +95,8 @@ export function Home() {
     revising: boolean
     /** The first route build: each step says more about what it's doing. */
     explain: boolean
+    /** Back from Route options with nothing changed: the route shows already drawn. */
+    instant?: boolean
     /** Start was tapped: the drive takes over under the fade. */
     leaving?: boolean
   } | null>(null)
@@ -544,7 +546,16 @@ export function Home() {
         const target = req.near ?? home!
         const reuse = !revising && again ? again.route : null
         const explain = !revising && !reuse && (devBuild ? devBuild === 'first' : isFirstRoute(car, moves))
-        setReveal({ id: ++revealId.current, start, target, route: reuse, req, revising: revising || !!reuse, explain })
+        setReveal({
+          id: ++revealId.current,
+          start,
+          target,
+          route: reuse,
+          req,
+          revising: revising || !!reuse,
+          explain,
+          instant: !!reuse,
+        })
         const choice = new Promise<RevealChoice>((r) => (revealChoice.current = r))
         const startAt = req.startAt ?? new Date()
         planned =
@@ -558,7 +569,6 @@ export function Home() {
             metered: req.metered,
           }))
         setReveal((v) => v && { ...v, route: planned })
-        if (explain) markFirstRouteSeen()
         routeId = uuid()
         track('route_generated', {
           route_id: routeId,
@@ -815,6 +825,7 @@ export function Home() {
           onChoose={(c) => revealChoice.current(c)}
           onExit={() => setReveal(null)}
           explain={reveal.explain}
+          instant={reveal.instant}
           car={car && !reveal.req.startAt ? reveal.start : null}
         />
       )}
@@ -883,6 +894,7 @@ export function Home() {
         route={full || held || guessFrame ? undefined : routeLine}
         bottomInset={sheetH}
         dest={nearMode === 'other' ? near : null}
+        lastSeen={parking?.guess && !parking.faceId ? parking.guess.near : null}
         focus={focus}
         onFaceClick={(id, p) => (parking ? pickForParking(p, id) : choosingNear ? pickNear(p) : setSelected(id))}
         onMapClick={(p) => (parking ? pickForParking(p) : choosingNear ? pickNear(p) : setSelected(null))}
@@ -906,32 +918,28 @@ export function Home() {
           />
         </Suspense>
       )}
-      {route?.path && current && !parking && prefs.driveView !== '3d' && (
-        <button
-          className="map-toggle"
-          role="switch"
-          aria-checked={showFull}
-          aria-label="Full route"
-          onClick={() => setShowFull((v) => !v)}
-        >
-          <span className="switch" aria-hidden />
-          Full route
-        </button>
-      )}
       {auto.prompt && !parking && (
-        <div className="prompt">
-          <span>Parked here?</span>
-          <button onClick={auto.dismiss}>Not parked</button>
-          <button
-            className="primary"
-            onClick={() => {
-              const p = auto.prompt!
-              auto.dismiss()
-              void startParking(p)
-            }}
-          >
-            Save spot
-          </button>
+        <div className="ask-backdrop" role="dialog" aria-modal="true" aria-labelledby="auto-park-title">
+          <div className="ask-card">
+            <span className="ask-icon" aria-hidden>
+              <CarFront size={22} strokeWidth={2.2} />
+            </span>
+            <h2 id="auto-park-title">Parked here?</h2>
+            <p>You stopped after driving. Save the spot to see when you have to move.</p>
+            <button
+              className="primary big"
+              onClick={() => {
+                const p = auto.prompt!
+                auto.dismiss()
+                void startParking(p)
+              }}
+            >
+              Save spot
+            </button>
+            <button className="ghost small" onClick={auto.dismiss}>
+              Not parked
+            </button>
+          </div>
         </div>
       )}
       {onHome && tab === 'stats' && <StatsPage />}
@@ -1095,6 +1103,7 @@ export function Home() {
               }}
               onOptions={() => setPanel('options')}
               view={{ kind: leaving3d ? 'map' : prefs.driveView, onChange: switchView }}
+              fullRoute={route.path && current ? { on: showFull, onToggle: () => setShowFull((v) => !v) } : undefined}
               progressM={follow?.progressM}
               onMore={request ? extendRoute : undefined}
               extending={extending}

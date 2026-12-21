@@ -71,7 +71,13 @@ export function ParkFlow({
               : 'Did you park?'
             : "Where's the car?"}
         </h2>
-        <p className="hint">{locating ? 'Finding you…' : 'Tap the block your car is on.'}</p>
+        <p className="hint">
+          {locating
+            ? 'Finding you…'
+            : guess && !moving
+              ? 'The phone pin is where your phone was last. Tap the block your car is on.'
+              : 'Tap the block your car is on.'}
+        </p>
         <button onClick={onCancel}>{moving ? 'Back' : cancelLabel}</button>
       </>
     )

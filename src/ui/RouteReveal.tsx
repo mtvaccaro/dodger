@@ -1,4 +1,5 @@
 import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, X, type LucideIcon } from 'lucide-react'
+import { markFirstRouteSeen } from './firstRoute.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -63,6 +64,8 @@ type Props = {
   onExit: () => void
   /** The first route build: longer, with plainer step text. */
   explain?: boolean
+  /** A route already built (back from Route options): show it drawn, with no build. */
+  instant?: boolean
   /** The parked car, when the drive must start there: Start waits until the phone is at it. */
   car?: LngLat | null
 }
@@ -109,6 +112,7 @@ export function RouteReveal({
   onChoose,
   onExit,
   explain,
+  instant,
   car,
 }: Props) {
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
@@ -134,7 +138,7 @@ export function RouteReveal({
     else beginDrive()
   }
   const [k, setK] = useState(0)
-  const skip = useRef(false)
+  const skip = useRef(!!instant)
   const card = useRef<HTMLDivElement>(null)
 
   // Every curb near where you're headed, with its distance from there, for the ripple.
@@ -176,14 +180,19 @@ export function RouteReveal({
       .map(([r]) => r.toLowerCase())
     // The first build tags the two best blocks with how long they're good for.
     const hours = new Map(route.stops.map((s) => [s.faceId, s.runwayHours]))
+    // Two tags that say the same thing say nothing more than one, so the second has to read differently.
     const best = explain
       ? kept
           .filter((f) => [start, target].every((q) => haversineMeters(q, f.pts[0]) > 150))
-          .reduce<Face[]>(
-            (a, f) => (a.length < 2 && a.every((b) => haversineMeters(b.pts[0], f.pts[0]) > 180) ? [...a, f] : a),
+          .map((face) => ({ face, label: goodFor(hours.get(face.id) ?? 0) }))
+          .reduce<{ face: Face; label: string }[]>(
+            (a, b) =>
+              a.length < 2 &&
+              a.every((x) => x.label !== b.label && haversineMeters(x.face.pts[0], b.face.pts[0]) > 180)
+                ? [...a, b]
+                : a,
             [],
           )
-          .map((face) => ({ face, label: goodFor(hours.get(face.id) ?? 0) }))
       : []
     const reachM = Math.max(200, ...kept.map((f) => f.d), ...ruled.map((r) => r.face.d))
     const steps = driveSteps(route, ds, zones)
@@ -259,6 +268,8 @@ export function RouteReveal({
     const t0 = performance.now()
     let held = 0
     let step = -1
+    /** Tapped to skip: the first build's steps weren't read, so it explains itself again next time. */
+    let skipped = false
 
     const frame = (now: number) => {
       const { route } = live.current
@@ -277,6 +288,7 @@ export function RouteReveal({
       }
       // A tap skips ahead to the drawn route.
       if (skip.current && route && t < drawn) {
+        skipped = true
         held -= drawn - t
         t = drawn
       }
@@ -310,6 +322,7 @@ export function RouteReveal({
       if (p >= HANDOFF && !reviewing) {
         reviewing = true
         setReview(true)
+        if (explain && !skipped) markFirstRouteSeen()
         navigator.vibrate?.([10, 60, 14])
       }
       if (p >= 1) {
@@ -339,15 +352,24 @@ export function RouteReveal({
         else g.moveTo(x, y)
       }
     }
+    /** Screen boxes already taken this frame: the car and home markers, then each tag drawn. */
+    type Box = [number, number, number, number]
+    let taken: Box[] = []
+    const hits = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])
+    /** A tag over a point. One that would sit on a marker or another tag is left out (4 px of air around each). */
     const pill = (x: number, y: number, text: string, dot: string, a: number, rise: number) => {
       if (a <= 0) return
       g.save()
-      g.globalAlpha = a
       g.font = `600 12px ${FONT}`
       const w = g.measureText(text).width + 30
       const h = 26
       const px = x - w / 2
-      const py = y - h - 10 - (1 - rise) * 8
+      const top = y - h - 10
+      const box: Box = [px - 4, top - 4, px + w + 4, top + h + 4]
+      if (hits(box)) return g.restore()
+      taken.push(box)
+      g.globalAlpha = a
+      const py = top - (1 - rise) * 8
       g.fillStyle = '#080d12e6'
       g.strokeStyle = '#ffffff2e'
       g.lineWidth = 1
@@ -390,6 +412,11 @@ export function RouteReveal({
       }
       g.globalAlpha = out
       if (!pl) return
+      // The car and home markers (DOM, above the canvas): circles up to 44 px across, centered on their point.
+      taken = [start, target].map((q): Box => {
+        const [x, y] = P(q)
+        return [x - 26, y - 26, x + 26, y + 26]
+      })
 
       // 2. A sweep out to the edge of your walk; the curbs it passes light up.
       const tc = P(target)
@@ -456,7 +483,8 @@ export function RouteReveal({
       // First build: the best blocks say how long they're good for while they're ranked.
       pl.best.forEach((b, i) => {
         const at = STEPS[3] + 0.14 * (pl.kept.indexOf(b.face) / m) + 0.02 * i
-        const a = ph(p, at, at + 0.03) * (1 - ph(p, STEPS[4] + 0.04, STEPS[4] + 0.08))
+        // Gone before the route line gets going, since it runs through these very blocks.
+        const a = ph(p, at, at + 0.03) * (1 - ph(p, STEPS[4] - 0.01, STEPS[4] + 0.02))
         const mid = P(b.face.pts[Math.floor(b.face.pts.length / 2)] ?? b.face.pts[0])
         pill(mid[0], mid[1], b.label, RANK_TAG, a * out, easeOut(ph(p, at, at + 0.04)))
       })
@@ -574,7 +602,7 @@ export function RouteReveal({
       cancelAnimationFrame(raf)
       c.remove()
     }
-  }, [map, faces, start, target, total, reduce])
+  }, [map, faces, start, target, total, reduce, explain])
 
   const facts = plan
   const n = (v: number, s: number) => {
@@ -659,6 +687,9 @@ export function RouteReveal({
       </div>,
       document.body,
     )
+
+  // Already built: no build card, not even for the frame before the drawn route.
+  if (instant) return null
 
   return createPortal(
     <div className="reveal" onClick={() => (skip.current = true)}>

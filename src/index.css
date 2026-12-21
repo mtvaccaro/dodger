@@ -586,6 +586,18 @@ button.on {
   background: var(--red);
   color: var(--curb-black);
 }
+/* Where the phone was last seen: roughly there, so a dashed edge and a soft halo for the guesswork. */
+.marker-seen {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--selected-ink);
+  border: 2.5px dashed var(--selected-ink);
+  box-shadow: 0 0 0 10px rgb(183 196 255 / 0.25);
+}
 .marker-car.active {
   /* No transform here: MapLibre positions markers with it. */
   width: 44px;
@@ -681,35 +693,6 @@ button.on {
   color: var(--text-2);
   font-size: 14px;
 }
-.prompt {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  top: calc(env(safe-area-inset-top) + 64px);
-  z-index: 3;
-  padding: 8px 8px 8px 16px;
-  border-radius: 999px;
-  background: #fff;
-  color: #000;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  box-shadow: 0 8px 30px #000a;
-}
-.prompt span {
-  flex: 1;
-  font-weight: 700;
-}
-.prompt button {
-  min-height: 40px;
-  padding: 0 12px;
-  white-space: nowrap;
-  border-radius: 999px;
-  background: #000;
-  color: #fff;
-  border-color: #000;
-}
-
 /* The parked card. */
 .card-head {
   display: flex;
@@ -1054,6 +1037,11 @@ button.on {
   width: 48px;
   padding: 0;
 }
+.drive-buttons > .view-btn.on {
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected);
+}
 .drive-notice {
   display: flex;
   gap: 8px;
@@ -1101,51 +1089,6 @@ button.on {
   font-size: 17px;
 }
 /* Driving: switch between the next stretch and the whole drive. */
-.map-toggle {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
-  right: 12px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  min-height: 34px;
-  gap: 8px;
-  font-size: 13px;
-  border-radius: 999px;
-  padding: 0 12px 0 8px;
-  background: #141414e6;
-  border: 1px solid var(--line-2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 4px 18px #000a;
-}
-.map-toggle .switch {
-  position: relative;
-  width: 36px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--line-2);
-  transition: background 0.15s;
-}
-.map-toggle .switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.map-toggle[aria-checked='true'] .switch {
-  background: var(--selected);
-}
-.map-toggle[aria-checked='true'] .switch::after {
-  transform: translateX(14px);
-  background: var(--selected-ink);
-}
-
 /* Settings: size the walk zones on the map. */
 .zone-editor {
   position: absolute;
@@ -1639,7 +1582,6 @@ button > .spin {
 .app.revealing .topbar,
 .app.revealing .maplibregl-ctrl-bottom-right,
 .app.revealing .recenter,
-.app.reveal-held .map-toggle,
 .app.reveal-held .d3.in-app {
   opacity: 0;
   pointer-events: none;
