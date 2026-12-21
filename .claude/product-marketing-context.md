@@ -4,7 +4,7 @@ Read this before writing or reviewing any Dodger copy, in the app or on the site
 
 ## Product
 
-Dodger is a phone web app for alternate side parking in Brooklyn: Park Slope and the neighborhoods around it, from Cobble Hill and Carroll Gardens to Prospect Heights and Windsor Terrace. On the site, say Brooklyn. You pick where you want to park near (home by default). Dodger plans one drive past the blocks that stay legal longest and are within your walk, best first, so the first open space you pass is the best one available. It then reminds you before the next sweep: at 8 PM the night before, 45 minutes before with the next route ready, and 10 minutes before.
+Dodger is a phone web app for alternate side parking in Brooklyn: Park Slope and the neighborhoods around it, from Cobble Hill and Carroll Gardens to Prospect Heights and Windsor Terrace. On the site, say Brooklyn. You pick where you want to park near (home by default). Dodger plans one drive past the blocks with the longest stay within your walk, best first, so the first open space you pass is the best one available. It then reminds you before the next sweep: at 8 PM the night before, 45 minutes before with the next route ready, and 10 minutes before.
 
 It runs in the browser. On iPhone it has to be added to the Home Screen for reminders (iOS 16.4+). Android can install it. The fallback is a calendar export.
 
@@ -57,8 +57,12 @@ Never write "curb" in product or site copy (Matt, 2026-12-20). Say block or stre
 | Reminders | Notifications and calendar events about moving | Alerts, pings |
 | Until | Legal through a time ("Good until Tue 9:00 AM") | Till |
 | Good for 5d 11h | How long a block stays legal | Runway |
-| Find a spot | Starting a drive | New route |
-| I moved the car | Leaving a spot | I moved it |
+| Find a spot | Starting a drive, and planning again from Route options | New route, Plan a drive |
+| Route options | The panel that changes the goal, where to park near and meters | More options |
+| Save spot | Saving where you parked | Save this spot |
+| Moved the car | Leaving a spot (card and notification button) | I moved it, I moved the car |
+| This looks wrong | Reporting a block's rules | Report a problem |
+| Longest stay | The goal of staying put as long as possible | Stays legal longest, max runway |
 | Sweep, sweeper | Street cleaning | Broom (fine in the brand line only) |
 | Alternate side parking | First mention on any page; ASP after | |
 

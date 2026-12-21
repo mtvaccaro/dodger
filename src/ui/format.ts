@@ -19,7 +19,7 @@ const TIME = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', m
 
 /** "Thu 11:30 AM" within a week, otherwise "Thu, Jan 7, 11:30 AM". */
 export function fmtWhen(d: Date | null, now = new Date()): string {
-  if (!d) return 'no ticket for 45+ days'
+  if (!d) return 'not in the next 45 days'
   return d.getTime() - now.getTime() < 6.5 * 86400_000 ? DAY_TIME.format(d) : DATE_TIME.format(d)
 }
 

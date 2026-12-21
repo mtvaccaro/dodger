@@ -63,7 +63,7 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
           </div>
           {s.mvpBlocks.length > 0 && (
             <>
-              <h3>MVP blocks</h3>
+              <h3>Your best blocks</h3>
               <ol className="mvp">
                 {s.mvpBlocks.map((b) => (
                   <li key={b.faceId}>

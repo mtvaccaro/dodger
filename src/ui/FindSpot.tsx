@@ -176,7 +176,7 @@ export function FindSpot({
           })
         }
       >
-        {busy ? 'Planning…' : 'New route'}
+        {busy ? 'Planning…' : 'Find a spot'}
       </button>
       {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
     </>

@@ -121,7 +121,7 @@ export function ParkFlow({
                         ? 'No parking'
                         : until
                           ? `Move by ${fmtWhen(until)}`
-                          : 'No sweep for 45+ days'}
+                          : 'No sweeping in the next 45 days'}
                   </span>
                 </button>
               )
