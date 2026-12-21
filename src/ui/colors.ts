@@ -38,7 +38,7 @@ export const MUTED = '#20242B'
 export const SCORE_COLOR: Record<number, string> = {
   9: '#7CE0A8',
   8: '#00B16F',
-  7: '#007A4B',
+  7: '#00A465',
   6: BRAND.warning,
   5: BRAND.sweep,
 }

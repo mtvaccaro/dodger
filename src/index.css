@@ -2172,7 +2172,7 @@ button > .spin {
   stroke: var(--surface-3);
 }
 .lap-ring {
-  stroke: var(--signal);
+  stroke: var(--legal-text);
   stroke-linecap: round;
 }
 .lap-score b {
