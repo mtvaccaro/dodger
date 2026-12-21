@@ -346,9 +346,9 @@ button.on {
 }
 .choice.on {
   color: inherit;
-  border-color: #fff;
-  background: var(--surface-3);
-  box-shadow: inset 0 0 0 1px #fff;
+  border-color: var(--selected);
+  background: var(--selected-tint);
+  box-shadow: inset 0 0 0 1px var(--selected);
 }
 /* One scrolling row of chips, edge to edge. */
 .chips {

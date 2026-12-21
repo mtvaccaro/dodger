@@ -221,9 +221,9 @@ button.fr-back.on-map {
   border-radius: var(--radius-sm);
 }
 .fr-chips button.picked {
-  background: var(--go);
-  border-color: var(--go);
-  color: var(--go-ink);
+  background: var(--selected);
+  border-color: var(--selected);
+  color: var(--selected-ink);
 }
 .fr-privacy {
   display: flex;

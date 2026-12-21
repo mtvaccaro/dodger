@@ -81,7 +81,8 @@ async function film(browser, name) {
     { home: HOME, view: clip.view },
   )
   await page.clock.install({ time: NOW })
-  await page.goto(`${BASE}?film&${clip.q}`)
+  // ?plan= makes HOME home and plans straight from there, the way the dev server's route preview does.
+  await page.goto(`${BASE}?film&plan=${HOME[1]},${HOME[0]}&${clip.q}`)
   await page.evaluate((s) => (window.__fix = s), START)
 
   // Fake time only moves when stepped; real time lets fetches and the planner's worker finish.
@@ -107,13 +108,9 @@ async function film(browser, name) {
       [sel, text],
     )
 
-  await until('home', () =>
-    [...document.querySelectorAll('button')].some((b) => b.innerText.includes('Find a spot near home')),
-  )
-  // The route builds on the map, so give the map a moment to load first.
-  for (let i = 0; i < 40; i++) await step(50)
-  await click('button', 'Find a spot near home')
   await until('reveal', () => !!document.querySelector('.reveal') || !!window.__route)
+  // ?plan= clears the query once it plans; put the clip's sky and weather back before the drive view reads them.
+  await page.evaluate((q) => history.replaceState(null, '', `${location.pathname}?film&${q}`), clip.q)
   if (await page.evaluate(() => !!document.querySelector('.reveal'))) {
     await click('.reveal')
     await until('review', () => !!document.querySelector('.reveal.review'))
@@ -212,6 +209,26 @@ async function film(browser, name) {
   ff.stdin.end()
   await new Promise((r) => ff.on('close', r))
   // The first frame, for the poster.
+  await new Promise((r) =>
+    spawn(
+      'ffmpeg',
+      [
+        '-y',
+        '-loglevel',
+        'error',
+        '-i',
+        `${OUT}drive-${name}.mp4`,
+        '-frames:v',
+        '1',
+        '-q:v',
+        '4',
+        `${OUT}drive-${name}.jpg`,
+      ],
+      {
+        stdio: 'inherit',
+      },
+    ).on('close', r),
+  )
   await ctx.close()
   console.log(`${name}: site/media/drive-${name}.mp4`)
 }

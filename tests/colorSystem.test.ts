@@ -170,7 +170,10 @@ describe('map colors (src/ui/colors.ts)', () => {
   it.each(pairs)('%s and %s stay apart, for normal and color-blind vision', (a, b) => {
     expect(dE(lines[a], lines[b]), 'normal vision').toBeGreaterThanOrEqual(15)
     const floor = dashed.has(a) || dashed.has(b) ? 6 : 8
-    expect(Math.min(dE(lines[a], lines[b], 'protan'), dE(lines[a], lines[b], 'deutan')), 'protan/deutan').toBeGreaterThanOrEqual(floor)
+    expect(
+      Math.min(dE(lines[a], lines[b], 'protan'), dE(lines[a], lines[b], 'deutan')),
+      'protan/deutan',
+    ).toBeGreaterThanOrEqual(floor)
   })
 
   it.each(names)('%s shows against the card surface', (k) => {
@@ -180,6 +183,21 @@ describe('map colors (src/ui/colors.ts)', () => {
   it('the warning amber stays apart from the route yellow and sweep red', () => {
     expect(dE(BRAND.warning, BRAND.yellow)).toBeGreaterThanOrEqual(15)
     expect(dE(BRAND.warning, BRAND.sweep)).toBeGreaterThanOrEqual(15)
+  })
+
+  // Score chips (.grade): the number in a round chip filled with its band's color. Bold 16px numerals: WCAG AA for
+  // normal text, and APCA Lc 45. APCA asks Lc 60 of 16px bold; the mid-scale fills reach 45 to 59 with black, and no
+  // ink does better on all of them, so 45 is the floor that catches a real regression.
+  const chipInk = (() => {
+    const css = read('src/index.css')
+    const rule = css.slice(css.indexOf('\n.grade {'), css.indexOf('}', css.indexOf('\n.grade {')))
+    const m = rule.match(/\n\s*color:\s*(#[0-9a-f]{3,8})\s*;/i)
+    if (!m) throw new Error('.grade has no hex text color')
+    return m[1]
+  })()
+  it.each(Object.entries(SCORE_COLOR))('score %s chip text reads on its fill', (_, fill) => {
+    expect(wcag(chipInk, fill), 'WCAG 2 ratio').toBeGreaterThanOrEqual(4.5)
+    expect(apca(chipInk, fill), 'APCA Lc').toBeGreaterThanOrEqual(45)
   })
 
   it('the score scale keeps yellow off it, and its greens get lighter as the score goes up', () => {
