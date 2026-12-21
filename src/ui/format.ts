@@ -32,6 +32,19 @@ export function fmtPast(d: Date, now = new Date()): string {
 }
 
 const SHORT_DATE = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric' })
+const SHORT_DATE_TIME = new Intl.DateTimeFormat('en-US', {
+  timeZone: TZ,
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+/** A move time that keeps its time: "Thu 11:30 AM" within a week, otherwise "Dec 28, 11:30 AM". */
+export function fmtMoveTime(d: Date | null, now = new Date()): string {
+  if (!d) return '45+ days'
+  return d.getTime() - now.getTime() < 6.5 * 86400_000 ? DAY_TIME.format(d) : SHORT_DATE_TIME.format(d)
+}
+
 /** fmtWhen for tight spaces: "Thu 11:30 AM" within a week, otherwise just "Jan 7". */
 export function fmtWhenShort(d: Date | null, now = new Date()): string {
   if (!d) return '45+ days'

@@ -4,6 +4,8 @@ Only what needs a real phone. Everything a browser can check runs in `npm run e2
 
 Run against https://dodger.nyc/app/. First, `curl -s https://dodger.nyc/api/push/subscribe` should return `{"key":"…"}`; a 503 lists the missing env vars. The Upstash console shows device records (`dev:<id>`), and QStash's Messages tab shows queued reminders with their times.
 
+Live ASP status: `curl -s https://dodger.nyc/api/asp` should return `{"checkedAt":"…","suspended":[…]}` with `checkedAt` less than 30 minutes old (any time from 5 AM to midnight New York time), and QStash's Messages tab should show the next `/api/asp/poll` queued for the coming half hour. A 503 means Redis isn't configured; a `checkedAt` of null or hours old means the poll chain stopped, so run `curl -H "Authorization: Bearer $CRON_SECRET" https://dodger.nyc/api/asp/poll` to restart it.
+
 ## iPhone (Safari, iOS 16.4 or later)
 
 1. In Safari: Share (on iOS 26, ••• first) → Add to Home Screen → Add.

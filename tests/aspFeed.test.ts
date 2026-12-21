@@ -190,6 +190,38 @@ describe('polling', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('holds a push found overnight until 6:30 AM, worded for the day it arrives', async () => {
+    await push.putDevice(ID, device(spot(MONDAY_9AM)))
+    // Sunday 11:30 PM: Monday's sweep is called off.
+    vi.useFakeTimers({ now: Date.parse('2026-01-26T04:30:00Z'), toFake: ['Date'] })
+    const r = await asp.pollAsp(Date.now())
+    vi.useRealTimers()
+    expect(r.told).toBe(1)
+    expect(sent).toHaveLength(0)
+    const held = published.find((p) => (p.body as unknown as { kind: string }).kind === 'skip-0')!
+    expect(held.notBefore).toBe(Date.parse('2026-01-26T11:30:00Z') / 1000)
+    const d = await push.getDevice(ID)
+    expect(d!.spot!.reminders[0]).toMatchObject({ kind: 'skip', title: 'No sweeping today' })
+    vi.useFakeTimers({ now: Date.parse('2026-01-26T11:30:00Z'), toFake: ['Date'] })
+    expect(await push.deliver({ id: ID, version: d!.spot!.version, kind: 'skip-0' })).toBe('sent')
+    vi.useRealTimers()
+    expect(sent[0].payload).toMatchObject({ title: 'No sweeping today', kind: 'skip', url: '/app/' })
+  })
+
+  it('sends overnight anyway when the sweep starts before 6:30 AM', async () => {
+    await push.putDevice(ID, device(spot('2026-01-26T11:00:00.000Z'))) // Monday 6:00 AM
+    await asp.pollAsp(Date.parse('2026-01-26T10:00:00Z')) // 5:00 AM
+    expect(sent).toHaveLength(1)
+    expect(sent[0].payload.title).toBe('No sweeping today')
+  })
+
+  it('finds 6:30 AM in winter and summer', () => {
+    expect(new Date(asp.afterQuiet(Date.parse('2026-01-26T04:30:00Z'))).toISOString()).toBe('2026-01-26T11:30:00.000Z')
+    expect(new Date(asp.afterQuiet(Date.parse('2026-07-14T02:30:00Z'))).toISOString()).toBe('2026-07-14T10:30:00.000Z')
+    const noon = Date.parse('2026-07-14T16:00:00Z')
+    expect(asp.afterQuiet(noon)).toBe(noon)
+  })
+
   it('leaves alone a deadline that isn’t a sweep, or one from an app too old to say', async () => {
     await push.putDevice(ID, device(spot(MONDAY_9AM, false)))
     expect((await asp.pollAsp(NOW)).told).toBe(0)
