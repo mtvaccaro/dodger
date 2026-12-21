@@ -22,7 +22,7 @@ import { BRAND, SCORE_COLOR } from './colors.ts'
 import { fmtAgo, fmtRule, fmtTime, fmtWhen, fmtWhenShort } from './format.ts'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
-import { leaveSpot, markSuspended, remindersFor } from './parkActions.ts'
+import { leaveSpot, markSuspended, remindersFor, unmarkSuspended } from './parkActions.ts'
 import { pushStatus, useSyncing } from './push.ts'
 import { AndroidInstall } from './InstallGate.tsx'
 import { isStandalone, useCanInstall } from './platform.ts'
@@ -54,6 +54,8 @@ type Props = {
 export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onMap }: Props) {
   const cal = useCalendar()
   const home = usePrefs((p) => p.home)
+  const marked = usePrefs((p) => p.calendarEdits.addSuspensions)
+  const [confirmSnow, setConfirmSnow] = useState(false)
   const alerts = useAlertState(car)
   const syncing = useSyncing()
   const canInstall = useCanInstall()
@@ -100,6 +102,9 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     deadlineIsSweep || car.deadlineKind === 'cleaning' ? 'Sweeping' : otherRule ? fmtRule(otherRule) : 'The next rule'
   // Snow suspensions are announced the evening before or early that morning.
   const showSnowCheck = car.deadline && minutesLeft < 14 * 60 && stage !== 'late' && car.deadlineKind === 'cleaning'
+  // Days the driver marked as suspended that haven't passed yet, so a mistaken tap can be taken back.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(now))
+  const markedDays = (marked ?? []).filter((d) => d >= today).sort()
   const next = alerts.delivered ? remindersFor(car).find((r) => r.at.getTime() > now) : undefined
 
   const hero =
@@ -218,7 +223,19 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
           .
         </Callout>
       )}
-      {showSnowCheck && (
+      {markedDays.length > 0 && (
+        <Callout tone="warn" icon={Snowflake} title={`You marked ${markedDays.map(fmtDay).join(' and ')} as suspended`}>
+          Dodger skips that sweep.
+          <div>
+            {markedDays.map((d) => (
+              <button key={d} className="ghost small" onClick={() => void unmarkSuspended(car, face, d)}>
+                Undo{markedDays.length > 1 ? ` ${fmtDay(d)}` : ''}
+              </button>
+            ))}
+          </div>
+        </Callout>
+      )}
+      {showSnowCheck && !markedDays.length && (
         <Callout tone="warn" icon={Snowflake} title="Snow day? The sweep may be off">
           Check{' '}
           <a href={ASP_X} target="_blank" rel="noreferrer">
@@ -229,13 +246,30 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             NYC DOT
           </a>
           .
-          {face && (
-            <div>
-              <button className="ghost small" onClick={() => markSuspended(car, face)}>
-                It’s suspended
-              </button>
-            </div>
-          )}
+          {face &&
+            (confirmSnow ? (
+              <div>
+                <p>Only if @NYCASP says {WEEKDAY.format(car.deadline!)}’s sweep is off. Dodger then skips it.</p>
+                <button
+                  className="ghost small"
+                  onClick={() => {
+                    setConfirmSnow(false)
+                    void markSuspended(car, face)
+                  }}
+                >
+                  Yes, it’s off
+                </button>{' '}
+                <button className="ghost small" onClick={() => setConfirmSnow(false)}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div>
+                <button className="ghost small" onClick={() => setConfirmSnow(true)}>
+                  It’s suspended
+                </button>
+              </div>
+            ))}
         </Callout>
       )}
 
@@ -418,5 +452,13 @@ function SpotMap({
         <Car x={-8} y={-8} size={16} color="#000" strokeWidth={2.4} />
       </g>
     </svg>
+  )
+}
+
+/** "Mon, Dec 21" for a YYYY-MM-DD day. */
+function fmtDay(day: string) {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, d, 12)),
   )
 }

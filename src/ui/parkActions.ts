@@ -282,3 +282,17 @@ export async function markSuspended(car: ParkedCar, face: BlockFace) {
   useParking.getState().updateCar({ deadline, deadlineKind: kind, sweepEnd })
   await afterDeadlineChange({ ...car, deadline, deadlineKind: kind, sweepEnd })
 }
+
+/** Undo "It’s suspended": the day goes back to the bundled calendar and the deadline is worked out again. */
+export async function unmarkSuspended(car: ParkedCar, face: BlockFace | undefined, day: string) {
+  const prefs = usePrefs.getState()
+  const edits = {
+    ...prefs.calendarEdits,
+    addSuspensions: (prefs.calendarEdits.addSuspensions ?? []).filter((d) => d !== day),
+  }
+  prefs.set({ calendarEdits: edits })
+  if (!face) return
+  const { deadline, kind, sweepEnd } = deadlineFor(face, new Date(), { ...prefs, calendarEdits: edits }, car.alongM)
+  useParking.getState().updateCar({ deadline, deadlineKind: kind, sweepEnd })
+  await afterDeadlineChange({ ...car, deadline, deadlineKind: kind, sweepEnd })
+}
