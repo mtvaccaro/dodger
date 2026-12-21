@@ -77,9 +77,10 @@ export function answer({ now, status }) {
 function dayOf(date, live) {
   const cal = CALENDAR.get(date)
   const base = { date, major: !!cal?.major, live: !!live }
+  // ASP never runs on Sundays, so a holiday that lands on one suspends nothing.
+  if (weekdayOf(date) === 0) return { ...base, state: 'sunday', reason: '' }
   if (cal) return { ...base, state: 'suspended', reason: cal.name }
   if (live?.suspended) return { ...base, state: 'suspended', reason: live.reason === 'Suspended' ? '' : live.reason }
-  if (weekdayOf(date) === 0) return { ...base, state: 'sunday', reason: '' }
   return { ...base, state: 'on', reason: '' }
 }
 
@@ -90,9 +91,12 @@ export function holidaysBetween(from, to) {
   /** @type {Holiday[]} */
   const out = []
   for (const [date, name] of ASP_DAYS) {
-    if (date < from || date > to) continue
+    // Sundays never have ASP, so a holiday on one isn't a suspension; a run of days spans the Sunday it skips.
+    if (date < from || date > to || weekdayOf(date) === 0) continue
     const last = out.at(-1)
-    if (last && last.name === name && addDays(last.end, 1) === date) last.end = date
+    const next = last && addDays(last.end, 1)
+    const follows = last && (next === date || (weekdayOf(next) === 0 && addDays(next, 1) === date))
+    if (last && last.name === name && follows) last.end = date
     else out.push({ start: date, end: date, name })
   }
   return out

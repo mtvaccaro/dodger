@@ -22,6 +22,15 @@ describe('ASP status page answer', () => {
     expect(sourceLine(a)).toMatch(/^Checked against NYC 311’s live status at 11:50 AM/)
   })
 
+  it('a holiday on a Sunday is not a suspension', () => {
+    const now = noon('2026-10-31')
+    const a = answer({ now, status: null })
+    expect(a.tomorrow.state).toBe('sunday')
+    expect(a.next?.start).not.toBe('2026-11-01')
+    expect(a.upcoming.some((h) => h.start === '2027-02-07' || h.end === '2027-02-07')).toBe(false)
+    expect(a.upcoming.every((h) => new Date(`${h.start}T12:00:00Z`).getUTCDay() !== 0)).toBe(true)
+  })
+
   it('suspended today for a holiday on the calendar, meters too on a major one', () => {
     const now = noon('2026-12-25')
     const a = answer({ now, status: live(now, { '2026-12-25': { suspended: true, reason: 'Christmas Day' } }) })
