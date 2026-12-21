@@ -179,7 +179,7 @@ export function Home() {
   } | null>(null)
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
-  const auto = useAutoPark(!car && !parking && !route && geo === 'granted')
+  const auto = useAutoPark(!car && !parking && geo === 'granted')
   const [showStats, setShowStats] = useState(false)
   /** Parked: the spot on the full map, opened from the spot on Home. */
   const [mapOpen, setMapOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('map'))
@@ -973,7 +973,7 @@ export function Home() {
           Full route
         </button>
       )}
-      {auto.prompt && (
+      {auto.prompt && !parking && (
         <div className="prompt">
           <span>Parked here?</span>
           <button onClick={auto.dismiss}>Not parked</button>
