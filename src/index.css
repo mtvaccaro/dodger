@@ -3175,3 +3175,20 @@ button.primary.signal {
 .park-check .hint {
   margin: 0;
 }
+
+/* Send feedback (FeedbackSheet.tsx): the screenshot picked from Photos, shown small before sending. */
+.feedback-add {
+  gap: 6px;
+}
+.feedback-shot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.feedback-shot img {
+  width: 56px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+}

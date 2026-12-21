@@ -38,6 +38,7 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `location_permission_prompted` | Dodger's own location ask is shown | `permission_context` (`park`, `route`, `follow`), `previously_denied` |
 | `location_ask_skipped` | Not now on that ask | `permission_context`, `previously_denied` |
 | `report_sent` | This looks wrong form sent and accepted | `reason` |
+| `feedback_sent` | Send feedback (Settings) sent and accepted | `screen`, `screenshot` (a picture was attached), `length` (characters; the text itself isn't sent) |
 | `location_permission_granted` | First position fix after it wasn't granted | `permission_context` |
 | `location_permission_denied` | The system prompt was refused | `permission_context` |
 | `route_requested` | Find a spot (or a preview for later) tapped | `mode`, `near_other`, `later` |

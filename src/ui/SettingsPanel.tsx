@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { FeedbackSheet } from './FeedbackSheet.tsx'
 import { lockNotes, unlockNotes, useNotesOn } from './noteTool.ts'
 import { toast } from './toast.ts'
 import { usePushStatus, useReminderChoice } from './push.ts'
@@ -19,6 +20,7 @@ export function SettingsPanel({
   const status = usePushStatus()
   const choice = useReminderChoice()
   const notes = useNotesOn()
+  const [feedback, setFeedback] = useState(false)
   // Holding the title for a second unlocks Matt's Note tool on this phone (noteTool.ts). Nobody else has the key.
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null)
   const startHold = () => {
@@ -70,6 +72,13 @@ export function SettingsPanel({
           </span>
           <ChevronRight size={18} aria-hidden />
         </button>
+        <button className="toggle row-link" onClick={() => setFeedback(true)}>
+          <span className="toggle-text">
+            <b>Send feedback</b>
+            <small>Tell us what’s broken or missing</small>
+          </span>
+          <ChevronRight size={18} aria-hidden />
+        </button>
         {notes && (
           <button className="toggle row-link" onClick={lockNotes}>
             <span className="toggle-text">
@@ -79,6 +88,7 @@ export function SettingsPanel({
           </button>
         )}
       </div>
+      {feedback && <FeedbackSheet screen="Settings" onClose={() => setFeedback(false)} />}
     </>
   )
 }
