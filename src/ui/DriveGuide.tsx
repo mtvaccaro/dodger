@@ -1,8 +1,6 @@
 import { Callout } from './Callout.tsx'
 import {
   Box,
-  ChevronDown,
-  ChevronUp,
   CircleDollarSign,
   Flag,
   Footprints,
@@ -19,7 +17,6 @@ import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import type { DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
-import { useState } from 'react'
 import { REASON_LABEL, fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
 
 type Props = {
@@ -67,8 +64,6 @@ export function DriveGuide({
   view,
   retry,
 }: Props) {
-  // On the map the drawer opens to a short bar, so the map stays in view; Details shows the rest.
-  const [opened, setOpen] = useState(false)
   if (!steps.length)
     return (
       <>
@@ -166,129 +161,108 @@ export function DriveGuide({
   const here = move.arrived
   const note = milestone(steps, at)
   const curbs = s.curbs ?? legacyCurbs(s)
-  // In 3D the street view's top card says where to turn and which curbs to check, so the drawer stays one row (Parked
-  // here) until Details opens it: the street keeps most of the screen.
+  // The street view's own top card says where to turn, so in 3D the drawer leaves the turn out; everything else is
+  // the same in both views.
   const in3d = view?.kind === '3d'
-  const open = opened
-  const block = capitalize(blockLabel(face))
-  const callouts = (
-    <>
-      {stretch && (
-        <Callout tone="warn" icon={MapPinned} title={`Park ${fmtStretchEnd(stretch, face)}`}>
-          The rest of this block has {stretch.avoided.map(fmtRule).join('; ')}.
-        </Callout>
-      )}
-      {swept && (
-        <Callout tone="good" icon={Sparkles} title="Just swept">
-          Stay in the car until {fmtTime(swept)}, then it's good.
-        </Callout>
-      )}
-      {metered?.meter && (
-        <Callout
-          tone="warn"
-          icon={CircleDollarSign}
-          title={meteredSide ? `The ${meteredSide} side is metered` : 'Metered: pay to park'}
-        >
-          {fmtMeter(metered.meter)}
-        </Callout>
-      )}
-    </>
-  )
-  const sides = (
-    <div className={here ? 'sides now' : 'sides'}>
-      {curbs.map((c) => (
-        <CurbBox key={c.side} curb={c} />
-      ))}
-    </div>
-  )
+  const block = blockLabel(face)
+  const look =
+    s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1
+      ? 'both sides'
+      : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} side`
+  // Approaching says which turn is next; only arriving says "You're here", so the two never blur.
+  const instruction = here
+    ? `You're here: check ${look}`
+    : move.main.street === face.name && (move.main.turn == null || move.main.turn === 'straight')
+      ? null
+      : `${move.main.turn == null || move.main.turn === 'straight' ? 'Keep going on' : verb(move.main.turn)} ${move.main.street}${
+          move.then
+            ? `, then ${move.then.turn === 'straight' ? 'straight' : move.then.turn} onto ${move.then.street}`
+            : ''
+        }`
   return (
-    <div className={`driving${open ? ' open' : ''}${in3d ? ' in3d' : ''}`}>
-      {(!in3d || open) && (
-        <div className="drive-head">
-          {onOptions && (
-            <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
-              <SlidersHorizontal size={22} />
-            </button>
-          )}
-          <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
-            <X size={22} />
-          </button>
-        </div>
-      )}
+    <div className={`driving${here ? ' here' : ''}`}>
       {notice && <p className="drive-notice">{notice}</p>}
-      {!in3d && (
-        <div className="maneuver">
-          {/* Approaching says which block is next; only arriving says "You're here", so the two never blur. */}
-          <span className="maneuver-verb">
-            {here
-              ? `You're here: check ${s.look === 'both' && curbs.filter((c) => c.state !== 'out' && c.state !== 'cant').length > 1 ? 'both sides' : `the ${curbs.find((c) => c.state === 'best')?.side ?? 'right'} side`}`
-              : move.main.turn == null || (move.main.turn === 'straight' && !move.then)
-                ? 'Next block'
-                : verb(move.main.turn)}
-          </span>
-          <span className="maneuver-street">{move.main.street}</span>
-          {move.then && (
-            <span className="maneuver-sub">
-              Then {move.then.turn === 'straight' ? 'straight' : move.then.turn} onto {move.then.street}
-            </span>
-          )}
-        </div>
-      )}
-      {(!in3d || open) && sides}
-      {here && !in3d && callouts}
-      {open && (
-        <div className="drive-details">
+      {!in3d && instruction && <p className="drive-turn">{instruction}</p>}
+      <div className="drive-block">
+        <span
+          className="grade"
+          style={{ background: SCORE_COLOR[band(s.score)] }}
+          aria-label={`Score ${fmtScore(s.score)}`}
+        >
+          {fmtScore(s.score)}
+        </span>
+        <div className="drive-block-text">
+          <h2>{face.name}</h2>
           <p className="drive-meta">
-            {in3d && <b>{face.name}</b>}
-            {block && <span>{block}</span>}
+            {/* The walk first: a long block name is the part that gets cut off. */}
             <span>
-              <Footprints size={14} /> <b>{fmtWalk(s.walkMinutes)}</b>
+              <Footprints size={13} /> {fmtWalk(s.walkMinutes)}
             </span>
+            {block && <span>{block}</span>}
           </p>
-          {(!here || in3d) && callouts}
-          {note && <Callout tone="info" icon={TrendingDown} title={note} />}
-          {in3d && last && onMore && (
-            <button disabled={extending} onClick={onMore}>
-              {extending ? 'Extending…' : 'Extend route'}
-            </button>
-          )}
         </div>
+        {onOptions && (
+          <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
+            <SlidersHorizontal size={20} />
+          </button>
+        )}
+        <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
+          <X size={20} />
+        </button>
+      </div>
+      <div className={here ? 'sides now' : 'sides'}>
+        {curbs.map((c) => (
+          <CurbBox key={c.side} curb={c} />
+        ))}
+      </div>
+      {/* Notes about the block matter once you're on it; on the way they'd only push the map up. */}
+      {here && (
+        <>
+          {stretch && (
+            <Callout tone="warn" icon={MapPinned} title={`Park ${fmtStretchEnd(stretch, face)}`}>
+              The rest of this block has {stretch.avoided.map(fmtRule).join('; ')}.
+            </Callout>
+          )}
+          {swept && (
+            <Callout tone="good" icon={Sparkles} title="Just swept">
+              Stay in the car until {fmtTime(swept)}, then it's good.
+            </Callout>
+          )}
+          {metered?.meter && (
+            <Callout
+              tone="warn"
+              icon={CircleDollarSign}
+              title={meteredSide ? `The ${meteredSide} side is metered` : 'Metered: pay to park'}
+            >
+              {fmtMeter(metered.meter)}
+            </Callout>
+          )}
+          {note && <Callout tone="info" icon={TrendingDown} title={note} />}
+        </>
       )}
       <div className="drive-buttons">
         <button className="primary" onClick={() => onPark(face.id)}>
           Parked here
         </button>
-        {/* Driving past a block moves on by itself; at the end, plan more. In 3D the row stays one line: it's in Details. */}
-        {last && onMore && !in3d && (
+        {/* Driving past a block moves on by itself; at the end, plan more. */}
+        {last && onMore && (
           <button disabled={extending} onClick={onMore}>
             {extending ? 'Extending…' : 'Extend route'}
           </button>
         )}
-        {in3d && view && (
-          <button className="details-btn" onClick={() => view.onChange('map')} aria-label="Switch to map">
-            <MapIcon size={20} />
+        {view && (
+          <button
+            className="view-btn"
+            onClick={() => view.onChange(in3d ? 'map' : '3d')}
+            aria-label={in3d ? 'Switch to map' : 'Switch to 3D'}
+          >
+            {in3d ? <MapIcon size={20} /> : <Box size={20} />}
           </button>
         )}
-        <button
-          className="details-btn"
-          onClick={() => setOpen(!opened)}
-          aria-expanded={opened}
-          aria-label={opened ? 'Hide details' : 'Show details'}
-        >
-          {opened ? <ChevronDown size={22} /> : <ChevronUp size={22} />}
-        </button>
       </div>
-      {view && !in3d && (
-        <button className="view-btn" onClick={() => view.onChange('3d')}>
-          <Box size={18} />
-          Switch to 3D
-        </button>
-      )}
     </div>
   )
 }
-
-const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 function verb(turn: Turn | null): string {
   if (!turn) return 'Start on'
