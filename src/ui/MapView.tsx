@@ -54,6 +54,8 @@ type Props = {
   lastSeen?: LngLat | null
   /** While driving: keep these points in view with the map turned to this heading. */
   follow?: { bearing: number; points: LngLat[] } | null
+  /** Changes with each new route (a reroute, say): following picks up again even if a pan had paused it. */
+  followKey?: number
   /** Fly here whenever it changes, such as a place picked in search. */
   focus?: LngLat | null
   /** Something else is moving the camera (the route being built): fit, follow, frame and focus all wait. */
@@ -84,6 +86,7 @@ export function MapView({
   onPaint,
   squares,
   follow,
+  followKey,
   focus,
   held,
   still,
@@ -469,6 +472,11 @@ export function MapView({
 
   // Following the drive. A pan or zoom by hand pauses it until Recenter (or 20 s).
   const [pausedAt, setPausedAt] = useState(0)
+  const [pausedFor, setPausedFor] = useState(followKey)
+  if (pausedFor !== followKey) {
+    setPausedFor(followKey)
+    setPausedAt(0)
+  }
   useEffect(() => {
     if (!map) return
     const pause = (e: { originalEvent?: unknown }) => e.originalEvent && setPausedAt(Date.now())

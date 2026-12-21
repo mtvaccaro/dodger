@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { GET as icsHandler } from '../api/ics.js'
 
 test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ page }) => {
@@ -256,3 +256,89 @@ test.describe('location not yet allowed', () => {
     await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   })
 })
+
+test.describe('a wrong turn never strands the driver', () => {
+  const prefs = {
+    state: {
+      onboarded: true,
+      home: [-73.9795, 40.6748],
+      zones: { green: 5, yellow: 9, red: 14 },
+      calendarEdits: {},
+      expandRed: false,
+    },
+    version: 2,
+  }
+  /** Far from any route planned near home: up by 4th Ave and Bergen. */
+  const elsewhere: [number, number] = [-73.9815, 40.6825]
+
+  test('driving off the route plans a new one from where you are', async ({ page, context }) => {
+    await page.goto('/app/')
+    await page.evaluate((p) => localStorage.setItem('dodger.prefs', JSON.stringify(p)), prefs)
+    await page.reload()
+    await page.getByRole('button', { name: 'Find a spot' }).click()
+    await startDrive(page)
+    await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
+    // On the route where it starts, then a wrong turn: drive away from it.
+    await page.waitForTimeout(1500)
+    const driven = drive(context, [-73.9787, 40.6752], elsewhere, 15)
+    // It notices within a few seconds, plans from here, and the new route starts where you are.
+    await expect(page.locator('.drive-notice').first()).toContainText(/Off the route|Finding a new way/, {
+      timeout: 10_000,
+    })
+    await driven
+    await expect(page.locator('.drive-notice')).toHaveCount(0, { timeout: 15_000 })
+    await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible()
+  })
+
+  test('a route planned from a car you’ve left follows you once you drive', async ({ page, context }) => {
+    // Save the car where GPS is (6th Ave near Union).
+    await page.goto('/app/')
+    await page.getByRole('button', { name: 'Get started' }).click()
+    await page.getByRole('button', { name: 'Continue in browser' }).click()
+    await page.getByRole('button', { name: /Use my location/ }).click()
+    await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
+    await page.getByRole('button', { name: 'Save spot' }).click()
+    await page
+      .getByRole('dialog', { name: 'Add your move time to your calendar' })
+      .getByRole('button', { name: 'Not now' })
+      .click()
+    await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+    await page.evaluate((home) => {
+      const saved = JSON.parse(localStorage.getItem('dodger.prefs')!)
+      saved.state.home = home
+      localStorage.setItem('dodger.prefs', JSON.stringify(saved))
+    }, prefs.state.home)
+    // The phone is somewhere else now. Before driving, the route still starts at the parked car.
+    await context.setGeolocation({ longitude: elsewhere[0], latitude: elsewhere[1] })
+    await page.reload()
+    await page.getByRole('button', { name: 'Find a spot' }).click()
+    // Standing still away from the car: walk to it first. (With the map up that's after Start driving; with no map
+    // tiles, as here, it comes up by itself.)
+    const wait = page.getByRole('dialog', { name: 'Head to your car' })
+    const start = page.getByRole('button', { name: 'Start driving' })
+    await expect(wait.or(start).first()).toBeVisible({ timeout: 15_000 })
+    if (!(await wait.isVisible())) await start.click()
+    await expect(wait).toBeVisible()
+    await page.waitForTimeout(4000)
+    await expect(wait).toBeVisible()
+    // Driving from here: you're in the car already. The drive starts, and the route comes to you.
+    const driven = drive(context, elsewhere, [-73.9835, 40.684], 12)
+    await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('.drive-notice').first()).toContainText(/Off the route|Finding a new way/, {
+      timeout: 15_000,
+    })
+    await driven
+    await expect(page.locator('.drive-notice')).toHaveCount(0, { timeout: 15_000 })
+  })
+})
+
+/** Move the browser's GPS from `a` to `b` at `mps`, one fix every half second. */
+async function drive(context: BrowserContext, a: [number, number], b: [number, number], mps: number) {
+  const m = Math.hypot((b[0] - a[0]) * 84_300, (b[1] - a[1]) * 111_000)
+  const n = Math.max(1, Math.round(m / (mps / 2)))
+  for (let i = 1; i <= n; i++) {
+    const t = i / n
+    await context.setGeolocation({ longitude: a[0] + (b[0] - a[0]) * t, latitude: a[1] + (b[1] - a[1]) * t })
+    await new Promise((r) => setTimeout(r, 500))
+  }
+}

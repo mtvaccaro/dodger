@@ -33,6 +33,8 @@ export type TrackEvent =
   | 'route_follow_abandoned'
   | 'route_end_reached'
   | 'route_extended'
+  | 'route_rerouted'
+  | 'route_reroute_failed'
   // Activation
   | 'spot_saved'
   | 'park_guess_shown'
