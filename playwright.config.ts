@@ -21,6 +21,8 @@ export default defineConfig({
     // push is new enough and only the Home Screen is missing), and Chromium as Android Chrome on a Pixel.
     { name: 'iphone-safari', testMatch: 'devices.spec.ts', use: { ...devices['iPhone 15'], ...shared } },
     { name: 'android-chrome', testMatch: 'devices.spec.ts', use: { ...devices['Pixel 7'], ...shared } },
+    // Accounts with /api faked in the browser (e2e/accounts.spec.ts).
+    { name: 'accounts', testMatch: 'accounts.spec.ts', use: { ...devices['Pixel 7'], ...shared } },
   ],
   webServer: {
     command: `npm run build && npx vite preview --port ${port} --strictPort`,
