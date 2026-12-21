@@ -583,7 +583,7 @@ export function RouteReveal({
         ['Reading every parking sign', `${n(signs, 0)} signs: sweeping, meters, no parking`],
         [
           'Finding blocks nearby',
-          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within your walk` : '',
+          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks nearby` : '',
         ],
         ['Crossing off blocks in red', facts ? `${out} ${out === '1' ? 'block is' : 'blocks are'} out${reasons}` : ''],
         [

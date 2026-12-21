@@ -77,7 +77,7 @@ export default defineConfig({
       },
     }),
   ],
-  server: { host: true },
+  server: { host: true, watch: { ignored: ['**/.claude/worktrees/**'] } },
   optimizeDeps: { exclude: ['maplibre-gl'] },
   worker: { format: 'es' },
   test: { include: ['tests/**/*.test.ts', 'src/**/*.test.ts'] },
