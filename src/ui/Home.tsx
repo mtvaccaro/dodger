@@ -1014,15 +1014,17 @@ export function Home() {
               walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
               locating={parking.locating}
               routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
-              searchStartedAt={route && request ? searchStartedAt : null}
+              // Search time and the lap only count a drive the phone actually followed.
+              searchStartedAt={route && request && joined === route ? searchStartedAt : null}
               sides={parkingSides}
               onSide={(faceId) => setParking((p) => p && { ...p, faceId })}
               onCancel={() => setParking(null)}
               onDone={() => {
                 const parked = useParking.getState().car
-                // Saved from a drive: the lap replays it up to the stretch the guide was on. Saved by hand: no lap.
+                // Saved from a drive the phone followed: the lap replays it up to the stretch the guide was on. Saved by
+                // hand, or with a route open but never driven (no GPS on it): no lap.
                 const lap =
-                  route && parked && route.polyline.length > 1
+                  route && joined === route && parked && route.polyline.length > 1
                     ? buildLap(route, parked.at, byId, current ? { fromM: current.fromM, toM: current.toM } : undefined)
                     : null
                 setParking(null)
