@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   addMonths,
   liveStay,
@@ -24,11 +24,13 @@ import { fmtPast, fmtStay, fmtWhen, shortStreet } from './format.ts'
 export function StatsPage() {
   const car = useParking((s) => s.car)
   const history = useParking((s) => s.history)
+  const loaded = useParkingLoaded()
   const now = useNow(60_000)
 
+  // Once the saved spots have loaded from IndexedDB, so the event doesn't report an empty record.
   const viewed = useRef(false)
   useEffect(() => {
-    if (viewed.current) return
+    if (viewed.current || !loaded) return
     viewed.current = true
     const first = Math.min(...[...history, ...(car ? [car] : [])].map((s) => s.parkedAt.getTime()))
     track('stats_viewed', {
@@ -36,7 +38,7 @@ export function StatsPage() {
       moves_total: history.length,
       days_since_first_spot: isFinite(first) ? Math.floor((Date.now() - first) / 86400_000) : null,
     })
-  }, [car, history])
+  }, [car, history, loaded])
 
   const month = useMemo(() => monthSummary(history, car, monthOf(now), now), [history, car, now])
   const last = useMemo(() => monthSummary(history, car, addMonths(monthOf(now), -1), now), [history, car, now])
@@ -49,10 +51,7 @@ export function StatsPage() {
       {!car && !history.length ? (
         <section className="stat-card quiet">
           <h3>Your record starts with a saved spot</h3>
-          <p className="hint">
-            Save where you parked on Home. This page then shows how long the car has stayed put, your month and your
-            records.
-          </p>
+          <p className="hint">Save where you parked on Home.</p>
         </section>
       ) : (
         <>
@@ -74,11 +73,9 @@ export function StatsPage() {
                       <li key={b.faceId}>
                         <div>
                           <span>{shortStreet(b.place.split(', ')[0])}</span>
-                          <small>
-                            Parked here {b.times} {b.times === 1 ? 'time' : 'times'}
-                          </small>
+                          <small>{b.times === 1 ? '1 stay' : `Average of ${b.times} stays`}</small>
                         </div>
-                        <b>{fmtStay(b.score)}</b>
+                        <b>{fmtStay(b.score / b.times)}</b>
                       </li>
                     ))}
                   </ul>
@@ -95,7 +92,14 @@ export function StatsPage() {
   )
 }
 
-/** The current time, ticking every `ms` and when the page comes back to the front. */
+/** Whether the parked car and history have loaded from IndexedDB. */
+const onParkingLoaded = (cb: () => void) => useParking.persist.onFinishHydration(cb)
+const useParkingLoaded = () => useSyncExternalStore(onParkingLoaded, () => useParking.persist.hasHydrated())
+
+/**
+ * The current time, ticking every `ms`, when the page comes back to the front, and when the saved spot has loaded, so
+ * a stay doesn't show a minute behind.
+ */
 function useNow(ms: number): Date {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -103,8 +107,10 @@ function useNow(ms: number): Date {
     const id = setInterval(tick, ms)
     const shown = () => document.visibilityState === 'visible' && tick()
     document.addEventListener('visibilitychange', shown)
+    const offLoaded = onParkingLoaded(tick)
     return () => {
       clearInterval(id)
+      offLoaded()
       document.removeEventListener('visibilitychange', shown)
     }
   }, [ms])

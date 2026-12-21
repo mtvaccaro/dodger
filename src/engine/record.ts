@@ -19,11 +19,23 @@ export type Stay = {
 }
 
 const HOUR = 3600_000
+/**
+ * A spot with no move time is known good for 45 days (the rules horizon), no further. A car left saved past that has
+ * most likely moved without Moved the car, so its stay stops counting there.
+ */
+export const OPEN_STAY_CAP_HOURS = 45 * 24
+/** A month needs a spot saved on at least this many days before it can hold the fewest-moves record. */
+export const RECORD_MONTH_MIN_DAYS = 20
 
-/** Hours a stay was legal: from parking until the car left or the move time came, whichever was first. */
+/** When a stay stops counting: when the car left, the move time, or 45 days in, whichever is first. */
+function legalEnd(s: { parkedAt: Date; deadline?: Date | null }, leftAt: Date): number {
+  const cap = s.deadline ? s.deadline.getTime() : s.parkedAt.getTime() + OPEN_STAY_CAP_HOURS * HOUR
+  return Math.min(leftAt.getTime(), cap)
+}
+
+/** Hours a stay was legal: from parking until the car left or the move time came (45 days at most), whichever first. */
 export function legalHours(s: Pick<Stay, 'parkedAt' | 'leftAt' | 'deadline'>): number {
-  const end = s.deadline && s.deadline < s.leftAt ? s.deadline : s.leftAt
-  return Math.max(0, (end.getTime() - s.parkedAt.getTime()) / HOUR)
+  return Math.max(0, (legalEnd(s, s.leftAt) - s.parkedAt.getTime()) / HOUR)
 }
 
 export type LiveStay = {
@@ -74,17 +86,25 @@ export type MonthSummary = Ym & {
   daysPerSpot: number | null
   /** Any spot was saved during the month. */
   hasData: boolean
+  /** Days with a spot saved and still legal (each stay cut at its move time), for whether the month can hold a record. */
+  legalDays: number
 }
+
+/** The car's spot now, as the record needs it. */
+export type Current = { parkedAt: Date; deadline?: Date | null }
 
 /** A month of stays: the day strip, the moves and the average stay. `current` is the car's spot now, if any. */
 export function monthSummary(
   history: Stay[],
-  current: { parkedAt: Date } | null,
+  current: Current | null,
   ym: Ym,
   now = new Date(),
 ): MonthSummary {
   const spans: [number, number][] = history.map((s) => [s.parkedAt.getTime(), s.leftAt.getTime()])
   if (current) spans.push([current.parkedAt.getTime(), now.getTime()])
+  const legal: [number, number][] = history.map((s) => [s.parkedAt.getTime(), legalEnd(s, s.leftAt)])
+  if (current) legal.push([current.parkedAt.getTime(), legalEnd(current, now)])
+  let legalDays = 0
   const days: DayMark[] = []
   for (let d = 1; d <= daysIn(ym); d++) {
     const from = nyInstant(ym.year, ym.month, d).getTime()
@@ -95,6 +115,7 @@ export function monthSummary(
     }
     const moved = history.some((s) => s.leftAt.getTime() >= from && s.leftAt.getTime() < to)
     const parked = moved || spans.some(([a, b]) => a < to && b >= from)
+    if (legal.some(([a, b]) => a < to && b > from)) legalDays++
     days.push(moved ? 'moved' : parked ? 'parked' : 'none')
   }
   const left = history.filter((s) => monthIndex(monthOf(s.leftAt)) === monthIndex(ym))
@@ -104,6 +125,7 @@ export function monthSummary(
     moves: left.length,
     daysPerSpot: left.length ? left.reduce((a, s) => a + legalHours(s), 0) / left.length / 24 : null,
     hasData: days.some((d) => d === 'parked' || d === 'moved'),
+    legalDays,
   }
 }
 
@@ -111,15 +133,16 @@ export type Records = {
   /** The longest legal stay that ended without a ticket. */
   longestStay: { hours: number; place: string; leftAt: Date } | null
   /**
-   * The fewest moves in a complete month with spots saved. The month of the first spot doesn't count (it started part
-   * way through), nor does this month (it isn't over), so the record can't flip day to day.
+   * The fewest moves in a complete month with a legal spot saved on at least 20 days. The month of the first spot
+   * doesn't count (it started part way through), nor does this month (it isn't over), so the record can't flip day to
+   * day, and a month Dodger barely saw can't hold a record nobody could beat.
    */
   fewestMoves: (Ym & { moves: number }) | null
   /** Moves away from a street-cleaning spot, and how many of them came before the sweep. */
   beforeSweep: { before: number; of: number }
 }
 
-export function records(history: Stay[], current: { parkedAt: Date } | null, now = new Date()): Records {
+export function records(history: Stay[], current: Current | null, now = new Date()): Records {
   let longestStay: Records['longestStay'] = null
   for (const s of history) {
     if (s.ticket) continue
@@ -134,7 +157,7 @@ export function records(history: Stay[], current: { parkedAt: Date } | null, now
     const thisMonth = monthIndex(monthOf(now))
     for (let ym = addMonths(first, 1); monthIndex(ym) < thisMonth; ym = addMonths(ym, 1)) {
       const m = monthSummary(history, current, ym, now)
-      if (m.hasData && (!fewestMoves || m.moves < fewestMoves.moves)) fewestMoves = { ...ym, moves: m.moves }
+      if (m.legalDays >= RECORD_MONTH_MIN_DAYS && (!fewestMoves || m.moves < fewestMoves.moves)) fewestMoves = { ...ym, moves: m.moves }
     }
   }
 
