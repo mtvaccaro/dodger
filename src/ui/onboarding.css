@@ -42,6 +42,61 @@
   align-self: center;
 }
 
+/* Welcome: a short map across the top that fades into the page, like a page cover, with the logo set on its edge. */
+.fr-page.fr-welcome {
+  padding-top: 0;
+  gap: 18px;
+}
+.fr-cover {
+  position: relative;
+  flex: none;
+  height: calc(env(safe-area-inset-top) + 168px);
+  margin: 0 calc(50% - 50vw) -46px;
+  overflow: hidden;
+}
+.fr-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fr-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.55) 70%, var(--bg) 100%);
+}
+.fr-welcome > .logo {
+  position: relative;
+  box-shadow: 0 0 0 4px var(--bg);
+}
+.fr-welcome .fr-head h1 {
+  font-size: 30px;
+}
+/* One line per point, no second line. */
+.fr-feats.fr-feats-short {
+  gap: 12px;
+}
+.fr-feats.fr-feats-short li {
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+}
+.fr-feats.fr-feats-short .fr-ic {
+  grid-row: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.fr-feats.fr-feats-short span:not(.fr-ic) {
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.3;
+}
+.fr-page > .hint.small.fr-fine {
+  font-size: 12px;
+  text-align: center;
+}
+
 /* Three things Dodger does, each with an icon tile. */
 .fr-feats {
   list-style: none;

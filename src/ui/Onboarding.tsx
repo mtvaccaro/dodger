@@ -9,6 +9,7 @@ import { MUTED } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, loadDataset } from './dataset.ts'
 import { AndroidInstall, InstallGate } from './InstallGate.tsx'
 import { locate } from './location.ts'
+import welcomeMap from './brand/welcome-map.svg'
 import { Logo } from './Logo.tsx'
 import { MapView } from './MapView.tsx'
 import { ParkFlow } from './ParkFlow.tsx'
@@ -130,44 +131,47 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   if (step === 'welcome')
     return (
       <div className="app first-run">
-        <div className="fr-page">
+        <div className={`fr-page ${privacy ? '' : 'fr-welcome'}`}>
           {privacy ? (
             <div className="fr-privacy">
               <PrivacyNote onBack={() => setPrivacy(false)} backLabel="Back" />
             </div>
           ) : (
             <>
+              <div className="fr-cover" aria-hidden="true">
+                <img src={welcomeMap} alt="" />
+              </div>
               <Logo size={56} />
               <div className="fr-head">
                 <h1>Move your car less often</h1>
-                <p>Dodger finds the blocks near you that stay legal longest and reminds you before the sweep.</p>
+                <p>
+                  Dodger plans the best route to find a parking spot. Once you’re parked, it reminds you when to move
+                  and helps you find the next one.
+                </p>
               </div>
-              <ul className="fr-feats">
+              <ul className="fr-feats fr-feats-short">
                 <li>
                   <span className="fr-ic">
                     <Route size={20} />
                   </span>
-                  <b>One drive past the best blocks</b>
-                  <span>Ordered by how long each stays legal.</span>
+                  <span>One drive past the best blocks</span>
                 </li>
                 <li>
                   <span className="fr-ic">
                     <BellRing size={20} />
                   </span>
-                  <b>A reminder before the sweep</b>
-                  <span>Holidays and suspensions through 2027 are built in.</span>
+                  <span>Reminders before your block’s sweep</span>
                 </li>
                 <li>
                   <span className="fr-ic">
                     <Signpost size={20} />
                   </span>
-                  <b>From the city’s sign data</b>
-                  <span>The posted sign always wins.</span>
+                  <span>Built from the city’s parking signs</span>
                 </li>
               </ul>
               <div className="fr-grow" />
-              <p className="hint small">
-                Today, your spot and home pin are saved on this phone.{' '}
+              <p className="hint small fr-fine">
+                Today, GPS stays on this phone.{' '}
                 <button className="text-link" onClick={() => setPrivacy(true)}>
                   What Dodger stores
                 </button>
@@ -247,7 +251,11 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             className="ghost small"
             onClick={() => {
               stepsDone.current++
-              track('walkthrough_step_completed', { step_name: 'car', step_index: STEP_INDEX.car, method: 'not_parked' })
+              track('walkthrough_step_completed', {
+                step_name: 'car',
+                step_index: STEP_INDEX.car,
+                method: 'not_parked',
+              })
               afterReminders()
             }}
           >
