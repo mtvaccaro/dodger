@@ -5,7 +5,7 @@ import { BRAND, CANVAS_FONT, SCORE_COLOR } from './colors.ts'
 
 /**
  * The Victory Lap map, drawn as a pure function of time: `draw(g, t)` paints the frame `t` ms after the start, with
- * every moving part (car, chevrons, sparkles, "+1"s, confetti, rings) worked out from `t` rather than stepped frame by
+ * every moving part (car, trail, sparkles, "+1"s, confetti, rings) worked out from `t` rather than stepped frame by
  * frame. A dropped frame then can't make anything jump, and the same scene drives both the card in the app and the
  * exported video. Sounds come out as a list of timed events, played on the audio clock.
  */
@@ -121,15 +121,28 @@ function nearbyStreets(ds: Dataset, project: (p: LngLat) => Pt, w: number, h: nu
   return out
 }
 
-function chevron(g: CanvasRenderingContext2D, p: Pt, dir: Pt, r: number) {
-  const [dx, dy] = dir
-  const [nx, ny] = [-dy, dx]
-  g.lineWidth = Math.max(1.6, r * 0.55)
+/** Small round dots every `gap` px along a polyline: the faint trail of the drive still to come. */
+function dotTrail(g: CanvasRenderingContext2D, pts: Pt[], upTo: number, gap: number, r: number) {
+  let left = 0
+  let walked = 0
   g.beginPath()
-  g.moveTo(p[0] - dx * r * 0.5 + nx * r, p[1] - dy * r * 0.5 + ny * r)
-  g.lineTo(p[0] + dx * r * 0.5, p[1] + dy * r * 0.5)
-  g.lineTo(p[0] - dx * r * 0.5 - nx * r, p[1] - dy * r * 0.5 - ny * r)
-  g.stroke()
+  for (let i = 1; i < pts.length && walked < upTo; i++) {
+    const [ax, ay] = pts[i - 1]
+    const [bx, by] = pts[i]
+    const len = Math.hypot(bx - ax, by - ay)
+    let d = left
+    while (d <= len && walked + d <= upTo) {
+      const k = len ? d / len : 0
+      const x = ax + (bx - ax) * k
+      const y = ay + (by - ay) * k
+      g.moveTo(x + r, y)
+      g.arc(x, y, r, 0, Math.PI * 2)
+      d += gap
+    }
+    left = d - len
+    walked += len
+  }
+  g.fill()
 }
 
 export type SceneOptions = {
@@ -154,19 +167,19 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
   const uAt = (t: number) => (driveMs ? clamp01((t - delay) / driveMs) : t >= delay ? 1 : 0)
   const timeOf = (frac: number) => delay + driveMs * easeInv(clamp01(frac))
 
-  // Chevrons in proportion to the drive: about one per 45 m, 8 to 28 in all, and never closer than 22 px in the
-  // finished framing. Each is eaten when the car reaches it.
+  // Beats along the drive: about one per 45 m, 8 to 28 in all, and never closer than 22 px in the finished framing.
+  // Each one blips and throws off sparkles as the car passes it.
   const count = Math.min(28, Math.max(8, Math.round(L.total / 45)))
   const step = Math.max(L.total / (count + 1), 22 / L.pxPerM)
-  const dots: { m: number; at: number; p: Pt; dir: Pt; sparks: Pt[] }[] = []
+  const dots: { m: number; at: number; p: Pt; sparks: Pt[] }[] = []
   const rand = rng(lap.line.length * 7919 + Math.round(L.total))
   for (let m = step; m < L.total - step * 0.5; m += step) {
-    const { p, dir } = L.at(m)
+    const { p } = L.at(m)
     const sparks: Pt[] = [0, 1, 2].map(() => {
       const a = rand() * Math.PI * 2
       return [Math.cos(a) * 84, Math.sin(a) * 84 - 24]
     })
-    dots.push({ m, at: timeOf(m / L.total), p, dir, sparks })
+    dots.push({ m, at: timeOf(m / L.total), p, sparks })
   }
   // Each block ticks over when the car is halfway into it, with a "+1" where the car is.
   const blockTimes: number[] = []
@@ -190,6 +203,13 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
     ...blockTimes.filter((t) => t < landAt).map((at) => ({ at, kind: 'block' as const, v: 0 })),
     { at: landAt, kind: 'fanfare', v: 0 },
   ]
+
+  // Before the car sets off, the route traces itself on as a faint dotted trail, start to spot.
+  const traceMs = Math.min(delay * 0.85, 650)
+  let linePx = 0
+  for (let i = 1; i < L.pts.length; i++)
+    linePx += Math.hypot(L.pts[i][0] - L.pts[i - 1][0], L.pts[i][1] - L.pts[i - 1][1])
+  const start = L.pts[0]
 
   /** Heading averaged over a short stretch of road, so the car turns corners instead of snapping round them. */
   const headingAt = (m: number): Pt => {
@@ -238,6 +258,19 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
       for (const s of streets) s.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])))
       g.stroke()
     }
+    // The route ahead: a faint dotted trail, traced on from the start before the car sets off. The car's solid line
+    // covers the dots as it goes, so the trail is eaten behind it.
+    const traced = traceMs > 0 ? easeOut(clamp01(t / traceMs)) * linePx : linePx
+    if (u < 1 && traced > 0) {
+      g.fillStyle = '#ffffff5c'
+      dotTrail(g, L.pts, traced, 7 / z, 1.25 / z)
+      // Where the drive began: a small hollow ring.
+      g.strokeStyle = '#ffffff5c'
+      g.lineWidth = 1.5 / z
+      g.beginPath()
+      g.arc(start[0], start[1], 4.5, 0, Math.PI * 2)
+      g.stroke()
+    }
     // Driven so far: a soft wide glow under a solid line (cheaper and steadier than a canvas shadow).
     if (m > 0) {
       g.beginPath()
@@ -251,22 +284,22 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
       g.lineWidth = 4
       g.stroke()
     }
-    // Chevrons ahead; eaten ones pop white and fade, throwing off three sparkles.
+    // Each beat the car passes: a quick white ring off the line and three sparkles.
     let lastEat = -1e9
-    g.strokeStyle = YELLOW
-    g.globalAlpha = 0.9
-    for (const d of dots) if (d.at > t) chevron(g, d.p, d.dir, 4)
-    g.strokeStyle = '#fff'
     for (const d of dots) {
-      if (d.at > t) continue
+      if (d.at > t || !driveMs) continue
       lastEat = Math.max(lastEat, d.at)
-      const age = (t - d.at) / 260
-      if (age <= 1 && driveMs) {
-        g.globalAlpha = 1 - age
-        chevron(g, d.p, d.dir, 4 * (1 + age * 1.4))
+      const age = (t - d.at) / 300
+      if (age <= 1) {
+        g.globalAlpha = 0.85 * (1 - age)
+        g.strokeStyle = '#fff'
+        g.lineWidth = 1.5
+        g.beginPath()
+        g.arc(d.p[0], d.p[1], 4 + easeOut(age) * 9, 0, Math.PI * 2)
+        g.stroke()
       }
       const sa = (t - d.at) / 420
-      if (sa <= 1 && driveMs && t < landAt + 200) {
+      if (sa <= 1 && t < landAt + 200) {
         const a = (t - d.at) / 1000
         g.globalAlpha = 1 - sa
         g.fillStyle = sa < 0.3 ? '#fff' : YELLOW
@@ -277,6 +310,7 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
         }
       }
     }
+    g.globalAlpha = 1
     // "+1" for each block, rising off the car.
     g.font = `800 ${Math.round(13 / z)}px ${FONT}`
     g.textAlign = 'center'
@@ -307,7 +341,7 @@ export function lapScene(lap: Lap, ds: Dataset | null, W: number, H: number, fra
       g.stroke()
     }
     g.globalAlpha = 1
-    // The car: a yellow puck, stretched with speed, swelling a touch with each chevron, landing as a bouncing "P".
+    // The car: a yellow puck, stretched with speed, swelling a touch at each beat, landing as a bouncing "P".
     const carP = since >= 0 ? end : head.p
     const gulp = since < 0 ? Math.max(0, 1 - (t - lastEat) / 160) : 0
     const land = since < 0 ? 1 : easeBack(Math.min(1, since / 0.45))

@@ -2,7 +2,7 @@ import type { SoundEvent } from './lapScene.ts'
 
 /**
  * Victory Lap sounds, synthesized with Web Audio so there's nothing to download or cache: a soft blip for each
- * chevron the car eats (climbing a major scale as the lap goes on), a brighter tick for each block, a chord and a
+ * beat the car passes on its trail (climbing a major scale as the lap goes on), a brighter tick for each block, a chord and a
  * shimmer when it parks, and quiet ticks while the score counts up.
  *
  * The scene hands over every sound with its time, and they're all scheduled on the audio clock at once, so they land
