@@ -196,7 +196,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             Moved the car
           </button>
           {car.hasPhoto && (
-            <button className="ghost sign-photo-btn" aria-label="Sign photo" onClick={() => setShowPhoto(true)}>
+            <button className="ghost sign-photo-btn" aria-label="Sign photo" title="Sign photo" onClick={() => setShowPhoto(true)}>
               <Camera size={18} />
             </button>
           )}

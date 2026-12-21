@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { photoFor } from '../store/parking.ts'
+import { photoFor, useParking } from '../store/parking.ts'
 
 /** The sign photo saved with this spot, full screen. It stays on this phone. */
 export function SignPhoto({ carId, onClose }: { carId: string; onClose: () => void }) {
@@ -10,7 +10,11 @@ export function SignPhoto({ carId, onClose }: { carId: string; onClose: () => vo
   useEffect(() => {
     let made: string | null = null
     photoFor(carId).then((blob) => {
-      if (!blob) return setMissing(true)
+      if (!blob) {
+        // Gone from this phone (storage cleared): stop offering it.
+        useParking.getState().updateCar({ hasPhoto: false })
+        return setMissing(true)
+      }
       made = URL.createObjectURL(blob)
       setUrl(made)
     })
@@ -18,6 +22,11 @@ export function SignPhoto({ carId, onClose }: { carId: string; onClose: () => vo
       if (made) URL.revokeObjectURL(made)
     }
   }, [carId])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   // On the page itself, over the tab bar and wordmark, not inside the card.
   return createPortal(
     <div className="ask-backdrop sign-photo" role="dialog" aria-modal="true" aria-label="Sign photo" onClick={onClose}>
