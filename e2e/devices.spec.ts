@@ -241,7 +241,7 @@ test('parked card, route preview and the tab bar', async ({ page }) => {
   const parkedHere = page.getByRole('button', { name: 'Parked here' })
   await expect(start.or(parkedHere)).toBeVisible({ timeout: 30_000 })
   await expect(bar).toHaveCount(0)
-  await expect(start).toBeVisible()
+  // Either path: the route preview (Start driving), or straight to the drive when the plan beat the map's style.
   if (await start.isVisible()) {
     await expectNoSideScroll(page)
     await start.click()

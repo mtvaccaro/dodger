@@ -144,3 +144,28 @@ describe('rerouting again after a failure', () => {
     expect([0, 1, 2, 3, 4, 5, 9].map(rerouteWaitMs)).toEqual([4000, 4000, 8000, 16000, 30000, 30000, 30000])
   })
 })
+
+describe('driving speed, without the phone’s speed', () => {
+  const p0: LngLat = [-73.98, 40.67]
+  const east = (m: number): LngLat => [p0[0] + m / 84_300, p0[1]]
+
+  it('never reads one jump that then stays put as driving, however far or vague', () => {
+    for (const acc of [5, 10, 20, 30, 50])
+      for (const shift of [80, 100, 150, 200, 300]) {
+        let track: TrackFix[] = []
+        let driving = 0
+        for (let t = 0; t <= 60; t++) {
+          track = addFix(track, { at: t < 25 ? p0 : east(shift), t: t * 1000, speed: null, acc })
+          if (isDrivingSpeed(track)) driving++
+        }
+        expect(driving, `accuracy ${acc} m, jump ${shift} m`).toBe(0)
+      }
+  })
+
+  it('counts pulling away from a light without waiting for the stop to age out', () => {
+    let track: TrackFix[] = []
+    for (let t = 0; t <= 12; t++) track = addFix(track, { at: p0, t: t * 1000, acc: 5 })
+    for (let s = 1; s <= 8; s++) track = addFix(track, { at: east(8 * s), t: (12 + s) * 1000, acc: 5 })
+    expect(isDrivingSpeed(track)).toBe(true)
+  })
+})
