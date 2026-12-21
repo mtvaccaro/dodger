@@ -1,17 +1,19 @@
+import { put } from '@vercel/blob'
 import { randomBytes } from 'node:crypto'
 import { LIMITS, clientKey, json, rateLimit } from './_lib/push.js'
-import { missingS3Config, putObject } from './_lib/s3.js'
 
 /**
  * A sign photo the driver chose to send from Save spot (src/ui/signPhotoUpload.ts), so Dodger can check the sign
  * against its block data. Multipart form: `photo` (JPEG, already downscaled and re-encoded on the phone, so it has no
  * EXIF), `faceId`, `side` (L or R), `rule` (the rules the app showed for the block) and `savedAt`.
  *
- * Stored in the bucket as signs/<faceId>/<side>/<random>.jpg with that block, side, rule and the hour the spot was
- * saved. No coordinates, device id, user id or IP. Metadata segments left in the JPEG are dropped here too.
- * Review them with `node scripts/review/sign-photos.mjs`.
+ * Stored in the private Vercel Blob store `dodger-sign-photos` as signs/<faceId>/<side>/<id>.jpg, with a record next to
+ * it, <id>.json: the block, side, rules shown and the hour the spot was saved (Blob has no custom metadata). No
+ * coordinates, device id, user id or IP. Metadata segments left in the JPEG are dropped here too.
+ * Review them with `vercel env run -e production -- node scripts/review/sign-photos.mjs`.
  *
- * Env: the bucket (api/_lib/s3.js) and Upstash Redis for the rate limit. Missing ones get a 503 with the list.
+ * Env: BLOB_READ_WRITE_TOKEN (set by connecting the store) and Upstash Redis for the rate limit. Missing ones get a
+ * 503 with the list.
  */
 
 /** Vercel's request body limit is 4.5 MB; a 1600 px JPEG is far under this. */
@@ -21,7 +23,10 @@ const FACE_ID = /^\d{1,7}[LR]$/
 /** @param {Request} req */
 export async function POST(req) {
   const redisSet = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
-  const missing = [...(redisSet ? [] : ['UPSTASH_REDIS_REST_URL or KV_REST_API_URL']), ...missingS3Config()]
+  const missing = [
+    ...(redisSet ? [] : ['UPSTASH_REDIS_REST_URL or KV_REST_API_URL']),
+    ...(process.env.BLOB_READ_WRITE_TOKEN ? [] : ['BLOB_READ_WRITE_TOKEN']),
+  ]
   if (missing.length) return json({ error: 'sign photos not configured', missing }, 503)
 
   const size = Number(req.headers.get('content-length') || 0)
@@ -49,15 +54,12 @@ export async function POST(req) {
   const bytes = new Uint8Array(await photo.arrayBuffer())
   if (!isJpeg(bytes)) return json({ error: 'not a jpeg' }, 415)
 
-  const savedHour = hourOf(String(form.get('savedAt') ?? ''))
-  const key = `signs/${faceId}/${side}/${randomBytes(12).toString('hex')}.jpg`
+  const record = { faceId, side, rule, savedHour: hourOf(String(form.get('savedAt') ?? '')) }
+  const base = `signs/${faceId}/${side}/${randomBytes(12).toString('hex')}`
   try {
-    await putObject(key, stripJpegMetadata(bytes), 'image/jpeg', {
-      'face-id': faceId,
-      side,
-      rule,
-      'saved-hour': savedHour,
-    })
+    const opts = /** @type {const} */ ({ access: 'private', addRandomSuffix: false })
+    await put(`${base}.jpg`, Buffer.from(stripJpegMetadata(bytes)), { ...opts, contentType: 'image/jpeg' })
+    await put(`${base}.json`, JSON.stringify(record), { ...opts, contentType: 'application/json' })
   } catch (e) {
     console.error('sign photo upload failed:', e.message)
     return json({ error: 'storage failed' }, 502)

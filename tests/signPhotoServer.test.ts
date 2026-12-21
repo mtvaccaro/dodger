@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// In-memory Redis for the rate limit, and a fake S3 behind fetch.
+// In-memory Redis for the rate limit, and Vercel Blob's put.
 const counts = new Map<string, number>()
 vi.mock('@upstash/redis', () => ({
   Redis: class {
@@ -13,21 +13,23 @@ vi.mock('@upstash/redis', () => ({
   },
 }))
 
-const { POST, hourOf, stripJpegMetadata, isJpeg } = await import('../api/sign-photo.js')
-const { signRequest } = await import('../api/_lib/s3.js')
-
-type Put = { url: string; headers: Record<string, string>; body: Uint8Array }
+type Put = { path: string; body: Buffer | string; opts: Record<string, unknown> }
 let puts: Put[] = []
-let s3Status = 200
+let blobFails = false
+vi.mock('@vercel/blob', () => ({
+  async put(path: string, body: Buffer | string, opts: Record<string, unknown>) {
+    if (blobFails) throw new Error('Vercel Blob: Access denied')
+    puts.push({ path, body, opts })
+    return { pathname: path, url: `https://store.private.blob.vercel-storage.com/${path}` }
+  },
+}))
+
+const { POST, hourOf, stripJpegMetadata, isJpeg } = await import('../api/sign-photo.js')
 
 const ENV = {
   UPSTASH_REDIS_REST_URL: 'https://redis.test',
   UPSTASH_REDIS_REST_TOKEN: 't',
-  AWS_ACCESS_KEY_ID: 'AKIDTEST',
-  AWS_SECRET_ACCESS_KEY: 'secret',
-  AWS_ENDPOINT_URL_S3: 'https://fly.storage.tigris.dev',
-  AWS_REGION: 'auto',
-  SIGN_PHOTOS_BUCKET: 'dodger-signs',
+  BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_test',
 }
 
 /** A JPEG with an EXIF (APP1) segment holding a fake GPS tag, a JFIF APP0 and a comment. */
@@ -80,47 +82,44 @@ const good = () => ({
 beforeEach(() => {
   Object.assign(process.env, ENV)
   puts = []
-  s3Status = 200
+  blobFails = false
   counts.clear()
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    puts.push({ url, headers: init.headers as Record<string, string>, body: init.body as Uint8Array })
-    return new Response(s3Status === 200 ? '' : '<Error>AccessDenied</Error>', { status: s3Status })
-  })
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-21T15:05:00Z'))
 })
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllGlobals()
   for (const k of Object.keys(ENV)) delete process.env[k]
 })
 
 describe('POST /api/sign-photo', () => {
-  it('stores the photo under the block and side with only block, side, rule and hour', async () => {
+  it('stores the photo privately under the block and side, with a record of block, side, rule and hour', async () => {
     const res = await POST(request(good()))
     expect(res.status).toBe(200)
-    expect(puts).toHaveLength(1)
-    const { url, headers, body } = puts[0]
-    expect(url).toMatch(/^https:\/\/fly\.storage\.tigris\.dev\/dodger-signs\/signs\/1234R\/R\/[0-9a-f]{24}\.jpg$/)
-    expect(headers['content-type']).toBe('image/jpeg')
-    expect(headers['x-amz-meta-face-id']).toBe('1234R')
-    expect(headers['x-amz-meta-side']).toBe('R')
-    expect(decodeURIComponent(headers['x-amz-meta-rule'])).toBe('No parking Mon & Thu 9–10:30 AM')
-    expect(decodeURIComponent(headers['x-amz-meta-saved-hour'])).toBe('2026-12-21T14:00:00.000Z')
-    expect(headers.authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIDTEST\/20261221\/auto\/s3\/aws4_request/)
-    // Nothing that identifies the phone or where it was.
-    const meta = Object.keys(headers).filter((k) => k.startsWith('x-amz-meta-'))
-    expect(meta.sort()).toEqual(['x-amz-meta-face-id', 'x-amz-meta-rule', 'x-amz-meta-saved-hour', 'x-amz-meta-side'])
-    expect(Buffer.from(body).includes('GPSLatitude')).toBe(false)
-    expect(Buffer.from(body).includes('JFIF')).toBe(true)
+    expect(puts).toHaveLength(2)
+    const [photo, record] = puts
+    expect(photo.path).toMatch(/^signs\/1234R\/R\/[0-9a-f]{24}\.jpg$/)
+    expect(record.path).toBe(photo.path.replace(/\.jpg$/, '.json'))
+    expect(photo.opts).toMatchObject({ access: 'private', contentType: 'image/jpeg', addRandomSuffix: false })
+    expect(record.opts).toMatchObject({ access: 'private', contentType: 'application/json' })
+    // Only these four fields: nothing that identifies the phone or where it was.
+    expect(JSON.parse(record.body as string)).toEqual({
+      faceId: '1234R',
+      side: 'R',
+      rule: 'No parking Mon & Thu 9–10:30 AM',
+      savedHour: '2026-12-21T14:00:00.000Z',
+    })
+    const jpeg = photo.body as Buffer
+    expect(isJpeg(jpeg)).toBe(true)
+    expect(jpeg.includes('GPSLatitude')).toBe(false)
+    expect(jpeg.includes('JFIF')).toBe(true)
   })
 
   it('answers 503 with what is missing', async () => {
-    delete process.env.SIGN_PHOTOS_BUCKET
-    delete process.env.AWS_SECRET_ACCESS_KEY
+    delete process.env.BLOB_READ_WRITE_TOKEN
     const res = await POST(request(good()))
     expect(res.status).toBe(503)
-    expect((await res.json()).missing).toEqual(['AWS_SECRET_ACCESS_KEY', 'SIGN_PHOTOS_BUCKET'])
+    expect((await res.json()).missing).toEqual(['BLOB_READ_WRITE_TOKEN'])
     expect(puts).toHaveLength(0)
   })
 
@@ -141,8 +140,8 @@ describe('POST /api/sign-photo', () => {
     expect((await POST(request(good()))).status).toBe(429)
   })
 
-  it('says so when the bucket refuses', async () => {
-    s3Status = 403
+  it('says so when Blob refuses', async () => {
+    blobFails = true
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect((await POST(request(good()))).status).toBe(502)
   })
@@ -161,21 +160,5 @@ describe('helpers', () => {
     expect(isJpeg(b)).toBe(true)
     expect(stripJpegMetadata(b)).toEqual(b)
     expect(Buffer.from(b).includes('comment')).toBe(false)
-  })
-
-  it('signs like the AWS SigV4 examples', () => {
-    const creds = {
-      key: 'AKIAIOSFODNN7EXAMPLE',
-      secret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
-      region: 'us-east-1',
-    }
-    const url = new URL('https://examplebucket.s3.amazonaws.com/test.txt')
-    const now = new Date('2013-05-24T00:00:00Z')
-    expect(signRequest({ method: 'GET', url, creds, presign: 86400, now }).url).toMatch(
-      /X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404$/,
-    )
-    expect(
-      signRequest({ method: 'GET', url, creds, headers: { range: 'bytes=0-9' }, now }).headers.authorization,
-    ).toMatch(/Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/)
   })
 })
