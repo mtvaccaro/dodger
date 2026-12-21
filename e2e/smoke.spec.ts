@@ -1,6 +1,16 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { GET as icsHandler } from '../api/ics.js'
 
+/**
+ * Reminders depend on the time: a spot saved during its own sweep has none left to set. Every test runs at a fixed
+ * time so it passes the same whenever it runs: a Tuesday morning, two sweeps of the GPS block (President St) still
+ * ahead. A test can set another time with a `clock` annotation.
+ */
+test.beforeEach(async ({ page }, info) => {
+  const at = info.annotations.find((a) => a.type === 'clock')?.description ?? '2027-01-05T08:00:00-05:00'
+  await page.clock.install({ time: new Date(at) })
+})
+
 test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ page }) => {
   await page.goto('/app/')
   // The first run says what Dodger does before it asks for anything.
@@ -186,6 +196,32 @@ test('first run saves where the car is, then asks about reminders', async ({ pag
   await ask.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
 })
+
+test(
+  'parked in a sweep that’s on: no reminders to set, and no calendar offered',
+  // Monday 12:30 PM: the north side of President St (6th to 5th Ave) is swept 11:30 AM to 1 PM, so the move time is
+  // now and every reminder's time has passed.
+  { annotation: { type: 'clock', description: '2027-01-04T12:30:00-05:00' } },
+  async ({ page }) => {
+    await page.goto('/app/')
+    await page.getByRole('button', { name: 'Get started' }).click()
+    await page.getByRole('button', { name: 'Continue in browser' }).click()
+    await page.getByRole('button', { name: /Use my location/ }).click()
+    await page
+      .getByRole('radiogroup', { name: 'Which side did you park on?' })
+      .getByRole('radio', { name: /North/ })
+      .click()
+    await page.getByRole('button', { name: 'Save spot' }).click()
+    // Nothing to ask about: no reminders ask, and the toast says so.
+    await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: /Add your move time|Get reminded/ })).toHaveCount(0)
+    await expect(page.getByRole('status')).toContainText('No reminders left')
+    // Reminders says why there's no calendar button, and offers none.
+    await page.getByRole('button', { name: /No reminders left\. Manage reminders/ }).click()
+    await expect(page.getByText('No reminders left before this move. Nothing to add to your calendar.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add to calendar' })).toHaveCount(0)
+  },
+)
 
 test('someone set up before the car-first run keeps their home and rings', async ({ page }) => {
   await page.goto('/app/')

@@ -242,6 +242,8 @@ const calendarDetails = (car: ParkedCar) => `Spot: ${car.place}. Always check th
  */
 export function exportIcs(car: ParkedCar) {
   const reminders = remindersFor(car)
+  // Nothing left to remind about: an empty calendar file (or link, which api/ics.js refuses) helps no one.
+  if (!reminders.length) return
   const uid = `dodger-${car.id}`
   if (isIOS && navigator.onLine) {
     const d = {

@@ -30,6 +30,16 @@ const UA = {
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 
+/**
+ * Reminders depend on the time: a spot saved during its own sweep has none left to set. Every test runs at a fixed
+ * time so it passes the same whenever it runs: a Tuesday morning, two sweeps of the GPS block (President St) still
+ * ahead. A test can set another time with a `clock` annotation.
+ */
+test.beforeEach(async ({ page }, info) => {
+  const at = info.annotations.find((a) => a.type === 'clock')?.description ?? '2027-01-05T08:00:00-05:00'
+  await page.clock.install({ time: new Date(at) })
+})
+
 /** Welcome → (the iPhone install guide, skipped) → Where's your car? */
 async function toCarStep(page: Page) {
   await page.goto('/app/')

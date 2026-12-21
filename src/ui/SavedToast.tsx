@@ -26,7 +26,10 @@ function Text({ car }: { car: ParkedCar }) {
   )
   if (state.summary === 'nothing') return <>Spot saved{sep}No move time in the next 45 days</>
   const reminders =
-    state.summary === 'push' ? (
+    state.on && !state.pending ? (
+      // The move time is now: no reminders to set, and nothing to add to a calendar.
+      <span className="warn">No reminders left</span>
+    ) : state.summary === 'push' ? (
       <span className="good">Reminders on</span>
     ) : state.status === 'on' && state.on && syncing ? (
       'Setting reminders…'
