@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 import { mockGps } from './scripts/dev/mockGps.ts'
 import { execSync } from 'node:child_process'
+import { relative } from 'node:path'
 
 /** Which build is running, for the Note tool: the commit and when it was built. */
 const gitSha = (() => {
@@ -77,7 +78,12 @@ export default defineConfig({
       },
     }),
   ],
-  server: { host: true, watch: { ignored: ['**/.claude/worktrees/**'] } },
+  server: {
+    host: true,
+    // Other sessions' worktrees sit under .claude/worktrees; their edits shouldn't reload this server. Relative to the
+    // folder the server runs in, so a server inside a worktree still sees its own files.
+    watch: { ignored: (p: string) => relative(process.cwd(), p).includes('.claude/worktrees') },
+  },
   optimizeDeps: { exclude: ['maplibre-gl'] },
   worker: { format: 'es' },
   test: { include: ['tests/**/*.test.ts', 'src/**/*.test.ts'] },
