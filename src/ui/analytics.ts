@@ -23,6 +23,8 @@ export type TrackEvent =
   | 'location_ask_skipped'
   | 'report_sent'
   | 'feedback_sent'
+  | 'sign_photo_sent'
+  | 'sign_photo_share_changed'
   | 'location_permission_granted'
   | 'location_permission_denied'
   // Routes and drives

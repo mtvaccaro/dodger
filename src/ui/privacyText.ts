@@ -7,13 +7,14 @@
  * "won't". Every claim is backed by code:
  * - phone: src/store/ (prefs in localStorage, spot, photos and history in IndexedDB), src/ui/device.ts
  * - server: api/_lib/push.js (device record, 120-day expiry, spot cleared at the move-by time), api/push/,
- *   api/waitlist.js and api/_lib/notify.js (questions), api/feedback.js (feedback)
+ *   api/waitlist.js and api/_lib/notify.js (questions), api/feedback.js (feedback), api/sign-photo.js and
+ *   src/ui/signPhotoUpload.ts and signPhotoPrep.ts (sign photos, opt-in: prefs.signPhotoShare)
  * - shared: src/ui/geocode.ts (only the typed text and the coverage area go out), src/drive3d/atmosphere.ts (fixed
  *   point), api/ics.js (nothing stored), src/engine/ics.ts, src/ui/analytics.ts and site/mp.js (replays mask
  *   `.mp-mask`, the search box), docs/tracking-plan.md
  * Change this when any of those change, and move PRIVACY_UPDATED.
  */
-export const PRIVACY_UPDATED = 'December 20, 2026'
+export const PRIVACY_UPDATED = 'December 21, 2026'
 
 export const PRIVACY_HEADLINE = 'Where your data lives'
 
@@ -34,10 +35,10 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
   {
     id: 'phone',
     title: 'On your phone',
-    summary: 'Your home pin, parked spot, photos and move history.',
+    summary: 'Your home pin, parked spot, sign photos and move history.',
     details: [
       {
-        text: 'Your home pin, walk settings, parked spot, spot photos and move history are saved in this browser on this phone.',
+        text: 'Your home pin, walk settings, parked spot, sign photos and move history are saved in this browser on this phone.',
       },
       { text: 'Today, GPS stays on the phone. Dodger uses it there to plan drives and follow you along them.' },
       { text: 'All of it stays until you delete the Home Screen app or clear this site’s data in your browser.' },
@@ -46,7 +47,7 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
   {
     id: 'server',
     title: 'On Dodger’s server',
-    summary: 'What it needs to send reminders, and questions you send us.',
+    summary: 'What it needs to send reminders, and what you send us.',
     details: [
       {
         name: 'Reminders',
@@ -59,6 +60,10 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
       {
         name: 'Questions',
         text: 'A question you send from dodger.nyc is kept with your email, emailed to us and added to our task list in Notion. It stays until we delete it.',
+      },
+      {
+        name: 'Sign photos',
+        text: 'A sign photo is sent only if you turn on Send this photo to Dodger when you save a spot, or Send sign photos to Dodger in You → Privacy. The phone shrinks the photo and removes its location and camera details first. It’s stored with the block, the side, the rules Dodger showed and the hour you saved the spot, so we can check our sign data. It doesn’t include GPS coordinates or your device ID. It stays until we delete it.',
       },
       {
         name: 'Feedback',
