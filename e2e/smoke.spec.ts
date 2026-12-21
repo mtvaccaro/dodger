@@ -14,17 +14,15 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'I’m not parked right now' }).click()
   await expect(page.getByRole('heading', { name: 'No spot saved' })).toBeVisible()
 
-  // The first Find a spot asks where to park near; Home sets home and walk distance on one screen.
+  // The first Find a spot goes straight to setting home and walk distance, on one screen.
   await page.getByRole('button', { name: 'Find a spot' }).click()
-  await expect(page.getByRole('heading', { name: 'Park near where?' })).toBeVisible()
-  await page.getByRole('button', { name: /^Home/ }).click()
   await expect(page.getByRole('heading', { name: 'Where’s home?' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Plan my route' })).toBeDisabled()
   // Drop the home pin in the middle of the map; the walk question appears with it.
   const map = page.locator('.fr-setup .map')
   const box = (await map.boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3)
-  const walk = page.getByRole('radiogroup', { name: 'How far will you walk from the car?' })
+  const walk = page.getByRole('radiogroup', { name: 'How long a walk home is OK?' })
   await expect(walk.getByRole('radio', { name: '5 min', exact: true })).toHaveAttribute('aria-checked', 'true')
   await walk.getByRole('radio', { name: '10 min' }).click()
   await expect(walk.getByRole('radio', { name: '10 min' })).toHaveAttribute('aria-checked', 'true')

@@ -652,7 +652,7 @@ export function Home() {
    * drive changes them. The first time, the route explainer comes first.
    */
   const startDefault = () => {
-    // No home yet (the first run is car first): ask where to park near, once, before the first route.
+    // No home yet (the first run is car first): set home once, then plan for it. Somewhere else comes later, on the route.
     if (!prefs.home) return setNearAsk(true)
     withIntro(() => {
       setNearMode('home')
@@ -663,7 +663,7 @@ export function Home() {
     if (needsRouteIntro(car, moves)) setIntro({ again: false, then: go })
     else go()
   }
-  /** Park near where? (HomeSetup), on Find a spot with no home set. */
+  /** Where's home? (HomeSetup), on Find a spot with no home set. */
   const [nearAsk, setNearAsk] = useState(false)
   const findNearPlace = (p: LngLat, label: string | null) => {
     setNearAsk(false)
@@ -821,7 +821,7 @@ export function Home() {
       )}
       {nearAsk && (
         <HomeSetup
-          start="where"
+          start="home"
           overlay
           doneLabel="Plan my route"
           onBack={() => setNearAsk(false)}

@@ -168,7 +168,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
             />
             {home ? (
               <div className="fr-walk">
-                <b id="walk-q">How far will you walk from the car?</b>
+                <b id="walk-q">How long a walk home is OK?</b>
                 <div className="fr-chips" role="radiogroup" aria-labelledby="walk-q">
                   {WALK_CHOICES.map((m) => (
                     <button
@@ -184,7 +184,6 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                 </div>
                 <p className="hint small">
                   {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
-                  Green first. Red only if nothing closer works.{' '}
                   <button className="text-link" onClick={() => setAdjusting(true)}>
                     Adjust rings
                   </button>
