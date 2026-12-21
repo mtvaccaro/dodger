@@ -1,34 +1,50 @@
 import { describe, expect, it } from 'vitest'
-import { FREE_SAVES, cohortFor, gateFor } from '../src/ui/accountGate.ts'
+import { FREE_TRIAL_HOURS, cohortFor, gateFor } from '../src/ui/accountGate.ts'
 
-const base = { available: true, status: 'signed-out' as const, cohort: 'new' as const, softAsked: false }
+const H = 3_600_000
+const now = Date.parse('2027-01-05T12:00:00Z')
+const base = {
+  available: true,
+  status: 'signed-out' as const,
+  cohort: 'new' as const,
+  softAsked: false,
+  firstUsedAt: now,
+  now,
+}
 
-describe('the account ask at Save spot', () => {
-  it('one free save, set in one place', () => expect(FREE_SAVES).toBe(1))
+describe('a free day, then a free account', () => {
+  it('one setting: 24 hours', () => expect(FREE_TRIAL_HOURS).toBe(24))
 
-  it('the first spot saves with no ask at all', () => {
-    expect(gateFor({ ...base, saves: 1 })).toBe('none')
+  it('inside the free day nothing is asked', () => {
+    expect(gateFor({ ...base, now: now + 1 * H })).toBe('none')
+    expect(gateFor({ ...base, now: now + 23.9 * H })).toBe('none')
   })
 
-  it('from the next save, a signed-out phone hits the wall', () => {
-    expect(gateFor({ ...base, saves: 2 })).toBe('wall')
-    expect(gateFor({ ...base, saves: 9 })).toBe('wall')
+  it('after it, a signed-out phone hits the wall', () => {
+    expect(gateFor({ ...base, now: now + 24 * H })).toBe('wall')
+    expect(gateFor({ ...base, now: now + 24 * 30 * H })).toBe('wall')
   })
 
-  it('FREE_SAVES moves the line', () => {
-    expect(gateFor({ ...base, saves: 3, free: 3 })).toBe('none')
-    expect(gateFor({ ...base, saves: 4, free: 3 })).toBe('wall')
+  it('FREE_TRIAL_HOURS moves the line', () => {
+    expect(gateFor({ ...base, now: now + 30 * H, trialHours: 48 })).toBe('none')
+    expect(gateFor({ ...base, now: now + 48 * H, trialHours: 48 })).toBe('wall')
   })
 
-  it('a beta phone gets the soft ask once, then the wall', () => {
-    expect(gateFor({ ...base, cohort: 'beta', saves: 5 })).toBe('soft')
-    expect(gateFor({ ...base, cohort: 'beta', saves: 6, softAsked: true })).toBe('wall')
+  it('a beta phone gets the soft ask first; its day starts when it says Not now', () => {
+    expect(gateFor({ ...base, cohort: 'beta', firstUsedAt: null })).toBe('soft')
+    expect(gateFor({ ...base, cohort: 'beta', softAsked: true, now: now + 2 * H })).toBe('none')
+    expect(gateFor({ ...base, cohort: 'beta', softAsked: true, now: now + 25 * H })).toBe('wall')
   })
 
-  it('never blocks when the server offers no accounts, or when signed in or with a sign-in that ended', () => {
-    expect(gateFor({ ...base, saves: 5, available: false })).toBe('none')
-    expect(gateFor({ ...base, saves: 5, status: 'signed-in' })).toBe('none')
-    expect(gateFor({ ...base, saves: 5, status: 'expired' })).toBe('none')
+  it('a phone whose day hasn’t started isn’t asked', () => {
+    expect(gateFor({ ...base, firstUsedAt: null, now: now + 100 * H })).toBe('none')
+  })
+
+  it('never blocks when the server offers no accounts, signed in, or with a sign-in that ended', () => {
+    const late = now + 48 * H
+    expect(gateFor({ ...base, now: late, available: false })).toBe('none')
+    expect(gateFor({ ...base, now: late, status: 'signed-in' })).toBe('none')
+    expect(gateFor({ ...base, now: late, status: 'expired' })).toBe('none')
   })
 
   it('beta means onboarded or with spots saved before this version ran', () => {

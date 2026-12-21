@@ -72,11 +72,11 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 
 | Event | When | Properties |
 |---|---|---|
-| `account_ask_shown` | The sign-in screen opens | `surface` (`after_save` or `you`) |
-| `account_ask_dismissed` | Not now on the sign-in screen | `surface`, `step` (`email` or `code`) |
-| `account_wall_shown` | The account wall showed (second save on, signed out; `src/ui/accountGate.ts`) | `surface` |
-| `account_wall_signed_in` | Signed in from the wall (also sends `signed_in`) | `step` |
-| `account_wall_left` | The app went to the background with the wall up, once per showing | `step` (`email` or `code`) |
+| `account_ask_shown` | The sign-in screen opens | `surface` (`gate`, `you`, or `after_save` for the dev preview), `trigger` (`route`, `drive` or `save` from the gate) |
+| `account_ask_dismissed` | Not now on the sign-in screen (a beta phone's one ask starts its free day) | `surface`, `step` (`email` or `code`), `trigger` |
+| `account_wall_shown` | The account wall showed (signed out, past the free day; `src/ui/accountGate.ts`) | `surface`, `trigger` (`route`, `drive` or `save`) |
+| `account_wall_signed_in` | Signed in from the wall (also sends `signed_in`); what was tapped goes on | `trigger` |
+| `account_wall_left` | Back at the wall, the app going to the background with the wall up (once per showing), or a failure on Dodger's side turning the wall into the ask with Not now | `trigger`, `step` (`email` or `code`), `reason` (`back`, `background` or `server_error`), `status` (server_error only) |
 | `account_code_sent` | A sign-in code was emailed | `surface`, `again` |
 | `account_error` | Sending a code or signing in failed for a reason the person can't fix (a rejected request, an unexpected status) | `stage` (`send`, `code`), `status`, `code` (the server's error code, if any) |
 | `signed_in` | Signed in with the code | `surface` |

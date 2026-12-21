@@ -6,10 +6,10 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
  * code is covered by tests/accounts.test.ts and sync by tests/sync.test.ts.
  */
 
-type Fake = { codes: string[]; tries: string[]; moves: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
+type Fake = { sendStatus: number; codes: string[]; tries: string[]; moves: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
 
 async function fakeApi(context: BrowserContext): Promise<Fake> {
-  const fake: Fake = { codes: [], tries: [], moves: [], cars: [], prefs: null, signedOut: false }
+  const fake: Fake = { sendStatus: 200, codes: [], tries: [], moves: [], cars: [], prefs: null, signedOut: false }
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => ({
     status,
     contentType: 'application/json',
@@ -21,6 +21,7 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
     const body = route.request().postDataJSON?.() ?? {}
     if (url.pathname.endsWith('/get-session')) return route.fulfill(json(null))
     if (url.pathname.endsWith('/send-verification-otp')) {
+      if (fake.sendStatus !== 200) return route.fulfill(json({ code: 'EMAIL_FAILED' }, fake.sendStatus))
       fake.codes.push(body.email)
       return route.fulfill(json({ success: true }))
     }
@@ -88,23 +89,57 @@ async function nextSave(page: Page) {
   await page.getByRole('button', { name: 'Save spot' }).click()
 }
 
-test('the first spot saves with no ask; the second hits the wall; signing in carries both up; sign out clears the phone', async ({
+/** A day and a bit later: past the free day. */
+async function dayLater(page: Page) {
+  await page.clock.fastForward('25:00:00')
+}
+/** Home set, so Find a spot plans a route instead of asking where home is. */
+async function setHome(page: Page) {
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('dodger.prefs')!)
+    p.state.home = [-73.9787, 40.6752]
+    localStorage.setItem('dodger.prefs', JSON.stringify(p))
+  })
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+}
+
+test('inside the free day nothing is asked: saves, moves and more saves', async ({ page, context }) => {
+  await fakeApi(context)
+  await firstSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await nextSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await expect(ask(page)).toHaveCount(0)
+  await expect(wall(page)).toHaveCount(0)
+})
+
+test('after the free day: the parked card works, Find a spot and Save spot hit the wall, signing in carries the spots up; sign out keeps the day used', async ({
   page,
   context,
 }) => {
   const fake = await fakeApi(context)
   await firstSave(page)
-  // The first spot stands alone: no ask, no wall.
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
-  await expect(ask(page)).toHaveCount(0)
+  await setHome(page)
+  await dayLater(page)
+
+  // The car stays in sight: no wall over the parked card.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   await expect(wall(page)).toHaveCount(0)
 
-  await nextSave(page)
+  // Find a spot: the wall, with Back and no Not now. Back returns to the parked card.
+  await page.getByRole('button', { name: 'Find a spot' }).click()
   await expect(wall(page)).toBeVisible()
-  await expect(page.getByText('This spot stays saved on this phone while you sign in.')).toBeVisible()
+  await expect(page.getByText('Your parked spot, its reminders, Stats and You work without an account.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Not now' })).toHaveCount(0)
-  // Closing the app at the wall doesn't get past it: the spot is kept, and the wall comes back.
-  await page.reload()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(wall(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+
+  // Moved the car still works; saving the next spot asks first.
+  await nextSave(page)
   await expect(wall(page)).toBeVisible()
 
   await page.getByRole('button', { name: 'Email me a code' }).click()
@@ -128,20 +163,21 @@ test('the first spot saves with no ask; the second hits the wall; signing in car
   await expect(page.locator('.code-box.filled')).toHaveCount(0)
   await code.pressSequentially('424242')
 
-  // Then on as before accounts (notifications are blocked in this browser, so there's no reminders ask): Home.
+  // Signed in, the save goes on (notifications are blocked in this browser, so there's no reminders ask): Home.
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   // One try per full code: no double submit.
   expect(fake.tries).toEqual(['111111', '424242'])
   await expect(wall(page)).toHaveCount(0)
-  // Carry-over: the spot saved at the wall, and the first spot as a move.
+  // Carry-over: the spot saved after the wall, and the first spot as a move.
   await expect.poll(() => fake.cars.length, { timeout: 15_000 }).toBe(1)
   await expect.poll(() => fake.moves.length).toBe(1)
   await expect.poll(() => fake.prefs !== null).toBe(true)
   expect(fake.cars[0]).not.toHaveProperty('hasPhoto')
-  // Signed in, the wall is gone for good on this phone.
+  // Signed in, Find a spot plans with no ask.
+  await page.getByRole('button', { name: 'Find a spot' }).click()
+  await expect(wall(page)).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
-  await expect(wall(page)).toHaveCount(0)
 
   // You → Account → Sign out: back to a signed-out first run.
   await tabs(page).getByRole('button', { name: 'You' }).click()
@@ -153,33 +189,64 @@ test('the first spot saves with no ask; the second hits the wall; signing in car
   await expect(page.getByRole('heading', { name: 'Move your car less often' })).toBeVisible()
   expect(fake.signedOut).toBe(true)
   expect(await page.evaluate(() => localStorage.getItem('dodger.session'))).toBeNull()
+  // Signing out isn't a new free day.
+  expect(await page.evaluate(() => localStorage.getItem('dodger.firstUsedAt'))).not.toBeNull()
 })
 
-test('a phone in use before the wall gets the ask once with Not now, then the wall', async ({ page, context }) => {
+test('the wall never traps anyone: when the code can’t be sent, Not now comes back and the save goes on', async ({
+  page,
+  context,
+}) => {
+  const fake = await fakeApi(context)
+  fake.sendStatus = 502
+  await firstSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await dayLater(page)
+  await nextSave(page)
+  await expect(wall(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Not now' })).toHaveCount(0)
+  await page.getByLabel('Email').fill('driver@example.com')
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  await expect(page.getByText('Couldn’t send the email. Try again in a minute.')).toBeVisible()
+  await page.getByRole('button', { name: 'Not now' }).click()
+  await expect(wall(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+})
+
+test('a phone in use before the wall gets one ask with Not now; its free day starts then', async ({ page, context }) => {
   await fakeApi(context)
   // Beta: a phone with a spot saved before this version, whose first launch of it finds that spot.
   await firstSave(page)
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
-  await page.evaluate(() => localStorage.removeItem('dodger.accountCohort'))
+  await page.evaluate(() => {
+    localStorage.removeItem('dodger.accountCohort')
+    localStorage.removeItem('dodger.firstUsedAt')
+  })
   await page.reload()
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('dodger.accountCohort'))).toBe('beta')
+  expect(await page.evaluate(() => localStorage.getItem('dodger.firstUsedAt'))).toBeNull()
 
   await nextSave(page)
   await expect(ask(page)).toBeVisible()
+  await expect(page.getByText('In 24 hours, you’ll need a free account to find and save spots.')).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('dodger.firstUsedAt'))).not.toBeNull()
 
+  // The ask doesn't come again inside the day; after it, the wall.
+  await nextSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await expect(ask(page)).toHaveCount(0)
+  await dayLater(page)
   await nextSave(page)
   await expect(wall(page)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Not now' })).toHaveCount(0)
 })
 
-test('with no accounts on the server, every save goes on as before', async ({ page }) => {
+test('with no accounts on the server, nothing is ever blocked', async ({ page }) => {
   await firstSave(page)
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
-  await nextSave(page)
-  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await dayLater(page)
   await nextSave(page)
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   await expect(ask(page)).toHaveCount(0)

@@ -3,7 +3,10 @@ import { BAD_EMAIL, errorLine } from './accountErrors.ts'
 import { ApiError, api, markExpired, sendCode, setSession, signInWithCode, signOut, useSession } from '../store/session.ts'
 import { clearAccountData, syncNow } from '../store/sync.ts'
 import { deviceId } from './device.ts'
-import { cohortFor, gateFor, type AccountStep } from './accountGate.ts'
+import { scheduleInApp } from './notify.ts'
+import { clearSpot } from './push.ts'
+import { create } from 'zustand'
+import { cohortFor, gateFor, type AccountStep, type GateTrigger } from './accountGate.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 
@@ -22,10 +25,13 @@ if (devAuth === 'signed-in' || devAuth === 'expired') {
   if (devAuth === 'expired') markExpired()
 }
 export const devAccountAsk = devQuery?.get('first') === 'account'
-// Dev only: ?account=wall|soft|none forces what Save spot asks; wall and soft also open over Home right away.
+// Dev only: ?account=wall|soft|none forces what Find a spot, a drive and Save spot ask.
 const devAccount = devQuery?.get('account')
 const devGate: AccountStep | null = devAccount === 'wall' || devAccount === 'soft' || devAccount === 'none' ? devAccount : null
-export const devAccountOpen: AccountStep | null = devGate === 'none' ? null : devGate
+// The dev server and Vercel previews (not production): ?trial=expired starts this phone's free day 25 hours ago.
+const trialQuery =
+  import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === 'preview' ? new URLSearchParams(location.search) : null
+const devTrialExpired = trialQuery?.get('trial') === 'expired'
 
 let available: Promise<boolean> | null = null
 /**
@@ -40,9 +46,20 @@ export function accountsAvailable(): Promise<boolean> {
   return available
 }
 
+/**
+ * Sign-out, delete, or a different email: the phone's account data goes, and so do the old spot's reminders. In-app
+ * timers stop, and the push server drops this device's spot, so nothing fires for a car the phone no longer has.
+ */
+async function clearPhone() {
+  await clearAccountData()
+  scheduleInApp([])
+  await clearSpot()
+}
+
 const COHORT = 'dodger.accountCohort'
 const SOFT_ASKED = 'dodger.accountSoftAsked'
-const WALL = 'dodger.accountWall'
+/** When this phone's free day started. Kept through sign-out (clearAccountData leaves it), so that isn't a new day. */
+const FIRST_USED = 'dodger.firstUsedAt'
 const saves = () => {
   const { car, history } = useParking.getState()
   return history.length + (car ? 1 : 0)
@@ -52,66 +69,104 @@ const store = (k: string, v: string | null) => {
     if (v === null) localStorage.removeItem(k)
     else localStorage.setItem(k, v)
   } catch {
-    // Private mode and full storage: the ask just comes again.
+    // Private mode and full storage: the clock starts again next launch.
   }
 }
+const startDay = (at = Date.now()) => store(FIRST_USED, String(at))
 
 /**
- * Once, at the first launch of this version, after the saved spots load: was this phone already in use (beta)? Beta
- * phones get the soft ask once before the wall.
+ * At launch, after the saved spots load. The first launch of this version decides whether the phone was already in
+ * use (beta). A new phone's free day starts now; a beta phone's starts when it dismisses the one soft ask.
  */
-export function markAccountCohort() {
+export function startTrialClock() {
   const mark = () => {
-    if (localStorage.getItem(COHORT)) return
-    store(COHORT, cohortFor({ onboarded: usePrefs.getState().onboarded, saves: saves() }))
+    if (!localStorage.getItem(COHORT))
+      store(COHORT, cohortFor({ onboarded: usePrefs.getState().onboarded, saves: saves() }))
+    const beta = localStorage.getItem(COHORT) === 'beta'
+    if (!localStorage.getItem(FIRST_USED) && (!beta || localStorage.getItem(SOFT_ASKED))) startDay()
+    if (devTrialExpired) startDay(Date.now() - 25 * 3_600_000)
   }
   if (useParking.persist.hasHydrated()) mark()
   else useParking.persist.onFinishHydration(mark)
 }
 
-/** After Save spot (the spot is already saved): no ask, the soft ask (Not now) or the wall. See accountGate.ts. */
+/** What Find a spot, a drive or Save spot asks first: nothing, the soft ask (Not now) or the wall. See accountGate.ts. */
 export async function accountStepFor(): Promise<AccountStep> {
   if (devGate) return devGate
-  if (devAccountAsk) return 'soft'
   if (useSession.getState().status !== 'signed-out') return 'none'
+  const first = Number(localStorage.getItem(FIRST_USED))
   const step = gateFor({
     available: await accountsAvailable(),
     status: useSession.getState().status,
-    saves: saves(),
     cohort: localStorage.getItem(COHORT) === 'beta' ? 'beta' : 'new',
     softAsked: !!localStorage.getItem(SOFT_ASKED),
+    firstUsedAt: first > 0 ? first : null,
+    now: Date.now(),
   })
-  if (step === 'soft') store(SOFT_ASKED, '1')
-  // The wall stays up for this spot until sign-in, even across closing the app.
-  if (step === 'wall') store(WALL, useParking.getState().car?.id ?? '')
-  return step
+  // After a failure on Dodger's side this launch, the wall gives way to the ask with Not now.
+  return step === 'wall' && relaxed ? 'soft' : step
 }
 
-/**
- * The wall for a spot saved earlier and never signed in for (the app was closed at the wall): true while that spot
- * is still the car, the phone is signed out and the server offers accounts.
- */
-export async function wallPending(): Promise<boolean> {
-  if (devGate === 'wall') return true
-  const id = localStorage.getItem(WALL)
-  const car = useParking.getState().car
-  if (!id || !car || car.id !== id) return false
-  if (useSession.getState().status !== 'signed-out') return false
-  return accountsAvailable()
+/** Not now on the beta ask: it doesn't come again, and the free day starts. */
+export function softAskDismissed() {
+  store(SOFT_ASKED, '1')
+  if (!localStorage.getItem(FIRST_USED)) startDay()
 }
-// Signed in: the wall is done with.
-useSession.subscribe((s) => {
-  if (s.status === 'signed-in') store(WALL, null)
-})
+
+type GateOpen = { step: 'soft' | 'wall'; trigger: GateTrigger; done: (go: boolean) => void }
+/** The ask or wall showing over the app, if any (AccountGate.tsx draws it). */
+export const useAccountGate = create<{ open: GateOpen | null }>(() => ({ open: null }))
+
+/**
+ * Before building a route, starting a drive or saving a spot: true to go on (no ask, signed in, or Not now on the
+ * soft ask), false to stop (Back at the wall).
+ */
+export async function requireAccount(trigger: GateTrigger): Promise<boolean> {
+  const step = await accountStepFor()
+  if (step === 'none') return true
+  useAccountGate.getState().open?.done(false)
+  return new Promise<boolean>((resolve) =>
+    useAccountGate.setState({
+      open: {
+        step,
+        trigger,
+        done: (go) => {
+          useAccountGate.setState({ open: null })
+          resolve(go)
+        },
+      },
+    }),
+  )
+}
 
 export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim())
 
 /** The line to show for a failed send or sign-in; failures the person can't fix are tracked as `account_error`. */
 function message(e: unknown, stage: 'send' | 'code'): string {
-  const { line, unexpected } = errorLine(e, stage)
+  const { line, unexpected, serverFault } = errorLine(e, stage)
   if (unexpected) track('account_error', unexpected)
+  if (serverFault && !relaxed) {
+    relaxed = { stage, status: e instanceof ApiError ? e.status : 0 }
+    if (onWall)
+      track('account_wall_left', {
+        trigger: onWall,
+        step: stage === 'send' ? 'email' : 'code',
+        reason: 'server_error',
+        status: relaxed.status,
+      })
+  }
   return line
 }
+
+/**
+ * The wall never traps anyone: once sending or checking a code fails on Dodger's side this launch, the wall turns
+ * into the ask with Not now, and no new wall goes up until the app is opened again.
+ */
+let relaxed: { stage: 'send' | 'code'; status: number } | null = null
+let onWall: GateTrigger | null = null
+export const wallRelaxed = () => !!relaxed
+/** AccountAsk says when the wall is the screen showing, so a fallback from it is counted as leaving the wall. */
+export const setOnWall = (trigger: GateTrigger | null) => void (onWall = trigger)
 
 /** Email a code. Returns the error line, or null when it's on its way. */
 export async function requestCode(email: string): Promise<string | null> {
@@ -137,7 +192,7 @@ export async function submitCode(email: string, code: string): Promise<string | 
   const before = useSession.getState().session
   if (before && before.user.email !== email.trim().toLowerCase()) {
     setSession(null)
-    await clearAccountData()
+    await clearPhone()
   }
   try {
     await signInWithCode(email.trim().toLowerCase(), otp)
@@ -156,7 +211,7 @@ export async function signOutHere(): Promise<boolean> {
   const s = useSession.getState()
   if (s.status === 'signed-in' && s.session?.token !== DEV_FAKE_TOKEN && !(await syncNow())) return false
   await signOut()
-  await clearAccountData()
+  await clearPhone()
   return true
 }
 
@@ -172,6 +227,6 @@ export async function deleteAccountHere(): Promise<boolean> {
     }
   }
   setSession(null)
-  await clearAccountData()
+  await clearPhone()
   return true
 }

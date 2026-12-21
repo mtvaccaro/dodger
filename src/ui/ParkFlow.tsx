@@ -1,4 +1,5 @@
 import { Callout } from './Callout.tsx'
+import { requireAccount } from './account.ts'
 import { Camera, Check, FileQuestion, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
@@ -92,6 +93,8 @@ export function ParkFlow({
   const save = async () => {
     // The Victory Lap plays sound after the save; iOS only allows starting audio from this tap.
     unlockLapSound()
+    // Past the free day, signed out: saving needs the free account (accountGate.ts). Back leaves this sheet as it was.
+    if (!(await requireAccount('save'))) return
     setSaving(true)
     // A search over two hours means the drive was left open, not that it took that long.
     const took = searchStartedAt ? (Date.now() - searchStartedAt) / 60_000 : null

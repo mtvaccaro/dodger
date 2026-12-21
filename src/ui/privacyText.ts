@@ -42,7 +42,9 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
       {
         text: 'Your home pin, walk settings, parked spot, sign photos and move history are saved in this browser on this phone.',
       },
-      { text: 'Today, GPS stays on the phone. Dodger uses it there to plan drives and follow you along them.' },
+      {
+        text: 'Dodger uses GPS on the phone to plan drives and follow you along them. It doesn’t send your GPS track to its server. Signed in, the spots you save go to your account, with their location.',
+      },
       { text: 'All of it stays until you delete the Home Screen app or clear this site’s data in your browser.' },
     ],
   },

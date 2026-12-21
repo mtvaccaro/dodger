@@ -28,9 +28,10 @@ export function CodeBoxes({
 }) {
   const [focused, setFocused] = useState(false)
   const labelId = useId()
-  const set = (raw: string) => {
+  const set = (raw: string, retry = false) => {
     const code = digits(raw)
-    if (code === value) return
+    // The same full code pasted again (after an error, say) tries it again.
+    if (code === value) return void (retry && code.length === LENGTH && onComplete(code))
     onChange(code)
     if (code.length === LENGTH) onComplete(code)
   }
@@ -70,7 +71,7 @@ export function CodeBoxes({
           // maxLength would cut a pasted "424 242" short, so take the digits from the clipboard instead.
           onPaste={(e) => {
             e.preventDefault()
-            set(e.clipboardData.getData('text'))
+            set(e.clipboardData.getData('text'), true)
           }}
           onFocus={(e) => {
             setFocused(true)
