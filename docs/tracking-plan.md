@@ -12,7 +12,9 @@ The app (`src/ui/analytics.ts`) and the landing page and The Curb (`site/mp.js`)
 
 `platform`, `browser`, `standalone`, plus the device's first touch, recorded once on the first visit to the landing page or the app: `first_landing_page` (`landing` or `app`), `first_referrer_domain`, `first_utm_source`, `first_utm_medium`, `first_utm_campaign`, `first_utm_content`, `first_utm_term`. Landing page events carry the same first-touch properties.
 
-On iPhone, a Home Screen app has its own storage, so after install it gets a new device id and first touch. The iPhone funnel splits at install until accounts can join the two.
+Identity: signed out, the distinct id is the device id. Signing in calls Mixpanel `identify` with the account's user id, keeping the device id as `$device_id`, so the device's earlier events join the user; signing out resets to the device id (`src/ui/analytics.ts`). Push deliveries are still sent with the device id, which joins through `$device_id`.
+
+On iPhone, a Home Screen app has its own storage, so after install it gets a new device id and first touch. Signing in on both joins them under the user.
 
 ## Acquisition
 
