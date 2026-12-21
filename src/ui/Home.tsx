@@ -655,7 +655,7 @@ export function Home() {
       ...(car && !req.startAt ? [{ id: 'carmoved', label: 'My car is somewhere else', icon: CarFront }] : []),
       ...(req.near ? [] : [meters]),
       { id: 'elsewhere', label: 'Park near somewhere else', icon: MapPin },
-      { id: 'options', label: 'More options', icon: SlidersHorizontal },
+      { id: 'options', label: 'Route options', icon: SlidersHorizontal },
     ]
   }
 
@@ -1046,7 +1046,7 @@ export function Home() {
               </p>
               {stop && <StopDetail stop={stop} face={face} />}
               {face.disqualified && (
-                <Callout tone="alert" icon={Ban} title="Not offered">
+                <Callout tone="alert" icon={Ban} title="Dodger skips this side">
                   {face.disqualified === 'noData'
                     ? 'No sign data. Check the signs.'
                     : face.disqualified === 'notParking'
@@ -1164,7 +1164,7 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
         </Callout>
       )}
       <p>
-        Next ticket <b>{fmtWhen(stop.nextTicket)}</b> · runway {fmtRunway(stop.runwayHours)}
+        Next ticket <b>{fmtWhen(stop.nextTicket)}</b> · good for {fmtRunway(stop.runwayHours)}
       </p>
     </>
   )

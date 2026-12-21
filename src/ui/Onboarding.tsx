@@ -225,7 +225,6 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             </span>
             <span className="fr-opt-text">
               <b>Use my location</b>
-              <span>Finds the block you’re on</span>
             </span>
             <ChevronRight size={18} />
           </button>
@@ -241,7 +240,6 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             </span>
             <span className="fr-opt-text">
               <b>Pick it on the map</b>
-              <span>Tap the block where you parked</span>
             </span>
             <ChevronRight size={18} />
           </button>

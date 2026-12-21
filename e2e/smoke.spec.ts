@@ -84,9 +84,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: 'Route options' }).click()
+  await page.getByLabel('Route options').click()
   await page.getByRole('radio', { name: /Close to home/ }).click()
-  await page.getByRole('button', { name: 'New route' }).click()
+  await page.getByRole('button', { name: 'Find a spot' }).click()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'End drive' }).click()
@@ -122,7 +122,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: 'No ticket' }).click()
   await page.getByRole('button', { name: /1-move zero-ticket streak/ }).click()
   await expect(page.getByRole('heading', { name: 'Your parking record' })).toBeVisible()
-  await expect(page.getByText('MVP blocks')).toBeVisible()
+  await expect(page.getByText('Your best blocks')).toBeVisible()
 })
 
 test('works offline after the first visit', async ({ page, context }) => {

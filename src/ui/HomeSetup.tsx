@@ -98,7 +98,6 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
               </span>
               <span className="fr-opt-text">
                 <b>Where I am now</b>
-                <span>Uses your location</span>
               </span>
               <ChevronRight size={18} />
             </button>

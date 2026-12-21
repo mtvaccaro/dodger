@@ -78,7 +78,7 @@ const REASON: Record<LeftOut['why'], string> = {
   noParking: 'No parking',
   tooShort: 'Too short',
   far: 'Too far',
-  until: 'Legal too briefly',
+  until: 'Short stay',
   painted: 'You ruled it out',
   checked: 'Checked',
 }
@@ -597,7 +597,7 @@ export function RouteReveal({
       ]
     : [
         ['Reading parking signs', `${n(signs, 0)} signs`],
-        ['Sweeping your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : ''],
+        ['Checking blocks in your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : ''],
         [
           'Ruling out what won’t work',
           facts
