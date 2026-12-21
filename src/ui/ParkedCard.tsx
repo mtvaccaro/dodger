@@ -1,13 +1,5 @@
 import { Callout } from './Callout.tsx'
-import {
-  Bell,
-  BellOff,
-  CalendarCheck,
-  ChevronRight,
-  CircleAlert,
-  Flag,
-  Loader2,
-} from 'lucide-react'
+import { Bell, BellOff, ChevronRight, CircleAlert, Flag, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -15,7 +7,7 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { BRAND, SCORE_COLOR } from './colors.ts'
-import { fmtAgo, fmtRule, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
+import { fmtAgo, fmtMoveTime, fmtRule, fmtTime, fmtWalk } from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -27,7 +19,6 @@ import { ReportSheet } from './ReportSheet.tsx'
 import { takeMovedAction } from './launch.ts'
 import { useCalendar } from './useDataset.ts'
 import { usePrefs } from '../store/prefs.ts'
-
 
 type Props = {
   car: ParkedCar
@@ -127,7 +118,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     ) : car.deadline ? (
       <div className="move-hero">
         <span className="move-label">Good until</span>
-        <span className="move-big">{fmtWhenShort(car.deadline, new Date(now))}</span>
+        <span className="move-big">{fmtMoveTime(car.deadline, new Date(now))}</span>
         <p>
           {sweep.skipped.length > 0 ? (
             <span className="move-why">{skippedWhy(sweep.skipped)}</span>
@@ -187,7 +178,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             {face ? `${face.from} → ${face.to}` : 'Parked'}
             {' · '}
             {sweep.next
-              ? `sweeping ${fmtWhenShort(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
+              ? `sweeping ${fmtMoveTime(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
               : `parked ${fmtAgo(now - car.parkedAt.getTime())} ago`}
           </span>
         </span>
@@ -216,18 +207,6 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
           the move is on screen without scrolling. */}
       {urgent && spotCard}
 
-      {sweep.skipped.length > 0 && stage === 'calm' && (
-        <Callout tone="good" icon={CalendarCheck} title="Sweeping is suspended, so you can stay put">
-          No sweeping{' '}
-          {sweep.skipped.map((s, i) => (
-            <span key={s.start.toISOString()}>
-              {i > 0 && (i === sweep.skipped.length - 1 ? ' or ' : ', ')}
-              {fmtWhen(s.start)} ({s.reason})
-            </span>
-          ))}
-          .
-        </Callout>
-      )}
       {alerts.summary !== 'nothing' && syncing && !alerts.delivered ? (
         <div className="home-line" role="status">
           <span className="home-line-icon">
@@ -250,7 +229,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
               <span>
                 {alerts.delivered
                   ? next
-                    ? `Next ${fmtWhenShort(next.at, new Date(now))}`
+                    ? `Next ${fmtMoveTime(next.at, new Date(now))}`
                     : 'None left before this move'
                   : 'Nothing will remind you to move'}
               </span>
@@ -278,13 +257,19 @@ const CURB_COLOR: Record<Stage, string> = { calm: BRAND.legal, due: BRAND.warnin
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' })
 
-/** "2 Fridays skipped for holidays", or "Friday's sweep skipped (Christmas Day)". */
+/**
+ * "Friday's sweep skipped (Christmas Day)", "Monday's sweep skipped" when the city gave no reason, "2 Fridays skipped
+ * for holidays" or "2 sweeps skipped" when snow or an unnamed suspension is among them.
+ */
 function skippedWhy(skipped: { start: Date; reason: string }[]) {
   const days = [...new Set(skipped.map((s) => WEEKDAY.format(s.start)))]
-  if (skipped.length === 1) return `${days[0]}'s sweep skipped (${skipped[0].reason})`
+  const named = (r: string) => r !== 'Suspended'
+  if (skipped.length === 1)
+    return `${days[0]}'s sweep skipped${named(skipped[0].reason) ? ` (${skipped[0].reason})` : ''}`
+  const holidays = skipped.every((s) => named(s.reason) && s.reason !== 'snow') ? ' for holidays' : ''
   return days.length === 1
-    ? `${skipped.length} ${days[0]}s skipped for holidays`
-    : `${skipped.length} sweeps skipped for holidays`
+    ? `${skipped.length} ${days[0]}s skipped${holidays}`
+    : `${skipped.length} sweeps skipped${holidays}`
 }
 
 /** "5d 11h" with the units set small, so the numbers carry the line. */
@@ -313,4 +298,3 @@ function Runway({ hours }: { hours: number }) {
     </>
   )
 }
-

@@ -9,10 +9,11 @@
  * A QStash message chain polls every 30 minutes from 5 AM to midnight New York time; the daily cron restarts it if
  * it ever breaks. Each poll stores the next three days in Redis (`asp:status`, read by GET /api/asp) and pushes
  * "No sweeping tomorrow" to every parked device whose move time falls on a newly suspended day, cancelling the move
- * reminders the server had queued for it. The app works out the new move time when it opens.
+ * reminders the server had queued for it. Found between 10 PM and 6:30 AM, the push waits until 6:30 AM unless the
+ * sweep starts before then. The app works out the new move time when it opens.
  */
 import { Client } from '@upstash/qstash'
-import { deviceKeys, getDevice, origin, push, putDevice, redis, unschedule } from './push.js'
+import { deviceKeys, getDevice, origin, push, putDevice, redis, schedule, unschedule } from './push.js'
 
 export const SOURCE_URL = 'https://portal.311.nyc.gov/home-cal/'
 export const POLL_PATH = '/api/asp/poll'
@@ -37,12 +38,31 @@ const NY = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
   hour: '2-digit',
   hourCycle: 'h23',
+  minute: '2-digit',
   weekday: 'long',
 })
-/** New York calendar date, hour and weekday of an instant. */
+/** New York calendar date, hour, minute and weekday of an instant. */
 export function nyParts(t) {
   const p = Object.fromEntries(NY.formatToParts(new Date(t)).map((x) => [x.type, x.value]))
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), weekday: p.weekday }
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), minute: Number(p.minute), weekday: p.weekday }
+}
+
+/** The instant of a New York wall-clock time on a date (New York is UTC−5 or UTC−4). */
+export function nyAt(date, hour, minute) {
+  const t = Date.parse(`${date}T00:00:00Z`) + ((hour + 5) * 60 + minute) * 60_000
+  return nyParts(t).hour === hour ? t : t - 3_600_000
+}
+
+/** No called-off pushes from 10 PM to 6:30 AM: one found then waits until 6:30. */
+const QUIET_FROM = 22 * 60
+const QUIET_UNTIL = 6 * 60 + 30
+/** When a push found at `now` may go: `now`, or 6:30 AM if that's quiet hours. */
+export function afterQuiet(now) {
+  const p = nyParts(now)
+  const m = p.hour * 60 + p.minute
+  if (m >= QUIET_FROM) return nyAt(addDays(p.date, 1), 6, 30)
+  if (m < QUIET_UNTIL) return nyAt(p.date, 6, 30)
+  return now
 }
 
 /** YYYY-MM-DD plus n days (calendar arithmetic, no time zone). */
@@ -142,7 +162,7 @@ export async function pollAsp(now = Date.now()) {
   const status = { checkedAt: new Date(now).toISOString(), days }
   await redis().set(STATUS_KEY, status, { ex: 3 * 86_400 })
   const off = Object.values(days).filter((d) => d.suspended)
-  const told = off.length ? await tellParked(off, today, now) : 0
+  const told = off.length ? await tellParked(off, now) : 0
   if (errors.length) console.error('asp poll', errors)
   return { suspended: off.map((d) => d.date), told, errors }
 }
@@ -152,7 +172,7 @@ export async function pollAsp(now = Date.now()) {
  * marked as a sweep (`sweep: true`): a suspension doesn't lift other rules. Holidays never match, since the app
  * already moved those deadlines past them. Once per device and day.
  */
-async function tellParked(off, today, now) {
+async function tellParked(off, now) {
   const byDate = new Map(off.map((d) => [d.date, d]))
   let told = 0
   for await (const id of deviceKeys()) {
@@ -167,14 +187,29 @@ async function tellParked(off, today, now) {
     if (claim !== 'OK') continue
     await unschedule(spot)
     // A new version makes any reminder that slipped past the cancel stale; the app sends the next spot when it opens.
-    d.spot = { ...spot, version: `${spot.version}-off`, calledOff: day.date, queued: [], waiting: [] }
+    const called = { ...spot, version: `${spot.version}-off`, calledOff: day.date, queued: [], waiting: [] }
+    // Overnight it waits until 6:30 AM, unless the sweep starts before then. Its "today" or "tomorrow" is the day
+    // it arrives.
+    const quiet = afterQuiet(now)
+    const at = quiet > now && quiet < due ? quiet : now
+    const msg = calledOffPush(day, spot.label, nyParts(at).date)
+    if (at > now) {
+      // Held: it goes out as the spot's one reminder, through the usual queue (deliver checks the version).
+      called.reminders = [{ kind: 'skip', at: new Date(at).toISOString(), ...msg, path: '/app/' }]
+      d.spot = await schedule(id, called)
+      await putDevice(id, d)
+      told++
+      continue
+    }
+    called.reminders = []
+    d.spot = called
     await putDevice(id, d)
     const r = await push(id, d, {
-      ...calledOffPush(day, spot.label, today),
+      ...msg,
       url: '/app/',
       kind: 'skip',
       tag: `skip-${spot.carId}`,
-      version: d.spot.version,
+      version: called.version,
       actions: false,
     })
     if (r === 'sent') told++
