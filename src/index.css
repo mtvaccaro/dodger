@@ -40,6 +40,8 @@
   --selected-ink: #080d12;
   --selected-tint: #191d4f;
   --warning: #eb9a00;
+  --warning-fill: #ffb756; /* a card filled with the warning, with dark text on it */
+  --zone-mid: #b7c4ff; /* the middle walk ring; the rings' class names keep the old green/yellow/red */
   --green: #50c88b; /* legal */
   --yellow: var(--dodger-yellow);
   --orange: var(--warning);
@@ -294,11 +296,11 @@ button.ghost.small:hover {
   color: var(--text);
 }
 button.on {
-  border-color: var(--red);
-  color: #ff8a84;
+  border-color: var(--selected);
+  color: var(--link);
 }
 
-/* Segmented control: a white pill on a dark track. */
+/* Segmented control: a periwinkle pill on a dark track. */
 .segmented {
   display: flex;
   gap: 4px;
@@ -317,8 +319,8 @@ button.on {
   border-radius: var(--radius-sm);
 }
 .segmented button.on {
-  background: #fff;
-  color: #000;
+  background: var(--selected);
+  color: var(--selected-ink);
   border: none;
 }
 
@@ -370,9 +372,9 @@ button.on {
   font-size: 14px;
 }
 .day.on {
-  color: #000;
-  background: #fff;
-  border-color: #fff;
+  color: var(--selected-ink);
+  background: var(--selected);
+  border-color: var(--selected);
 }
 .chip {
   min-height: 34px;
@@ -741,7 +743,7 @@ button.on {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: var(--signal);
+  background: var(--warning);
   border: 2px solid var(--surface);
 }
 .facts {
@@ -1137,11 +1139,11 @@ button.on {
   transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .map-toggle[aria-checked='true'] .switch {
-  background: #fff;
+  background: var(--selected);
 }
 .map-toggle[aria-checked='true'] .switch::after {
   transform: translateX(14px);
-  background: #000;
+  background: var(--selected-ink);
 }
 
 /* Settings: size the walk zones on the map. */
@@ -1163,7 +1165,7 @@ button.on {
   stroke: var(--green);
 }
 .zone-edge.yellow {
-  stroke: var(--yellow);
+  stroke: var(--zone-mid);
 }
 .zone-edge.red {
   stroke: var(--red);
@@ -1188,7 +1190,7 @@ button.on {
   fill: var(--green);
 }
 .zone-handle.yellow .dot {
-  fill: var(--yellow);
+  fill: var(--zone-mid);
 }
 .zone-handle.red .dot {
   fill: var(--red);
@@ -1700,7 +1702,7 @@ button > .spin {
 .reveal-bar i {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--signal) calc(var(--k) * 100%), var(--surface-3) 0);
+  background: linear-gradient(90deg, var(--selected) calc(var(--k) * 100%), var(--surface-3) 0);
 }
 .reveal-step {
   display: flex;
@@ -1722,8 +1724,8 @@ button > .spin {
   border-radius: var(--radius-md);
   display: grid;
   place-items: center;
-  background: var(--signal);
-  color: #000;
+  background: var(--selected);
+  color: var(--selected-ink);
 }
 .reveal-text {
   display: flex;
@@ -1809,7 +1811,7 @@ button > .spin {
 .wait-car .wait-car-away {
   min-height: 24px;
   font-weight: var(--weight-strong);
-  color: var(--signal);
+  color: var(--text);
 }
 .wait-car-radar {
   position: relative;
@@ -1972,8 +1974,8 @@ button > .spin {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #000;
-  background: var(--signal);
+  color: var(--bg);
+  background: var(--green);
 }
 .lap-note h2 {
   margin: 0;
@@ -2072,14 +2074,14 @@ button > .spin {
 .lap-title {
   font-size: 20px;
   font-weight: 800;
-  color: var(--signal);
+  color: var(--text);
 }
 .lap-count {
   color: var(--text-2);
   font-size: 15px;
 }
 .lap-count b {
-  color: var(--signal);
+  color: var(--legal-text);
   font-size: 22px;
   font-variant-numeric: tabular-nums;
 }
@@ -2206,7 +2208,7 @@ button > .spin {
 }
 .lap-streak {
   margin: 0 0 12px;
-  color: var(--signal);
+  color: var(--legal-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -2824,10 +2826,10 @@ button.text-link {
   transition: color 0.15s ease;
 }
 .tabbar button[aria-current='page'] {
-  color: var(--text);
+  color: var(--link);
 }
 .tabbar button:focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--focus);
   outline-offset: -4px;
 }
 .home-page h2 {
@@ -2929,7 +2931,7 @@ button.primary.signal {
   font-weight: var(--weight-strong);
 }
 .move-hero.due {
-  background: var(--warning);
+  background: var(--warning-fill);
   color: var(--signal-ink);
 }
 .move-hero.due .move-label,

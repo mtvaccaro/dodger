@@ -10,7 +10,7 @@
 .d3.in-app {
   position: absolute;
   z-index: 1;
-  background: #0b0e13;
+  background: var(--bg);
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -63,7 +63,7 @@
   pointer-events: none;
 }
 .d3-card {
-  background: #000;
+  background: var(--bg);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-lg);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.55);
@@ -80,8 +80,8 @@
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: #fff;
-  color: #000;
+  background: var(--go);
+  color: var(--go-ink);
   display: grid;
   place-items: center;
   font-size: 16px;
@@ -114,7 +114,7 @@
   text-overflow: ellipsis;
 }
 .d3-main .sub b {
-  color: #fff;
+  color: var(--text);
 }
 /* The block's score, as a line bullet. */
 .d3-score {
@@ -146,11 +146,11 @@
   text-overflow: ellipsis;
 }
 .d3-then b {
-  color: #fff;
+  color: var(--text);
 }
 .d3-then .dist {
   font-variant-numeric: tabular-nums;
-  color: #fff;
+  color: var(--text);
   font-weight: 700;
 }
 
@@ -192,7 +192,7 @@
 }
 .d3-bullet.no,
 .d3-bullet.unknown {
-  color: #fff;
+  color: var(--text);
 }
 .d3-side .txt {
   display: flex;
@@ -229,15 +229,15 @@
   color: var(--text-2);
 }
 .d3-dest b {
-  color: #fff;
+  color: var(--text);
 }
 .d3-dest .pin {
   flex: none;
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #fff;
-  color: #000;
+  background: var(--go);
+  color: var(--go-ink);
   display: grid;
   place-items: center;
 }
@@ -251,7 +251,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px;
-  background: #000;
+  background: var(--bg);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-lg);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.55);
@@ -266,7 +266,7 @@
   border-radius: 50%;
   border: 1px solid var(--line-2);
   background: transparent;
-  color: #fff;
+  color: var(--text);
   display: grid;
   place-items: center;
   font: 700 14px var(--font);
@@ -275,9 +275,9 @@
   text-decoration: none;
 }
 .d3-btn.on {
-  background: #fff;
-  color: #000;
-  border-color: #fff;
+  background: var(--selected);
+  color: var(--selected-ink);
+  border-color: var(--selected);
 }
 .d3-btn:disabled {
   opacity: 0.3;
@@ -296,7 +296,7 @@
 }
 .d3-stats b {
   font-size: 22px;
-  color: #fff;
+  color: var(--text);
   letter-spacing: -0.02em;
 }
 .d3-scrub {
@@ -321,7 +321,7 @@
   height: 14px;
   margin-top: -6px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--go);
 }
 .d3-scrub::-moz-range-track {
   height: 2px;
@@ -332,7 +332,7 @@
   height: 14px;
   border: 0;
   border-radius: 50%;
-  background: #fff;
+  background: var(--go);
 }
 .d3-debug {
   position: absolute;

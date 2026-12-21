@@ -162,13 +162,13 @@ const route = path(routeNodes.map((i) => px(ds.nodes[i])))
 const car = px(ds.nodes[routeNodes[0]])
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<rect width="${W}" height="${H}" fill="#111" stroke="none"/>
-<path d="${streets}" stroke="#262626" stroke-width="10"/>
-<path d="${green.join('')}" stroke="#32AE71" stroke-width="3"/>
-<path d="${red.join('')}" stroke="#E97762" stroke-width="3" stroke-dasharray="5 5" opacity=".7" stroke-linecap="butt"/>
-<path d="${route}" stroke="#000" stroke-width="9"/>
+<rect width="${W}" height="${H}" fill="#0f1319" stroke="none"/>
+<path d="${streets}" stroke="#20242b" stroke-width="10"/>
+<path d="${green.join('')}" stroke="#50C88B" stroke-width="3"/>
+<path d="${red.join('')}" stroke="#EC6359" stroke-width="3" stroke-dasharray="5 5" opacity=".7" stroke-linecap="butt"/>
+<path d="${route}" stroke="#080d12" stroke-width="9"/>
 <path d="${route}" stroke="#FFD60A" stroke-width="5"/>
-<circle cx="${f1(car[0])}" cy="${f1(car[1])}" r="8" fill="#FFD60A" stroke="#000" stroke-width="3"/>
+<circle cx="${f1(car[0])}" cy="${f1(car[1])}" r="8" fill="#FFD60A" stroke="#080d12" stroke-width="3"/>
 </svg>
 `
 writeFileSync('src/ui/brand/welcome-map.svg', svg)
