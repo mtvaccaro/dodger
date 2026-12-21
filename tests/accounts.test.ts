@@ -382,3 +382,43 @@ describe('delete account', () => {
     expect(again.car).toBeNull()
   })
 })
+
+describe('origins allowed to sign in', () => {
+  const PREVIEW = 'dodger-abc123-mattvaccaro-projects.vercel.app'
+  const BRANCH = 'dodger-git-claude-x-mattvaccaro-projects.vercel.app'
+  const sendFrom = (origin: string) =>
+    sendOtp.POST(
+      new Request(`https://${PREVIEW}/api/auth/email-otp/send-verification-otp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin, 'x-real-ip': '9.9.9.9' },
+        body: JSON.stringify({ email: 'bob@example.com', type: 'sign-in' }),
+      }),
+    )
+  const withEnv = async (vars: Record<string, string>, f: () => Promise<void>) => {
+    Object.assign(process.env, vars)
+    authLib.setAuth(authLib.makeAuth(pglitePool(pg)))
+    try {
+      await f()
+    } finally {
+      for (const k of Object.keys(vars)) delete process.env[k]
+      authLib.setAuth(authLib.makeAuth(pglitePool(pg)))
+    }
+  }
+
+  it('a preview trusts its own deployment and branch URLs', async () => {
+    await withEnv({ VERCEL_ENV: 'preview', VERCEL_URL: PREVIEW, VERCEL_BRANCH_URL: BRANCH }, async () => {
+      expect(authLib.trustedOrigins()).toEqual(expect.arrayContaining([`https://${PREVIEW}`, `https://${BRANCH}`]))
+      expect((await sendFrom(`https://${PREVIEW}`)).status).toBe(200)
+      expect((await sendFrom(`https://${BRANCH}`)).status).toBe(200)
+      expect((await sendFrom('https://evil.example')).status).toBe(403)
+    })
+  })
+
+  it('production trusts only its own origin, even with Vercel’s URLs set', async () => {
+    await withEnv({ VERCEL_ENV: 'production', VERCEL_URL: PREVIEW, VERCEL_BRANCH_URL: BRANCH }, async () => {
+      expect(authLib.trustedOrigins()).not.toContain(`https://${PREVIEW}`)
+      expect((await sendFrom(`https://${PREVIEW}`)).status).toBe(403)
+      expect((await sendFrom('https://dodger.nyc')).status).toBe(200)
+    })
+  })
+})

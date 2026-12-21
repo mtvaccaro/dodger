@@ -28,13 +28,28 @@ export function missingAuthConfig() {
 }
 export const missingCodeConfig = () => (env('RESEND_API_KEY') ? [] : ['RESEND_API_KEY'])
 
-/** Sites allowed to call the auth endpoints: the site itself, plus AUTH_TRUSTED_ORIGINS (comma-separated, e.g. dev). */
+/**
+ * Vercel's own URLs for this deployment, on a preview only: the deployment URL and the branch URL, so sign-in works
+ * when the preview is opened from either. Production trusts only its own origin.
+ */
+function previewOrigins() {
+  if (env('VERCEL_ENV') !== 'preview') return []
+  return [env('VERCEL_URL'), env('VERCEL_BRANCH_URL')].filter(Boolean).map((h) => `https://${h}`)
+}
+
+/** Where auth lives: the preview's own URL on a preview, else the site. Cookies and links follow it. */
+export const authOrigin = () => previewOrigins()[0] ?? origin()
+
+/**
+ * Sites allowed to call the auth endpoints: the site itself, a preview's own URLs, plus AUTH_TRUSTED_ORIGINS
+ * (comma-separated, e.g. dev).
+ */
 export function trustedOrigins() {
   const extra = (env('AUTH_TRUSTED_ORIGINS') ?? '')
     .split(',')
     .map((s) => s.trim().replace(/\/$/, ''))
     .filter(Boolean)
-  return [origin(), ...extra]
+  return [...new Set([origin(), ...previewOrigins(), ...extra])]
 }
 
 const redisOn = () => !!(env('UPSTASH_REDIS_REST_URL') ?? env('KV_REST_API_URL'))
@@ -90,13 +105,14 @@ const pool = () => {
 export function makeAuth(database) {
   return betterAuth({
     appName: 'Dodger',
-    baseURL: origin(),
+    baseURL: authOrigin(),
     basePath: '/api/auth',
     secret: env('BETTER_AUTH_SECRET'),
     trustedOrigins: trustedOrigins(),
     database,
     telemetry: { enabled: false },
-    advanced: { ipAddress: { disableIpTracking: true } },
+    // The origin check is on by default, but Better Auth turns it off under test runners; keep it on there too.
+    advanced: { ipAddress: { disableIpTracking: true }, disableOriginCheck: false },
     emailAndPassword: { enabled: false },
     user: { modelName: 'auth_users' },
     session: { modelName: 'auth_sessions', expiresIn: 60 * DAY_S, updateAge: DAY_S },
