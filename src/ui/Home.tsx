@@ -40,8 +40,7 @@ import { Wordmark } from './Logo.tsx'
 import { useAutoPark } from './useAutoPark.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { HomeSetup } from './HomeSetup.tsx'
-import { RouteIntro } from './RouteIntro.tsx'
-import { needsRouteIntro } from './routeIntroSeen.ts'
+import { isFirstRoute, markFirstRouteSeen } from './firstRoute.ts'
 import { VictoryLap } from './VictoryLap.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
@@ -63,9 +62,9 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
 // Dev only: `?panel=alerts`, `?panel=settings` or `?panel=privacy` opens Reminders, Settings or the privacy note.
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
-// Dev only: `?intro=first` or `?intro=again` opens the route explainer as it shows before the first route, or from a
-// route card's "How routes work".
-const devIntro = import.meta.env.DEV ? new URLSearchParams(location.search).get('intro') : null
+// Dev only: `?build=first` or `?build=short` makes the next route build the first one (it explains each step) or a
+// later one, whatever this browser has seen.
+const devBuild = import.meta.env.DEV ? new URLSearchParams(location.search).get('build') : null
 // Dev only: `?parked=calm|due|late` saves a spot near home and sets its move time a day out, 42 minutes out or 10
 // minutes past, to see Home in each state; add `&map` to open the spot on the full map.
 const devParked = import.meta.env.DEV ? new URLSearchParams(location.search).get('parked') : null
@@ -99,9 +98,13 @@ export function Home() {
     route: Route | null
     req: FindRequest
     revising: boolean
+    /** The first route build: each step says more about what it's doing. */
+    explain: boolean
     /** Start was tapped: the drive takes over under the fade. */
     leaving?: boolean
-  } | null>(null)
+  } | null>(
+    null,
+  )
   // The reveal owns the camera and the screen until Start. A drive already going (planning again from its options)
   // stays out of the way: no following the car, no 3D view keeping the map at street level, no old route underneath.
   const held = !!reveal && !reveal.leaving
@@ -169,19 +172,13 @@ export function Home() {
     locating: boolean
     /** Not here? was tapped: the next tap on the map places the car. */
     moving?: boolean
-  } | null>(
-    null,
-  )
+  } | null>(null)
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
   const auto = useAutoPark(!car && !parking && geo === 'granted')
   const [showStats, setShowStats] = useState(false)
   /** Parked: the spot on the full map, opened from the spot on Home. */
   const [mapOpen, setMapOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('map'))
-  /** The route explainer: before the first route (with what to do after it), or opened again from a route card. */
-  const [intro, setIntro] = useState<{ again: boolean; then?: () => void } | null>(() =>
-    devIntro === 'first' || devIntro === 'again' ? { again: devIntro === 'again' } : null,
-  )
 
   // Opening a reminder link (?route=A or ?route=B) shows the route pre-baked when the car was parked.
   const openPrebaked = async (which: 'A' | 'B') => {
@@ -550,7 +547,8 @@ export function Home() {
       for (let revising = false; ; revising = true) {
         const target = req.near ?? home!
         const reuse = !revising && again ? again.route : null
-        setReveal({ id: ++revealId.current, start, target, route: reuse, req, revising: revising || !!reuse })
+        const explain = !revising && !reuse && (devBuild ? devBuild === 'first' : isFirstRoute(car, moves))
+        setReveal({ id: ++revealId.current, start, target, route: reuse, req, revising: revising || !!reuse, explain })
         const choice = new Promise<RevealChoice>((r) => (revealChoice.current = r))
         const startAt = req.startAt ?? new Date()
         planned =
@@ -564,6 +562,7 @@ export function Home() {
             metered: req.metered,
           }))
         setReveal((v) => v && { ...v, route: planned })
+        if (explain) markFirstRouteSeen()
         routeId = uuid()
         track('route_generated', {
           route_id: routeId,
@@ -673,29 +672,21 @@ export function Home() {
 
   /**
    * Find a spot, from Home (parked or not): straight into a drive near home with the usual choices; Options in the
-   * drive changes them. The first time, the route explainer comes first.
+   * drive changes them.
    */
   const startDefault = () => {
     // No home yet (the first run is car first): set home once, then plan for it. Somewhere else comes later, on the route.
     if (!prefs.home) return setNearAsk(true)
-    withIntro(() => {
-      setNearMode('home')
-      void findParking(DEFAULT_FIND)
-    })
-  }
-  const withIntro = (go: () => void) => {
-    if (needsRouteIntro(car, moves)) setIntro({ again: false, then: go })
-    else go()
+    setNearMode('home')
+    void findParking(DEFAULT_FIND)
   }
   /** Where's home? (HomeSetup), on Find a spot with no home set. */
   const [nearAsk, setNearAsk] = useState(false)
   const findNearPlace = (p: LngLat, label: string | null) => {
     setNearAsk(false)
-    withIntro(() => {
-      setNearMode('other')
-      pickNear(p, label)
-      void findParking({ ...DEFAULT_FIND, near: p })
-    })
+    setNearMode('other')
+    pickNear(p, label)
+    void findParking({ ...DEFAULT_FIND, near: p })
   }
 
   // Find a spot is open with "Somewhere else" picked: a tap on the map sets where you're headed.
@@ -826,7 +817,7 @@ export function Home() {
           changes={routeChanges(reveal.req)}
           onChoose={(c) => revealChoice.current(c)}
           onExit={() => setReveal(null)}
-          onHowItWorks={() => setIntro({ again: true })}
+          explain={reveal.explain}
           car={car && !reveal.req.startAt ? reveal.start : null}
         />
       )}
@@ -851,10 +842,8 @@ export function Home() {
           onBack={() => setNearAsk(false)}
           onDone={() => {
             setNearAsk(false)
-            withIntro(() => {
-              setNearMode('home')
-              void findParking(DEFAULT_FIND)
-            })
+            setNearMode('home')
+            void findParking(DEFAULT_FIND)
           }}
           onHere={async () => {
             // Location asks in the app first; without it, stay here for Home or Somewhere else.
@@ -862,15 +851,6 @@ export function Home() {
             if (here) findNearPlace(here, null)
           }}
           onSomewhere={(p) => findNearPlace(p.at, p.title)}
-        />
-      )}
-      {intro && (
-        <RouteIntro
-          again={intro.again}
-          onDone={() => {
-            setIntro(null)
-            intro.then?.()
-          }}
         />
       )}
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
