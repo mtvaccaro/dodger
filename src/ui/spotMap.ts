@@ -19,22 +19,25 @@ export type SpotLayout = {
   car: Pt
   /** Home in the frame, or pinned to its edge (`edge` is the direction to home, in degrees, when it is). */
   home: { at: Pt; edge: number | null } | null
-  /** Where the home label goes: text-anchor start (right of the marker) or end (left of it). */
-  homeLabel: { at: Pt; anchor: 'start' | 'end' } | null
+  /** Where the home label goes: text-anchor start (right of the marker), end (left of it) or middle (above or below). */
+  homeLabel: { at: Pt; anchor: 'start' | 'end' | 'middle' } | null
   labels: SpotLabel[]
   streetWidth: number
 }
 
 /** Meters per pixel at the closest: about three Park Slope blocks across a phone-wide card. */
 const MIN_M = 1.2
-/** Closest zoom of all, for a home right by the car. */
+/** Closest zoom of all, for a very short block. */
 const CLOSEST_M = 0.5
-/** Pixels kept between the car and home markers' centers when zooming in allows it. */
-const APART = 36
 /** Past this, side-street names no longer fit, so a far home is pinned to the edge instead of fitted. */
 const MAX_M = 6
-/** Scale used when home is pinned to the edge. */
-const FAR_M = 1.8
+/** Pixels the car's block should span when the map is on the car alone, so its side shows past the marker. */
+const SIDE_PX = 90
+/**
+ * Fewest pixels between the car and home markers' centers, so their circles never touch. A home on the car's own block
+ * is drawn this far off in its true direction rather than zoomed in on, which would lose the cross streets.
+ */
+const MIN_APART = 30
 /** Room kept around the car and home: wider at the sides for the home label. */
 const PAD_X = 48
 const PAD_Y = 22
@@ -155,17 +158,18 @@ export function layoutSpotMap(
   homeText: string,
 ): SpotLayout {
   // Scale and center: fit car and home when that keeps names readable, otherwise stay on the car.
-  let m = MIN_M
+  // On the car alone, a short block is zoomed in so its colored side shows past the car marker.
+  const carM = Math.max(CLOSEST_M, Math.min(MIN_M, ds.segments[face.segment].lengthM / SIDE_PX))
+  let m = carM
   let mid: LngLat = at
   if (home) {
     const dx = Math.abs(home[0] - at[0]) * M_PER_LNG
     const dy = Math.abs(home[1] - at[1]) * M_PER_LAT
     const need = Math.max(dx / Math.max(1, w - 2 * PAD_X), dy / Math.max(1, h - 2 * PAD_Y))
     if (need <= MAX_M) {
-      // A home next to the car zooms in past the usual closest, so the two markers stay apart.
-      m = Math.max(Math.min(MIN_M, Math.hypot(dx, dy) / APART), CLOSEST_M, need)
+      m = Math.max(carM, need)
       mid = [(home[0] + at[0]) / 2, (home[1] + at[1]) / 2]
-    } else m = FAR_M
+    } else m = carM
   }
   const kx = M_PER_LNG / m
   const ky = M_PER_LAT / m
@@ -208,20 +212,14 @@ export function layoutSpotMap(
       pin = hit ? hit[1] : [Math.min(w - EDGE, Math.max(EDGE, hp[0])), Math.min(h - EDGE, Math.max(EDGE, hp[1]))]
       edge = (Math.atan2(hp[1] - car[1], hp[0] - car[0]) * 180) / Math.PI
     }
+    // A home on the car's own block is drawn just clear of the car, in its true direction.
+    const gap = dist(pin, car)
+    if (gap < MIN_APART) {
+      const [ux, uy] = gap > 0.5 ? [(pin[0] - car[0]) / gap, (pin[1] - car[1]) / gap] : [0, -1]
+      pin = [car[0] + ux * MIN_APART, car[1] + uy * MIN_APART]
+    }
     homeOut = { at: pin, edge }
     taken.push({ c: pin, hw: 15, hh: 15, angle: 0 })
-    const tw = textWidth(homeText, HOME_LABEL_SIZE)
-    const right = pin[0] + 18 + tw <= w - 4
-    const left = pin[0] - 18 - tw >= 4
-    const anchor = right && (!left || pin[0] <= w / 2) ? 'start' : 'end'
-    const lx = anchor === 'start' ? pin[0] + 17 : pin[0] - 17
-    homeLabel = { at: [lx, pin[1]], anchor }
-    taken.push({
-      c: [anchor === 'start' ? lx + tw / 2 : lx - tw / 2, pin[1]],
-      hw: tw / 2 + 3,
-      hh: HOME_LABEL_SIZE / 2 + 3,
-      angle: 0,
-    })
   }
 
   // Street names, most useful first: the car's street, its corners, home's street, then avenues, then the rest.
@@ -244,43 +242,72 @@ export function layoutSpotMap(
     .map((r) => r.n)
 
   const labels: SpotLabel[] = []
-  for (const name of [...new Set(first), ...rest]) {
-    const anchor = first.includes(name) ? anchorOf(name) : center
+  const fits = (box: Box) => {
+    const [x0, y0, x1, y1] = bounds(box)
+    return x0 >= 2 && y0 >= 2 && x1 <= w - 2 && y1 <= h - 2 && !taken.some((t) => overlaps(t, box))
+  }
+  /** A street's name along the street, or offset beside it, nearest the anchor; null if it can't fit. */
+  const alongStreet = (name: string, anchor: Pt, offsets: number[]): SpotLabel | null => {
     const text = shortStreet(name)
     const major = isMajor(name)
     const tw = textWidth(text, LABEL_SIZE)
     // Each straight run of the street gets a chance, nearest the anchor first.
     const runs = chains(ds, byName.get(name)!).map((run) => {
       const pts = run.flatMap((i) => ds.segments[i].nodes.map((n) => proj(ds.nodes[n])))
-      const [a, b] = extent(pts)
-      return { a, b }
+      return extent(pts)
     })
-    let placed: SpotLabel | null = null
-    for (const { a, b } of runs.sort((r, s) => lineDist(anchor, r.a, r.b) - lineDist(anchor, s.a, s.b))) {
-      const c = clip(a, b, 4, 4, w - 4, h - 4)
-      if (!c) continue
-      const L = dist(c[0], c[1])
-      if (L < tw + 10) continue
-      const ux = (c[1][0] - c[0][0]) / L
-      const uy = (c[1][1] - c[0][1]) / L
-      const angle = upright((Math.atan2(uy, ux) * 180) / Math.PI)
-      const at0 = (anchor[0] - c[0][0]) * ux + (anchor[1] - c[0][1]) * uy
-      const lo = tw / 2 + 5
-      const hi = L - tw / 2 - 5
-      const tries: number[] = []
-      for (let s = lo; s <= hi; s += 8) tries.push(s)
-      tries.sort((p, q) => Math.abs(p - at0) - Math.abs(q - at0))
-      for (const s of tries) {
-        const pos: Pt = [c[0][0] + ux * s, c[0][1] + uy * s]
-        const box: Box = { c: pos, hw: tw / 2 + 3, hh: LABEL_SIZE / 2 + 2, angle }
-        if (taken.some((t) => overlaps(t, box))) continue
-        taken.push(box)
-        placed = { x: pos[0], y: pos[1], angle, text, major }
-        break
+    runs.sort((r, q) => lineDist(anchor, r[0], r[1]) - lineDist(anchor, q[0], q[1]))
+    for (const off of offsets)
+      for (const [a, b] of runs) {
+        const c = clip(a, b, 4, 4, w - 4, h - 4)
+        if (!c) continue
+        const L = dist(c[0], c[1])
+        if (L < tw + 10) continue
+        const ux = (c[1][0] - c[0][0]) / L
+        const uy = (c[1][1] - c[0][1]) / L
+        const angle = upright((Math.atan2(uy, ux) * 180) / Math.PI)
+        const at0 = (anchor[0] - c[0][0]) * ux + (anchor[1] - c[0][1]) * uy
+        const tries: number[] = []
+        for (let t = tw / 2 + 5; t <= L - tw / 2 - 5; t += 6) tries.push(t)
+        tries.sort((p, q) => Math.abs(p - at0) - Math.abs(q - at0))
+        for (const t of tries) {
+          const pos: Pt = [c[0][0] + ux * t - uy * off, c[0][1] + uy * t + ux * off]
+          const box: Box = { c: pos, hw: tw / 2 + 3, hh: LABEL_SIZE / 2 + 2, angle }
+          if (!fits(box)) continue
+          taken.push(box)
+          return { x: pos[0], y: pos[1], angle, text, major }
+        }
       }
-      if (placed) break
-    }
-    if (placed) labels.push(placed)
+    return null
+  }
+  // The car's own street is always named: on the street, then beside it, then level next to the car.
+  if (byName.has(face.name)) {
+    const label =
+      alongStreet(face.name, car, [0, 13, -13]) ??
+      (() => {
+        const text = shortStreet(face.name)
+        const tw = textWidth(text, LABEL_SIZE)
+        const spots = around(car, 18, tw, LABEL_SIZE + 4)
+        const pick = spots.find((p) => fits(p.box)) ?? leastCrowded(spots, taken, w, h)
+        taken.push(pick.box)
+        return { x: pick.box.c[0], y: pick.box.c[1], angle: 0, text, major: isMajor(face.name) }
+      })()
+    labels.push(label)
+  }
+
+  // Home's label goes on whichever side of its marker is clear of the car and the car's street name.
+  if (homeOut) {
+    const tw = textWidth(homeText, HOME_LABEL_SIZE)
+    const spots = around(homeOut.at, 17, tw, HOME_LABEL_SIZE + 6)
+    const pick = spots.find((p) => fits(p.box)) ?? leastCrowded(spots, taken, w, h)
+    taken.push(pick.box)
+    homeLabel = { at: pick.text, anchor: pick.anchor }
+  }
+
+  for (const name of [...new Set(first), ...rest]) {
+    if (name === face.name) continue
+    const label = alongStreet(name, first.includes(name) ? anchorOf(name) : center, [0])
+    if (label) labels.push(label)
   }
 
   return {
@@ -292,6 +319,49 @@ export function layoutSpotMap(
     labels,
     streetWidth: Math.max(4, Math.min(9, (9 * MIN_M) / m)),
   }
+}
+
+/** Axis-aligned bounds of a turned box: [x0, y0, x1, y1]. */
+function bounds(b: Box): [number, number, number, number] {
+  const c = corners(b)
+  const xs = c.map((p) => p[0])
+  const ys = c.map((p) => p[1])
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+}
+
+type Spot = { box: Box; text: Pt; anchor: 'start' | 'end' | 'middle' }
+
+/** Places for level text of width tw next to a marker at `at`: right, left, above, below, then the four corners. */
+function around(at: Pt, gap: number, tw: number, th: number): Spot[] {
+  const [x, y] = at
+  const hh = th / 2
+  const spot = (dx: number, dy: number, anchor: Spot['anchor']): Spot => {
+    const tx = x + dx
+    const ty = y + dy
+    const cx = anchor === 'start' ? tx + tw / 2 : anchor === 'end' ? tx - tw / 2 : tx
+    return { box: { c: [cx, ty], hw: tw / 2 + 3, hh, angle: 0 }, text: [tx, ty], anchor }
+  }
+  const up = gap + hh - 2
+  return [
+    spot(gap, 0, 'start'),
+    spot(-gap, 0, 'end'),
+    spot(0, -up, 'middle'),
+    spot(0, up, 'middle'),
+    spot(gap - 6, -up, 'start'),
+    spot(gap - 6, up, 'start'),
+    spot(6 - gap, -up, 'end'),
+    spot(6 - gap, up, 'end'),
+  ]
+}
+
+/** When no side is clear: the one inside the frame that overlaps the fewest things. */
+function leastCrowded(spots: Spot[], taken: Box[], w: number, h: number): Spot {
+  const score = (s: Spot) => {
+    const [x0, y0, x1, y1] = bounds(s.box)
+    const out = Math.max(0, 2 - x0) + Math.max(0, 2 - y0) + Math.max(0, x1 - w + 2) + Math.max(0, y1 - h + 2)
+    return taken.filter((t) => overlaps(t, s.box)).length * 1000 + out
+  }
+  return spots.reduce((best, s) => (score(s) < score(best) ? s : best))
 }
 
 /** Whether a polyline passes through the frame even with every point outside it. */
