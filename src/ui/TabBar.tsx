@@ -1,6 +1,5 @@
 import { ChartNoAxesColumn, CircleUserRound, House, type LucideIcon } from 'lucide-react'
-
-export type Tab = 'home' | 'stats' | 'you'
+import { setTab, useTabs, type Tab } from './tabs.ts'
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'home', label: 'Home', icon: House },
@@ -9,7 +8,8 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
 ]
 
 /** The bottom row of the app frame: Home, Stats and You. Hidden while a drive, Save spot or the Victory Lap is on. */
-export function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
+export function TabBar() {
+  const tab = useTabs((s) => s.tab)
   return (
     <nav className="tabbar" aria-label="Main">
       {TABS.map(({ id, label, icon: Icon }) => (
@@ -17,7 +17,7 @@ export function TabBar({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
           key={id}
           aria-current={tab === id ? 'page' : undefined}
           onClick={() => {
-            onTab(id)
+            setTab(id)
             // Tapping the tab you're on takes the page back to its top.
             if (tab === id) document.querySelector('.tab-page, .home-page')?.scrollTo({ top: 0, behavior: 'smooth' })
           }}

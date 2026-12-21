@@ -27,7 +27,8 @@ import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsPage, StreakChip } from './StatsPage.tsx'
-import { TabBar, type Tab } from './TabBar.tsx'
+import { TabBar } from './TabBar.tsx'
+import { setTab, useTabs } from './tabs.ts'
 import { YouPage } from './YouPage.tsx'
 import { DEFAULT_FIND, plan, PlanError, planErrorText } from './planner.ts'
 import { AT_CAR_M, geoPermission, locate, phoneDistanceFrom, useGeoPermission } from './location.ts'
@@ -81,8 +82,7 @@ export function Home() {
   /** Extra screens: route options in a drive; Reminders over the parked car or home. */
   const [panel, setPanel] = useState<'options' | 'alerts' | null>(() => (devPanel === 'alerts' ? devPanel : null))
   /** The tab bar's page: Home, Stats or You (settings). */
-  const [tab, setTab] = useState<Tab>(() => (devPanel === 'settings' || devPanel === 'privacy' ? 'you' : 'home'))
-  const [youKey, setYouKey] = useState(0)
+  const { tab, youKey } = useTabs()
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
   /** The route being built, shown for a few seconds before a drive starts (RouteReveal). */
@@ -921,9 +921,7 @@ export function Home() {
         </div>
       )}
       {onHome && tab === 'stats' && <StatsPage />}
-      {onHome && tab === 'you' && (
-        <YouPage key={youKey} car={car} initial={devPanel === 'privacy' && !youKey ? 'privacy' : 'main'} />
-      )}
+      {onHome && tab === 'you' && <YouPage key={youKey} car={car} />}
       {onHome && tab === 'home' && (
         <main className="home-page">
           {car ? (
@@ -957,19 +955,10 @@ export function Home() {
           )}
         </main>
       )}
-      <div className="topbar" hidden={!!route}>
+      <div className={`topbar${onHome ? ' on-page' : ''}`} hidden={!!route}>
         <Wordmark />
       </div>
-      {showTabs && (
-        <TabBar
-          tab={tab}
-          onTab={(t) => {
-            // You again from inside Reminders or Privacy: back to the You list.
-            if (t === 'you' && tab === 'you') setYouKey((k) => k + 1)
-            setTab(t)
-          }}
-        />
-      )}
+      {showTabs && <TabBar />}
       {sheetOpen && (
         <Sheet
           fixed={!!route && !parking && !selected}
