@@ -171,6 +171,13 @@ describe('sweepOutlook', () => {
     expect(o.next?.start.toISOString()).toBe(ny(2026, 12, 18, 8, 30).toISOString())
   })
 
+  it('counts a snow suspension from 311, with its reason', () => {
+    const live = new Calendar({ schoolHolidays: true, edits: { live: [{ date: '2026-12-15', reason: 'snow' }] } })
+    const o = sweepOutlook(tueFri, ny(2026, 12, 14, 12), live)
+    expect(o.skipped.map((s) => s.reason)).toEqual(['snow'])
+    expect(o.next?.start.toISOString()).toBe(ny(2026, 12, 18, 8, 30).toISOString())
+  })
+
   it('is empty for a curb with no street cleaning', () => {
     expect(sweepOutlook(rules('NO PARKING 7AM-7PM EXCEPT SUNDAY'), ny(2026, 12, 14, 12), cal)).toEqual({
       next: null,
