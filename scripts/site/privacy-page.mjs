@@ -30,6 +30,17 @@ export function renderPrivacyPage() {
 <!-- Made by scripts/site/privacy-page.mjs from src/ui/privacyText.ts. Edit those, not this file. -->
 <title>Privacy · Dodger</title>
 <meta name="description" content="What Dodger stores on your phone and on its server, who else sees it, and when it's deleted.">
+<link rel="canonical" href="https://dodger.nyc/privacy/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dodger">
+<meta property="og:url" content="https://dodger.nyc/privacy/">
+<meta property="og:title" content="Privacy: what Dodger stores and who sees it">
+<meta property="og:description" content="What Dodger stores on your phone and on its server, who else sees it, and when it's deleted.">
+<meta property="og:image" content="https://dodger.nyc/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Dodger logo on yellow, with the line &quot;Alternate side parking, handled.&quot;">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">

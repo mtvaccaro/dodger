@@ -27,6 +27,7 @@ The milestone plan lives in `docs/plan.md`.
 - `npm run lint` oxlint
 - `npm run build` typecheck and production build
 - `npm run build-data` rebuild the Park Slope dataset
+- `npm run indexnow` after a production deploy: tells IndexNow (Bing and others) every URL in the live sitemap (`scripts/site/indexnow.mjs`)
 
 All times are computed in `America/New_York`.
 
@@ -45,6 +46,7 @@ All times are computed in `America/New_York`.
 - No system permission prompt appears unasked: location goes through `locate()` in `src/ui/location.ts`, which shows `LocationAsk` first, and GPS watches only run once location is granted. `?ask=park|route|follow` (plus `&geo=denied`) opens that sheet on the dev server. `?geo=granted` treats location as allowed (the pane's browser denies it), so the `/app/gps.html` pin drives the app.
 
 - Suspensions come only from Dodger's calendar (`src/engine/calendarData.ts`) and 311's live status; the app never asks the driver whether a sweep is off. Live status: `api/_lib/asp.js` reads portal.311.nyc.gov/home-cal (no key; undocumented, so parsing is strict) every 30 minutes from 5 AM to midnight through a QStash chain that the daily cron `/api/asp/poll` restarts, stores the next three days in Redis (`asp:status`), and pushes "No sweeping tomorrow" to parked devices whose sweep (`spot.sweep`) lands on a suspended day, cancelling their queued reminders; one found between 10 PM and 6:30 AM waits until 6:30 unless the sweep comes first. The app reads `GET /api/asp` at launch and on return to the front (`src/ui/liveAsp.ts`), keeps it in `calendarEdits.live` and works the move time out again. `?asp=today|tomorrow` fakes a snow day on the dev server. Days saved by the old "It’s suspended" button (`calendarEdits.addSuspensions`) are dropped when the parked card opens.
+- Search basics run at the end of `npm run build` (`scripts/site/seo.mjs`): every `.html` in `dist/` outside `/app/` goes in `sitemap.xml`, and gets a canonical, og and twitter tags filled in from its `<title>` and meta description where it has none (the build fails on a page without both; `<meta name="robots" content="noindex">` keeps one out). A new page in `site/` still has to be added to the build's `cp` list. `site/robots.txt` allows every crawler, AI ones included.
 - DOT sign coordinates sit on the street centerline, so the curb comes from the sign's `side_of_street`, not geometry.
 - MapLibre finds its worker through a computed URL Vite can't see; `src/ui/MapView.tsx` bundles it with `?worker&url` and calls `setWorkerUrl`. Without that, the production map is blank.
 - `src/engine/calendarData.ts` covers ASP suspensions through 2027 and the 2026–27 school year. Add the next year's dates from the DOT and DOE PDFs when they're published.
