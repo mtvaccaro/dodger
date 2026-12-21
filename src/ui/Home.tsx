@@ -227,7 +227,7 @@ export function Home() {
   const pickForParking = (p: LngLat, faceId?: string) => {
     if (parking?.faceId && !parking.moving) return
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
-    if (id) setParking({ point: p, faceId: id, locating: false })
+    if (id) setParking({ point: p, faceId: id, locating: false, guess: parking?.guess })
   }
 
   const parkingFace = parking?.faceId ? byId.get(parking.faceId) : null

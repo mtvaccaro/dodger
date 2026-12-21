@@ -8,7 +8,7 @@ import { shrinkImage } from './noteTool.ts'
 import { toast } from './toast.ts'
 
 const ERRORS: Record<Exclude<SendResult, 'ok'>, string> = {
-  offline: 'Couldn’t send. Check your connection and try again.',
+  offline: 'Couldn’t send. Check your connection and try again. Your note stays here.',
   limit: 'You’ve reached the limit for now. Try again in an hour. Your note stays here.',
   server: 'Dodger’s server isn’t taking feedback right now. Try again later. Your note stays here.',
 }
