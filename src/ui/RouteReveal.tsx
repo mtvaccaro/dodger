@@ -1,4 +1,4 @@
-import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, type LucideIcon } from 'lucide-react'
+import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, X, type LucideIcon } from 'lucide-react'
 import type * as maplibregl from 'maplibre-gl'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -58,7 +58,7 @@ type Props = {
 }
 
 export type RouteChange = { id: string; label: string; icon: LucideIcon }
-export type RevealChoice = { kind: 'start' } | { kind: 'change'; id: string }
+export type RevealChoice = { kind: 'start' } | { kind: 'cancel' } | { kind: 'change'; id: string }
 
 type Face = { id: string; pts: LngLat[]; left: boolean; d: number }
 
@@ -568,6 +568,9 @@ export function RouteReveal({
           <div className="reveal-head">
             <Logo size={24} />
             <b>Your route</b>
+            <button className="icon-btn sm reveal-close" aria-label="Close" onClick={() => onChoose({ kind: 'cancel' })}>
+              <X size={18} />
+            </button>
           </div>
           {facts.stops ? (
             <>

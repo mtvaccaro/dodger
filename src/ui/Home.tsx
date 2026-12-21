@@ -522,7 +522,12 @@ export function Home() {
       })
   }, [routeLine, route, prefs.home, car])
 
-  const findParking = async (first: FindRequest) => {
+  /** The route on show when Route options opened from its preview: Back from options shows it again. */
+  const preview = useRef<{ start: LngLat; route: Route; req: FindRequest } | null>(null)
+
+  /** `again` shows a route already planned (back from Route options) instead of planning one. */
+  const findParking = async (first: FindRequest, again?: { start: LngLat; route: Route }) => {
+    preview.current = null
     setBusy(true)
     setError(null)
     // Read now, not from this render: home may have been set a moment ago (Park near where?).
@@ -533,9 +538,9 @@ export function Home() {
       // now starts where you are, and a preview for later from home. With a car, location is only asked for while
       // undecided, so the drive can follow you; a denied answer doesn't stop the plan.
       const later = first.startAt != null
-      const ask = !later && (!car || geoPermission() === 'prompt')
+      const ask = !again && !later && (!car || geoPermission() === 'prompt')
       const here = ask ? await locate('route') : null
-      let start = car?.at ?? here ?? home!
+      let start = again?.start ?? car?.at ?? here ?? home!
       // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
       // offered there plans again from the same start, with a shorter build.
       let req = first
@@ -544,17 +549,20 @@ export function Home() {
       let routeId = ''
       for (let revising = false; ; revising = true) {
         const target = req.near ?? home!
-        setReveal({ id: ++revealId.current, start, target, route: null, req, revising })
+        const reuse = !revising && again ? again.route : null
+        setReveal({ id: ++revealId.current, start, target, route: reuse, req, revising: revising || !!reuse })
         const choice = new Promise<RevealChoice>((r) => (revealChoice.current = r))
         const startAt = req.startAt ?? new Date()
-        planned = await plan(usePrefs.getState(), {
-          start,
-          startAt,
-          mode: req.mode,
-          target: req.target,
-          near: req.near,
-          metered: req.metered,
-        })
+        planned =
+          reuse ??
+          (await plan(usePrefs.getState(), {
+            start,
+            startAt,
+            mode: req.mode,
+            target: req.target,
+            near: req.near,
+            metered: req.metered,
+          }))
         setReveal((v) => v && { ...v, route: planned })
         routeId = uuid()
         track('route_generated', {
@@ -579,6 +587,10 @@ export function Home() {
           setReveal((v) => v && { ...v, leaving: true })
           break
         }
+        if (c.kind === 'cancel') {
+          setReveal(null)
+          return
+        }
         // The saved spot is wrong: plan again from where the phone is, which is usually at the car.
         if (c.id === 'carmoved') {
           const at = await locate('route')
@@ -599,9 +611,12 @@ export function Home() {
       setRoute(planned)
       setRequest(later ? null : req)
       checked.current = new Set()
-      setSearchStartedAt(later ? null : Date.now())
-      if (!later) startDrive(routeId)
-      if (then === 'drive' && !later)
+      // Route options from the preview: nothing has started yet. Back shows the preview again.
+      const driving = then === 'drive' && !later
+      if (then !== 'drive') preview.current = { start, route: planned, req }
+      setSearchStartedAt(driving ? Date.now() : null)
+      if (driving) startDrive(routeId)
+      if (driving)
         track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView })
       if (then === 'elsewhere') setNearMode('other')
       setPanel(then === 'drive' ? null : 'options')
@@ -1074,8 +1089,14 @@ export function Home() {
               busy={busy}
               disabled={!ds}
               error={error}
-              onPlan={findParking}
-              onBack={() => setPanel(null)}
+              onPlan={(r) => findParking(r)}
+              onBack={() => {
+                const p = preview.current
+                setPanel(null)
+                if (!p) return
+                setRoute(null)
+                void findParking(p.req, p)
+              }}
               initial={request}
             />
           ) : route ? (
