@@ -4,7 +4,7 @@
 // the route at city speed. Time is faked and stepped one frame at a time, so the clips play at a smooth 30 fps however
 // slowly the software renderer draws them. Clips land in site/media/.
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, unlinkSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
 const BASE = process.env.BASE ?? 'http://localhost:5173/app/'
@@ -19,9 +19,9 @@ const SECONDS = Number(process.env.CLIP_SECONDS ?? 12)
 const CRUISE = 7.5 // m/s, about 17 mph
 
 const CLIPS = {
-  // The map starts north-up and turns to follow the car once the drive is under way; drive past that before rolling, so
-  // the clip (and its loop) never cuts between the two.
-  map: { view: 'map', q: '', preroll: Number(process.env.PREROLL ?? 13) },
+  // The map starts north-up and turns to follow the car at the first corner; drive past that turn before rolling, and
+  // blend the last half second into the first so the loop has no seam.
+  map: { view: 'map', q: '', preroll: Number(process.env.PREROLL ?? 16), seam: 0.5 },
   // A long map drive for picking stills (the landing page's screenshots); not used on the site.
   scout: { view: 'map', q: '' },
   day: { view: '3d', q: 'sky=day&weather=clear&holiday=off' },
@@ -195,11 +195,11 @@ async function film(browser, name) {
       '-movflags',
       '+faststart',
       '-an',
-      `${OUT}drive-${name}.mp4`,
+      clip.seam ? `${OUT}drive-${name}.raw.mp4` : `${OUT}drive-${name}.mp4`,
     ],
     { stdio: ['pipe', 'inherit', 'inherit'] },
   )
-  const frames = FPS * SECONDS
+  const frames = FPS * (SECONDS + (clip.seam ?? 0))
   for (let f = 0; f < FPS * (clip.preroll ?? 0); f++) {
     await advance(1 / FPS, CRUISE)
     await page.clock.runFor(1000 / FPS)
@@ -219,6 +219,43 @@ async function film(browser, name) {
   }
   ff.stdin.end()
   await new Promise((r) => ff.on('close', r))
+  if (clip.seam) {
+    // Loop crossfade: play from `seam` to the end, fading the last `seam` seconds into the first, so the final frame is
+    // the one the clip opens on.
+    const x = clip.seam
+    const graph = `[0]split[a][b];[a]trim=start=${x},setpts=PTS-STARTPTS[body];[b]trim=end=${x},setpts=PTS-STARTPTS[head];[body][head]xfade=transition=fade:duration=${x}:offset=${SECONDS - x}`
+    const raw = `${OUT}drive-${name}.raw.mp4`
+    await new Promise((r) =>
+      spawn(
+        'ffmpeg',
+        [
+          '-y',
+          '-loglevel',
+          'error',
+          '-i',
+          raw,
+          '-filter_complex',
+          graph,
+          '-c:v',
+          'libx264',
+          '-preset',
+          'slow',
+          '-crf',
+          '27',
+          '-pix_fmt',
+          'yuv420p',
+          '-movflags',
+          '+faststart',
+          '-an',
+          `${OUT}drive-${name}.mp4`,
+        ],
+        {
+          stdio: 'inherit',
+        },
+      ).on('close', r),
+    )
+    unlinkSync(raw)
+  }
   // The first frame, for the poster.
   await new Promise((r) =>
     spawn(
