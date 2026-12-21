@@ -86,6 +86,9 @@ export function gitDate(file, cwd) {
   }
 }
 
+/** Served by a Vercel function, so not in dist/: `/asp/` (`api/asp/page.js`). */
+export const FUNCTION_PAGES = ['/asp/']
+
 export function sitemapXml(pages) {
   const urls = pages
     .map((p) => `  <url>\n    <loc>${ORIGIN}${p.path}</loc>\n    <lastmod>${p.lastmod}</lastmod>\n  </url>`)
@@ -114,6 +117,8 @@ export function run(dist, repo) {
     const lastmod = (existsSync(join(repo, source)) && gitDate(source, repo)) || buildTime
     pages.push({ path, lastmod })
   }
+  // Pages a function renders (vercel.json rewrites) have no .html in dist/; list them by hand. Changes daily.
+  for (const path of FUNCTION_PAGES) if (!pages.some((p) => p.path === path)) pages.push({ path, lastmod: buildTime })
   // The home page first, then the rest by path.
   pages.sort((a, b) => (a.path === '/' ? -1 : b.path === '/' ? 1 : a.path.localeCompare(b.path)))
   writeFileSync(join(dist, 'sitemap.xml'), sitemapXml(pages))
