@@ -598,8 +598,9 @@ export function Home() {
 
   /** `again` shows a route already planned (back from Route options) instead of planning one. */
   const findParking = async (first: FindRequest, again?: { start: LngLat; route: Route }) => {
-    // Past the free day, signed out: a route needs the free account (accountGate.ts). A new plan mid-drive doesn't ask.
-    if (!route && !(await requireAccount('route'))) return
+    // Past the free day, signed out: a route needs the free account (accountGate.ts). A new plan mid-drive, or the same
+    // plan shown again (Back from Route options), doesn't ask.
+    if (!route && !again && !(await requireAccount('route'))) return
     preview.current = null
     setBusy(true)
     setError(null)
@@ -783,7 +784,9 @@ export function Home() {
    * Find a spot, from Home (parked or not): straight into a drive near home with the usual choices; Options in the
    * drive changes them.
    */
-  const startDefault = () => {
+  const startDefault = async () => {
+    // Past the free day, signed out: the account first, before anything else opens (HomeSetup included).
+    if (!(await requireAccount('route'))) return
     // No home yet (the first run is car first): set home once, then plan for it. Somewhere else comes later, on the route.
     if (!prefs.home) return setNearAsk(true)
     setNearMode('home')

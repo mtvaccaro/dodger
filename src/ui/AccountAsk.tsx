@@ -1,3 +1,4 @@
+import { useParking } from '../store/parking.ts'
 import { CircleCheck, Loader2, Mail } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
@@ -18,6 +19,7 @@ export function AccountAsk({
   surface,
   required = false,
   trigger,
+  betaNotice = false,
   onBack,
   onDone,
 }: {
@@ -27,9 +29,12 @@ export function AccountAsk({
   required?: boolean
   /** What was tapped when the account was asked for (Find a spot, a drive, Save spot). */
   trigger?: GateTrigger
+  /** The beta phone's one ask (AccountGate): says the free account is coming. Nowhere else. */
+  betaNotice?: boolean
   onBack?: () => void
   onDone: (signedIn: boolean) => void
 }) {
+  const parked = useParking((p) => !!p.car)
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [step, setStep] = useState<'email' | 'code'>('email')
@@ -129,9 +134,13 @@ export function AccountAsk({
                   Sign in with your email. Your spot, moves and settings are saved to your Dodger account and come back
                   if you clear Safari or switch phones.
                 </p>
-                <p>
-                  <b>In 24 hours, you’ll need a free account to find and save spots.</b>
-                </p>
+                {betaNotice && (
+                  <p>
+                    <b>
+                      In 24 hours, you’ll need a free account to find spots, drive routes and save where you parked.
+                    </b>
+                  </p>
+                )}
               </>
             )}
             <label className="field">
@@ -219,7 +228,11 @@ export function AccountAsk({
         )}
         {step === 'email' && (
           <p className="hint small">
-            {required ? 'Your parked spot, its reminders, Stats and You work without an account.' : 'Sign photos stay on this phone unless you send them.'}
+            {required
+              ? parked
+                ? 'Your parked spot, its reminders, Stats and You work without an account.'
+                : 'The map and each block’s rules work without an account.'
+              : 'Sign photos stay on this phone unless you send them.'}
           </p>
         )}
       </form>

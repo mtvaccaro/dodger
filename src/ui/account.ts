@@ -103,8 +103,9 @@ export async function accountStepFor(): Promise<AccountStep> {
     firstUsedAt: first > 0 ? first : null,
     now: Date.now(),
   })
-  // After a failure on Dodger's side this launch, the wall gives way to the ask with Not now.
-  return step === 'wall' && relaxed ? 'soft' : step
+  // After a failure on Dodger's side this launch, nothing more is asked until the app is opened again: the wall on
+  // screen offers Not now (AccountAsk), and later routes, drives and saves go straight through.
+  return relaxed ? 'none' : step
 }
 
 /** Not now on the beta ask: it doesn't come again, and the free day starts. */
@@ -112,6 +113,12 @@ export function softAskDismissed() {
   store(SOFT_ASKED, '1')
   if (!localStorage.getItem(FIRST_USED)) startDay()
 }
+
+// Signing in starts the free day if it hadn't started (a beta phone that never dismissed its ask), so signing out
+// later doesn't hand it a fresh day.
+useSession.subscribe((s, prev) => {
+  if (s.status === 'signed-in' && prev.status !== 'signed-in' && !localStorage.getItem(FIRST_USED)) startDay()
+})
 
 type GateOpen = { step: 'soft' | 'wall'; trigger: GateTrigger; done: (go: boolean) => void }
 /** The ask or wall showing over the app, if any (AccountGate.tsx draws it). */

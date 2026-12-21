@@ -14,6 +14,7 @@ export function AccountGate() {
       surface="gate"
       trigger={open.trigger}
       required={open.step === 'wall'}
+      betaNotice={open.step === 'soft'}
       onBack={() => open.done(false)}
       onDone={(signedIn) => {
         if (!signedIn) softAskDismissed()
