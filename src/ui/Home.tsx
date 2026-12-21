@@ -809,7 +809,7 @@ export function Home() {
 
   return (
     <div
-      className={`app${showTabs ? ' with-tabs' : ''}${reveal ? ' revealing' : ''}${held ? ' reveal-held' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}
+      className={`app${showTabs ? ' with-tabs' : ''}${reveal ? ' revealing' : ''}${reveal?.instant ? ' reveal-instant' : ''}${held ? ' reveal-held' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}
     >
       {reveal && ds && map && (
         <RouteReveal
@@ -925,7 +925,6 @@ export function Home() {
               <CarFront size={22} strokeWidth={2.2} />
             </span>
             <h2 id="auto-park-title">Parked here?</h2>
-            <p>You stopped after driving. Save the spot to see when you have to move.</p>
             <button
               className="primary big"
               onClick={() => {

@@ -1590,6 +1590,15 @@ button > .spin {
 .maplibregl-ctrl-bottom-right {
   transition: opacity 0.3s;
 }
+/* Back to a route already built: what's under the review goes at once, and the review is simply there. */
+.app.reveal-instant .sheet,
+.app.reveal-instant .topbar,
+.app.reveal-instant .maplibregl-ctrl-bottom-right {
+  transition: none;
+}
+.reveal.instant .reveal-card {
+  animation: none;
+}
 .reveal {
   position: fixed;
   inset: 0;
