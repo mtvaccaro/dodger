@@ -3459,3 +3459,29 @@ button.primary.signal {
 .spot-card-more button.ghost svg {
   vertical-align: -2px;
 }
+
+/* You → Account: the sign-out and delete confirms sit in place of the rows. */
+.account-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.account-confirm h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.account-confirm p {
+  margin: 0;
+  color: var(--text-2);
+}
+.account-confirm > .ghost.small {
+  align-self: center;
+}
+button.primary.danger {
+  background: #e5484d;
+  border-color: #e5484d;
+  color: #fff;
+}

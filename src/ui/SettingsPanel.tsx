@@ -1,4 +1,6 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, UserRound } from 'lucide-react'
+import { useSession } from '../store/session.ts'
+import { Callout } from './Callout.tsx'
 import { useRef, useState } from 'react'
 import { FeedbackSheet } from './FeedbackSheet.tsx'
 import { lockNotes, unlockNotes, useNotesOn } from './noteTool.ts'
@@ -10,11 +12,19 @@ export function SettingsPanel({
   onReminders,
   onHome,
   onPrivacy,
+  onAccount,
+  onSignIn,
+  accounts,
 }: {
   onReminders: () => void
   onHome: () => void
   onPrivacy: () => void
+  onAccount: () => void
+  onSignIn: () => void
+  /** Sign-in is offered on this server. */
+  accounts: boolean
 }) {
+  const session = useSession()
   const status = usePushStatus()
   const choice = useReminderChoice()
   const notes = useNotesOn()
@@ -49,7 +59,35 @@ export function SettingsPanel({
       >
         You
       </h1>
+      {session.status === 'expired' && (
+        <Callout tone="warn" icon={UserRound} title="Your sign-in ended">
+          Sign in again to keep this phone in step with your account.{' '}
+          <button className="ghost small" onClick={onSignIn}>
+            Sign in again
+          </button>
+        </Callout>
+      )}
       <div className="toggle-group">
+        {session.status !== 'signed-out' ? (
+          <button className="toggle row-link" onClick={onAccount}>
+            <span className="toggle-text">
+              <b>Account</b>
+              <small>{session.session?.user.email}</small>
+            </span>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+        ) : (
+          session.status === 'signed-out' &&
+          accounts && (
+            <button className="toggle row-link" onClick={onSignIn}>
+              <span className="toggle-text">
+                <b>Sign in</b>
+                <small>Keep your spot and moves on every phone</small>
+              </span>
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          )
+        )}
         <button className="toggle row-link" onClick={onReminders}>
           <span className="toggle-text">
             <b>Reminders</b>
