@@ -25,7 +25,7 @@ Brooklyn residents who park on the street and move for alternate side parking ev
 
 ## Claims to avoid
 
-- Don't market Dodger as needing no account or signup. Accounts are coming.
+- Dodger needs a free account from the second saved spot on: the first spot saves without one, then Save spot asks for an email and a 6-digit code, with no way to skip. Say the account is free. Don't market Dodger as needing no account or signup. This wall is a deliberate exception to the rule that every ask has a way out.
 - Don't promise live availability, guaranteed spots, or "never get a ticket". The posted sign always wins.
 - Dodger is pro-transit. Never frame transit, bike lanes or the city as the enemy. The enemy is the guesswork.
 - Dodger is civic-minded: it helps people follow the rules with less hassle, move on time and keep streets clean. Never frame it as dodging tickets, beating enforcement, loopholes or gaming the system, despite the name. Ticket features are about knowing and paying on time, and a dispute is about due process and accurate records, never "beat your ticket". Treat the city, DSNY, transit and neighbors as partners; when city data shows a problem, suggest a fix rather than a gotcha.
