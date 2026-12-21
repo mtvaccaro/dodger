@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 export type Tab = 'home' | 'stats' | 'you'
 
-// Dev only: `?panel=settings` or `?panel=privacy` opens on the You tab.
+// Dev only: `?panel=settings|privacy|account|signin` opens on the You tab.
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
 
 /**
@@ -10,7 +10,7 @@ const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get(
  * distance, say) and coming back. `youKey` changes when You is tapped again, to take the You page back to its list.
  */
 export const useTabs = create<{ tab: Tab; youKey: number }>(() => ({
-  tab: devPanel === 'settings' || devPanel === 'privacy' ? 'you' : 'home',
+  tab: devPanel && ['settings', 'privacy', 'account', 'signin'].includes(devPanel) ? 'you' : 'home',
   youKey: 0,
 }))
 

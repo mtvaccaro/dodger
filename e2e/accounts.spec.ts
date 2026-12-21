@@ -6,10 +6,10 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
  * code is covered by tests/accounts.test.ts and sync by tests/sync.test.ts.
  */
 
-type Fake = { codes: string[]; tries: string[]; moves: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
+type Fake = { sendStatus: number; codes: string[]; tries: string[]; moves: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
 
 async function fakeApi(context: BrowserContext): Promise<Fake> {
-  const fake: Fake = { codes: [], tries: [], moves: [], cars: [], prefs: null, signedOut: false }
+  const fake: Fake = { sendStatus: 200, codes: [], tries: [], moves: [], cars: [], prefs: null, signedOut: false }
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => ({
     status,
     contentType: 'application/json',
@@ -21,6 +21,7 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
     const body = route.request().postDataJSON?.() ?? {}
     if (url.pathname.endsWith('/get-session')) return route.fulfill(json(null))
     if (url.pathname.endsWith('/send-verification-otp')) {
+      if (fake.sendStatus !== 200) return route.fulfill(json({ code: 'EMAIL_FAILED' }, fake.sendStatus))
       fake.codes.push(body.email)
       return route.fulfill(json({ success: true }))
     }
@@ -155,6 +156,25 @@ test('the first spot saves with no ask; the second hits the wall; signing in car
   expect(await page.evaluate(() => localStorage.getItem('dodger.session'))).toBeNull()
 })
 
+test('the wall never traps anyone: when the code can’t be sent, Not now comes back and the parked card works', async ({
+  page,
+  context,
+}) => {
+  const fake = await fakeApi(context)
+  fake.sendStatus = 502
+  await firstSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await nextSave(page)
+  await expect(wall(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Not now' })).toHaveCount(0)
+  await page.getByLabel('Email').fill('driver@example.com')
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  await expect(page.getByText('Couldn’t send the email. Try again in a minute.')).toBeVisible()
+  await page.getByRole('button', { name: 'Not now' }).click()
+  await expect(wall(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+})
+
 test('a phone in use before the wall gets the ask once with Not now, then the wall', async ({ page, context }) => {
   await fakeApi(context)
   // Beta: a phone with a spot saved before this version, whose first launch of it finds that spot.
@@ -167,6 +187,7 @@ test('a phone in use before the wall gets the ask once with Not now, then the wa
 
   await nextSave(page)
   await expect(ask(page)).toBeVisible()
+  await expect(page.getByText('Your next saved spot needs a free account.')).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
 
