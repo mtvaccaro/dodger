@@ -1,4 +1,4 @@
-import { MAX_BODY, cleanCar, leaveCar, signedIn, time } from '../../_lib/account.js'
+import { MAX_BODY, cleanCar, clearStaleReminders, leaveCar, signedIn, time } from '../../_lib/account.js'
 import { json, readJson } from '../../_lib/push.js'
 
 /**
@@ -17,5 +17,7 @@ export async function POST(req) {
     return json({ error: 'bad request' }, 400)
   const result = await leaveCar(s.user.id, id, leftAt, b.ticket, car)
   if (result === 'missing') return json({ error: 'no such car' }, 404)
+  // Moved on this phone: the other phones' reminders for it stop now, not when they next open Dodger.
+  if (result === 'left') await clearStaleReminders(s.user.id, { left: id })
   return json({ result })
 }

@@ -4,7 +4,9 @@
  * a sorted set until the daily cron (api/cron/promote.ts) hands them to QStash.
  *
  * A device is a random id plus its push subscription. No coordinates are stored, only the block's id and label. A
- * signed-in user's devices are also listed under the user (linkDevice), so deleting the account can remove them.
+ * signed-in user's devices are also listed under the user (linkDevice, from linkIfSignedIn in account.js on every
+ * subscribe and spot call), so moving the car on one phone cancels the others' reminders for it (clearUserSpots) and
+ * deleting the account removes them all.
  */
 import { Client, Receiver } from '@upstash/qstash'
 import { Redis } from '@upstash/redis'
@@ -119,6 +121,26 @@ export async function deleteUserDevices(userId, alsoIds = []) {
     await deleteDevice(id)
   }
   await redis().del(userDevicesKey(userId))
+  return n
+}
+/**
+ * Cancel the spot and its queued reminders on each of the user's devices whose spot `matches` (a car moved, or
+ * replaced, on another device), except `exceptId`. The device reschedules for the current car when it next syncs.
+ * Returns how many spots were cleared.
+ * @param {string} userId @param {(spot: Spot) => boolean} matches @param {string} [exceptId]
+ */
+export async function clearUserSpots(userId, matches, exceptId) {
+  const ids = /** @type {string[]} */ ((await redis().smembers(userDevicesKey(userId))) ?? [])
+  let n = 0
+  for (const id of ids) {
+    if (id === exceptId) continue
+    const d = await getDevice(id)
+    if (!d?.spot || !matches(d.spot)) continue
+    await unschedule(d.spot)
+    delete d.spot
+    await putDevice(id, d)
+    n++
+  }
   return n
 }
 /** Whether the device chose to get this kind of reminder for the spot. Skip, cleanup and test always go. */

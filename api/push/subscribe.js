@@ -1,3 +1,4 @@
+import { linkIfSignedIn } from '../_lib/account.js'
 import { LIMITS, getDevice, ipLimit, json, notConfigured, putDevice, rateLimit, readJson, validId, validSub } from '../_lib/push.js'
 /** Save or refresh this device's push subscription. The app calls it on permission and on every launch. */
 export async function POST(req) {
@@ -19,6 +20,7 @@ export async function POST(req) {
     createdAt: prev?.createdAt ?? now,
     updatedAt: now,
   })
+  await linkIfSignedIn(req, b.deviceId)
   return json({ ok: true, spot: prev?.spot ? { version: prev.spot.version } : null })
 }
 /** Forget this device (notifications turned off). */
