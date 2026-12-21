@@ -243,6 +243,9 @@ section{padding:clamp(72px,10vw,140px) 0}
 .mini img{display:block;width:100%;transform:translateY(calc(-1 * var(--y)))}
 /* The walk-ring screen: narrow enough that all three rings and their minute labels fit in the frame. */
 .mini.fit img{width:min(100%,300px);margin:0 auto}
+/* Docked to the bottom: the drive drawer stays in view at any card width, and the map above it fades in. */
+.mini.dock>div{position:relative;-webkit-mask-image:linear-gradient(transparent,#000 30%);mask-image:linear-gradient(transparent,#000 30%)}
+.mini.dock img{position:absolute;left:0;bottom:0;transform:none}
 /* Step 3: the reminders themselves, stacked like a lock screen. They slide in one after another when the card shows. */
 .pushes{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:20px 22px;background:radial-gradient(90% 80% at 50% 110%,var(--band),transparent 65%),linear-gradient(var(--bg-card),var(--bg-base))}
 .pushes .ls-note{margin:0;font-size:12.5px}
@@ -606,7 +609,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         </div>
       </article>
       <article class="card feat reveal">
-        <div class="media"><div class="mini" style="--y:44.5%"><div><img src="screens/6-drive.jpg" alt="Drive screen: the next block on the route, its score, how long it stays legal and a Parked here button"></div></div></div>
+        <div class="media"><div class="mini dock"><div><img src="screens/6-drive.jpg" alt="Drive screen: the next block on the route, its score, how long it stays legal and a Parked here button"></div></div></div>
         <div class="txt">
           <h3><span class="bul step">2</span>Follow the route</h3>
           <p>Tap Find a spot. Turn-by-turn directions take you past the best blocks first and tell you which side to watch.</p>
