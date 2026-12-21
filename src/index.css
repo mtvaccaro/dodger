@@ -2855,16 +2855,45 @@ button.primary.signal {
   font-size: 13px;
 }
 
-/* The spot: a small map of the block, then the street and the next sweep. Tap for the full map. */
+/* The car: a small map of the block, the street and the next sweep (tap for the full map), then what to do about it. */
 .spot-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.spot-card-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   width: 100%;
   padding: 0;
-  overflow: hidden;
   text-align: left;
-  border-color: var(--line);
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.spot-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 12px 8px;
+}
+.spot-card-actions button.big {
+  min-height: 56px;
+  font-size: 17px;
+  border-radius: var(--radius-pill);
+}
+.spot-card-more {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.spot-card-more button.ghost {
+  color: var(--text-2);
+  padding: 0 8px;
 }
 .spot-map {
   grid-column: 1 / -1;
@@ -2895,7 +2924,7 @@ button.primary.signal {
   margin-left: 8px;
   vertical-align: 0;
 }
-.spot-card > svg.lucide {
+.spot-card-main > svg.lucide {
   margin-right: 16px;
   color: var(--text-3);
 }

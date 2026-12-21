@@ -26,7 +26,7 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       {!s.totalMoves ? (
-        <p className="hint">Stats start after your first move. Tap “I moved the car” when you leave a spot.</p>
+        <p className="hint">Stats start after your first move. Tap Moved the car when you leave a spot.</p>
       ) : (
         <>
           {s.run && <p className="milestone">{runText(s.run)}</p>}

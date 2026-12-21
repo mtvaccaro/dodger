@@ -21,7 +21,7 @@ self.addEventListener('push', (event) => {
   // The last reminder comes 10 minutes before the deadline, so snoozing it would land on the ticket time.
   if (d.actions) {
     options.actions = [
-      { action: 'moved', title: 'I moved the car' },
+      { action: 'moved', title: 'Moved the car' },
       ...(d.kind === 'now' ? [] : [{ action: 'snooze', title: 'Snooze 10 min' }]),
     ]
   }

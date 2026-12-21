@@ -142,11 +142,8 @@ export function Home() {
    * came from a drive, then a toast over the parked card. Either step is skipped when it doesn't apply.
    */
   const [after, setAfter] = useState<{ car: ParkedCar; lap: Lap | null; stage: 'ask' | 'lap' } | null>(null)
-  /** The last lap, to replay from the parked card. */
-  const [replay, setReplay] = useState<{ lap: Lap; car: ParkedCar } | null>(null)
-  const finishAfter = (lap: Lap | null, car: ParkedCar) => {
+  const finishAfter = () => {
     setAfter(null)
-    setReplay(lap ? { lap, car } : null)
     toast({ content: <SavedToastText />, onTap: () => setPanel('alerts'), tapLabel: 'Open reminders' })
   }
   /** After Save spot: what comes next, given where the spot came from and what this device said about reminders. */
@@ -157,7 +154,7 @@ export function Home() {
     if (step === 'silent') void resumePush()
     if (step === 'ask') setAfter({ car: parked, lap, stage: 'ask' })
     else if (lap) setAfter({ car: parked, lap, stage: 'lap' })
-    else finishAfter(null, parked)
+    else finishAfter()
   }
   useLaunch()
   // A drive leaves the map heading-up (south can end up on top); back to north-up once it's over.
@@ -857,7 +854,7 @@ export function Home() {
       {after?.stage === 'ask' && car && (
         <ReminderAsk
           car={car}
-          onDone={() => (after.lap ? setAfter({ ...after, stage: 'lap' }) : finishAfter(null, after.car))}
+          onDone={() => (after.lap ? setAfter({ ...after, stage: 'lap' }) : finishAfter())}
         />
       )}
       {after?.stage === 'lap' && after.lap && (
@@ -866,7 +863,7 @@ export function Home() {
           car={after.car}
           ds={ds}
           history={moves}
-          onDone={() => finishAfter(after.lap, after.car)}
+          onDone={() => finishAfter()}
         />
       )}
       <MapView
@@ -955,7 +952,6 @@ export function Home() {
               busy={busy}
               error={error}
               onAlerts={() => setPanel('alerts')}
-              onLap={replay && replay.car.id === car.id ? () => setLap(replay) : undefined}
               onMap={() => setMapOpen(true)}
             />
           ) : (

@@ -1,5 +1,5 @@
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, Play, Snowflake } from 'lucide-react'
+import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, Snowflake } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -34,18 +34,16 @@ type Props = {
   busy?: boolean
   error?: string | null
   onAlerts: () => void
-  /** Replay the Victory Lap for this spot, when it was found on a drive. */
-  onLap?: () => void
   /** Show the spot on the full map. */
   onMap: () => void
 }
 
 /** Home while parked: how long the car is good for, whether reminders will come, the spot, and one thing to do. */
-export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onLap, onMap }: Props) {
+export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onMap }: Props) {
   const cal = useCalendar()
   const alerts = useAlertState(car)
   const canInstall = useCanInstall()
-  // Opened from "I moved the car" on a notification: ask about the ticket straight away, once.
+  // Opened from "Moved the car" on a notification: ask about the ticket straight away, once.
   const [asking, setAsking] = useState(takeMovedAction)
   const [now, setNow] = useState(() => Date.now())
   const [reporting, setReporting] = useState(false)
@@ -140,23 +138,8 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       </div>
     )
 
-  const findFirst = stage !== 'calm'
-  const find = (
-    <button
-      key={`find-${findFirst}`}
-      className={findFirst ? 'primary big signal' : 'ghost'}
-      onClick={onFind}
-      disabled={busy}
-    >
-      {busy ? 'Planning…' : 'Find a spot'}
-    </button>
-  )
-  const moved = (
-    <button key={`moved-${findFirst}`} className={findFirst ? 'ghost' : 'primary big'} onClick={() => setAsking(true)}>
-      I moved the car
-    </button>
-  )
-
+  // Find a spot leads; it turns yellow once the move is due.
+  const urgent = stage !== 'calm'
   return (
     <>
       {hero}
@@ -215,49 +198,53 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
         </button>
       )}
 
-      <button className="spot-card" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
-        {ds && face && <SpotMap ds={ds} face={face} at={car.at} color={CURB_COLOR[stage]} dashed={stage === 'late'} />}
-        <span className="spot-card-text">
-          <span className="spot-card-title">
-            <b>
-              {face?.name ?? car.place}
-              {side && `, ${side} side`}
-            </b>
-            {/* A label, not a control: flat, small, square-cornered. */}
-            {car.score != null && (
-              <span className="score-tag" title="Spot score">
-                <i style={{ background: SCORE_COLOR[band(car.score)] }} />
-                {fmtScore(car.score)}
-              </span>
-            )}
+      <section className="spot-card" aria-label="Your car">
+        <button className="spot-card-main" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
+          {ds && face && (
+            <SpotMap ds={ds} face={face} at={car.at} color={CURB_COLOR[stage]} dashed={stage === 'late'} />
+          )}
+          <span className="spot-card-text">
+            <span className="spot-card-title">
+              <b>
+                {face?.name ?? car.place}
+                {side && `, ${side} side`}
+              </b>
+              {/* A label, not a control: flat, small, square-cornered. */}
+              {car.score != null && (
+                <span className="score-tag" title="Spot score">
+                  <i style={{ background: SCORE_COLOR[band(car.score)] }} />
+                  {fmtScore(car.score)}
+                </span>
+              )}
+            </span>
+            <span>
+              {face ? `${face.from} → ${face.to}` : 'Parked'}
+              {' · '}
+              {sweep.next
+                ? `sweeping ${fmtWhenShort(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
+                : `parked ${fmtAgo(now - car.parkedAt.getTime())} ago`}
+            </span>
           </span>
-          <span>
-            {face ? `${face.from} → ${face.to}` : 'Parked'}
-            {' · '}
-            {sweep.next
-              ? `sweeping ${fmtWhenShort(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
-              : `parked ${fmtAgo(now - car.parkedAt.getTime())} ago`}
-          </span>
-        </span>
-        <ChevronRight size={18} />
-      </button>
+          <ChevronRight size={18} />
+        </button>
+        <div className="spot-card-actions">
+          {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
+          <button className={urgent ? 'primary big signal' : 'primary big'} onClick={onFind} disabled={busy}>
+            {busy ? 'Planning…' : 'Find a spot'}
+          </button>
+          <div className="spot-card-more">
+            <button className="ghost" onClick={() => setAsking(true)}>
+              Moved the car
+            </button>
+            <button className="ghost report-link" onClick={() => setReporting(true)}>
+              <Flag size={14} /> This looks wrong
+            </button>
+          </div>
+        </div>
+      </section>
 
       <div className="home-grow" />
       {canInstall && !isStandalone() && <AndroidInstall surface="parked_card" />}
-      {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
-      <div className="home-buttons">{findFirst ? [find, moved] : [moved, find]}</div>
-      <div className="home-foot">
-        {onLap ? (
-          <button className="ghost small lap-teaser" onClick={onLap}>
-            <Play size={16} /> Replay your lap
-          </button>
-        ) : (
-          <span />
-        )}
-        <button className="ghost report-link" onClick={() => setReporting(true)}>
-          <Flag size={14} /> This looks wrong
-        </button>
-      </div>
       {reporting && (
         <ReportSheet place={car.place} faceId={face?.id ?? car.faceId} onClose={() => setReporting(false)} />
       )}

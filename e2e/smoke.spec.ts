@@ -74,15 +74,14 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Then a toast that goes away by itself, and Home, which says nothing will remind you yet.
   await expect(page.getByRole('status')).toContainText('Reminders off')
   await expect(page.getByRole('button', { name: /Reminders off\. Manage reminders/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Replay your lap' })).toBeVisible()
-  // Home leads with the move time. Until the last 45 minutes, I moved the car is the main button.
-  await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
+  // Home leads with the move time; the car's card holds Find a spot and Moved the car.
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   await expect(page.locator('.move-hero')).toContainText(/Good until|Good for|Move in|Move now/)
   await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
   // The spot opens on the full map, and Back returns to Home.
-  await page.locator('.spot-card').click()
+  await page.locator('.spot-card-main').click()
   await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
 
   // After the first route, Find a spot goes straight to a drive; Options in the drive changes the choices and plans
   // again.
@@ -121,9 +120,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 
   // The parked car survives a reload (IndexedDB).
   await page.reload()
-  await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'I moved the car' }).click()
+  await page.getByRole('button', { name: 'Moved the car' }).click()
   await page.getByRole('button', { name: 'No ticket' }).click()
   await page.getByRole('button', { name: /1-move zero-ticket streak/ }).click()
   await expect(page.getByRole('heading', { name: 'Your parking record' })).toBeVisible()
@@ -175,7 +174,7 @@ test('first run saves where the car is, then asks about reminders', async ({ pag
   const ask = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
   await expect(ask).toBeVisible()
   await ask.getByRole('button', { name: 'Not now' }).click()
-  await expect(page.getByRole('button', { name: 'I moved the car' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
 })
 
 test('someone set up before the car-first run keeps their home and rings', async ({ page }) => {
