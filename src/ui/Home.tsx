@@ -172,8 +172,11 @@ export function Home() {
     locating: boolean
     /** Not here? was tapped: the next tap on the map places the car. */
     moving?: boolean
-    /** Dodger noticed a likely park and is asking (useParkGuess): when the car stopped, and whether it's after the fact. */
-    guess?: { since: number; later: boolean }
+    /**
+     * Dodger noticed a likely park and is asking (useParkGuess): when the car stopped, whether it's after the fact,
+     * and where to look on the map when no block was guessed.
+     */
+    guess?: { since: number; later: boolean; near?: LngLat }
   } | null>(null)
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
@@ -252,15 +255,14 @@ export function Home() {
   useFollowDrive(route, steps, at, setStep)
 
   // Parked and walked off without Save spot: ask during the drive when it looks parked, or the next time the app opens.
-  const openGuess = (spot: { at: LngLat | null; since: number }, later: boolean, faces: string[]) => {
+  const openGuess = (spot: { at: LngLat | null; since: number; near?: LngLat }, later: boolean, faces: string[]) => {
     const f = spot.at && ds ? guessFace(ds, spot.at, faces) : null
     setParking({
       point: f ? spot.at : null,
       faceId: f?.id ?? null,
       locating: false,
-      guess: { since: spot.since, later },
+      guess: { since: spot.since, later, near: spot.near ?? spot.at ?? undefined },
     })
-    if (spot.at) setFocus(spot.at)
     track('park_guess_shown', {
       when: later ? 'later' : 'drive',
       block_guessed: !!f,
@@ -297,6 +299,15 @@ export function Home() {
     }
   }, [ds])
   const [sheetH, setSheetH] = useState(0)
+  // Asking whether you parked: the map shows that block (or where the phone was last seen) above the sheet, with the
+  // drive and the old spot out of the way, whether the app just opened or a drive was left open.
+  const guessFrame = useMemo<LngLat[] | undefined>(() => {
+    if (!parking?.guess || !ds) return undefined
+    const f = parking.faceId ? byId.get(parking.faceId) : undefined
+    const nodes = f ? ds.segments[f.segment].nodes : null
+    if (nodes) return [ds.nodes[nodes[0]], ds.nodes[nodes[nodes.length - 1]]]
+    return parking.guess.near ? [parking.guess.near] : undefined
+  }, [parking, ds, byId])
   const rings = useMemo(
     () => (ds && walk && prefs.home ? zoneRings(reachTable(ds, walk, prefs.home), prefs.zones) : undefined),
     [ds, walk, prefs.home, prefs.zones],
@@ -368,6 +379,8 @@ export function Home() {
     route,
     held,
     show3d,
+    frame: guessFrame,
+    inset: sheetH,
   })
   // Fetch the street's code while the route is drawn, so Start driving doesn't wait for it the first time.
   useEffect(() => {
@@ -846,27 +859,28 @@ export function Home() {
       )}
       <MapView
         home={prefs.home}
-        car={route || reveal ? null : car?.at}
+        car={route || reveal || guessFrame ? null : car?.at}
         me={held && reveal ? (me ?? reveal.start) : (follow?.car?.at ?? me ?? reveal?.start)}
         onMap={setMap}
         held={held}
         still={show3d}
         meHeading={held ? null : (follow?.car?.heading ?? null)}
-        approach={full || held ? null : follow?.approach}
-        start={full || held ? null : follow?.start}
-        follow={full ? null : follow}
+        approach={full || held || guessFrame ? null : follow?.approach}
+        start={full || held || guessFrame ? null : follow?.start}
+        follow={full || guessFrame ? null : follow}
         frame={
-          full
+          guessFrame ??
+          (full
             ? full.box
             : car && prefs.home && !route && !parking && !selected && !panel
               ? [prefs.home, car.at]
-              : undefined
+              : undefined)
         }
         fullRoute={held ? null : full?.layers}
         carActive={!!car && !route && !parking && !selected}
         faces={faces}
         rings={!route && !parking && !reveal ? rings : undefined}
-        route={full || held ? undefined : routeLine}
+        route={full || held || guessFrame ? undefined : routeLine}
         bottomInset={sheetH}
         dest={nearMode === 'other' ? near : null}
         focus={focus}
@@ -1153,11 +1167,11 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
 }
 
 /** The part of a polyline between `fromM` and `toM` meters from its start. */
-/** Away from the app this long with a drive open, and coming back asks whether you parked. */
-const RESUME_ASK_MS = 10 * 60_000
-
 /** How long to be off the route before planning a new one. */
 const REROUTE_AFTER_MS = 4000
+
+/** Away from the app this long with a drive open, and coming back asks whether you parked. */
+const RESUME_ASK_MS = 10 * 60_000
 
 /** While driving, the route fades out over this many meters before it would overlap itself. */
 const FADE_M = 60

@@ -113,16 +113,17 @@ export const OPEN_DRIVE_MAX_MS = 18 * 3600_000
 
 /**
  * On opening the app with a drive that never ended in Save spot: where to ask about, or null to say nothing. The
- * spot it noticed wins; failing that, the last place the app saw the phone, if it wasn't driving then.
+ * spot it noticed wins; failing that, the last place the app saw the phone, if it wasn't driving then. Seen last
+ * while driving, there's no block to suggest (`at` null), but `near` is where to look on the map.
  */
 export function forgottenSpot(
   d: OpenDrive | null,
   carId: string | null,
   now: number,
-): { at: LngLat | null; since: number } | null {
+): { at: LngLat | null; since: number; near: LngLat } | null {
   if (!d || d.carId !== carId || now - d.startedAt > OPEN_DRIVE_MAX_MS) return null
-  if (d.park) return { at: d.park.at, since: d.park.since }
+  if (d.park) return { at: d.park.at, since: d.park.since, near: d.park.at }
   if (!d.last) return null
   const slow = d.last.speed == null || d.last.speed <= DRIVING_MPS
-  return { at: slow ? d.last.at : null, since: d.last.t }
+  return { at: slow ? d.last.at : null, since: d.last.t, near: d.last.at }
 }

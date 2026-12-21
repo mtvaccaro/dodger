@@ -1,4 +1,5 @@
-import type * as maplibregl from 'maplibre-gl'
+import * as maplibregl from 'maplibre-gl'
+import type { LngLat } from '../engine/geo.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { Route } from '../engine/router.ts'
 import type { ChaseCam } from '../drive3d/chaseCam.ts'
@@ -24,6 +25,12 @@ export function useViewSwitch(o: {
   /** Something else owns the camera (the route reveal). */
   held: boolean
   show3d: boolean
+  /**
+   * Dodger is asking whether you parked: instead of going back to the view from before, the map turns north-up, lies
+   * flat and frames these points above the sheet, `inset` pixels tall.
+   */
+  frame?: LngLat[]
+  inset?: number
 }) {
   const { map, route } = o
   const [leaving3d, setLeaving3d] = useState(false)
@@ -116,8 +123,25 @@ export function useViewSwitch(o: {
   }
 
   // The street closed some other way (parked, drive ended): put the map back as it was before it followed the car.
+  // Asking whether you parked (`frame`), it shows that block instead, from the street or the map.
+  const frameKey = o.frame?.map((p) => p.join(',')).join(' ') ?? ''
   useEffect(() => {
-    if (o.show3d || !map || !overview.current) return
+    if (o.show3d || !map) return
+    if (o.frame?.length) {
+      stop.current?.()
+      overview.current = null
+      chase.current = null
+      settle(map, { ...readCam(map), pitch: 0, bearing: 0, fov: MAP_FOV, padding: { top: 0, bottom: 0, left: 0, right: 0 } })
+      const pts = o.frame
+      const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]))
+      map.fitBounds(bounds, {
+        padding: { top: 90, bottom: (o.inset ?? 0) + 50, left: 50, right: 50 },
+        maxZoom: 16.5,
+        duration: 600,
+      })
+      return
+    }
+    if (!overview.current) return
     const back = overview.current
     overview.current = null
     chase.current = null
@@ -130,7 +154,7 @@ export function useViewSwitch(o: {
       return lerpCam(first, back, easeInOut(t))
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [o.show3d, map])
+  }, [o.show3d, map, frameKey])
 
   return { leaving3d, held3d, onAlong3d, switchView, chase }
 }

@@ -122,17 +122,18 @@ describe('forgottenSpot', () => {
 
   it('asks about the spot it noticed', () => {
     const d = { ...base, park: { at: pt(1, 1), since: now - 1800_000 }, last: { at: pt(9, 9), t: now, speed: 1 } }
-    expect(forgottenSpot(d, 'old', now)).toEqual({ at: pt(1, 1), since: now - 1800_000 })
+    expect(forgottenSpot(d, 'old', now)).toEqual({ at: pt(1, 1), since: now - 1800_000, near: pt(1, 1) })
   })
 
   it('falls back to the last place it saw the phone, if it was not driving then', () => {
     expect(forgottenSpot({ ...base, last: { at: pt(2, 2), t: now - 60_000, speed: 0.5 } }, 'old', now)?.at).toEqual(
       pt(2, 2),
     )
-    // Last seen at speed: ask, but with no block picked.
+    // Last seen at speed: ask, with no block picked, looking where the phone was last seen.
     expect(forgottenSpot({ ...base, last: { at: pt(2, 2), t: now - 60_000, speed: 12 } }, 'old', now)).toEqual({
       at: null,
       since: now - 60_000,
+      near: pt(2, 2),
     })
   })
 
