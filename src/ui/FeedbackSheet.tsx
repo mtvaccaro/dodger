@@ -3,16 +3,24 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useParking } from '../store/parking.ts'
 import { track } from './analytics.ts'
-import { sendFeedback } from './feedback.ts'
+import { draft, sendFeedback, type SendResult } from './feedback.ts'
 import { shrinkImage } from './noteTool.ts'
 import { toast } from './toast.ts'
 
+const ERRORS: Record<Exclude<SendResult, 'ok'>, string> = {
+  offline: 'Couldn’t send. Check your connection and try again.',
+  limit: 'You’ve reached the limit for now. Try again in an hour. Your note stays here.',
+  server: 'Dodger’s server isn’t taking feedback right now. Try again later. Your note stays here.',
+}
+
 /** Send feedback: a few words and, if you like, a screenshot from Photos. Goes to the Dodger team, not your mail app. */
 export function FeedbackSheet({ screen, onClose }: { screen: string; onClose: () => void }) {
-  const [message, setMessage] = useState('')
-  const [image, setImage] = useState<string | null>(null)
+  const [message, setMessageState] = useState(draft.message)
+  const [image, setImageState] = useState(draft.image)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<Exclude<SendResult, 'ok'> | null>(null)
+  const setMessage = (m: string) => setMessageState((draft.message = m))
+  const setImage = (i: string | null) => setImageState((draft.image = i))
   const picker = useRef<HTMLInputElement>(null)
   const parked = useParking((s) => !!s.car)
 
@@ -23,18 +31,20 @@ export function FeedbackSheet({ screen, onClose }: { screen: string; onClose: ()
   const send = async () => {
     if (!message.trim()) return
     setBusy(true)
-    setFailed(false)
-    const ok = await sendFeedback({ message: message.trim(), screen, image })
+    setFailed(null)
+    const result = await sendFeedback({ message: message.trim(), screen, image })
     setBusy(false)
-    if (!ok) return setFailed(true)
+    if (result !== 'ok') return setFailed(result)
+    setMessage('')
+    setImage(null)
     track('feedback_sent', { screen, screenshot: !!image, length: message.trim().length })
     toast({ content: 'Thanks. It’s with the Dodger team.' })
     onClose()
   }
 
-  // On document.body: the Settings sheet it opens from is its own stacking context and would cover it.
+  // On document.body: the You page it opens from is its own stacking context and would cover it.
   return createPortal(
-    <div className="ask-backdrop" role="dialog" aria-modal="true" aria-labelledby="feedback-title" onClick={onClose}>
+    <div className="ask-backdrop feedback-backdrop" role="dialog" aria-modal="true" aria-labelledby="feedback-title" onClick={onClose}>
       <div className="ask-card report-card" onClick={(e) => e.stopPropagation()}>
         <span className="ask-icon off" aria-hidden>
           <MessageSquare size={20} strokeWidth={2.2} />
@@ -77,7 +87,7 @@ export function FeedbackSheet({ screen, onClose }: { screen: string; onClose: ()
             Add a screenshot
           </button>
         )}
-        {failed && <p className="report-error">Couldn’t send. Check your connection and try again.</p>}
+        {failed && <p className="report-error">{ERRORS[failed]}</p>}
         <button className="primary big" disabled={!message.trim() || busy} onClick={send}>
           {busy ? 'Sending…' : 'Send feedback'}
         </button>

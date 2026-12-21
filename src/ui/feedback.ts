@@ -2,7 +2,7 @@ import { useParking } from '../store/parking.ts'
 import { isStandalone } from './platform.ts'
 
 /**
- * Send feedback (FeedbackSheet.tsx, from Settings): the person's words, an optional screenshot they pick, and enough
+ * Send feedback (FeedbackSheet.tsx, from the You tab): the person's words, an optional screenshot they pick, and enough
  * about the app and phone to find a bug. The parked block's name at most; no coordinates. Goes to api/feedback.js.
  */
 export type Feedback = { message: string; screen: string; image: string | null }
@@ -16,8 +16,16 @@ export function deviceLine(): string {
   return `${phone} · ${innerWidth}×${innerHeight} @${devicePixelRatio}x · ${isStandalone() ? 'Home Screen app' : 'browser'}${navigator.onLine ? '' : ' · offline'}`
 }
 
-/** Resolves true when the server took it. */
-export async function sendFeedback(f: Feedback): Promise<boolean> {
+/**
+ * What was typed and picked, kept while the app is open, so closing the sheet (a tap outside it, say) doesn't lose it.
+ * Cleared once the server takes it.
+ */
+export const draft: { message: string; image: string | null } = { message: '', image: null }
+
+/** The server took it, or why not: too many sent (429), the server's side, or no connection. */
+export type SendResult = 'ok' | 'limit' | 'server' | 'offline'
+
+export async function sendFeedback(f: Feedback): Promise<SendResult> {
   try {
     const res = await fetch('/api/feedback', {
       method: 'POST',
@@ -31,8 +39,9 @@ export async function sendFeedback(f: Feedback): Promise<boolean> {
         block: useParking.getState().car?.place ?? '',
       }),
     })
-    return res.ok
+    if (res.ok) return 'ok'
+    return res.status === 429 ? 'limit' : 'server'
   } catch {
-    return false
+    return 'offline'
   }
 }
