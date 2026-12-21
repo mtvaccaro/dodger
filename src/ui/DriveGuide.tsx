@@ -6,6 +6,7 @@ import {
   Footprints,
   Map as MapIcon,
   MapPinned,
+  Route as RouteIcon,
   Sparkles,
   SlidersHorizontal,
   TrendingDown,
@@ -43,6 +44,8 @@ type Props = {
   view?: { kind: DriveViewKind; onChange: (v: DriveViewKind) => void }
   /** When the route came back empty: plan again with farther blocks, or with any length of stay. Absent for a preview. */
   retry?: { farther: boolean; shorter: boolean; onRetry: (change: 'farther' | 'shorter') => void }
+  /** On the map: show the whole route instead of the stretch ahead. */
+  fullRoute?: { on: boolean; onToggle: () => void }
 }
 
 /** The drive, one block at a time: where to go next, which curb to look at, and what to do if it's full. */
@@ -63,6 +66,7 @@ export function DriveGuide({
   ended,
   view,
   retry,
+  fullRoute,
 }: Props) {
   if (!steps.length)
     return (
@@ -248,6 +252,16 @@ export function DriveGuide({
         {last && onMore && (
           <button disabled={extending} onClick={onMore}>
             {extending ? 'Extending…' : 'Extend route'}
+          </button>
+        )}
+        {fullRoute && !in3d && (
+          <button
+            className={`view-btn${fullRoute.on ? ' on' : ''}`}
+            onClick={fullRoute.onToggle}
+            aria-pressed={fullRoute.on}
+            aria-label="Full route"
+          >
+            <RouteIcon size={20} />
           </button>
         )}
         {view && (

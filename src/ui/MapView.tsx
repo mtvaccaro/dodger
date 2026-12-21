@@ -1,5 +1,5 @@
 import { notesOn } from './noteTool.ts'
-import { Car, House, MapPin } from 'lucide-react'
+import { Car, House, MapPin, Smartphone } from 'lucide-react'
 import { createRoot, type Root } from 'react-dom/client'
 import { PAINT_COLOR } from './colors.ts'
 import { zoneGlow, type ZoneRing } from './zoneRings.ts'
@@ -50,6 +50,8 @@ type Props = {
   rings?: ZoneRing[]
   /** Where you're headed, when parking near somewhere other than home. */
   dest?: LngLat | null
+  /** Where the phone was last seen, when Dodger asks about a park it couldn't place on a block. */
+  lastSeen?: LngLat | null
   /** While driving: keep these points in view with the map turned to this heading. */
   follow?: { bearing: number; points: LngLat[] } | null
   /** Fly here whenever it changes, such as a place picked in search. */
@@ -75,6 +77,7 @@ export function MapView({
   frame,
   carActive,
   dest,
+  lastSeen,
   rings,
   fullRoute,
   onMap,
@@ -538,6 +541,7 @@ export function MapView({
     meMarker.current?.setRotationAlignment('map').setRotation(meHeading ?? 0)
   }, [meMarker, me, meHeading])
   useMarker(map, dest, 'marker-dest', PIN_ICON)
+  useMarker(map, lastSeen, 'marker-seen', SEEN_ICON)
 
   return (
     <>
@@ -568,6 +572,7 @@ const ARROW_OFFSET: maplibregl.ExpressionSpecification = [
 const HOME_ICON = <House size={18} strokeWidth={2.4} />
 const CAR_ICON = <Car size={20} strokeWidth={2.4} />
 const PIN_ICON = <MapPin size={18} strokeWidth={2.4} />
+const SEEN_ICON = <Smartphone size={17} strokeWidth={2.4} />
 /** A car seen from above, nose up, so turning the marker points it where you're driving. */
 const ME_ICON = (
   <svg width="18" height="26" viewBox="0 0 18 26" aria-hidden>

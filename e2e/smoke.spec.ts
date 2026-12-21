@@ -46,10 +46,10 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   // Drives open in 3D; the drawer's button brings the map back.
   await page.getByRole('button', { name: 'Switch to map' }).click()
   // The whole drive, on and off.
-  await page.getByRole('switch', { name: 'Full route' }).click()
-  await expect(page.getByRole('switch', { name: 'Full route' })).toHaveAttribute('aria-checked', 'true')
-  await page.getByRole('switch', { name: 'Full route' }).click()
-  await expect(page.getByRole('switch', { name: 'Full route' })).toHaveAttribute('aria-checked', 'false')
+  await page.getByRole('button', { name: 'Full route' }).click()
+  await expect(page.getByRole('button', { name: 'Full route' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Full route' }).click()
+  await expect(page.getByRole('button', { name: 'Full route' })).toHaveAttribute('aria-pressed', 'false')
 
   // Park where GPS says the car is.
   await page.getByRole('button', { name: 'Parked here' }).click()

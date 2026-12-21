@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
+import { useTabs, type Tab } from './tabs.ts'
 
 /**
  * Short confirmations that go away by themselves, in place of a drawer that has to be dismissed. One at a time: a
@@ -15,7 +16,8 @@ export type ToastOptions = {
   ms?: number
 }
 
-export type Shown = ToastOptions & { id: number }
+/** `tab` is the tab it was raised on: switching to another closes it (a Spot saved toast has no place over Stats). */
+export type Shown = ToastOptions & { id: number; tab: Tab }
 
 let current: Shown | null = null
 let nextId = 1
@@ -23,7 +25,7 @@ const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((f) => f())
 
 export function toast(t: ToastOptions) {
-  current = { ...t, id: nextId++ }
+  current = { ...t, id: nextId++, tab: useTabs.getState().tab }
   emit()
 }
 
@@ -33,6 +35,10 @@ export function dismissToast(id?: number) {
   current = null
   emit()
 }
+
+useTabs.subscribe((s) => {
+  if (current && current.tab !== s.tab) dismissToast()
+})
 
 export function useToast() {
   return useSyncExternalStore(
