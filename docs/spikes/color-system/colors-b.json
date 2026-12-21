@@ -1,0 +1,17 @@
+{
+  "#32AE71": "#7dbe9f",
+  "#E97762": "#ec6359",
+  "#6B6B6B": "#817c77",
+  "#8A8A8A": "#99948f",
+  "#B933AD": "#c198f0",
+  "#98C23E": "#5ba785",
+  "#F4A636": "#eb9a00",
+  "'#5c5c5c'": "'#817c77'",
+  "'#3d3d3d'": "'#27231f'",
+  "yellow: BRAND.yellow": "yellow: '#9ed6ba'",
+  "7: BRAND.yellow": "7: '#007953'",
+  "const Y = BRAND.yellow": "const Y = '#007953'",
+  "due: BRAND.yellow": "due: '#eb9a00'",
+  "'#1d1d1d'": "'#1d1a16'",
+  "'#2a2a2a'": "'#27231f'"
+}
