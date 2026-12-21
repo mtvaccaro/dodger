@@ -7,13 +7,15 @@
  * "won't". Every claim is backed by code:
  * - phone: src/store/ (prefs in localStorage, spot, photos and history in IndexedDB), src/ui/device.ts
  * - server: api/_lib/push.js (device record, 120-day expiry, spot cleared at the move-by time), api/push/,
+ *   api/_lib/account.js and src/store/sync.ts (account: prefs, car, history; photos and live status stay on the phone),
+ *   api/_lib/auth.js (email, sessions, codes sent through Resend),
  *   api/waitlist.js and api/_lib/notify.js (questions), api/feedback.js (feedback)
  * - shared: src/ui/geocode.ts (only the typed text and the coverage area go out), src/drive3d/atmosphere.ts (fixed
  *   point), api/ics.js (nothing stored), src/engine/ics.ts, src/ui/analytics.ts and site/mp.js (replays mask
  *   `.mp-mask`, the search box), docs/tracking-plan.md
  * Change this when any of those change, and move PRIVACY_UPDATED.
  */
-export const PRIVACY_UPDATED = 'December 20, 2026'
+export const PRIVACY_UPDATED = 'December 21, 2026'
 
 export const PRIVACY_HEADLINE = 'Where your data lives'
 
@@ -46,8 +48,12 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
   {
     id: 'server',
     title: 'On Dodger’s server',
-    summary: 'What it needs to send reminders, and questions you send us.',
+    summary: 'Your account if you sign in, what reminders need, and messages you send us.',
     details: [
+      {
+        name: 'Your account',
+        text: 'When you sign in, the server keeps your email, your home pin and walk settings, your reminder settings, your parked spot with its location and move-by time, and your move history. Spot photos stay on the phone. Delete account, in the You tab, deletes your account and all of this right away.',
+      },
       {
         name: 'Reminders',
         text: 'When reminders are on, the server keeps a random device ID, your browser’s push address and your phone type. For a saved spot it keeps the block’s name, your move-by time and the reminders’ times and text. It doesn’t keep GPS coordinates or an address.',
@@ -82,6 +88,10 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
       {
         name: 'Reminders',
         text: 'QStash queues each reminder with only the device ID. Apple, Google or Mozilla deliver it to your phone, encrypted. Calendar reminders live in your calendar; on iPhone their text passes through dodger.nyc to make the file and isn’t kept.',
+      },
+      {
+        name: 'Sign-in codes',
+        text: 'Your email goes to Resend, which sends the sign-in code.',
       },
       {
         name: 'Usage analytics',
