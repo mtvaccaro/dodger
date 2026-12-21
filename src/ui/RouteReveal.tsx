@@ -119,7 +119,7 @@ export function RouteReveal({
   // Reduced motion still leaves time to read the first build's steps.
   const total = explain ? (reduce ? 5000 : EXPLAIN_MS) : reduce ? 1800 : revising ? 3200 : REVEAL_MS
   /** The route is drawn and held for a look, until Start or a change. */
-  const [review, setReview] = useState(false)
+  const [review, setReview] = useState(!!instant)
   const started = useRef(false)
   /** Start found the phone away from the car: wait for it there. */
   const [waiting, setWaiting] = useState(false)
@@ -219,6 +219,8 @@ export function RouteReveal({
 
   // Frame where you're starting and where you're headed now, and the whole search once the plan is in.
   useEffect(() => {
+    // Already built: straight to the whole route (below).
+    if (instant) return
     const pad = { top: 70, bottom: (card.current?.offsetHeight ?? 160) + 40, left: 40, right: 40 }
     const pts: LngLat[] = plan
       ? [start, target, ...plan.kept.flatMap((f) => f.pts), ...plan.ruled.flatMap((r) => r.face.pts)]
@@ -234,7 +236,7 @@ export function RouteReveal({
       ],
       { padding: pad, bearing: 0, pitch: 0, maxZoom: 16.3, duration: reduce ? 0 : plan ? 1400 : 900 },
     )
-  }, [map, plan, start, target, reduce])
+  }, [map, plan, start, target, reduce, instant])
 
   // Drawn: pull back to the whole route, above the review card.
   useEffect(() => {
@@ -252,10 +254,10 @@ export function RouteReveal({
         bearing: 0,
         pitch: 0,
         maxZoom: 16.5,
-        duration: reduce ? 0 : 900,
+        duration: reduce || instant ? 0 : 900,
       },
     )
-  }, [map, review, route, start, reduce])
+  }, [map, review, route, start, reduce, instant])
 
   // The scene: a canvas inside the map, under its markers, redrawn every frame from the camera as it moves.
   useEffect(() => {
@@ -264,7 +266,7 @@ export function RouteReveal({
     map.getCanvasContainer().appendChild(c)
     const g = c.getContext('2d')!
     let raf = 0
-    let reviewing = false
+    let reviewing = !!instant
     const t0 = performance.now()
     let held = 0
     let step = -1
@@ -413,10 +415,15 @@ export function RouteReveal({
       g.globalAlpha = out
       if (!pl) return
       // The car and home markers (DOM, above the canvas): circles up to 44 px across, centered on their point.
-      taken = [start, target].map((q): Box => {
-        const [x, y] = P(q)
-        return [x - 26, y - 26, x + 26, y + 26]
-      })
+      // Home right by the start is drawn 44 px off it, in its true direction (MapView).
+      const sp = P(start)
+      let tp = P(target)
+      const gap = Math.hypot(tp[0] - sp[0], tp[1] - sp[1])
+      if (gap < 44) {
+        const [ux, uy] = gap > 0.5 ? [(tp[0] - sp[0]) / gap, (tp[1] - sp[1]) / gap] : [0, -1]
+        tp = [sp[0] + ux * 44, sp[1] + uy * 44]
+      }
+      taken = [sp, tp].map(([x, y]): Box => [x - 26, y - 26, x + 26, y + 26])
 
       // 2. A sweep out to the edge of your walk; the curbs it passes light up.
       const tc = P(target)
@@ -602,7 +609,7 @@ export function RouteReveal({
       cancelAnimationFrame(raf)
       c.remove()
     }
-  }, [map, faces, start, target, total, reduce, explain])
+  }, [map, faces, start, target, total, reduce, explain, instant])
 
   const facts = plan
   const n = (v: number, s: number) => {
@@ -650,7 +657,7 @@ export function RouteReveal({
 
   if (review && facts)
     return createPortal(
-      <div className={`reveal review${leaving ? ' leaving' : ''}`}>
+      <div className={`reveal review${leaving ? ' leaving' : ''}${instant ? ' instant' : ''}`}>
         <div className="reveal-card" ref={card} role="dialog" aria-label="Your route">
           <div className="reveal-head">
             <b>Your route</b>

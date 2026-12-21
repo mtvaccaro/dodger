@@ -526,7 +526,7 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, focusKey])
 
-  useMarker(map, home, 'marker-home', HOME_ICON)
+  const homeMarker = useMarker(map, home, 'marker-home', HOME_ICON)
   useMarker(map, start, 'marker-start', null)
   const approachKey = approach?.map((p) => p.join(',')).join(' ') ?? ''
   useEffect(() => {
@@ -542,6 +542,32 @@ export function MapView({
   }, [meMarker, me, meHeading])
   useMarker(map, dest, 'marker-dest', PIN_ICON)
   useMarker(map, lastSeen, 'marker-seen', SEEN_ICON)
+
+  // Home on the car's own block would sit under the car (or the route's start): draw it just clear of it, in its true
+  // direction, as the parked card's map does. Kept in step with the camera, since how close they look depends on zoom.
+  useEffect(() => {
+    const hm = homeMarker.current
+    if (!map || !hm || !home) return
+    const others = [car, me].filter((q): q is LngLat => !!q)
+    const place = () => {
+      const h = map.project(home)
+      let off: [number, number] = [0, 0]
+      for (const q of others) {
+        const p = map.project(q)
+        const d = Math.hypot(h.x - p.x, h.y - p.y)
+        if (d >= HOME_APART) continue
+        const [ux, uy] = d > 0.5 ? [(h.x - p.x) / d, (h.y - p.y) / d] : [0, -1]
+        off = [p.x + ux * HOME_APART - h.x, p.y + uy * HOME_APART - h.y]
+      }
+      hm.setOffset(off)
+    }
+    place()
+    map.on('move', place)
+    return () => {
+      map.off('move', place)
+      hm.setOffset([0, 0])
+    }
+  }, [map, homeMarker, home, car, me])
 
   return (
     <>
@@ -571,6 +597,8 @@ const ARROW_OFFSET: maplibregl.ExpressionSpecification = [
 
 const HOME_ICON = <House size={18} strokeWidth={2.4} />
 const CAR_ICON = <Car size={20} strokeWidth={2.4} />
+/** Fewest pixels between home's center and the car's (or the route start's): 36–44 px circles, with a sliver between. */
+const HOME_APART = 44
 const PIN_ICON = <MapPin size={18} strokeWidth={2.4} />
 const SEEN_ICON = <Smartphone size={17} strokeWidth={2.4} />
 /** A car seen from above, nose up, so turning the marker points it where you're driving. */
