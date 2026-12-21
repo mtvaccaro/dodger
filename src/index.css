@@ -3417,3 +3417,44 @@ button.primary.signal {
     animation: none;
   }
 }
+/* The saved sign photo, full screen over everything. */
+.sign-photo {
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.92);
+  padding: calc(env(safe-area-inset-top) + 56px) 12px calc(env(safe-area-inset-bottom) + 16px);
+}
+.sign-photo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.sign-photo .hint {
+  color: #fff;
+}
+.sign-photo-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.15);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.spot-card-more button.ghost {
+  white-space: nowrap;
+}
+.spot-card-more .sign-photo-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+.spot-card-more button.ghost svg {
+  vertical-align: -2px;
+}

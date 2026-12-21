@@ -1,5 +1,5 @@
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, ChevronRight, CircleAlert, Flag, Loader2 } from 'lucide-react'
+import { Bell, BellOff, Camera, ChevronRight, CircleAlert, Flag, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -16,6 +16,7 @@ import { pushStatus, useSyncing } from './push.ts'
 import { AndroidInstall } from './InstallGate.tsx'
 import { isStandalone, useCanInstall } from './platform.ts'
 import { ReportSheet } from './ReportSheet.tsx'
+import { SignPhoto } from './SignPhoto.tsx'
 import { takeMovedAction } from './launch.ts'
 import { useCalendar } from './useDataset.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -56,6 +57,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const [asking, setAsking] = useState(takeMovedAction)
   const [now, setNow] = useState(() => Date.now())
   const [reporting, setReporting] = useState(false)
+  const [showPhoto, setShowPhoto] = useState(false)
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000)
@@ -193,10 +195,16 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
           <button className="ghost" onClick={() => setAsking(true)}>
             Moved the car
           </button>
+          {car.hasPhoto && (
+            <button className="ghost sign-photo-btn" aria-label="Sign photo" onClick={() => setShowPhoto(true)}>
+              <Camera size={18} />
+            </button>
+          )}
           <button className="ghost report-link" onClick={() => setReporting(true)}>
             <Flag size={14} /> This looks wrong
           </button>
         </div>
+        {showPhoto && <SignPhoto carId={car.id} onClose={() => setShowPhoto(false)} />}
       </div>
     </section>
   )
