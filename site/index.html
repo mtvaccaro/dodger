@@ -555,7 +555,7 @@ section{padding:clamp(72px,10vw,140px) 0}
     <a class="mark" href="#top"><span class="wm" role="img" aria-label="Dodger"></span></a>
     <div class="links">
       <a href="#how-it-works">How it works</a>
-      <a href="#smart-routing">Smart routing</a>
+      <a href="#routing">Routing</a>
       <a href="#data">NYC data</a>
       <a href="#faq">FAQ</a>
       <a href="/curb/">Blog</a>
@@ -613,7 +613,7 @@ section{padding:clamp(72px,10vw,140px) 0}
     </div>
     <div class="life-bar reveal">
       <div class="life-toggle" role="group" aria-label="Show the week"><button type="button" class="ta" data-to="a" aria-pressed="true">Without Dodger</button><button type="button" class="tb" data-to="b" aria-pressed="false">With Dodger</button></div>
-      <span class="src">Source: <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>, 2025–26</span>
+      <span class="src">Tickets: <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>, 2025–26. Days parked: the best block within a 5-minute walk against a typical one, from <a href="https://data.cityofnewyork.us/d/nfid-uabd">NYC DOT signs</a>, measured from 7 PM.</span>
     </div>
     <div class="days7 reveal" id="days7" aria-live="polite"></div>
     <div class="tally reveal">
@@ -652,7 +652,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         </div>
         <div class="txt">
           <h3><span class="bul step">3</span>Park and get reminded</h3>
-          <p>Dodger pings you the night before the sweep, and again when it's time to move. No alarms to set.</p>
+          <p>Dodger reminds you at 8 PM the night before the sweep, then again 45 and 10 minutes before.</p>
         </div>
       </article>
     </div>
@@ -663,7 +663,7 @@ section{padding:clamp(72px,10vw,140px) 0}
   <div class="wrap">
     <div class="d3s-grid">
       <div class="d3s-head reveal">
-        <h2 id="d3-h"><span class="hl-bright">See the next sweep on both sides before you stop.</span> <span class="hl-muted">Avoid the $65 ticket.</span></h2>
+        <h2 id="d3-h"><span class="hl-bright">See the next sweep on both sides before you stop.</span> <span class="hl-muted">Park on the side that stays legal longer.</span></h2>
         <p class="lead">Dodger guides you past the best blocks first, in 3D or on the map.</p>
       </div>
       <div class="d3s-stage reveal">
@@ -682,11 +682,11 @@ section{padding:clamp(72px,10vw,140px) 0}
   </div>
 </section>
 
-<section id="smart-routing">
+<section id="routing">
   <div class="wrap">
     <div class="head reveal">
       <h2><span class="hl-muted">Dodger ranks every block near you.</span> <span class="hl-bright">Your route hits the best ones first.</span></h2>
-      <p class="lead">Every block is scored personally for you. Dodger builds the optimal route to help you quickly find a great parking spot.</p>
+      <p class="lead">Dodger scores each block side on how long it stays legal and how far you'd walk to where you're going.</p>
     </div>
     <div class="eng">
       <div class="card rank reveal">
@@ -753,7 +753,7 @@ section{padding:clamp(72px,10vw,140px) 0}
     <div class="cta-band reveal">
       <svg class="cta-map" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="blk" id="ctaBlocks"></g><path class="rt" d="M-20 380H300V220H620V300H900V140H1220"/><circle cx="900" cy="140" r="9"/></svg>
       <div class="hero-orb"></div>
-      <h2><span class="hl-muted">Peace of mind is</span><br><span class="hl-bright">one route away.</span></h2>
+      <h2><span class="hl-muted">Move on time,</span><br><span class="hl-bright">and less often.</span></h2>
       
       <a class="btn btn-primary" id="open" href="/app/">Try Dodger</a>
     </div>
@@ -767,7 +767,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         <span class="mark"><span class="wm" role="img" aria-label="Dodger"></span></span>
         <p>Alternate side parking, handled.<br>Built in Brooklyn.</p>
       </div>
-      <div><h4>Product</h4><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#smart-routing">Smart routing</a></li><li><a href="#faq">FAQ</a></li><li><a href="/help/">Help</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/app/">Try Dodger</a></li></ul></div>
+      <div><h4>Product</h4><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#routing">Routing</a></li><li><a href="#faq">FAQ</a></li><li><a href="/help/">Help</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/app/">Try Dodger</a></li></ul></div>
       <div><h4>The Curb</h4><ul><li><a href="/curb/">All stories</a></li><li><a href="/curb/sweep-clock/">Following the broom</a></li></ul></div>
       <div><h4>ASP status</h4><ul><li><a href="/asp/">In effect today?</a></li><li><a href="https://portal.311.nyc.gov/">NYC 311</a></li><li><a href="https://x.com/NYCASP">@NYCASP</a></li></ul></div>
       <!-- Follow: remove hidden once @dodger.nyc has posts, and make .fgrid repeat(4, …). -->
@@ -970,7 +970,7 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     ['Can I park near somewhere other than home?', "Yes. Home is the default. In Find a spot, tap anywhere on the map to park near that place instead."],
     ['How does it decide which blocks are best?', 'Each block side is weighed on the walk to your destination and how long you can stay before the next sweep. Choose Longest stay, Close to home, or Good until a day you pick, and the route changes to match. Hydrants, bus stops and no-standing zones are left out.'],
     ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign, matched to the side of the street it faces. The sign on the pole always wins, so give it a glance when you park."],
-    ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls off a sweep for snow, tap It’s suspended on your parked spot (it shows up the evening before) and the countdown moves to the next sweep.'],
+    ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls off a sweep for snow or an emergency, Dodger picks it up from 311’s live status and moves your countdown to the next sweep.'],
     ['Does it work without signal?', 'Yes. Routes and countdowns keep working in a garage or a dead zone.'],
   ]
   $('qs').innerHTML = qs.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')
