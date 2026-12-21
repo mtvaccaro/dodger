@@ -56,6 +56,8 @@ type Props = {
   focus?: LngLat | null
   /** Something else is moving the camera (the route being built): fit, follow, frame and focus all wait. */
   held?: boolean
+  /** The 3D street covers the map and moves its camera: don't follow the drive underneath. */
+  still?: boolean
   onMapClick?: (p: LngLat) => void
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
@@ -81,6 +83,7 @@ export function MapView({
   follow,
   focus,
   held,
+  still,
   onMapClick,
   onFaceClick,
 }: Props) {
@@ -481,7 +484,7 @@ export function MapView({
     return () => clearTimeout(id)
   }, [pausedAt])
   useEffect(() => {
-    if (!map || held) return
+    if (!map || held || still) return
     if (!follow) {
       if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 400 })
       return
@@ -499,7 +502,7 @@ export function MapView({
     if (cam && c && Number.isFinite(c.lng) && Number.isFinite(c.lat) && Number.isFinite(cam.zoom ?? NaN))
       map.easeTo({ ...cam, bearing: follow.bearing, pitch: 0, duration: 800 })
     else map.easeTo({ center: pts[0], zoom: 17, bearing: follow.bearing, pitch: 0, duration: 800 })
-  }, [map, follow, bottomInset, pausedAt, held])
+  }, [map, follow, bottomInset, pausedAt, held, still])
 
   const frameKey = frame?.map((p) => p.join(',')).join(' ') ?? ''
   useEffect(() => {

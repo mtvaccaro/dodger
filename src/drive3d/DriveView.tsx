@@ -39,6 +39,7 @@ import { REBUILD_KEYS, onTune, tune } from './tuning.ts'
 import type { XY } from './geom.ts'
 import { season, seasonDate } from './trees.ts'
 import { toXY } from './geom.ts'
+import { chaseCam, chaseLens, type ChaseCam } from './chaseCam.ts'
 import { Drive, type CurbNow, type Here } from './drive.ts'
 import { World, STATE_COLOR } from './world.ts'
 
@@ -143,6 +144,8 @@ type Props = {
   onAlong?: (m: number) => void
   /** The drive card's current step: the street view shows the same block, and never drives on past it by itself. */
   at?: number
+  /** Where the street camera is, every frame, so the map can take over from exactly there. */
+  cam?: { current: ChaseCam | null }
 }
 
 async function load(given: Props) {
@@ -208,8 +211,14 @@ export function DriveView(props: Props = {}) {
   }, [props.bottomInset])
   const onAlong = useRef(props.onAlong)
   const atRef = useRef(props.at)
+  const camOut = useRef(props.cam)
+  const held = useRef(props.held)
+  const leftAt = useRef(0)
   useEffect(() => {
+    held.current = props.held
+    leftAt.current = props.leaving ? leftAt.current || performance.now() : 0
     onAlong.current = props.onAlong
+    camOut.current = props.cam
     atRef.current = props.at
   })
   // A GPS fix that arrives after the street opened: follow it from then on.
@@ -327,20 +336,17 @@ export function DriveView(props: Props = {}) {
       scene.add(world.root, drive.group)
       if (destination) scene.add(destination.group)
       const camera = new THREE.PerspectiveCamera(58, 1, 0.5, 600)
+      let lens = chaseLens(1, 1, 0)
       const resize = () => {
         const w = canvas.clientWidth
         const h = canvas.clientHeight
         renderer!.setSize(w, h, false)
-        // A tall phone screen gets a wider vertical view so the street ahead still fits.
-        // The tuning's field of view is for a tall phone; a wider screen gets proportionally less, so the street keeps its scale.
-        const fov = w / h < 0.75 ? tune.fov : tune.fov * (55 / 66)
-        // In the app, above a short drawer, the chase camera would leave empty, unlit road below the car. Render the
-        // top of a taller view at the same scale instead: the car sits low and the street ahead gets the room.
-        const cut = inApp && ctl.current.inset > 0 ? Math.min(0.4, Math.max(0, (h / w - 1.2) * 0.45)) : 0
-        const fullH = h * (1 + cut)
-        camera.aspect = w / fullH
-        camera.fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (1 + cut)) * 180) / Math.PI
-        if (cut > 0) camera.setViewOffset(w, fullH, 0, 0, w, h)
+        // In the app, above a short drawer, the chase camera would leave empty, unlit road below the car. The lens
+        // renders the top of a taller view at the same scale instead: the car sits low and the street ahead gets the room.
+        lens = chaseLens(w, h, inApp ? ctl.current.inset : 0)
+        camera.aspect = w / lens.fullH
+        camera.fov = lens.fov
+        if (lens.fullH > h) camera.setViewOffset(w, lens.fullH, 0, 0, w, h)
         else camera.clearViewOffset()
         camera.updateProjectionMatrix()
       }
@@ -399,6 +405,7 @@ export function DriveView(props: Props = {}) {
       let fps = 0
       let focusW = 0
       let drawn = 0
+      const look = new THREE.Vector3()
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick)
         const dt = Math.min(0.1, (now - last) / 1000)
@@ -448,12 +455,21 @@ export function DriveView(props: Props = {}) {
           focus = { at: destination.front, weight: focusW }
         }
         const p = drive.frame(m, dt, camera, c.view, focus)
+        if (camOut.current) {
+          camera.getWorldDirection(look)
+          const e = camera.position
+          camOut.current.current = chaseCam([e.x, -e.z], e.y, [e.x + look.x, -(e.z + look.z)], e.y + look.y, lens, drawn >= 2)
+        }
         atmos.frame(dt, now / 1000, drive.car.position, camera)
         if (destination) {
           const pose = drive.pose(m)
           destination.frame(now / 1000, camera, destination.from(pose.p, pose.t).ahead)
         }
         const pending = world.update(p, 1)
+        // Held back while the map flies in: once the first frames are drawn (the slow ones), the street skips drawing
+        // until it's shown, and leaves the map the whole frame.
+        // Fading out, likewise once it's gone: it stays until the map has pulled away (unmounting stalls a frame).
+        if ((held.current && drawn >= 2) || (leftAt.current && now - leftAt.current > 300)) return
         renderer!.render(scene, camera)
         frames++
         // The first frame compiles the shaders and can take most of a second, so fade in only once frames are flowing.
