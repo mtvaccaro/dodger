@@ -3033,8 +3033,14 @@ button.primary.signal {
   grid-column: 1 / -1;
   display: block;
   width: 100%;
-  height: 120px;
-  background: #0a0a0a;
+  height: 136px;
+  background: var(--bg);
+}
+/* A short phone keeps Find a spot above the tab bar. */
+@media (max-height: 700px) {
+  .spot-map {
+    height: 120px;
+  }
 }
 .spot-card-text {
   display: flex;
