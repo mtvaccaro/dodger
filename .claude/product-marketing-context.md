@@ -28,7 +28,7 @@ Brooklyn residents who park on the street and move for alternate side parking ev
 - Don't market Dodger as needing no account or signup. Accounts are coming.
 - Don't promise live availability, guaranteed spots, or "never get a ticket". The posted sign always wins.
 - Dodger is pro-transit. Never frame transit, bike lanes or the city as the enemy. The enemy is the guesswork.
-- Dodger is civic-minded: it helps people follow the rules with less hassle, move on time and keep streets clean. Never frame it as dodging tickets, beating enforcement, loopholes or gaming the system, despite the name. Ticket features are about knowing and paying on time, and a dispute is about due process and accurate records, never "beat your ticket". Treat the city, DSNY, transit and neighbors as partners; when city data shows a problem, suggest a fix rather than a gotcha.
+- Dodger is civic-minded: it helps people follow the rules with less hassle, move on time and keep streets clean. Wanting to avoid a ticket, a sticker or a tow is fine and is what the rules are for: "Dodge the ticket" and "skip the $65 ticket" are on-message (Matt, Dec 21). What's off-message is beating enforcement, loopholes or gaming the system. Ticket features are about knowing and paying on time, and a dispute is about due process and accurate records, never "beat your ticket". Treat the city, DSNY, transit and neighbors as partners; when city data shows a problem, suggest a fix rather than a gotcha.
 - Not affiliated with NYC DOT or DSNY; never imply it.
 - Privacy: describe only what Dodger does today, in the present tense ("Today, GPS stays on the phone"). Make no promises about what it will or won't do later. The privacy note (`src/ui/privacyText.ts`, `/privacy/`) holds the current facts.
 
