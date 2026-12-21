@@ -1,6 +1,6 @@
 # Color system spike
 
-Status: proposal, nothing in `src/` or `site/` changed. Branch `claude/dodger-color-system`.
+Status: Matt chose direction A on 2026-12-20. Steps 1 to 4 of the migration plan ship on branch `claude/dodger-100-color-system-a`; steps 5 (3D drive side colors) and 6 (contrast checks as a test) are still open. Style tiles for all three directions: `color-system/style-tiles.html`.
 
 ## Recommendation
 

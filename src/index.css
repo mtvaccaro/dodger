@@ -18,25 +18,38 @@
   --radius-md: 16px;
   --radius-pill: 999px;
   --font: var(--font-brand);
-  --bg: #000;
-  --surface: #0b0b0b;
-  --surface-2: #161616;
-  --surface-3: #202020;
-  --line: #ffffff14;
-  --line-2: #ffffff24;
-  --text: #fff;
-  --text-2: #9b9b9b;
-  --text-3: #666;
-  --go: #fff; /* the one action that matters */
-  --go-ink: #000;
-  --signal: var(--dodger-yellow); /* the brand, the car, "look here" */
-  --link: #fff;
-  --info: #3d8bff;
-  --green: #32ae71; /* legal green, lifted for the dark UI */
+  /* Color system A, "Signal on slate" (docs/spikes/color-system.md). Slate grounds; periwinkle for links, focus and
+     selection; Dodger yellow only for the car, the route and one call to action; amber for warnings. */
+  --bg: #080d12;
+  --surface: #0f1319;
+  --surface-2: #161b21;
+  --surface-3: #20242b;
+  --line: #31363d;
+  --line-2: #484e55;
+  --text: #f4f7fc;
+  --text-2: #c1c8d0;
+  --text-3: #a8afb7;
+  --go: #f4f7fc; /* the one action that matters */
+  --go-ink: #080d12;
+  --signal: var(--dodger-yellow); /* the brand, the car, the route, "look here" */
+  --signal-ink: #080d12;
+  --link: #b7c4ff;
+  --info: #b7c4ff;
+  --focus: #b7c4ff;
+  --selected: #b7c4ff;
+  --selected-ink: #080d12;
+  --selected-tint: #191d4f;
+  --warning: #eb9a00;
+  --green: #50c88b; /* legal */
   --yellow: var(--dodger-yellow);
-  --orange: #f4a636;
-  --red: #e97762; /* sweep red, lifted for the dark UI */
-  --purple: #b933ad;
+  --orange: var(--warning);
+  --red: #ec6359; /* sweep */
+  --purple: #c198f0; /* metered */
+  /* Parking colors as text: lighter steps that pass contrast on the surfaces. */
+  --legal-text: #7ce0a8;
+  --sweep-text: #ffb0a6;
+  --warning-text: #ffb756;
+  --metered-text: #d7b6ff;
   --radius: var(--radius-md);
   --radius-lg: 24px;
   font-family: var(--font);
@@ -457,18 +470,18 @@ button.on {
   width: 24px;
 }
 .toggle input:checked {
-  background: var(--signal);
-  box-shadow: inset 0 0 0 1px var(--signal);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--selected);
 }
 .toggle input:checked::after {
-  background: #000;
+  background: var(--selected-ink);
   transform: translateX(18px);
 }
 .toggle input:checked:active::after {
   transform: translateX(14px);
 }
 .toggle input:focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 .field {
@@ -768,7 +781,7 @@ button.on {
 }
 .milestone {
   font-size: 14px;
-  color: var(--signal);
+  color: var(--legal-text);
 }
 .score-row {
   display: flex;
@@ -1364,8 +1377,8 @@ button.on {
   color: var(--text-2);
 }
 .side-pick-row button.on {
-  border-color: var(--signal);
-  background: color-mix(in srgb, var(--signal) 14%, var(--surface-2));
+  border-color: var(--selected);
+  background: var(--selected-tint);
   /* Not the red text of a generic button.on. */
   color: var(--text);
 }
@@ -1417,7 +1430,7 @@ button.on {
   --tone: var(--green);
 }
 .callout.warn {
-  --tone: var(--signal);
+  --tone: var(--warning);
 }
 .callout.alert {
   --tone: var(--red);
@@ -1897,7 +1910,7 @@ button > .spin {
   animation-delay: 0.16s;
 }
 .reveal-change svg {
-  color: var(--signal);
+  color: var(--link);
 }
 .reveal-change:active {
   background: var(--surface-3);
@@ -1929,8 +1942,8 @@ button > .spin {
     color 0.15s;
 }
 .view-switch button[aria-checked='true'] {
-  background: var(--signal);
-  color: #000;
+  background: var(--selected);
+  color: var(--selected-ink);
 }
 .view-switch.compact {
   margin-right: 4px;
@@ -2336,7 +2349,7 @@ button > .spin {
 }
 button.ghost.small.lap-teaser {
   align-self: center;
-  color: var(--signal);
+  color: var(--link);
 }
 .report-link {
   display: inline-flex;
@@ -2468,7 +2481,7 @@ button.ghost.small.lap-teaser {
   color: var(--green);
 }
 .toast-text .warn {
-  color: var(--signal);
+  color: var(--warning);
 }
 .toast-text .nowrap {
   white-space: nowrap;
@@ -2597,7 +2610,7 @@ button.ghost.small.danger {
   color: var(--text);
 }
 .privacy-card.open .privacy-icon {
-  background: var(--signal);
+  background: var(--selected);
   color: var(--curb-black);
 }
 .privacy-card-text {
@@ -2853,7 +2866,7 @@ button.text-link {
 }
 .home-buttons button.ghost {
   min-height: 48px;
-  color: var(--text-2);
+  color: var(--link);
 }
 button.primary.signal {
   background: var(--signal);
@@ -2916,8 +2929,8 @@ button.primary.signal {
   font-weight: var(--weight-strong);
 }
 .move-hero.due {
-  background: var(--signal);
-  color: #000;
+  background: var(--warning);
+  color: var(--signal-ink);
 }
 .move-hero.due .move-label,
 .move-hero.due p,
@@ -2946,7 +2959,7 @@ button.primary.signal {
   color: var(--text);
 }
 .home-line.off .home-line-icon {
-  color: var(--signal);
+  color: var(--warning);
 }
 .home-line-text {
   flex: 1;
@@ -3068,8 +3081,8 @@ button.primary.signal {
 }
 .report-reason.on {
   color: var(--text);
-  border-color: var(--signal);
-  background: color-mix(in srgb, var(--signal) 14%, transparent);
+  border-color: var(--selected);
+  background: var(--selected-tint);
 }
 .report-note {
   width: 100%;

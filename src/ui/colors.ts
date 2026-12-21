@@ -1,40 +1,45 @@
 import type { Zone } from '../engine/zones.ts'
 
 /**
- * Brand v0.1 colors for the map, the 3D street and anything drawn on a canvas. The brand's legal green (#1F7A4D) and
- * sweep red (#C8361C) were picked for a light map and fall to about 3.6:1 on black, so these are the same two hues
- * lifted to about 6.7:1 on #111, still matched in lightness to each other. Green and red never differ by hue alone:
- * a legal curb is solid, a sweep is dashed. Yellow is the brand fill: the route, the car and "look here".
+ * Colors for the map, the 3D street and anything drawn on a canvas, from color system A ("Signal on slate",
+ * docs/spikes/color-system.md). Legal green and sweep red sit at the same lightness and stay apart for protan and
+ * deutan vision; they never differ by color alone either: a legal curb is solid, a sweep is dashed. Yellow is the
+ * brand fill: the route and the car. Warnings are amber, always with an icon and words.
  */
 export const BRAND = {
   yellow: '#FFD60A',
   black: '#111111',
-  legal: '#32AE71',
-  sweep: '#E97762',
+  legal: '#50C88B',
+  sweep: '#EC6359',
   /** A curb you can't park on: gray, not red, so warnings come from timing rather than alarm colors. */
-  noParking: '#6B6B6B',
+  noParking: '#787E86',
   /** A curb with no sign data: drawn dashed. */
-  unknown: '#8A8A8A',
+  unknown: '#90969E',
   /** Bare concrete, for a curb nobody parks on. */
   concrete: '#A3A19C',
-  purple: '#B933AD',
+  purple: '#C198F0',
+  /** Warnings: due soon, reminders off. */
+  warning: '#EB9A00',
 } as const
 
-/** Walk-time bands around home, drawn as soft fills: brand green, yellow and red. */
+/** Walk-time bands around home, drawn as soft fills: green, periwinkle and red (yellow is kept for the route). */
 export const ZONE_COLOR: Record<Zone, string> = {
   green: BRAND.legal,
-  yellow: BRAND.yellow,
+  yellow: '#B7C4FF',
   red: BRAND.sweep,
-  out: '#5c5c5c',
+  out: '#787E86',
 }
-export const MUTED = '#3d3d3d'
+export const MUTED = '#20242B'
 
-/** Colors by score band (see engine/grade.ts band): 9s green through yellow down to under-6 red. */
+/**
+ * Colors by score band (see engine/grade.ts band): one green that gets brighter as the spot stays legal longer, then
+ * amber and red for the short ones. Yellow stays off this scale so it only ever means the route and the car.
+ */
 export const SCORE_COLOR: Record<number, string> = {
-  9: BRAND.legal,
-  8: '#98C23E',
-  7: BRAND.yellow,
-  6: '#F4A636',
+  9: '#7CE0A8',
+  8: '#00B16F',
+  7: '#007A4B',
+  6: BRAND.warning,
   5: BRAND.sweep,
 }
 

@@ -103,7 +103,7 @@ function drawFrame(
   const since = t - scene.landAt
   const cardH = TOP + MAP_H
   g.setTransform(1, 0, 0, 1, 0, 0)
-  g.fillStyle = '#000'
+  g.fillStyle = '#080d12'
   g.fillRect(0, 0, OUT_W, OUT_H)
   // The card, with the same small thump when the car lands.
   const thump = since < 0 || since > 420 ? 1 : 1 + 0.025 * Math.sin(Math.PI * Math.min(1, since / 420))
@@ -112,7 +112,7 @@ function drawFrame(
   g.translate(-CARD_W / 2, -cardH / 2)
   const card = new Path2D()
   card.roundRect(0, 0, CARD_W, cardH, 28)
-  g.fillStyle = '#0b0b0b'
+  g.fillStyle = '#0f1319'
   g.fill(card)
   g.save()
   g.clip(card)
@@ -134,7 +134,7 @@ function drawFrame(
   const last = scene.blockTimes[n - 1] ?? -1e9
   const bump = 1 + 0.6 * Math.max(0, 1 - (t - last) / 300) ** 2
   g.textAlign = 'right'
-  g.fillStyle = '#9b9b9b'
+  g.fillStyle = '#c1c8d0'
   g.font = `400 15px ${FONT}`
   const word = n === 1 ? ' block' : ' blocks'
   g.fillText(word, CARD_W - 20, 38)
@@ -198,7 +198,7 @@ function drawResults(
       const cy = heroY + 36
       const v = scoreAt(score, since)
       g.lineWidth = 6
-      g.strokeStyle = '#202020'
+      g.strokeStyle = '#20242b'
       g.beginPath()
       g.arc(cx, cy, 30, 0, Math.PI * 2)
       g.stroke()
@@ -219,7 +219,7 @@ function drawResults(
     g.fillStyle = '#fff'
     g.font = `700 26px ${FONT}`
     g.fillText(headline(car.score, car.searchMinutes), tx, heroY + 38)
-    g.fillStyle = '#9b9b9b'
+    g.fillStyle = '#c1c8d0'
     g.font = `400 14px ${FONT}`
     const sub = `${lap.blocks} ${lap.blocks === 1 ? 'block' : 'blocks'} checked`
     g.fillText(sub, tx, heroY + 60)
@@ -237,14 +237,14 @@ function drawResults(
     let x = pad
     facts.forEach(([v, k], i) => {
       const w = (inner * fr[i]) / sum
-      g.fillStyle = '#161616'
+      g.fillStyle = '#161b21'
       g.beginPath()
       g.roundRect(x, tilesY, w, tileH, 14)
       g.fill()
       g.fillStyle = '#fff'
       g.font = `700 15px ${FONT}`
       g.fillText(v, x + 12, tilesY + 26)
-      g.fillStyle = '#9b9b9b'
+      g.fillStyle = '#c1c8d0'
       g.font = `400 12px ${FONT}`
       g.fillText(k, x + 12, tilesY + 44)
       x += w + gap
@@ -274,7 +274,7 @@ function drawResults(
     g.font = `800 18px ${FONT}`
     g.fillText('Dodger', pad + 42, footY + 23)
     g.textAlign = 'right'
-    g.fillStyle = '#9b9b9b'
+    g.fillStyle = '#c1c8d0'
     g.font = `400 13px ${FONT}`
     g.fillText(location.host, CARD_W - pad, footY + 23)
   })
