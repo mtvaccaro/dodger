@@ -76,7 +76,7 @@ function ParkedNote({ car, onDone }: { car: ParkedCar; onDone: () => void }) {
         <div className="lap-note-check" aria-hidden>
           <Check size={22} strokeWidth={3} />
         </div>
-        <h2>You're parked.</h2>
+        <h2>You’re parked</h2>
         <p className="hint">{car.place.split(', ')[0]}</p>
         <dl className="lap-note-facts">
           <div>

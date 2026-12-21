@@ -137,13 +137,32 @@ describe('records', () => {
     const r = records(history, { parkedAt: at(1, 5, 13, 2027) }, at(1, 9, 12, 2027))
     expect(r.fewestMoves).toEqual({ year: 2026, month: 12, moves: 2 })
   })
-  it('counts a whole month parked as zero moves', () => {
-    const r = records([stay(at(10, 20), at(10, 25))], { parkedAt: at(10, 25, 13) }, at(12, 5))
+  it('counts a month parked legally throughout as zero moves', () => {
+    const r = records(
+      [stay(at(10, 20), at(10, 25))],
+      { parkedAt: at(10, 25, 13), deadline: at(12, 2) },
+      at(12, 5),
+    )
     expect(r.fewestMoves).toEqual({ year: 2026, month: 11, moves: 0 })
   })
-  it('skips months with no spot saved', () => {
-    const r = records([stay(at(9, 20), at(9, 25)), stay(at(11, 1), at(11, 3))], null, at(12, 5))
-    expect(r.fewestMoves).toEqual({ year: 2026, month: 11, moves: 1 })
+  it('doesn’t count the days a car stays saved past its move time', () => {
+    // Saved Oct 25 and never moved in Dodger, but the move time was Oct 28: November has no legal days.
+    const r = records([stay(at(10, 20), at(10, 25))], { parkedAt: at(10, 25, 13), deadline: at(10, 28) }, at(12, 5))
+    expect(r.fewestMoves).toBeNull()
+  })
+  it('needs a spot saved on 20 days of the month', () => {
+    // November: one 3-day stay, then nothing. Too little to hold a record.
+    expect(records([stay(at(9, 20), at(9, 25)), stay(at(11, 1), at(11, 3))], null, at(12, 5)).fewestMoves).toBeNull()
+    // Nov 1 to Nov 21 is 21 days with a spot saved.
+    const enough = records([stay(at(9, 20), at(9, 25)), stay(at(11, 1), at(11, 21))], null, at(12, 5))
+    expect(enough.fewestMoves).toEqual({ year: 2026, month: 11, moves: 1 })
+    // Nov 1 to Nov 19 (noon) is 19 days.
+    expect(records([stay(at(9, 20), at(9, 25)), stay(at(11, 1), at(11, 19))], null, at(12, 5)).fewestMoves).toBeNull()
+  })
+  it('stops counting a stay with no move time at 45 days', () => {
+    const r = records([stay(at(1, 1), at(6, 1), { deadline: null })], null, at(6, 2))
+    expect(r.longestStay?.hours).toBe(45 * 24)
+    expect(legalHours(stay(at(1, 1), at(1, 3), { deadline: null }))).toBe(48)
   })
   it('counts moves before the sweep among street-cleaning stays only', () => {
     const r = records(
