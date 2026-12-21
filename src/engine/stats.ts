@@ -55,7 +55,9 @@ export function computeStats(history: MoveLog[], now = new Date(), current?: Cur
     e.score += Math.min(MVP_CAP_HOURS, legalHours(m))
     byFace.set(m.faceId, e)
   }
-  const mvpBlocks = [...byFace.values()].sort((a, b) => b.score - a.score || b.times - a.times).slice(0, 3)
+  // Ranked by the average stay, which is what Stats shows; more stays break a tie.
+  const avg = (e: { score: number; times: number }) => e.score / e.times
+  const mvpBlocks = [...byFace.values()].sort((a, b) => avg(b) - avg(a) || b.times - a.times).slice(0, 3)
 
   const scored = spots.filter((m) => m.score != null)
   // A spot counts toward this week when it was left in the last 7 days, or is still the car's spot.
