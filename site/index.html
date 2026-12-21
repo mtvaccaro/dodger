@@ -191,6 +191,10 @@ section{padding:clamp(72px,10vw,140px) 0}
 .screen video{display:block;width:100%;height:auto}
 /* The hero's drive is cropped to the other screens' shape from the bottom, keeping the directions and the car. */
 .screen .hero-drive{aspect-ratio:500/852;height:auto;object-fit:cover;object-position:50% 0}
+/* No side phones on a phone, so the drive keeps its own shape there, down to just below the car. */
+@media(max-width:700px){.screen .hero-drive{aspect-ratio:584/1150}.stage{height:auto;clip-path:none}.stage .fade{display:none}}
+/* iOS draws its own play button over a video it wouldn't start (Low Power Mode). The poster stands in until a touch starts it. */
+.screen video::-webkit-media-controls,.screen video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none}
 
 /* 3D drive showcase: one drive in 3D or on the map. The phone is the point: it's sized to fit the window with its switch, and notes beside it name what's on screen. */
 .d3s{padding:clamp(72px,8vw,112px) 0}
@@ -1103,6 +1107,17 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
   }, { threshold: 0.35 }).observe(sec.querySelector('.phone'))
   const hero = document.querySelector('.hero-drive')
   if (hero && !motion) { hero.removeAttribute('autoplay'); hero.pause() }
+  // Muted inline video may autoplay, but iOS still holds it back sometimes (Low Power Mode, or it wasn't on screen
+  // yet). Ask again when it comes into view, when the tab comes back, and on the first touch, which iOS always allows.
+  else if (hero) {
+    hero.muted = true
+    const go = () => { if (hero.paused) hero.play().catch(() => {}) }
+    go()
+    new IntersectionObserver(([e]) => { if (e.isIntersecting) go() }, { threshold: 0.2 }).observe(hero)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) go() })
+    const touch = () => { go(); if (!hero.paused) ['touchstart', 'pointerdown', 'keydown'].forEach((t) => removeEventListener(t, touch)) }
+    ;['touchstart', 'pointerdown', 'keydown'].forEach((t) => addEventListener(t, touch, { passive: true }))
+  }
 }
 </script>
 </body>
