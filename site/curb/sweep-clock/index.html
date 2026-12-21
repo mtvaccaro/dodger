@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Following the broom · The Curb</title>
-<meta name="description" content="Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.">
+<meta name="description" content="Every week, the city's street sweepers work through Park Slope one block at a time. We mapped all 700 block sides to see when.">
 <script>document.documentElement.classList.add('js')</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -76,7 +76,7 @@
 
 <header class="story-head">
   <h1>Following the broom</h1>
-  <p class="dek">Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.</p>
+  <p class="dek">Every week, the city's street sweepers work through Park Slope one block at a time. We mapped all 700 block sides to see when.</p>
   <div class="byline"><span>December 2026</span><span class="srcs"><a class="chip" href="https://data.cityofnewyork.us/d/nfid-uabd">NYC DOT parking signs ↗</a><a class="chip" href="https://www.openstreetmap.org/copyright">OpenStreetMap streets ↗</a></span></div>
 </header>
 
@@ -89,22 +89,22 @@
     <div class="read">
       <span class="lbl">No parking for sweeping</span>
       <span class="read-time" id="cTime" aria-live="polite">Tuesday 11:30 AM</span>
-      <p class="read-n"><b id="cN">76</b> block sides, <span id="cMi">7.6</span> miles of curb</p>
-      <div class="legend"><span><i style="background:#fff"></i>Sweeping now</span><span><i style="background:var(--accent)"></i>Swept earlier today</span><span><i style="background:#444"></i>Not yet</span></div>
+      <p class="read-n"><b id="cN">76</b> block sides, <span id="cMi">7.6</span> miles of street</p>
+      <div class="legend"><span><i style="background:#fff"></i>Sweeping now</span><span><i style="background:var(--accent)"></i>Swept earlier today</span><span><i style="background:var(--street)"></i>Not yet</span></div>
       <div class="strip" id="strip" tabindex="0" role="slider" aria-label="Day and time" aria-valuemin="0" aria-valuemax="71"></div>
       <div class="axis"><span></span><span>7 AM</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
-      <div class="controls"><button class="play" id="play" type="button" aria-pressed="false">Play the week</button><span>Or tap a square. Hover a curb for its schedule.</span></div>
+      <div class="controls"><button class="play" id="play" type="button" aria-pressed="false">Play the week</button><span>Or tap a square. Hover a block for its schedule.</span></div>
     </div>
   </div>
-  <figcaption>Each square is half an hour; brighter squares have more curbs off limits. Sunday has no street cleaning in Park Slope.</figcaption>
+  <figcaption>Each square is half an hour; brighter squares have more block sides off limits. Sunday has no street cleaning in Park Slope.</figcaption>
 </figure>
 
 <article class="prose">
-  <p>Alternate side parking runs on a schedule that nobody holds in their head. There's no single sweep day for the neighborhood. Each block side has its own day and its own window, posted on a sign at the curb. Of Park Slope's 700 block sides, <strong>498 carry a street-cleaning sign</strong>, and together they add up to more than <strong>1,000 hours</strong> of no-parking time every week.</p>
+  <p>Alternate side parking runs on a schedule that nobody holds in their head. There's no single sweep day for the neighborhood. Each block side has its own day and its own window, posted on a sign on the block. Of Park Slope's 700 block sides, <strong>498 carry a street-cleaning sign</strong>, and together they add up to more than <strong>1,000 hours</strong> of no-parking time every week.</p>
   <p>Put them all on one clock and a pattern shows up.</p>
 
   <h2>Tuesday at 11:30 is rush hour</h2>
-  <p>The busiest half hour of the week is <span class="hl">Tuesday from 11:30 AM</span>, when 76 block sides are off limits at once, about 7.6 miles of curb. Tuesday is the busiest day overall, with sweeping on 258 block sides. Saturday is the quietest, with 131.</p>
+  <p>The busiest half hour of the week is <span class="hl">Tuesday from 11:30 AM</span>, when 76 block sides are off limits at once, about 7.6 miles of street. Tuesday is the busiest day overall, with sweeping on 258 block sides. Saturday is the quietest, with 131.</p>
   <p>The weekday mornings aren't evenly spread, either. Most sweeping falls in two windows: <strong>9:00 to 10:30 AM</strong> and <strong>11:30 AM to 1:00 PM</strong>. Those two windows alone cover 352 block sides.</p>
 </article>
 
@@ -126,7 +126,7 @@
 
 <article class="prose">
   <h2>Six days a week on the avenues</h2>
-  <p>127 block sides get swept every day but Sunday. 100 of them are on avenues, where the windows are short and early, so the curb is back in use before most people head out.</p>
+  <p>127 block sides get swept every day but Sunday. 100 of them are on avenues, where the windows are short and early, so the parking is back in use before most people head out.</p>
 
   <h2>Each side gets its own day</h2>
   <p>On most blocks, the two sides of the street are swept on different days. That's why moving for the sweeper so often means crossing the street, not leaving the block.</p>
@@ -141,7 +141,7 @@
 <section class="method" aria-labelledby="method-h">
   <h3 id="method-h">How we made this</h3>
   <p>We used the NYC Department of Transportation's records of parking regulation signs, published on NYC Open Data, and matched each sign to the side of the street it faces. A block side is one side of one street between two cross streets. The figures count block sides whose signs include a street-cleaning window, using the signs as of December 17, 2026.</p>
-  <p>Alternate side parking is suspended on holidays and some other days, and signs change. The sign at the curb is always the final word.</p>
+  <p>Alternate side parking is suspended on holidays and some other days, and signs change. The sign on the block is always the final word.</p>
 </section>
 
 <div class="end">

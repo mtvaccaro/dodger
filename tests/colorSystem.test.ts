@@ -182,6 +182,21 @@ describe('map colors (src/ui/colors.ts)', () => {
     expect(dE(BRAND.warning, BRAND.sweep)).toBeGreaterThanOrEqual(15)
   })
 
+  // Score chips (.grade): the number in a round chip filled with its band's color. Bold 16px numerals: WCAG AA for
+  // normal text, and APCA Lc 45. APCA asks Lc 60 of 16px bold; the mid-scale fills reach 45 to 59 with black, and no
+  // ink does better on all of them, so 45 is the floor that catches a real regression.
+  const chipInk = (() => {
+    const css = read('src/index.css')
+    const rule = css.slice(css.indexOf('\n.grade {'), css.indexOf('}', css.indexOf('\n.grade {')))
+    const m = rule.match(/\n\s*color:\s*(#[0-9a-f]{3,8})\s*;/i)
+    if (!m) throw new Error('.grade has no hex text color')
+    return m[1]
+  })()
+  it.each(Object.entries(SCORE_COLOR))('score %s chip text reads on its fill', (_, fill) => {
+    expect(wcag(chipInk, fill), 'WCAG 2 ratio').toBeGreaterThanOrEqual(4.5)
+    expect(apca(chipInk, fill), 'APCA Lc').toBeGreaterThanOrEqual(45)
+  })
+
   it('the score scale keeps yellow off it, and its greens get lighter as the score goes up', () => {
     expect(Object.values(SCORE_COLOR).map((c) => c.toLowerCase())).not.toContain(BRAND.yellow.toLowerCase())
     expect(lum(SCORE_COLOR[9])).toBeGreaterThan(lum(SCORE_COLOR[8]))
