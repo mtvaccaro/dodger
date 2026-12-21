@@ -7,7 +7,7 @@
  * "won't". Every claim is backed by code:
  * - phone: src/store/ (prefs in localStorage, spot, photos and history in IndexedDB), src/ui/device.ts
  * - server: api/_lib/push.js (device record, 120-day expiry, spot cleared at the move-by time), api/push/,
- *   api/waitlist.js and api/_lib/notify.js (questions)
+ *   api/waitlist.js and api/_lib/notify.js (questions), api/feedback.js (feedback)
  * - shared: src/ui/geocode.ts (only the typed text and the coverage area go out), src/drive3d/atmosphere.ts (fixed
  *   point), api/ics.js (nothing stored), src/engine/ics.ts, src/ui/analytics.ts and site/mp.js (replays mask
  *   `.mp-mask`, the search box), docs/tracking-plan.md
@@ -59,6 +59,10 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
       {
         name: 'Questions',
         text: 'A question you send from dodger.nyc is kept with your email, emailed to us and added to our task list in Notion. It stays until we delete it.',
+      },
+      {
+        name: 'Feedback',
+        text: 'Feedback you send from Settings is kept with any screenshot you add, the app version, your phone type and the block you’re parked on, and added to our task list in Notion. It doesn’t include GPS coordinates. It stays until we delete it.',
       },
     ],
   },
