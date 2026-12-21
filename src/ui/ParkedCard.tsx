@@ -7,7 +7,7 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { BRAND, SCORE_COLOR } from './colors.ts'
-import { fmtAgo, fmtMoveTime, fmtRule, fmtTime, fmtWalk } from './format.ts'
+import { fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -118,7 +118,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     ) : car.deadline ? (
       <div className="move-hero">
         <span className="move-label">Good until</span>
-        <span className="move-big">{fmtMoveTime(car.deadline, new Date(now))}</span>
+        <MoveBig at={car.deadline} now={now} />
         <p>
           {sweep.skipped.length > 0 ? (
             <span className="move-why">{skippedWhy(sweep.skipped)}</span>
@@ -296,5 +296,16 @@ function Runway({ hours }: { hours: number }) {
       {Math.round(h)}
       <small>h</small>
     </>
+  )
+}
+
+/** The hero's move time on one line: a date more than a week out keeps its time, smaller, beside it. */
+function MoveBig({ at, now }: { at: Date; now: number }) {
+  const [big, small] = fmtMoveTimeParts(at, new Date(now))
+  return (
+    <span className="move-big">
+      {big}
+      {small && <small>{small}</small>}
+    </span>
   )
 }
