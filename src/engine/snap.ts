@@ -43,6 +43,15 @@ export function nearestFace(ds: Dataset, p: LngLat, maxM = 40): FaceHit | null {
 
 /** Meters from a segment's first node to the projection of `p` onto it. */
 export function alongSegment(ds: Dataset, segId: number, p: LngLat): number {
+  return projectOnSegment(ds, segId, p).along
+}
+
+/** How far `p` is from a segment's centerline, in meters. */
+export function segmentDistanceM(ds: Dataset, segId: number, p: LngLat): number {
+  return projectOnSegment(ds, segId, p).d
+}
+
+function projectOnSegment(ds: Dataset, segId: number, p: LngLat): { d: number; along: number } {
   const sg = ds.segments[segId]
   const px = p[0] * KX
   const py = p[1] * KY
@@ -59,5 +68,5 @@ export function alongSegment(ds: Dataset, segId: number, p: LngLat): number {
     if (d < best.d) best = { d, along: walked + t * Math.sqrt(l2) }
     walked += Math.sqrt(l2)
   }
-  return best.along
+  return best
 }
