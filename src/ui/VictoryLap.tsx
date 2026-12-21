@@ -1,10 +1,11 @@
 import { Check, RotateCcw, Share, Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { cleanStreak, earnsVictoryLap, type Lap } from '../engine/lap.ts'
+import { earnsVictoryLap, type Lap } from '../engine/lap.ts'
 import type { Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
-import { fmtWhen, fmtWhenShort } from './format.ts'
+import { track } from './analytics.ts'
+import { fmtWhen, fmtWhenShort, shortStreet as short } from './format.ts'
 import { headline, lapScene, SCORE_DELAY, SCORE_MS, scoreAt, scoreEvents, type SoundEvent } from './lapScene.ts'
 import { lapAudio, lapSoundOn, scheduleLap, setLapSoundOn, unlockLapSound } from './lapSound.ts'
 import { canRecordLap, lapStill, recordLapVideo } from './lapVideo.ts'
@@ -19,23 +20,46 @@ import { canRecordLap, lapStill, recordLapVideo } from './lapVideo.ts'
  * 5–8 s; a tap skips to the end, Done or a tap outside closes it; reduced motion skips straight to the end.
  */
 
-type Props = { lap: Lap; car: ParkedCar; ds: Dataset | null; history: { ticket: boolean }[]; onDone: () => void }
+type Props = { lap: Lap; car: ParkedCar; ds: Dataset | null; onDone: () => void }
 
-/** "Carroll Street" → "Carroll St", to keep the place on one line. */
-const short = (s: string) =>
-  s
-    .replace(/\bStreet\b/g, 'St')
-    .replace(/\bAvenue\b/g, 'Ave')
-    .replace(/\bPlace\b/g, 'Pl')
-    .replace(/\bRoad\b/g, 'Rd')
+const LAP_COUNT = 'dodger.lapCount'
+/** How many laps or notes this device has shown, this one included, for `lap_index`. */
+function nextLapIndex(): number {
+  try {
+    const n = (Number(localStorage.getItem(LAP_COUNT)) || 0) + 1
+    localStorage.setItem(LAP_COUNT, String(n))
+    return n
+  } catch {
+    return 0
+  }
+}
 
 type Video = { k: number; file: File | null; failed: boolean }
 
-export function VictoryLap(props: Props) {
-  return earnsVictoryLap(props.car.searchMinutes) ? (
-    <LapCard {...props} />
+export function VictoryLap({ onDone, ...props }: Props) {
+  const kind = earnsVictoryLap(props.car.searchMinutes) ? 'lap' : 'note'
+  const opened = useRef(0)
+  const skipped = useRef(false)
+  useEffect(() => {
+    // Once per card, StrictMode's second run included.
+    if (opened.current) return
+    opened.current = performance.now()
+    const autoplay =
+      kind === 'lap' && props.lap.line.length >= 2 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    track('lap_shown', { kind, lap_index: nextLapIndex(), autoplay })
+  }, [kind, props.lap])
+  const close = useCallback(() => {
+    track('lap_closed', {
+      kind,
+      seconds_open: Math.round((performance.now() - opened.current) / 1000),
+      skipped: skipped.current,
+    })
+    onDone()
+  }, [kind, onDone])
+  return kind === 'lap' ? (
+    <LapCard {...props} onDone={close} onSkip={() => (skipped.current = true)} />
   ) : (
-    <ParkedNote car={props.car} onDone={props.onDone} />
+    <ParkedNote car={props.car} onDone={close} />
   )
 }
 
@@ -73,7 +97,7 @@ function ParkedNote({ car, onDone }: { car: ParkedCar; onDone: () => void }) {
   )
 }
 
-function LapCard({ lap, car, ds, history, onDone }: Props) {
+function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   // Nothing to replay (parked right where the drive began): start on the result instead of waiting for a drive that
   // never lands.
@@ -87,7 +111,10 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
   const [wantShare, setWantShare] = useState(false)
   const skip = useRef(() => {})
   const silence = useRef(() => {})
-  const streak = cleanStreak(history)
+  const onSkipRef = useRef(onSkip)
+  useEffect(() => {
+    onSkipRef.current = onSkip
+  }, [onSkip])
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const target = car.score ?? 0
 
@@ -124,6 +151,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
     skip.current = () => {
       const t = performance.now() - start
       if (t >= scene.landAt) return
+      onSkipRef.current()
       start = performance.now() - scene.landAt
       playFrom(scene.landAt)
     }
@@ -202,6 +230,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
     const when = car.deadline ? ` Good until ${fmtWhen(car.deadline)}.` : ''
     const took = car.searchMinutes ? ` in ${car.searchMinutes} min` : ''
     const text = `Parked${took} with Dodger.${when} ${location.origin}/`
+    track('lap_shared', { format: file.type.startsWith('video') ? 'video' : 'still' })
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text }).catch(() => {})
     else {
       const a = document.createElement('a')
@@ -298,9 +327,14 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
               <span>walk home</span>
             </div>
           </div>
-          {streak >= 2 && <p className="lap-streak">{streak} moves in a row with no ticket</p>}
           <div className="lap-actions">
-            <button onClick={() => setRun((n) => n + 1)} aria-label="Replay">
+            <button
+              onClick={() => {
+                track('lap_replayed', { surface: 'lap' })
+                setRun((n) => n + 1)
+              }}
+              aria-label="Replay"
+            >
               <RotateCcw size={18} />
             </button>
             <button

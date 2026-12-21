@@ -26,7 +26,7 @@ import { FindSpot, type FindRequest } from './FindSpot.tsx'
 import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
-import { StatsPage, StreakChip } from './StatsPage.tsx'
+import { StatsPage } from './StatsPage.tsx'
 import { TabBar } from './TabBar.tsx'
 import { setTab, useTabs } from './tabs.ts'
 import { YouPage } from './YouPage.tsx'
@@ -861,12 +861,12 @@ export function Home() {
           onSomewhere={(p) => findNearPlace(p.at, p.title)}
         />
       )}
-      {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
+      {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} onDone={() => setLap(null)} />}
       {after?.stage === 'ask' && car && (
         <ReminderAsk car={car} onDone={() => (after.lap ? setAfter({ ...after, stage: 'lap' }) : finishAfter())} />
       )}
       {after?.stage === 'lap' && after.lap && (
-        <VictoryLap lap={after.lap} car={after.car} ds={ds} history={moves} onDone={() => finishAfter()} />
+        <VictoryLap lap={after.lap} car={after.car} ds={ds} onDone={() => finishAfter()} />
       )}
       <MapView
         home={prefs.home}
@@ -960,7 +960,6 @@ export function Home() {
             />
           ) : (
             <>
-              <StreakChip onClick={() => setTab('stats')} />
               <h1 className="home-title">No spot saved</h1>
               <p className="home-sub">Save where you parked and Dodger tells you when to move.</p>
               <div className="home-grow" />

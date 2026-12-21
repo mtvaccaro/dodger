@@ -48,6 +48,13 @@ export type TrackEvent =
   | 'app_opened'
   | 'moved_car'
   | 'returned_next_cleaning_day'
+  // Stats and the Victory Lap
+  | 'stats_viewed'
+  | 'lap_shown'
+  | 'lap_closed'
+  | 'lap_replayed'
+  | 'lap_shared'
+  | 'record_set'
 
 type Props = Record<string, string | number | boolean | null>
 

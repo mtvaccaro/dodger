@@ -67,6 +67,23 @@ export function fmtRunway(hours: number): string {
   return `${Math.floor(hours / 24)} d ${Math.round(hours % 24)} h`
 }
 
+/** "Carroll Street" → "Carroll St", to keep a street on one line. */
+export const shortStreet = (s: string) =>
+  s
+    .replace(/\bStreet\b/g, 'St')
+    .replace(/\bAvenue\b/g, 'Ave')
+    .replace(/\bPlace\b/g, 'Pl')
+    .replace(/\bRoad\b/g, 'Rd')
+
+/** A stay, rounded down so a running clock never shows time it hasn't had: "40 min", "5 h", "2 d 6 h", "6 d". */
+export function fmtStay(hours: number): string {
+  if (!isFinite(hours)) return '45+ days'
+  if (hours < 1) return `${Math.floor(hours * 60)} min`
+  if (hours < 48) return `${Math.floor(hours)} h`
+  const h = Math.floor(hours % 24)
+  return `${Math.floor(hours / 24)} d${h ? ` ${h} h` : ''}`
+}
+
 export const fmtWalk = (minutes: number) => `${Math.max(1, Math.round(minutes))} min walk`
 
 /** Why a curb is never offered, as a short label. */

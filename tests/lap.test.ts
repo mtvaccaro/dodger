@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildLap, cleanStreak, earnsVictoryLap } from '../src/engine/lap.ts'
+import { buildLap, earnsVictoryLap } from '../src/engine/lap.ts'
 import type { Route, RouteStop } from '../src/engine/router.ts'
 import { gridDataset } from './fixture.ts'
 
@@ -68,13 +68,6 @@ describe('buildLap', () => {
       leftOut: {},
     }
     expect(buildLap(back, ds.nodes[0], faces).checks[0].side).toBe('left')
-  })
-})
-
-describe('cleanStreak', () => {
-  it('counts moves since the last ticket', () => {
-    expect(cleanStreak([])).toBe(0)
-    expect(cleanStreak([{ ticket: false }, { ticket: true }, { ticket: false }, { ticket: false }])).toBe(2)
   })
 })
 

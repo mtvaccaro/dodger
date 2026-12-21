@@ -57,13 +57,6 @@ export function buildLap(
   return { line, lengthM, checks, blocks: new Set(driven.map((b) => b.seg)).size }
 }
 
-/** Moves in a row, most recent first, that ended without a ticket. */
-export function cleanStreak(history: { ticket: boolean }[]): number {
-  let n = 0
-  for (let i = history.length - 1; i >= 0 && !history[i].ticket; i--) n++
-  return n
-}
-
 /**
  * Whether a drive earns the Victory Lap. A search of 25 minutes or more doesn't: nobody wants a replay of that, so
  * the app shows a plain "you're parked" note instead.

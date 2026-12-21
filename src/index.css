@@ -376,19 +376,6 @@ button.on {
   background: var(--selected);
   border-color: var(--selected);
 }
-.chip {
-  min-height: 34px;
-  align-self: flex-start;
-  border-radius: 999px;
-  padding: 0 14px 0 10px;
-  font-size: 14px;
-  background: var(--surface-2);
-  border-color: var(--line-2);
-}
-.chip svg {
-  color: var(--orange);
-}
-
 .toggle-group {
   display: flex;
   flex-direction: column;
@@ -764,52 +751,214 @@ button.on {
   font-size: 13px;
   font-weight: 700;
 }
-.milestone {
-  font-size: 14px;
-  color: var(--legal-text);
-}
-.score-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* Stats. */
-.tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.tile {
+/*
+ * Stats. Cards are flat fills with a full hairline outline. The stay meter fills with time already parked; the month
+ * strip has a column per day: filled when parked, a notch under a move, outlined at 3:1 when no spot was saved.
+ */
+.stat-card {
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stat-card.quiet {
+  background: var(--surface);
+}
+.tab-page .stat-card h3 {
+  margin: 0;
+}
+.tab-page .stat-card p {
+  margin: 0;
+}
+.stat-street {
+  font-size: 20px;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.02em;
+}
+.stat-big {
+  font-size: 40px;
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.stat-mid {
+  font-size: 28px;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.stat-pair {
+  display: flex;
+  gap: 28px;
+}
+.stat-meter {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.stat-meter b {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--green);
+}
+.stat-meter.over b {
+  background: var(--warning);
+}
+.stat-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.stat-meter-labels .over {
+  color: var(--warning-text);
+  font-weight: 700;
+}
+.stat-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+.stat-facts div {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
-.tile b {
-  font-size: 28px;
-  letter-spacing: -0.045em;
+.stat-facts dt {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.stat-facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
-.tile small {
+.stat-strip,
+.stat-strip-axis {
+  display: grid;
+  gap: 2px;
+}
+.stat-strip {
+  height: 42px;
+  align-items: start;
+}
+.stat-strip i {
+  position: relative;
+  display: block;
+  height: 34px;
+  border-radius: 3px;
+}
+.stat-strip i.parked,
+.stat-strip i.moved {
+  background: var(--green);
+}
+.stat-strip i.none {
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+.stat-strip i.future {
+  background: var(--surface-3);
+}
+.stat-strip i.moved::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+}
+.stat-strip-axis {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.stat-strip-axis span {
+  white-space: nowrap;
+}
+.stat-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
   color: var(--text-2);
 }
-.mvp {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
+.stat-key span {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
 }
-.mvp li span {
-  display: block;
-  font-weight: 700;
+.stat-key i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
 }
-.mvp li small {
+.stat-key i.parked {
+  background: var(--green);
+}
+.stat-key i.none {
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+.stat-key i.notch {
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--text);
+}
+.stat-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.stat-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.stat-rows li:first-child {
+  padding-top: 0;
+}
+.stat-rows li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.stat-rows li > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.stat-rows span {
+  font-weight: 600;
+}
+.stat-rows small {
   color: var(--text-2);
+  font-size: 13px;
+}
+.stat-rows b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* A step in the stop list (not driving). */
@@ -2156,12 +2305,6 @@ button > .spin {
 .lap-facts span {
   color: var(--text-2);
   font-size: 12px;
-}
-.lap-streak {
-  margin: 0 0 12px;
-  color: var(--legal-text);
-  font-size: 14px;
-  font-weight: 600;
 }
 .lap-actions {
   display: flex;
