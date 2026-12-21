@@ -2,6 +2,7 @@ import { CircleCheck, Loader2, Mail } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { requestCode, submitCode } from './account.ts'
+import { CodeBoxes } from './CodeBoxes.tsx'
 import { track } from './analytics.ts'
 import { Callout } from './Callout.tsx'
 import { fmtWhen } from './format.ts'
@@ -42,10 +43,10 @@ export function AccountAsk({
     setCode('')
     setStep('code')
   }
-  const signIn = async () => {
+  const signIn = async (c = code) => {
     setBusy(true)
     setError(null)
-    const err = await submitCode(email, code)
+    const err = await submitCode(email, c)
     setBusy(false)
     if (err) return setError(err)
     track('signed_in', { surface })
@@ -97,22 +98,25 @@ export function AccountAsk({
             <p>
               We sent a 6-digit code to <b>{email.trim()}</b>. It works for 10 minutes.
             </p>
-            <label className="field">
-              6-digit code
-              <input
-                ref={codeInput}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9 ]*"
-                maxLength={7}
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
+            <CodeBoxes
+              inputRef={codeInput}
+              value={code}
+              onChange={(c) => {
+                setCode(c)
+                if (error) setError(null)
+              }}
+              onComplete={(c) => {
+                if (!busy) void signIn(c)
+              }}
+              invalid={!!error}
+              describedBy={error ? 'account-error' : undefined}
+            />
           </>
         )}
         {error && (
-          <Callout tone="alert" icon={Mail} title={error} />
+          <div id="account-error">
+            <Callout tone="alert" icon={Mail} title={error} />
+          </div>
         )}
         <button type="submit" className="primary big" disabled={busy}>
           {busy ? <Loader2 size={18} className="spin" aria-label="Working" /> : step === 'email' ? 'Email me a code' : 'Sign in'}

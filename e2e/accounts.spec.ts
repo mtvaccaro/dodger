@@ -6,10 +6,10 @@ import { expect, test, type BrowserContext } from '@playwright/test'
  * code is covered by tests/accounts.test.ts and sync by tests/sync.test.ts.
  */
 
-type Fake = { codes: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
+type Fake = { codes: string[]; tries: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
 
 async function fakeApi(context: BrowserContext): Promise<Fake> {
-  const fake: Fake = { codes: [], cars: [], prefs: null, signedOut: false }
+  const fake: Fake = { codes: [], tries: [], cars: [], prefs: null, signedOut: false }
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => ({
     status,
     contentType: 'application/json',
@@ -25,6 +25,7 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
       return route.fulfill(json({ success: true }))
     }
     if (url.pathname.endsWith('/sign-in/email-otp')) {
+      fake.tries.push(body.otp)
       if (body.otp !== '424242') return route.fulfill(json({ code: 'INVALID_OTP', message: 'Invalid OTP' }, 400))
       return route.fulfill(
         json({ token: 't1', user: { id: 'u1', email: body.email } }, 200, { 'set-auth-token': 't1' }),
@@ -84,14 +85,24 @@ test('the first Save spot asks to sign in; the code signs in and the spot reache
   await expect(page.getByRole('heading', { name: 'Enter the code from your email' })).toBeVisible()
   expect(fake.codes).toEqual(['driver@example.com'])
 
-  await page.getByLabel('6-digit code').fill('111111')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  // Six boxes over one input: typing the sixth digit signs in, with no button press.
+  const code = page.getByLabel('6-digit code', { exact: true })
+  await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+  await code.pressSequentially('111111')
   await expect(page.getByText('That code didn’t work. Check the email, or send a new code.')).toBeVisible()
-  await page.getByLabel('6-digit code').fill('424242')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(code).toHaveAttribute('aria-invalid', 'true')
+  // Backspace steps back through the boxes.
+  await code.press('Backspace')
+  await code.press('Backspace')
+  await expect(page.locator('.code-box.filled')).toHaveCount(4)
+  for (let i = 0; i < 4; i++) await code.press('Backspace')
+  await expect(page.locator('.code-box.filled')).toHaveCount(0)
+  await code.pressSequentially('424242')
 
   // Then on as before accounts (notifications are blocked in this browser, so there's no reminders ask): Home.
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  // One try per full code: no double submit.
+  expect(fake.tries).toEqual(['111111', '424242'])
   await expect.poll(() => fake.cars.length, { timeout: 15_000 }).toBe(1)
   await expect.poll(() => fake.prefs !== null).toBe(true)
   expect(fake.cars[0]).not.toHaveProperty('hasPhoto')
