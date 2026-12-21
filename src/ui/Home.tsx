@@ -52,7 +52,7 @@ import { isFirstRoute } from './firstRoute.ts'
 import { VictoryLap } from './VictoryLap.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { AccountAsk } from './AccountAsk.tsx'
-import { accountStepFor, devAccountAsk, skipAccountAsk } from './account.ts'
+import { accountStepFor, devAccountAsk, devAccountOpen, wallPending } from './account.ts'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
@@ -152,9 +152,11 @@ export function Home() {
    * Just saved a spot: the reminders ask when this device hasn't answered it yet, then the Victory Lap when the spot
    * came from a drive, then a toast over the parked card. Either step is skipped when it doesn't apply.
    */
-  const [after, setAfter] = useState<{ car: ParkedCar; lap: Lap | null; stage: 'account' | 'ask' | 'lap' } | null>(
-    null,
-  )
+  const [after, setAfter] = useState<{
+    car: ParkedCar
+    lap: Lap | null
+    stage: 'account' | 'wall' | 'ask' | 'lap'
+  } | null>(null)
   const finishAfter = () => {
     setAfter(null)
     toast({
@@ -167,13 +169,15 @@ export function Home() {
     })
   }
   /** After Save spot: what comes next, given where the spot came from and what this device said about reminders. */
-  // Dev only: ?first=account opens the account ask over Home, as it shows after Save spot.
-  const [devAsk, setDevAsk] = useState(devAccountAsk)
+  // Dev only: ?first=account or ?account=soft opens the account ask over Home, as it shows after Save spot.
+  const [devAsk, setDevAsk] = useState(devAccountAsk || devAccountOpen === 'soft')
   const afterSave = async (lap: Lap | null) => {
     const parked = useParking.getState().car
     if (!parked) return
-    // Signed out, with sign-in offered: the account ask comes first, since there's now a spot worth keeping.
-    if ((await accountStepFor()) === 'ask') return setAfter({ car: parked, lap, stage: 'account' })
+    // Signed out, with sign-in offered and past the free saves: the ask (beta phones, once) or the wall comes first.
+    const step = await accountStepFor()
+    if (step === 'soft') return setAfter({ car: parked, lap, stage: 'account' })
+    if (step === 'wall') return setAfter({ car: parked, lap, stage: 'wall' })
     afterAccount(parked, lap)
   }
   const afterAccount = (parked: ParkedCar, lap: Lap | null) => {
@@ -184,6 +188,16 @@ export function Home() {
     else finishAfter()
   }
   useLaunch()
+  // Closed the app at the wall: it's back over Home while that spot is the car, until sign-in.
+  useEffect(() => {
+    const check = () =>
+      void wallPending().then((up) => {
+        const car = useParking.getState().car
+        if (up && car) setAfter((a) => a ?? { car, lap: null, stage: 'wall' })
+      })
+    if (useParking.persist.hasHydrated()) check()
+    else return useParking.persist.onFinishHydration(check)
+  }, [])
   // A drive leaves the map heading-up (south can end up on top); back to north-up once it's over.
   const driving = !!route
   useEffect(() => {
@@ -967,10 +981,15 @@ export function Home() {
         <AccountAsk
           car={car ?? after.car}
           surface="after_save"
-          onDone={(signedIn) => {
-            if (!signedIn) skipAccountAsk()
-            afterAccount(useParking.getState().car ?? after.car, after.lap)
-          }}
+          onDone={() => afterAccount(useParking.getState().car ?? after.car, after.lap)}
+        />
+      )}
+      {after?.stage === 'wall' && (
+        <AccountAsk
+          car={car ?? after.car}
+          surface="after_save"
+          required
+          onDone={() => afterAccount(useParking.getState().car ?? after.car, after.lap)}
         />
       )}
       {after?.stage === 'ask' && car && (

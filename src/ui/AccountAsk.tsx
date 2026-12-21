@@ -15,10 +15,13 @@ import { toast } from './toast.ts'
 export function AccountAsk({
   car,
   surface,
+  required = false,
   onDone,
 }: {
   car?: ParkedCar | null
   surface: 'after_save' | 'you'
+  /** The wall (accountGate.ts): free-account copy, no Not now; signing in is the only way on. */
+  required?: boolean
   onDone: (signedIn: boolean) => void
 }) {
   const [email, setEmail] = useState('')
@@ -27,7 +30,23 @@ export function AccountAsk({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const codeInput = useRef<HTMLInputElement>(null)
-  useEffect(() => track('account_ask_shown', { surface }), [surface])
+  useEffect(() => track(required ? 'account_wall_shown' : 'account_ask_shown', { surface }), [surface, required])
+  // At the wall there's no button to leave, so leaving is the app going to the background. Counted once per showing.
+  const stepNow = useRef(step)
+  useEffect(() => {
+    stepNow.current = step
+  }, [step])
+  useEffect(() => {
+    if (!required) return
+    let left = false
+    const onHide = () => {
+      if (document.visibilityState !== 'hidden' || left) return
+      left = true
+      track('account_wall_left', { step: stepNow.current })
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [required])
   useEffect(() => {
     if (step === 'code') codeInput.current?.focus()
   }, [step])
@@ -50,6 +69,7 @@ export function AccountAsk({
     setBusy(false)
     if (err) return setError(err)
     track('signed_in', { surface })
+    if (required) track('account_wall_signed_in', { step: 'code' })
     toast({ content: `Signed in as ${email.trim().toLowerCase()}.` })
     onDone(true)
   }
@@ -74,11 +94,23 @@ export function AccountAsk({
         </span>
         {step === 'email' ? (
           <>
-            <h1 id="account-ask-title">Keep your spot on every phone</h1>
-            <p>
-              Sign in with your email. Your spot, moves and settings are saved to your Dodger account and come back if
-              you clear Safari or switch phones.
-            </p>
+            {required ? (
+              <>
+                <h1 id="account-ask-title">Create your free account to keep using Dodger</h1>
+                <p>
+                  Your first spot didn’t need one. To keep saving spots, sign in with your email. Your spot, moves and
+                  settings come with you to any phone.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 id="account-ask-title">Keep your spot on every phone</h1>
+                <p>
+                  Sign in with your email. Your spot, moves and settings are saved to your Dodger account and come back
+                  if you clear Safari or switch phones.
+                </p>
+              </>
+            )}
             <label className="field">
               Email
               <input
@@ -138,17 +170,23 @@ export function AccountAsk({
             </button>
           </>
         )}
-        <button
-          type="button"
-          className="ghost small"
-          onClick={() => {
-            track('account_ask_dismissed', { surface, step })
-            onDone(false)
-          }}
-        >
-          Not now
-        </button>
-        {step === 'email' && <p className="hint small">Sign photos stay on this phone unless you send them.</p>}
+        {!required && (
+          <button
+            type="button"
+            className="ghost small"
+            onClick={() => {
+              track('account_ask_dismissed', { surface, step })
+              onDone(false)
+            }}
+          >
+            Not now
+          </button>
+        )}
+        {step === 'email' && (
+          <p className="hint small">
+            {required ? 'This spot stays saved on this phone while you sign in.' : 'Sign photos stay on this phone unless you send them.'}
+          </p>
+        )}
       </form>
     </div>
   )

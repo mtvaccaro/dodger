@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 /**
  * Accounts against the production build, with /api faked in the browser: the account ask after the first Save spot,
@@ -6,10 +6,10 @@ import { expect, test, type BrowserContext } from '@playwright/test'
  * code is covered by tests/accounts.test.ts and sync by tests/sync.test.ts.
  */
 
-type Fake = { codes: string[]; tries: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
+type Fake = { codes: string[]; tries: string[]; moves: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
 
 async function fakeApi(context: BrowserContext): Promise<Fake> {
-  const fake: Fake = { codes: [], tries: [], cars: [], prefs: null, signedOut: false }
+  const fake: Fake = { codes: [], tries: [], moves: [], cars: [], prefs: null, signedOut: false }
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => ({
     status,
     contentType: 'application/json',
@@ -54,6 +54,7 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
       fake.cars = [...fake.cars.filter((c) => c.id !== body.car.id), body.car]
       return route.fulfill(json({ car: body.car }))
     }
+    if (url.pathname === '/api/me/car/leave') fake.moves.push(body.id)
     return route.fulfill(json({ result: 'left' }))
   })
   // Push isn't part of this test.
@@ -65,19 +66,47 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date('2027-01-05T08:00:00-05:00') })
 })
 
-test('the first Save spot asks to sign in; the code signs in and the spot reaches the server; sign out clears the phone', async ({
-  page,
-  context,
-}) => {
-  const fake = await fakeApi(context)
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' })
+const ask = (page: Page) => page.getByRole('heading', { name: 'Keep your spot on every phone' })
+const wall = (page: Page) => page.getByRole('heading', { name: 'Create your free account to keep using Dodger' })
+
+/** First run up to the first saved spot. */
+async function firstSave(page: Page) {
   await page.goto('/app/')
   await page.getByRole('button', { name: 'Get started' }).click()
   await expect(page.getByRole('heading', { name: 'Where’s your car?' })).toBeVisible()
   await page.getByRole('button', { name: /Use my location/ }).click()
   await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
   await page.getByRole('button', { name: 'Save spot' }).click()
+}
+/** From Home, parked: move the car, then save where it is now. */
+async function nextSave(page: Page) {
+  await page.getByRole('button', { name: 'Moved the car' }).click()
+  await page.getByRole('button', { name: 'No ticket' }).click()
+  await page.getByRole('button', { name: 'Save where I parked' }).click()
+  await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
+  await page.getByRole('button', { name: 'Save spot' }).click()
+}
 
-  await expect(page.getByRole('heading', { name: 'Keep your spot on every phone' })).toBeVisible()
+test('the first spot saves with no ask; the second hits the wall; signing in carries both up; sign out clears the phone', async ({
+  page,
+  context,
+}) => {
+  const fake = await fakeApi(context)
+  await firstSave(page)
+  // The first spot stands alone: no ask, no wall.
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await expect(ask(page)).toHaveCount(0)
+  await expect(wall(page)).toHaveCount(0)
+
+  await nextSave(page)
+  await expect(wall(page)).toBeVisible()
+  await expect(page.getByText('This spot stays saved on this phone while you sign in.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Not now' })).toHaveCount(0)
+  // Closing the app at the wall doesn't get past it: the spot is kept, and the wall comes back.
+  await page.reload()
+  await expect(wall(page)).toBeVisible()
+
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await expect(page.getByText('Enter an email address like name@example.com.')).toBeVisible()
   await page.getByLabel('Email').fill('Driver@Example.com')
@@ -103,12 +132,19 @@ test('the first Save spot asks to sign in; the code signs in and the spot reache
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   // One try per full code: no double submit.
   expect(fake.tries).toEqual(['111111', '424242'])
+  await expect(wall(page)).toHaveCount(0)
+  // Carry-over: the spot saved at the wall, and the first spot as a move.
   await expect.poll(() => fake.cars.length, { timeout: 15_000 }).toBe(1)
+  await expect.poll(() => fake.moves.length).toBe(1)
   await expect.poll(() => fake.prefs !== null).toBe(true)
   expect(fake.cars[0]).not.toHaveProperty('hasPhoto')
+  // Signed in, the wall is gone for good on this phone.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await expect(wall(page)).toHaveCount(0)
 
   // You → Account → Sign out: back to a signed-out first run.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'You' }).click()
+  await tabs(page).getByRole('button', { name: 'You' }).click()
   await page.getByRole('button', { name: /Account/ }).click()
   await expect(page.getByText('Signed in as driver@example.com')).toBeVisible()
   await page.getByRole('button', { name: 'Sign out' }).click()
@@ -119,12 +155,33 @@ test('the first Save spot asks to sign in; the code signs in and the spot reache
   expect(await page.evaluate(() => localStorage.getItem('dodger.session'))).toBeNull()
 })
 
-test('with no accounts on the server, saving a spot goes on as before', async ({ page }) => {
-  await page.goto('/app/')
-  await page.getByRole('button', { name: 'Get started' }).click()
-  await page.getByRole('button', { name: /Use my location/ }).click()
-  await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
-  await page.getByRole('button', { name: 'Save spot' }).click()
+test('a phone in use before the wall gets the ask once with Not now, then the wall', async ({ page, context }) => {
+  await fakeApi(context)
+  // Beta: a phone with a spot saved before this version, whose first launch of it finds that spot.
+  await firstSave(page)
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Keep your spot on every phone' })).toHaveCount(0)
+  await page.evaluate(() => localStorage.removeItem('dodger.accountCohort'))
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('dodger.accountCohort'))).toBe('beta')
+
+  await nextSave(page)
+  await expect(ask(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Not now' }).click()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+
+  await nextSave(page)
+  await expect(wall(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Not now' })).toHaveCount(0)
+})
+
+test('with no accounts on the server, every save goes on as before', async ({ page }) => {
+  await firstSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await nextSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await nextSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await expect(ask(page)).toHaveCount(0)
+  await expect(wall(page)).toHaveCount(0)
 })

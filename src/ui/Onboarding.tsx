@@ -17,7 +17,8 @@ import { canPromptInstall, inAppBrowser, installSkipped, isIOS, isStandalone } f
 import { PrivacyNote } from './PrivacyNote.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { AccountAsk } from './AccountAsk.tsx'
-import { accountStepFor, skipAccountAsk } from './account.ts'
+import { accountStepFor } from './account.ts'
+import type { AccountStep } from './accountGate.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
@@ -58,6 +59,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   /** Where a GPS fix put the car, for the map to fly to; taps on the map leave the camera alone. */
   const [fix, setFix] = useState<LngLat | null>(null)
   const [saved, setSaved] = useState<ParkedCar | null>(null)
+  const [gate, setGate] = useState<AccountStep>('none')
 
   // The walkthrough funnel: started, each step seen and finished, then done.
   const startedAt = useRef(0)
@@ -149,10 +151,8 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
       <AccountAsk
         car={saved}
         surface="after_save"
-        onDone={(signedIn) => {
-          if (!signedIn) skipAccountAsk()
-          toReminders(useParking.getState().car ?? saved)
-        }}
+        required={gate === 'wall'}
+        onDone={() => toReminders(useParking.getState().car ?? saved)}
       />
     )
   if (step === 'reminders' && saved) return <ReminderAsk car={saved} onDone={afterReminders} />
@@ -309,7 +309,12 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
               if (!car) return finish()
               setSaved(car)
               // Signed out, with sign-in offered: the account ask, then the reminders ask.
-              void accountStepFor().then((a) => (a === 'ask' ? setStep('account') : toReminders(car)))
+              // Past the free saves (accountGate.ts): the ask or the wall, then the reminders ask.
+              void accountStepFor().then((a) => {
+                if (a === 'none') return toReminders(car)
+                setGate(a)
+                setStep('account')
+              })
             }}
           />
         </div>
