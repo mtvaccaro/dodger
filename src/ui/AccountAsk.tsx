@@ -1,7 +1,7 @@
 import { CircleCheck, Loader2, Mail } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
-import { requestCode, submitCode } from './account.ts'
+import { requestCode, setOnWall, submitCode, wallRelaxed } from './account.ts'
 import { CodeBoxes } from './CodeBoxes.tsx'
 import { track } from './analytics.ts'
 import { Callout } from './Callout.tsx'
@@ -29,6 +29,17 @@ export function AccountAsk({
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The wall, after a failure on Dodger's side: Not now comes back, so nobody is stuck (account.ts, wallRelaxed).
+  const [relaxed, setRelaxed] = useState(() => required && wallRelaxed())
+  useEffect(() => {
+    if (!required) return
+    setOnWall(true)
+    return () => setOnWall(false)
+  }, [required])
+  const fail = (err: string) => {
+    setError(err)
+    if (required && wallRelaxed()) setRelaxed(true)
+  }
   const codeInput = useRef<HTMLInputElement>(null)
   useEffect(() => track(required ? 'account_wall_shown' : 'account_ask_shown', { surface }), [surface, required])
   // At the wall there's no button to leave, so leaving is the app going to the background. Counted once per showing.
@@ -56,7 +67,7 @@ export function AccountAsk({
     setError(null)
     const err = await requestCode(email)
     setBusy(false)
-    if (err) return setError(err)
+    if (err) return fail(err)
     track('account_code_sent', { surface, again })
     if (again) toast({ content: `New code sent to ${email.trim()}.` })
     setCode('')
@@ -67,7 +78,7 @@ export function AccountAsk({
     setError(null)
     const err = await submitCode(email, c)
     setBusy(false)
-    if (err) return setError(err)
+    if (err) return fail(err)
     track('signed_in', { surface })
     if (required) track('account_wall_signed_in', { step: 'code' })
     toast({ content: `Signed in as ${email.trim().toLowerCase()}.` })
@@ -108,6 +119,9 @@ export function AccountAsk({
                 <p>
                   Sign in with your email. Your spot, moves and settings are saved to your Dodger account and come back
                   if you clear Safari or switch phones.
+                </p>
+                <p>
+                  <b>Your next saved spot needs a free account.</b>
                 </p>
               </>
             )}
@@ -170,7 +184,7 @@ export function AccountAsk({
             </button>
           </>
         )}
-        {!required && (
+        {(!required || relaxed) && (
           <button
             type="button"
             className="ghost small"

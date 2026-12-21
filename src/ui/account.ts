@@ -3,6 +3,8 @@ import { BAD_EMAIL, errorLine } from './accountErrors.ts'
 import { ApiError, api, markExpired, sendCode, setSession, signInWithCode, signOut, useSession } from '../store/session.ts'
 import { clearAccountData, syncNow } from '../store/sync.ts'
 import { deviceId } from './device.ts'
+import { scheduleInApp } from './notify.ts'
+import { clearSpot } from './push.ts'
 import { cohortFor, gateFor, type AccountStep } from './accountGate.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -38,6 +40,16 @@ export function accountsAvailable(): Promise<boolean> {
     .then(async (r) => r.ok && (await r.json().then(() => true, () => false)))
     .catch(() => false)
   return available
+}
+
+/**
+ * Sign-out, delete, or a different email: the phone's account data goes, and so do the old spot's reminders. In-app
+ * timers stop, and the push server drops this device's spot, so nothing fires for a car the phone no longer has.
+ */
+async function clearPhone() {
+  await clearAccountData()
+  scheduleInApp([])
+  await clearSpot()
 }
 
 const COHORT = 'dodger.accountCohort'
@@ -81,6 +93,7 @@ export async function accountStepFor(): Promise<AccountStep> {
     cohort: localStorage.getItem(COHORT) === 'beta' ? 'beta' : 'new',
     softAsked: !!localStorage.getItem(SOFT_ASKED),
   })
+  if (step === 'wall' && relaxed) return 'soft'
   if (step === 'soft') store(SOFT_ASKED, '1')
   // The wall stays up for this spot until sign-in, even across closing the app.
   if (step === 'wall') store(WALL, useParking.getState().car?.id ?? '')
@@ -92,6 +105,7 @@ export async function accountStepFor(): Promise<AccountStep> {
  * is still the car, the phone is signed out and the server offers accounts.
  */
 export async function wallPending(): Promise<boolean> {
+  if (relaxed) return false
   if (devGate === 'wall') return true
   const id = localStorage.getItem(WALL)
   const car = useParking.getState().car
@@ -108,10 +122,24 @@ export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.
 
 /** The line to show for a failed send or sign-in; failures the person can't fix are tracked as `account_error`. */
 function message(e: unknown, stage: 'send' | 'code'): string {
-  const { line, unexpected } = errorLine(e, stage)
+  const { line, unexpected, serverFault } = errorLine(e, stage)
   if (unexpected) track('account_error', unexpected)
+  if (serverFault && !relaxed) {
+    relaxed = { stage, status: e instanceof ApiError ? e.status : 0 }
+    if (onWall) track('account_wall_left', { step: stage === 'send' ? 'email' : 'code', reason: 'server_error', status: relaxed.status })
+  }
   return line
 }
+
+/**
+ * The wall never traps anyone: once sending or checking a code fails on Dodger's side this launch, the wall turns
+ * into the ask with Not now, and no new wall goes up until the app is opened again.
+ */
+let relaxed: { stage: 'send' | 'code'; status: number } | null = null
+let onWall = false
+export const wallRelaxed = () => !!relaxed
+/** AccountAsk says when the wall is the screen showing, so a fallback from it is counted as leaving the wall. */
+export const setOnWall = (on: boolean) => void (onWall = on)
 
 /** Email a code. Returns the error line, or null when it's on its way. */
 export async function requestCode(email: string): Promise<string | null> {
@@ -137,7 +165,7 @@ export async function submitCode(email: string, code: string): Promise<string | 
   const before = useSession.getState().session
   if (before && before.user.email !== email.trim().toLowerCase()) {
     setSession(null)
-    await clearAccountData()
+    await clearPhone()
   }
   try {
     await signInWithCode(email.trim().toLowerCase(), otp)
@@ -156,7 +184,7 @@ export async function signOutHere(): Promise<boolean> {
   const s = useSession.getState()
   if (s.status === 'signed-in' && s.session?.token !== DEV_FAKE_TOKEN && !(await syncNow())) return false
   await signOut()
-  await clearAccountData()
+  await clearPhone()
   return true
 }
 
@@ -172,6 +200,6 @@ export async function deleteAccountHere(): Promise<boolean> {
     }
   }
   setSession(null)
-  await clearAccountData()
+  await clearPhone()
   return true
 }
