@@ -9,26 +9,26 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#080d12">
 <meta name="apple-mobile-web-app-title" content="Dodger">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/curb/curb.css">
 <style>
-.art path{fill:none;stroke-linecap:round;stroke-width:2.6;stroke:#2e2e2e}
+.art path{fill:none;stroke-linecap:round;stroke-width:2.6;stroke:var(--street)}
 .art path.on{stroke:var(--accent)}
-.live{border-bottom:1px solid var(--border-subtle);background:linear-gradient(180deg,#0a0a0a,#000)}
+.live{border-bottom:1px solid var(--border-subtle);background:linear-gradient(180deg,var(--bg-surface),var(--bg-base))}
 .live-in{max-width:var(--wide);margin:0 auto;padding:0 max(5vw,16px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .live-cell{padding:22px 20px 20px;border-left:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:4px}
 .live-cell:first-child{border-left:0;padding-left:0}
 .live .lbl{margin:0;display:flex;align-items:center;gap:8px;font:600 13px var(--font-sans);color:var(--text-tertiary)}
-.live b{font-size:clamp(26px,2.6vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
-.live .live-id b{color:#fff}
+.live b{font-size:clamp(26px,2.6vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.live .live-id b{color:var(--text-primary)}
 .live b small{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text-body)}
 .live-cell>span:last-child{font-size:13.5px;color:var(--text-body);line-height:1.4}
-.dot{width:8px;height:8px;border-radius:50%;background:#ff4d3d;box-shadow:0 0 0 0 rgba(255,77,61,.6);animation:live-pulse 2s infinite}
-@keyframes live-pulse{70%{box-shadow:0 0 0 8px rgba(255,77,61,0)}100%{box-shadow:0 0 0 0 rgba(255,77,61,0)}}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sweep);box-shadow:0 0 0 0 rgba(236,99,89,.6);animation:live-pulse 2s infinite}
+@keyframes live-pulse{70%{box-shadow:0 0 0 8px rgba(236,99,89,0)}100%{box-shadow:0 0 0 0 rgba(236,99,89,0)}}
 @media(max-width:860px){.live-in{grid-template-columns:repeat(2,minmax(0,1fr))}.live-cell{padding:18px 16px}.live-cell:nth-child(odd){border-left:0;padding-left:0}.live-cell:nth-child(n+3){border-top:1px solid var(--border-subtle)}}
 @media(prefers-reduced-motion:reduce){.dot{animation:none}}
 .art .ph{font:600 14px var(--font-sans);color:var(--text-tertiary)}

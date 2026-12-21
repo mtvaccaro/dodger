@@ -393,7 +393,7 @@ function SpotMap({
           key={i}
           d={d}
           fill="none"
-          stroke="#222"
+          stroke="#20242b"
           strokeWidth={drawn.thin ? 5 : 9}
           strokeLinecap="round"
           strokeLinejoin="round"

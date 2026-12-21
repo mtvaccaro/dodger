@@ -1,6 +1,6 @@
 # Color system spike
 
-Status: Matt chose direction A on 2026-12-20. Steps 1 to 4 of the migration plan ship on branch `claude/dodger-100-color-system-a`; steps 5 (3D drive side colors) and 6 (contrast checks as a test) are still open. Style tiles for all three directions: `color-system/style-tiles.html`.
+Status: Matt chose direction A on 2026-12-20. Steps 1 to 4 shipped in PR #31. The rest (the 3D drive overlay, The Curb, help and privacy pages, the tab bar pages and the first route build) follows on branch `claude/dodger-100-color-system-a2`, with the checks as `tests/colorSystem.test.ts`. Style tiles for all three directions: `color-system/style-tiles.html`.
 
 ## Recommendation
 

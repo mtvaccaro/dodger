@@ -27,7 +27,13 @@ import { faceMidpoint } from './dataset.ts'
 export const REVEAL_MS = 6000
 /** The first build, with more to read. */
 const EXPLAIN_MS = 10_000
+/** The route and the car. */
 const YELLOW = BRAND.yellow
+/** Blocks that work, ranked: legal green, with the best ones' time tags in its lightest step. */
+const RANK = BRAND.legal
+const RANK_TAG = '#7CE0A8'
+/** The search radius sweeping out from home: the periwinkle secondary, so yellow stays the route's. */
+const REACH = '183,196,255'
 /** Sweep red, always drawn dashed (brand rule: green and red differ by pattern, not just hue). */
 const RED = BRAND.sweep
 /** Where each step starts on the timeline (0–1). */
@@ -342,7 +348,7 @@ export function RouteReveal({
       const h = 26
       const px = x - w / 2
       const py = y - h - 10 - (1 - rise) * 8
-      g.fillStyle = '#000000e6'
+      g.fillStyle = '#080d12e6'
       g.strokeStyle = '#ffffff2e'
       g.lineWidth = 1
       g.beginPath()
@@ -394,13 +400,13 @@ export function RouteReveal({
       if (p > STEPS[1] && p < STEPS[2] + 0.05) {
         const fade = 1 - ph(p, STEPS[2] - 0.03, STEPS[2] + 0.05)
         const grad = g.createRadialGradient(tc[0], tc[1], r * 0.6, tc[0], tc[1], Math.max(1, r))
-        grad.addColorStop(0, 'rgba(255,214,10,0)')
-        grad.addColorStop(1, `rgba(255,214,10,${0.16 * fade})`)
+        grad.addColorStop(0, `rgba(${REACH},0)`)
+        grad.addColorStop(1, `rgba(${REACH},${0.16 * fade})`)
         g.fillStyle = grad
         g.beginPath()
         g.arc(tc[0], tc[1], Math.max(1, r), 0, Math.PI * 2)
         g.fill()
-        g.strokeStyle = YELLOW
+        g.strokeStyle = `rgb(${REACH})`
         g.globalAlpha = out * 0.8 * fade
         g.lineWidth = 2
         g.stroke()
@@ -425,7 +431,7 @@ export function RouteReveal({
         g.setLineDash([])
       })
       g.globalAlpha = out
-      // 4. The rest turn yellow, best first.
+      // 4. The rest turn green, best first.
       const m = Math.max(1, pl.kept.length)
       pl.kept.forEach((f, i) => {
         const lit = litAt(f)
@@ -433,7 +439,7 @@ export function RouteReveal({
         const at = STEPS[3] + 0.14 * (i / m)
         const on = ph(p, at, at + 0.025)
         const pop = bump(p, at + 0.02, 0.03)
-        g.strokeStyle = on > 0 ? YELLOW : '#fff'
+        g.strokeStyle = on > 0 ? RANK : '#fff'
         g.globalAlpha = out * (on > 0 ? 1 : 0.85) * (on > 0 ? 1 - 0.55 * ph(p, STEPS[4] + 0.02, HANDOFF) : 1)
         g.lineWidth = 2.5 + on * (i === 0 ? 2.5 : 1) + pop * 2.5
         curb(f, 4)
@@ -452,7 +458,7 @@ export function RouteReveal({
         const at = STEPS[3] + 0.14 * (pl.kept.indexOf(b.face) / m) + 0.02 * i
         const a = ph(p, at, at + 0.03) * (1 - ph(p, STEPS[4] + 0.04, STEPS[4] + 0.08))
         const mid = P(b.face.pts[Math.floor(b.face.pts.length / 2)] ?? b.face.pts[0])
-        pill(mid[0], mid[1], b.label, YELLOW, a * out, easeOut(ph(p, at, at + 0.04)))
+        pill(mid[0], mid[1], b.label, RANK_TAG, a * out, easeOut(ph(p, at, at + 0.04)))
       })
 
       // 5. The route, drawn out of the car: a dotted run to where it starts, then the drive, in stretches that never
@@ -587,7 +593,7 @@ export function RouteReveal({
         ],
         ['Crossing off blocks in red', facts ? `${out} ${out === '1' ? 'block is' : 'blocks are'} out${reasons}` : ''],
         [
-          'Ranking the rest in yellow',
+          'Ranking the rest in green',
           facts ? `${n(facts.kept.length, 3)} left. The longer you can stay, the higher it ranks.` : '',
         ],
         [

@@ -197,7 +197,7 @@ export function MapView({
         filter: ['!=', ['get', 'kind'], 'next'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'kind'], 'done', '#4a4a4a', '#ffd60a'],
+          'line-color': ['match', ['get', 'kind'], 'done', '#484e55', '#ffd60a'],
           'line-width': [
             'interpolate',
             ['linear'],
