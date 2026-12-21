@@ -22,7 +22,7 @@ import { Calendar } from '../engine/calendar.ts'
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
 import { locateOnLine, type Turn } from '../engine/line.ts'
 import type { Route } from '../engine/router.ts'
-import { driveSteps, legAt, type DriveStep } from '../engine/steps.ts'
+import { aimSide, driveSteps, legAt, type DriveStep } from '../engine/steps.ts'
 import type { Dataset, Scene } from '../engine/types.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { loadDataset } from '../ui/dataset.ts'
@@ -42,6 +42,7 @@ import { toXY } from './geom.ts'
 import { chaseCam, chaseLens, type ChaseCam } from './chaseCam.ts'
 import { Drive, type CurbNow, type Here } from './drive.ts'
 import { World, STATE_COLOR } from './world.ts'
+import { useNow } from '../ui/useNow.ts'
 
 /** Simulated cruising speed (from the tuning, in mph) and how much it drops into a sharp turn. */
 const NY_HOUR = new Intl.DateTimeFormat('en-US', {
@@ -190,6 +191,7 @@ export function DriveView(props: Props = {}) {
   const rootRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState('Planning a route…')
   const [hud, setHud] = useState<Hud | null>(null)
+  const now = useNow()
   const [playing, setPlaying] = useState(true)
   const [rate, setRate] = useState(1)
   const [view, setView] = useState(0)
@@ -548,6 +550,13 @@ export function DriveView(props: Props = {}) {
   const step = hud?.step
   const tuning = new URLSearchParams(location.search).has('tune')
   const bestSide = step?.sides[0]?.side
+  // When both sides are legal but one stays legal a day longer, say which to aim for (the drive card shows why).
+  const aim = step?.curbs ? aimSide(step.curbs, now) : null
+  const lookLine = aim
+    ? `Aim for the ${aim} side`
+    : step && step.sides.length > 1
+      ? 'Check both sides'
+      : `Check the ${bestSide} side`
   return (
     <div
       ref={rootRef}
@@ -570,11 +579,11 @@ export function DriveView(props: Props = {}) {
             <div className="d3-main">
               {hud.checking && step ? (
                 <>
-                  <div className="d3-turn look">{step.sides.length > 1 ? '◀ ▶' : bestSide === 'left' ? '◀' : '▶'}</div>
+                  <div className="d3-turn look" aria-hidden>
+                    {aim ? (aim === 'left' ? '◀' : '▶') : step.sides.length > 1 ? '◀ ▶' : bestSide === 'left' ? '◀' : '▶'}
+                  </div>
                   <div className="body">
-                    <div className="big">
-                      {step.sides.length > 1 ? 'Check both sides' : `Check the ${bestSide} side`}
-                    </div>
+                    <div className="big">{lookLine}</div>
                     <div className="sub">{hud.here.street}</div>
                   </div>
                 </>
@@ -609,14 +618,15 @@ export function DriveView(props: Props = {}) {
             {step && !hud.checking && !inApp && (
               <div className="d3-then">
                 <span className="what">
-                  Then check {step.sides.length > 1 ? 'both sides' : `the ${bestSide} side`} on{' '}
+                  Then {lookLine.charAt(0).toLowerCase() + lookLine.slice(1)} on{' '}
                   <b>{hud.block ?? hud.here.street}</b>
                 </span>
                 <span className="dist">{fmtDist(step.blockM - hud.m)}</span>
               </div>
             )}
-            {/* In the app, the curbs beside you matter on the block to check; on the way there they'd only cover the road. */}
-            {(hud.checking || !inApp) && (
+            {/* In the app, the drive card's big left and right cards say each side's stay; this smaller live strip is
+                for the stand-alone 3D drive only, so the screen never shows two versions of the same sides. */}
+            {!inApp && (
               <div className="d3-curbs">
                 <CurbSide side="left" c={hud.here.left} />
                 <i className="rule" />

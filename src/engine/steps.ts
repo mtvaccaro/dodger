@@ -217,3 +217,33 @@ export function legAt(steps: DriveStep[], m: number, at?: number | null): { step
   const checking = !!step && m >= step.blockM - 2 && (at != null || m <= step.toM)
   return { step, checking }
 }
+
+/** A side has to stay legal at least this much longer than the other to be worth aiming for. */
+const AIM_GAP_HOURS = 24
+
+/** Hours a curb stays legal from `now`: Infinity with nothing coming up, null when it isn't a place to park. */
+export function curbHours(c: Curb, now: Date): number | null {
+  if (c.state !== 'best' && c.state !== 'look' && c.state !== 'worse') return null
+  if (c.until === undefined) return null
+  if (c.until === null) return Infinity
+  return Math.max(0, (c.until.getTime() - now.getTime()) / 3_600_000)
+}
+
+/**
+ * The side to aim for when both sides are legal but one is clearly better: it stays legal at least a day longer, or
+ * the other side scored well below it. Null when the sides are about even, or only one side is legal (then there's no
+ * choice to make).
+ */
+export function aimSide(curbs: readonly Curb[], now: Date): 'left' | 'right' | null {
+  const legal = curbs.filter((c) => c.state === 'best' || c.state === 'look' || c.state === 'worse')
+  if (legal.length !== 2) return null
+  const best = legal.find((c) => c.state === 'best')
+  const other = legal.find((c) => c !== best)
+  if (!best || !other) return null
+  if (other.state === 'worse') return best.side
+  const a = curbHours(best, now)
+  const b = curbHours(other, now)
+  if (a == null || b == null || a === b) return null
+  const hi = a > b ? best : other
+  return Math.abs(a - b) >= AIM_GAP_HOURS ? hi.side : null
+}
