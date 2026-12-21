@@ -2,7 +2,7 @@ import { notion, notionHeaders, uploadImage } from './_lib/notion.js'
 import { LIMITS, clientKey, json, rateLimit, readJson, redis } from './_lib/push.js'
 
 /**
- * Send feedback, from Settings in the app (src/ui/FeedbackSheet.tsx): what the person wrote, an optional screenshot
+ * Send feedback, from the You tab in the app (src/ui/FeedbackSheet.tsx): what the person wrote, an optional screenshot
  * they picked, and the screen, app build and phone type (never coordinates; the parked block's name at most).
  * Kept in the Redis list `feedback` (LRANGE feedback 0 -1; the screenshot isn't kept there) and added as a row to the
  * Feedback database in Notion, Channel In-app and Status New, with the screenshot attached.

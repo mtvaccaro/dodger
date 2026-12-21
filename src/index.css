@@ -3261,3 +3261,27 @@ button.primary.signal {
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-2);
 }
+
+/* The feedback sheet opens over the You page's own sheet: only the dimming fades in, so the card is never see-through. */
+.ask-backdrop.feedback-backdrop {
+  animation: feedback-dim 0.2s ease-out;
+}
+.feedback-backdrop .ask-card {
+  animation: feedback-up 0.22s ease-out;
+}
+@keyframes feedback-dim {
+  from {
+    background: transparent;
+  }
+}
+@keyframes feedback-up {
+  from {
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-backdrop.feedback-backdrop,
+  .feedback-backdrop .ask-card {
+    animation: none;
+  }
+}

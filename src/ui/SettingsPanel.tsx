@@ -95,7 +95,7 @@ export function SettingsPanel({
           </button>
         )}
       </div>
-      {feedback && <FeedbackSheet screen="Settings" onClose={() => setFeedback(false)} />}
+      {feedback && <FeedbackSheet screen="You" onClose={() => setFeedback(false)} />}
     </>
   )
 }
