@@ -858,17 +858,67 @@ button.on {
 .driving {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 .driving > p {
   margin: 0 !important;
 }
-.drive-head {
+/* The block to check: its score, name and walk, with the drive's own controls at the end of the row. */
+.drive-block {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin: -12px -10px -10px 0;
+  gap: 10px;
+  margin-right: -10px;
+}
+.drive-block .grade {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.drive-block-text {
+  flex: 1;
+  min-width: 0;
+}
+.drive-block h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drive-block .drive-meta {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+/* The walk stays whole; a long block name wraps to a second line instead of being cut. */
+.drive-block .drive-meta > span {
+  display: inline;
+}
+.drive-block .drive-meta > span:first-child {
+  white-space: nowrap;
+}
+.drive-block .drive-meta svg {
+  vertical-align: -2px;
+}
+.drive-block .drive-meta > span + span::before {
+  content: '·';
+  margin: 0 6px;
+}
+.drive-block .icon-btn.sm {
+  flex: none;
+}
+/* The next turn, on the map; in 3D the street's own card says it. */
+.driving > .drive-turn {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.driving.here > .drive-turn {
+  color: var(--signal);
 }
 .stop-count {
   margin-right: auto;
@@ -891,27 +941,6 @@ button.on {
   border: none;
   background: transparent;
   color: var(--text-3);
-}
-.maneuver {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.maneuver-verb {
-  font-size: 13px;
-  color: var(--text-2);
-}
-.maneuver-street {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-}
-.maneuver-sub {
-  font-size: 13px;
-  color: var(--text-2);
-  line-height: 1.35;
 }
 /* Left and right curbs: two equal pills under the street name, left curb on the left. */
 .sides {
@@ -973,11 +1002,6 @@ button.on {
   opacity: 0.6;
 }
 
-.drive-details {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 .drive-meta {
   display: flex;
   gap: 4px 12px;
@@ -1001,24 +1025,18 @@ button.on {
 }
 .drive-buttons .primary {
   flex: 1;
-  min-height: 52px;
+  min-height: 48px;
   font-size: 17px;
   border-radius: 999px;
 }
 .drive-buttons > button:not(.primary) {
-  min-height: 52px;
+  min-height: 48px;
   border-radius: 999px;
   padding: 0 22px;
 }
-.view-btn {
-  min-height: 52px;
-  border-radius: 999px;
-  gap: 8px;
-  font-size: 16px;
-}
-.drive-buttons > .details-btn {
+.drive-buttons > .view-btn {
   flex: none;
-  width: 52px;
+  width: 48px;
   padding: 0;
 }
 .drive-notice {
