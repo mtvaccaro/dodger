@@ -45,6 +45,16 @@ export function fmtMoveTime(d: Date | null, now = new Date()): string {
   return d.getTime() - now.getTime() < 6.5 * 86400_000 ? DAY_TIME.format(d) : SHORT_DATE_TIME.format(d)
 }
 
+/**
+ * fmtMoveTime split for a big display: ["Thu 11:30 AM", null] within a week, otherwise ["Dec 28", "11:30 AM"], so the
+ * time can go small beside the date and the line still fits a phone.
+ */
+export function fmtMoveTimeParts(d: Date, now = new Date()): [string, string | null] {
+  return d.getTime() - now.getTime() < 6.5 * 86400_000
+    ? [DAY_TIME.format(d), null]
+    : [SHORT_DATE.format(d), TIME.format(d)]
+}
+
 /** fmtWhen for tight spaces: "Thu 11:30 AM" within a week, otherwise just "Jan 7". */
 export function fmtWhenShort(d: Date | null, now = new Date()): string {
   if (!d) return '45+ days'

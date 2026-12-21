@@ -1088,7 +1088,8 @@ export function Home() {
               showList={showList}
               onStep={setStep}
               onShowList={(list) => setGuide({ route, at, list })}
-              onPark={(faceId) => void startParking(undefined, faceId)}
+              // The drive already knows where the car is: no fresh fix to wait for (locate() can take seconds).
+              onPark={(faceId) => void startParking(follow?.car?.at ?? me ?? undefined, faceId)}
               onEnd={() => {
                 clearOpenDrive()
                 const d = endDrive()

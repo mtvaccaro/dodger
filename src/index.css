@@ -2855,6 +2855,7 @@ button.primary.signal {
   display: flex;
   align-items: baseline;
   gap: 4px;
+  white-space: nowrap;
   font-size: 44px;
   font-weight: var(--weight-headline);
   letter-spacing: -0.03em;
