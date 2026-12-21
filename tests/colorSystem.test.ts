@@ -170,7 +170,10 @@ describe('map colors (src/ui/colors.ts)', () => {
   it.each(pairs)('%s and %s stay apart, for normal and color-blind vision', (a, b) => {
     expect(dE(lines[a], lines[b]), 'normal vision').toBeGreaterThanOrEqual(15)
     const floor = dashed.has(a) || dashed.has(b) ? 6 : 8
-    expect(Math.min(dE(lines[a], lines[b], 'protan'), dE(lines[a], lines[b], 'deutan')), 'protan/deutan').toBeGreaterThanOrEqual(floor)
+    expect(
+      Math.min(dE(lines[a], lines[b], 'protan'), dE(lines[a], lines[b], 'deutan')),
+      'protan/deutan',
+    ).toBeGreaterThanOrEqual(floor)
   })
 
   it.each(names)('%s shows against the card surface', (k) => {
