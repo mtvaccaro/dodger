@@ -142,10 +142,10 @@
       }
       const when = next && (next.n === 0 ? `today at ${time(next.at)}` : next.n === 1 ? `tomorrow at ${time(next.at)}` : `${DAY[next.day.wd]} at ${time(next.at)}`)
       $('lvNow').innerHTML = big(now)
-      $('lvNowT').textContent = now ? `${(nowM / 1609.34).toFixed(1)} miles of curb. Next round starts ${when}.` : next ? `Next sweep starts ${when}, on ${plural(next.count, 'block side', 'block sides')}.` : ' '
+      $('lvNowT').textContent = now ? `${(nowM / 1609.34).toFixed(1)} miles of block sides being swept. Next round starts ${when}.` : next ? `Next sweep starts ${when}, on ${plural(next.count, 'block side', 'block sides')}.` : ' '
       if (sweeps(today.wd, today.iso)) {
         $('lvToday').innerHTML = big(todayN)
-        $('lvTodayT').textContent = `${(todayM / 1609.34).toFixed(1)} miles of curb on the ${DAYS[today.wd]} schedule.`
+        $('lvTodayT').textContent = `${(todayM / 1609.34).toFixed(1)} miles of block sides on the ${DAYS[today.wd]} schedule.`
       } else {
         $('lvToday').textContent = 'None'
         $('lvTodayT').textContent = today.wd === 0 ? 'No street cleaning on Sundays.' : 'Street cleaning is suspended today.'
