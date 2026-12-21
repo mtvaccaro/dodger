@@ -310,7 +310,13 @@ export function Home() {
     }
   }
 
-  const show3d = !!route?.path && !!current && !parking && prefs.driveView === '3d'
+  // Route options shows over the map, not the street: the map takes the tap for somewhere else, and opening options
+  // right after a route doesn't wait on the street being built.
+  const show3d = !!route?.path && !!current && !parking && prefs.driveView === '3d' && panel !== 'options'
+  // Fetch the street's code while the route is drawn, so Start driving doesn't wait for it the first time.
+  useEffect(() => {
+    if (reveal && prefs.driveView === '3d') void import('../drive3d/DriveView.tsx')
+  }, [reveal, prefs.driveView])
   // The street closed some other way (parked, drive ended): put the map back as it was before it followed the car.
   useEffect(() => {
     if (show3d || !map || !overview.current) return
