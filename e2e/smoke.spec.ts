@@ -118,6 +118,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByRole('heading', { name: 'You' })).toBeVisible()
   await tabs.getByRole('button', { name: 'Stats' }).click()
   await expect(page.getByRole('heading', { name: 'Your parking record' })).toBeVisible()
+  // Parked once, never moved: the live stay, not a page of dashes.
+  await expect(page.getByRole('region', { name: 'This stay' })).toContainText('parked so far')
+  await expect(page.getByText('—')).toHaveCount(0)
   await tabs.getByRole('button', { name: 'Home' }).click()
 
   // The parked car survives a reload (IndexedDB).
@@ -126,8 +129,10 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 
   await page.getByRole('button', { name: 'Moved the car' }).click()
   await page.getByRole('button', { name: 'No ticket' }).click()
-  await page.getByRole('button', { name: /1-move zero-ticket streak/ }).click()
+  await tabs.getByRole('button', { name: 'Stats' }).click()
   await expect(page.getByRole('heading', { name: 'Your parking record' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Records' })).toContainText('Longest stay')
+  await expect(page.getByText(/zero-ticket|streak/)).toHaveCount(0)
   await expect(page.getByText('Your best blocks')).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Stats' })).toHaveAttribute(
     'aria-current',

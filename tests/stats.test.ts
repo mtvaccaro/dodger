@@ -16,15 +16,13 @@ describe('computeStats', () => {
   it('handles an empty history', () => {
     const s = computeStats([])
     expect(s).toMatchObject({
-      streakMoves: 0,
-      streakWeeks: 0,
       avgWalkMinutes: null,
       longestRunwayHours: null,
       mvpBlocks: [],
     })
   })
 
-  it('counts the spot the car is in now toward spot stats, not streaks or stays', () => {
+  it('counts the spot the car is in now toward spot stats, not stays', () => {
     const s = computeStats([], day(3), { parkedAt: day(2), walkMinutes: 5, score: 88, searchMinutes: 7 })
     expect(s).toMatchObject({
       totalSpots: 1,
@@ -33,19 +31,14 @@ describe('computeStats', () => {
       weekScore: 88,
       avgWalkMinutes: 5,
       fastestSearchMinutes: 7,
-      streakMoves: 0,
       longestRunwayHours: null,
     })
   })
 
-  it('counts the zero-ticket streak since the last ticket', () => {
-    const s = computeStats(
-      [move('1R', 1, 3), move('2L', 3, 5, true), move('1R', 5, 12), move('3L', 12, 15), move('1R', 15, 20)],
-      day(22),
-    )
-    expect(s.streakMoves).toBe(3)
-    expect(s.streakWeeks).toBe(2) // streak began Jan 5, now Jan 22
+  it('counts reported tickets', () => {
+    const s = computeStats([move('1R', 1, 3), move('2L', 3, 5, true), move('1R', 5, 12)], day(22))
     expect(s.tickets).toBe(1)
+    expect(s.totalMoves).toBe(3)
   })
 
   it('reports average walk, longest clean stay, and MVP blocks', () => {
@@ -61,22 +54,19 @@ describe('computeStats', () => {
     expect(s.mvpBlocks[0].times).toBe(2)
   })
 
-  it('averages this week’s spot scores and spots hot and cold runs', () => {
+  it('averages this week’s spot scores and keeps the best', () => {
     const scoredMove = (from: number, to: number, score: number) => ({ ...move('1R', from, to), score })
     const cold = computeStats(
       [scoredMove(1, 2, 95), scoredMove(2, 3, 65), scoredMove(3, 4, 62), scoredMove(4, 5, 68)],
       day(6),
     )
-    expect(cold.run).toEqual({ kind: 'cold', count: 3 })
     expect(cold.bestScore).toBe(95)
     expect(cold.weekScore).toBeCloseTo((95 + 65 + 62 + 68) / 4)
     const hot = computeStats(
       [scoredMove(1, 2, 70), scoredMove(2, 3, 91), scoredMove(3, 4, 93), scoredMove(4, 5, 100)],
       day(20),
     )
-    expect(hot.run).toEqual({ kind: 'hot', count: 3 })
     expect(hot.weekScore).toBeNull()
-    expect(computeStats([scoredMove(1, 2, 80)]).run).toBeNull()
   })
 })
 

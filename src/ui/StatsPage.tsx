@@ -1,75 +1,92 @@
-import { Flame, Snowflake } from 'lucide-react'
-import { band, fmtScore } from '../engine/grade.ts'
-import { SCORE_COLOR } from './colors.ts'
-import { fmtRunway } from './format.ts'
-import { useStats } from './useStats.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  addMonths,
+  liveStay,
+  monthOf,
+  monthSummary,
+  records,
+  type DayMark,
+  type MonthSummary,
+  type Records,
+  type Ym,
+} from '../engine/record.ts'
+import { computeStats } from '../engine/stats.ts'
+import { nyInstant } from '../engine/time.ts'
+import { useParking, type ParkedCar } from '../store/parking.ts'
+import { track } from './analytics.ts'
+import { fmtPast, fmtStay, fmtWhen, shortStreet } from './format.ts'
 
-export function StreakChip({ onClick }: { onClick: () => void }) {
-  const s = useStats()
-  if (!s.totalMoves) return null
-  return (
-    <button className="chip" onClick={onClick}>
-      {s.run?.kind === 'cold' ? <Snowflake size={16} /> : <Flame size={16} />}
-      {s.run ? runText(s.run) : `${s.streakMoves}-move zero-ticket streak`}
-    </button>
-  )
-}
-
-/** The Stats tab's page. */
+/**
+ * The Stats tab: the stay the car is in now, this month against last month with a day strip, and personal records.
+ * Everything comes from the parked car and the move history on the device. A stay counts only up to its move time,
+ * and no number resets to zero.
+ */
 export function StatsPage() {
-  const s = useStats()
+  const car = useParking((s) => s.car)
+  const history = useParking((s) => s.history)
+  const now = useNow(60_000)
+
+  const viewed = useRef(false)
+  useEffect(() => {
+    if (viewed.current) return
+    viewed.current = true
+    const first = Math.min(...[...history, ...(car ? [car] : [])].map((s) => s.parkedAt.getTime()))
+    track('stats_viewed', {
+      parked: !!car,
+      moves_total: history.length,
+      days_since_first_spot: isFinite(first) ? Math.floor((Date.now() - first) / 86400_000) : null,
+    })
+  }, [car, history])
+
+  const month = useMemo(() => monthSummary(history, car, monthOf(now), now), [history, car, now])
+  const last = useMemo(() => monthSummary(history, car, addMonths(monthOf(now), -1), now), [history, car, now])
+  const rec = useMemo(() => records(history, car, now), [history, car, now])
+  const stats = useMemo(() => computeStats(history, now, car), [history, car, now])
+
   return (
     <main className="tab-page">
       <h1 className="page-title">Your parking record</h1>
-      {!s.totalSpots ? (
-        <p className="hint">Stats start with your first saved spot.</p>
+      {!car && !history.length ? (
+        <section className="stat-card quiet">
+          <h3>Your record starts with a saved spot</h3>
+          <p className="hint">
+            Save where you parked on Home. This page then shows how long the car has stayed put, your month and your
+            records.
+          </p>
+        </section>
       ) : (
         <>
-          {s.run && <p className="milestone">{runText(s.run)}</p>}
-          {s.recentScores.length > 0 && (
-            <div className="score-row" aria-label="Recent spot scores, oldest first">
-              {s.recentScores.map((x, i) => (
-                <span key={i} className="grade" style={{ background: SCORE_COLOR[band(x)] }}>
-                  {fmtScore(x)}
-                </span>
-              ))}
-            </div>
-          )}
-          <div className="tiles">
-            <Tile value={s.weekScore == null ? '—' : fmtScore(s.weekScore)} label="average spot this week" />
-            <Tile value={s.bestScore == null ? '—' : fmtScore(s.bestScore)} label="best spot" />
-            <Tile
-              value={`${s.streakMoves}`}
-              label={`zero-ticket moves${s.streakWeeks ? ` · ${s.streakWeeks} wk` : ''}`}
-            />
-            <Tile
-              value={s.avgWalkMinutes == null ? '—' : `${s.avgWalkMinutes.toFixed(1)} min`}
-              label="average walk home"
-            />
-            <Tile
-              value={s.longestRunwayHours == null ? '—' : fmtRunway(s.longestRunwayHours)}
-              label="longest clean stay"
-            />
-            <Tile value={s.fastestSearchMinutes == null ? '—' : `${s.fastestSearchMinutes} min`} label="fastest find" />
-            <Tile
-              value={s.avgSearchMinutes == null ? '—' : `${Math.round(s.avgSearchMinutes)} min`}
-              label="average time to park"
-            />
-            <Tile value={`${s.tickets}`} label={`tickets in ${s.totalMoves} move${s.totalMoves === 1 ? '' : 's'}`} />
-          </div>
-          {s.mvpBlocks.length > 0 && (
+          {car ? <StayCard car={car} now={now} /> : <p className="hint">No spot saved right now.</p>}
+          {!history.length ? (
+            <section className="stat-card quiet">
+              <h3>Your first record comes when you move</h3>
+              <p className="hint">Tap Moved the car on Home when you leave. This stay becomes your first record.</p>
+            </section>
+          ) : (
             <>
-              <h3>Your best blocks</h3>
-              <ol className="mvp">
-                {s.mvpBlocks.map((b) => (
-                  <li key={b.faceId}>
-                    <span>{b.place}</span>
-                    <small>
-                      {b.times}× · {fmtRunway(b.score)} total
-                    </small>
-                  </li>
-                ))}
-              </ol>
+              <MonthCard month={month} last={last} />
+              <RecordsCard rec={rec} now={now} />
+              {stats.mvpBlocks.length > 0 && (
+                <section className="stat-card" aria-label="Your best blocks">
+                  <h3>Your best blocks</h3>
+                  <ul className="stat-rows">
+                    {stats.mvpBlocks.map((b) => (
+                      <li key={b.faceId}>
+                        <div>
+                          <span>{shortStreet(b.place.split(', ')[0])}</span>
+                          <small>
+                            Parked here {b.times} {b.times === 1 ? 'time' : 'times'}
+                          </small>
+                        </div>
+                        <b>{fmtStay(b.score)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              <p className="hint small">
+                Tickets you reported: {stats.tickets} in {stats.totalMoves} {stats.totalMoves === 1 ? 'move' : 'moves'}.
+              </p>
             </>
           )}
         </>
@@ -78,15 +95,177 @@ export function StatsPage() {
   )
 }
 
-function Tile({ value, label }: { value: string; label: string }) {
+/** The current time, ticking every `ms` and when the page comes back to the front. */
+function useNow(ms: number): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const tick = () => setNow(new Date())
+    const id = setInterval(tick, ms)
+    const shown = () => document.visibilityState === 'visible' && tick()
+    document.addEventListener('visibilitychange', shown)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', shown)
+    }
+  }, [ms])
+  return now
+}
+
+/** This stay: how long the car has been parked, against how long the spot is good for. */
+function StayCard({ car, now }: { car: ParkedCar; now: Date }) {
+  const s = liveStay(car, now)
+  const street = shortStreet(car.street ?? car.place.split(', ')[0])
+  const pct = s.fraction == null ? 0 : Math.max(2, Math.round(s.fraction * 100))
   return (
-    <div className="tile">
-      <b>{value}</b>
-      <small>{label}</small>
-    </div>
+    <section className="stat-card" aria-label="This stay">
+      <p className="stat-street">{street}</p>
+      <div>
+        <p className="stat-big">{fmtStay(s.hours)}</p>
+        <p className="hint">parked so far</p>
+      </div>
+      {s.totalHours != null && (
+        <div
+          className={`stat-meter${s.overdue ? ' over' : ''}`}
+          role="img"
+          aria-label={`${fmtStay(s.hours)} parked of ${fmtStay(s.totalHours)} good`}
+        >
+          <b style={{ width: `${pct}%` }} />
+        </div>
+      )}
+      <div className="stat-meter-labels">
+        <span>Parked {fmtPast(car.parkedAt, now)}</span>
+        {car.deadline ? (
+          <span className={s.overdue ? 'over' : undefined}>
+            {s.overdue ? 'Move time was' : 'Good until'} {fmtWhen(car.deadline, now)}
+          </span>
+        ) : (
+          <span>Good for 45+ days</span>
+        )}
+      </div>
+      <dl className="stat-facts">
+        <div>
+          <dt>Good for</dt>
+          <dd>{s.totalHours == null ? '45+ days' : fmtStay(s.totalHours)}</dd>
+        </div>
+        <div>
+          <dt>Walk home</dt>
+          <dd>{Math.max(1, Math.round(car.walkMinutes))} min</dd>
+        </div>
+      </dl>
+    </section>
   )
 }
 
-function runText(r: { kind: 'hot' | 'cold'; count: number }): string {
-  return r.kind === 'hot' ? `${r.count} spots of 9+ in a row` : `${r.count} spots under 7 in a row`
+const MONTH = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long' })
+const SHORT_DATE = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' })
+const monthName = (m: Ym) => MONTH.format(nyInstant(m.year, m.month, 15))
+/** 5.14 → "5.1 days", 1 → "1 day", 3 → "3 days". */
+const fmtDays = (d: number) => {
+  const v = Math.round(d * 10) / 10
+  return v === 1 ? '1 day' : `${v} days`
+}
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** This month: moves and days per spot, last month beside it when it has data, and a strip of the days. */
+function MonthCard({ month, last }: { month: MonthSummary; last: MonthSummary }) {
+  const name = monthName(month)
+  const count = (k: DayMark) => month.days.filter((d) => d === k).length
+  const parked = count('parked') + count('moved')
+  const label =
+    `${name} so far: parked ${plural(parked, 'day', 'days')}, moved ${plural(count('moved'), 'time', 'times')}` +
+    (count('none') ? `, no spot saved ${plural(count('none'), 'day', 'days')}` : '')
+  const n = month.days.length
+  return (
+    <section className="stat-card" aria-label={name}>
+      <h3>{name}</h3>
+      <div className="stat-pair">
+        <div>
+          <p className="stat-mid">{month.moves}</p>
+          <p className="hint small">{month.moves === 1 ? 'move' : 'moves'}</p>
+        </div>
+        {month.daysPerSpot != null && (
+          <div>
+            <p className="stat-mid">{fmtDays(month.daysPerSpot)}</p>
+            <p className="hint small">per spot on average</p>
+          </div>
+        )}
+      </div>
+      {last.hasData && (
+        <p className="hint">
+          {monthName(last)}:{' '}
+          {last.moves === 0
+            ? 'no moves.'
+            : `${plural(last.moves, 'move', 'moves')}${last.daysPerSpot != null ? `, ${fmtDays(last.daysPerSpot)} per spot` : ''}.`}
+        </p>
+      )}
+      <div>
+        <div className="stat-strip" role="img" aria-label={label} style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+          {month.days.map((d, i) => (
+            <i key={i} className={d} />
+          ))}
+        </div>
+        <div className="stat-strip-axis" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }} aria-hidden>
+          {[1, 8, 15, 22, n].map((d) => (
+            <span key={d} style={{ gridColumn: d }}>
+              {d}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="stat-key" aria-hidden>
+        <span>
+          <i className="parked" />
+          Parked
+        </span>
+        <span>
+          <i className="notch" />
+          Moved
+        </span>
+        <span>
+          <i className="none" />
+          No spot saved
+        </span>
+      </div>
+    </section>
+  )
+}
+
+/** Personal records. Each one only grows or holds; rows appear once there's something to show. */
+function RecordsCard({ rec, now }: { rec: Records; now: Date }) {
+  const rows: { k: string; sub: string; v: string }[] = []
+  if (rec.longestStay)
+    rows.push({
+      k: 'Longest stay',
+      sub: `${shortStreet(rec.longestStay.place.split(', ')[0])}, until ${SHORT_DATE.format(rec.longestStay.leftAt)}`,
+      v: fmtStay(rec.longestStay.hours),
+    })
+  if (rec.fewestMoves)
+    rows.push({
+      k: 'Fewest moves in a month',
+      sub: `${monthName(rec.fewestMoves)}${rec.fewestMoves.year !== monthOf(now).year ? ` ${rec.fewestMoves.year}` : ''}`,
+      v: `${rec.fewestMoves.moves}`,
+    })
+  if (rec.beforeSweep.of)
+    rows.push({
+      k: 'Moved before the sweep',
+      sub: 'Since your first spot',
+      v: `${rec.beforeSweep.before} of ${rec.beforeSweep.of}`,
+    })
+  if (!rows.length) return null
+  return (
+    <section className="stat-card" aria-label="Records">
+      <h3>Records</h3>
+      <ul className="stat-rows">
+        {rows.map((r) => (
+          <li key={r.k}>
+            <div>
+              <span>{r.k}</span>
+              <small>{r.sub}</small>
+            </div>
+            <b>{r.v}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }

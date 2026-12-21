@@ -412,12 +412,12 @@ export function scoreEvents(target: number): number[] {
   return out
 }
 
-/** The card's headline: a cheer that fits how it went. */
+/** The card's headline: how it went, in two words. No exclamation points (voice rules). */
 export function headline(score: number | undefined, searchMinutes: number | undefined) {
   const s = score ?? 0
-  if (searchMinutes != null && searchMinutes <= 3) return 'Speed run!'
-  if (s >= 90) return 'Clean sweep!'
-  if (s >= 80) return 'Nailed it!'
-  if (s >= 60) return 'Solid spot!'
-  return 'Parked!'
+  if (searchMinutes != null && searchMinutes <= 3) return 'Quick find'
+  if (s >= 90) return 'Top spot'
+  if (s >= 80) return 'Strong spot'
+  if (s >= 60) return 'Solid spot'
+  return 'You’re parked'
 }

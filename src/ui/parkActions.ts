@@ -4,6 +4,7 @@ import { googleCalendarUrl, remindersToIcs } from '../engine/ics.ts'
 import { reminderSchedule, skipReminders, type SkipReminder } from '../engine/reminders.ts'
 import { FULL_RUNWAY_HOURS, gradeScore } from '../engine/grade.ts'
 import { nextTicketable, nextWindow, sweepOutlook } from '../engine/runway.ts'
+import { newRecords, records } from '../engine/record.ts'
 import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
@@ -207,10 +208,28 @@ function leadMinutes(car: ParkedCar, reminders: { at: Date }[]) {
 /** Re-arm reminders after the alert settings change. */
 export const refreshReminders = () => void syncReminders()
 
-/** The car left its spot: cancel its reminders everywhere and file it in history. */
+const round1 = (n: number) => (isFinite(n) ? Math.round(n * 10) / 10 : null)
+
+/** The car left its spot: cancel its reminders everywhere, file it in history, and log the stay. */
 export function leaveSpot(ticket: boolean) {
+  const { car, history } = useParking.getState()
+  const before = records(history, car)
   useParking.getState().leave(ticket)
-  track('moved_car', { ticket })
+  if (car) {
+    const now = new Date()
+    track('moved_car', {
+      ticket,
+      stay_hours: round1((now.getTime() - car.parkedAt.getTime()) / 3600_000),
+      runway_hours_at_park: round1(car.runwayHours),
+      // Negative when the car moved after its move time.
+      hours_before_deadline: car.deadline ? round1((car.deadline.getTime() - now.getTime()) / 3600_000) : null,
+      deadline_kind: car.deadlineKind,
+      from_drive: car.searchMinutes != null,
+      score: car.score ?? null,
+    })
+    for (const r of newRecords(before, records(useParking.getState().history, null)))
+      track('record_set', { kind: r.kind, first: r.first })
+  } else track('moved_car', { ticket })
   void syncReminders()
 }
 

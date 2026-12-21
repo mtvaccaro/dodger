@@ -67,8 +67,19 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | Event | When | Properties |
 |---|---|---|
 | `app_opened` | Once per app session; use it for weekly retention | `from_push`, `onboarded`, `days_since_first_seen` |
-| `moved_car` | The car left its spot | `ticket` |
+| `moved_car` | The car left its spot (Moved the car) | `ticket`, `stay_hours` (parked to moved), `runway_hours_at_park` (how long the spot was good for when saved; null with no move time in 45 days), `hours_before_deadline` (move time minus now; negative when moved after it, null with no move time), `deadline_kind` (`cleaning`, `meter`, …), `from_drive` (saved after a drive), `score` (0–100, null on old spots) |
 | `returned_next_cleaning_day` | The app opened on the parked car's move day. Once per spot | `from_push` |
+
+## Stats and the Victory Lap
+
+| Event | When | Properties |
+|---|---|---|
+| `stats_viewed` | The Stats tab opens | `parked`, `moves_total`, `days_since_first_spot` (null before the first spot) |
+| `record_set` | Moved the car sets a personal record (`src/engine/record.ts`) | `kind` (`longest_stay`; `fewest_moves_month` is defined but a month can only set it once it's over, so it isn't sent yet), `first` (the first record of that kind) |
+| `lap_shown` | The Victory Lap, or the plain note after a search of 25 minutes or more, opens after Save spot | `kind` (`lap` or `note`), `lap_index` (laps and notes shown on this device, this one included), `autoplay` (the drive replays; false with reduced motion or nothing to replay) |
+| `lap_closed` | Done, Esc or a tap outside closes it | `kind`, `seconds_open`, `skipped` (a tap skipped the replay to the result) |
+| `lap_replayed` | Replay on the lap | `surface` (`lap`) |
+| `lap_shared` | Share on the lap hands a file to the share sheet (or downloads it) | `format` (`video` or `still`) |
 
 ## Key reports
 
@@ -76,3 +87,4 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 - Activation: `spot_saved` where `first_time_activation` is true, and the median of `time_to_value_seconds`.
 - Weekly retention: first event `spot_saved`, return event `app_opened` (or `spot_saved` for repeat parks).
 - Reminder health: `reminder_created` (push) → `reminder_received` → `reminder_opened` → `moved_car`.
+- Fewer moves (the success metric): per device, the average `stay_hours` on `moved_car`, and `moved_car` per 30 days. `hours_before_deadline` below zero counts moves after the move time; very large values suggest early moves.
