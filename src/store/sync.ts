@@ -31,6 +31,15 @@ let running: Promise<boolean> | null = null
 let again = false
 let timer: ReturnType<typeof setTimeout> | undefined
 let started = false
+const remote = new Set<() => void>()
+/**
+ * Run `f` after sync changes the car or history to match another phone (parked, moved). The app reschedules this
+ * phone's reminders there (main.tsx); the store stays free of UI code.
+ */
+export function onRemoteParking(f: () => void) {
+  remote.add(f)
+  return () => void remote.delete(f)
+}
 
 const signedIn = () => useSession.getState().status === 'signed-in'
 const hydrated = () =>
@@ -87,6 +96,7 @@ async function syncOnce() {
   } finally {
     applying = false
   }
+  if (plan.parkingChanged && (plan.car?.id !== car?.id || !plan.car)) remote.forEach((f) => f())
   meta.prefsUpdatedAt = plan.prefsUpdatedAt
   if (!plan.uploadCar) meta.carDirty = false
   saveMeta(meta)

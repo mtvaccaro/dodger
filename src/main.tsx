@@ -7,7 +7,9 @@ import { installMockGps } from './dev/mockGps.ts'
 import { seedDriveLink } from './dev/driveLink.ts'
 import { seedStats } from './dev/seedStats.ts'
 import { watchForUpdates } from './ui/appUpdate.ts'
-import { startSync } from './store/sync.ts'
+import { onRemoteParking, startSync } from './store/sync.ts'
+import { useSession } from './store/session.ts'
+import { syncReminders } from './ui/parkActions.ts'
 
 // Under `npm run dev`, /gps.html can stand in for GPS. Not in production builds.
 if (import.meta.env.DEV) installMockGps()
@@ -16,6 +18,12 @@ if (import.meta.env.DEV) seedStats()
 watchForUpdates()
 // Accounts: keeps a signed-in device in step with the server. Signed out, it does nothing.
 startSync()
+// A car parked or moved on another phone: this phone's reminders follow it. Signing in sends the spot again, which
+// lists this device under the account.
+onRemoteParking(() => void syncReminders())
+useSession.subscribe((s, prev) => {
+  if (s.status === 'signed-in' && prev.status !== 'signed-in') void syncReminders()
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
