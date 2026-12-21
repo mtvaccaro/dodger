@@ -482,6 +482,7 @@ button.on {
 }
 .field input {
   font: inherit;
+  font-size: 16px; /* under 16px, iPhone zooms the page on focus and an installed app stays zoomed */
   color: inherit;
   background: var(--surface-2);
   border: 1px solid var(--line-2);
