@@ -302,6 +302,8 @@ export const LIMITS = {
   testsPerIpHour: 10,
   waitlistIpHour: 5,
   waitlistPerDay: 500,
+  signPhotosIpHour: 20, // sign photos from one IP in an hour
+  signPhotosPerDay: 1000, // sign photos per day across everyone
 }
 
 /** The caller's IP, hashed so no address is stored. */

@@ -1,5 +1,7 @@
 import { Check, ChevronDown, Copy, Server, Share2, Smartphone, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
+import { usePrefs } from '../store/prefs.ts'
+import { track } from './analytics.ts'
 import { deviceId } from './device.ts'
 import {
   PRIVACY_CARDS,
@@ -16,7 +18,7 @@ const ICONS: Record<PrivacyCard['id'], LucideIcon> = { phone: Smartphone, server
 
 /**
  * Where Dodger keeps your data today (text in privacyText.ts): three cards that open one at a time for the details,
- * then the device ID for deletion requests. From Settings and the home step of onboarding.
+ * the switch for sending sign photos, then the device ID for deletion requests. From Settings and the home step of onboarding.
  */
 export function PrivacyNote({ onBack, backLabel = 'Done' }: { onBack: () => void; backLabel?: string }) {
   const [open, setOpen] = useState<PrivacyCard['id'] | null>(null)
@@ -34,6 +36,7 @@ export function PrivacyNote({ onBack, backLabel = 'Done' }: { onBack: () => void
           <Card key={c.id} card={c} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} />
         ))}
       </div>
+      <SignPhotoSwitch />
       <DeviceIdCard />
       <p className="privacy-updated">Updated {PRIVACY_UPDATED}</p>
     </>
@@ -65,6 +68,29 @@ function Card({ card, open, onToggle }: { card: PrivacyCard; open: boolean; onTo
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+/** The same choice as on Save spot: send the sign photo to Dodger, or keep it on this phone. */
+function SignPhotoSwitch() {
+  const on = usePrefs((s) => s.signPhotoShare)
+  return (
+    <div className="toggle-group">
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            usePrefs.getState().set({ signPhotoShare: e.target.checked })
+            track('sign_photo_share_changed', { on: e.target.checked, surface: 'privacy' })
+          }}
+        />
+        <span className="toggle-text">
+          <b>Send sign photos to Dodger</b>
+          <small>{on ? 'From Save spot, to check our sign data' : 'Photos stay on this phone'}</small>
+        </span>
+      </label>
     </div>
   )
 }

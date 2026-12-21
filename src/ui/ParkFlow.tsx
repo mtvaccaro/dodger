@@ -7,6 +7,9 @@ import type { WalkInfo } from '../engine/zones.ts'
 import { REASON_LABEL, fmtPast, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
 import { deadlineFor, parkCar } from './parkActions.ts'
 import { unlockLapSound } from './lapSound.ts'
+import { usePrefs } from '../store/prefs.ts'
+import { track } from './analytics.ts'
+import { sendSignPhoto } from './signPhotoUpload.ts'
 
 type Props = {
   face: BlockFace | null
@@ -53,6 +56,8 @@ export function ParkFlow({
   guess,
 }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
+  // Sending the sign photo to Dodger is opt-in; the answer is kept for this phone (also in You → Privacy).
+  const share = usePrefs((s) => s.signPhotoShare)
   // GPS can't tell one side of a street from the other, and each side has its own rules, so the driver says which
   // one. A tap on another block on the map asks again.
   const [picked, setPicked] = useState<string | null>(null)
@@ -92,6 +97,8 @@ export function ParkFlow({
     const took = searchStartedAt ? (Date.now() - searchStartedAt) / 60_000 : null
     const searchMinutes = took != null && took <= MAX_SEARCH_MIN ? Math.max(1, Math.round(took)) : undefined
     await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore, searchMinutes, guess?.since)
+    // In the background: the spot is saved whether or not the photo gets through.
+    if (photo && usePrefs.getState().signPhotoShare) void sendSignPhoto(photo, face, new Date())
     onDone()
   }
 
@@ -196,6 +203,24 @@ export function ParkFlow({
           onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
         />
       </label>
+      {photo && (
+        <div className="toggle-group">
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={share}
+              onChange={(e) => {
+                usePrefs.getState().set({ signPhotoShare: e.target.checked })
+                track('sign_photo_share_changed', { on: e.target.checked, surface: 'save_spot' })
+              }}
+            />
+            <span className="toggle-text">
+              <b>Send this photo to Dodger</b>
+              <small>We check it against our sign data</small>
+            </span>
+          </label>
+        </div>
+      )}
       <div className="row">
         <button onClick={onCancel}>{cancelLabel}</button>
         <button className="primary" disabled={saving || !confirmed} onClick={save}>

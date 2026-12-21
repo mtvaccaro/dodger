@@ -20,6 +20,8 @@ export type Prefs = {
   alerts: AlertKinds
   /** How a drive is shown: the 3D street (the default), or the map. Your last pick sticks. */
   driveView: 'map' | '3d'
+  /** Send the sign photo from Save spot to Dodger, to check its block data. Off until the driver turns it on. */
+  signPhotoShare: boolean
 }
 
 export type AlertKinds = { nightBefore: boolean; soon: boolean; now: boolean }
@@ -36,6 +38,7 @@ const DEFAULTS: Prefs = {
   expandRed: false,
   alerts: { nightBefore: true, soon: true, now: true },
   driveView: '3d',
+  signPhotoShare: false,
 }
 
 /** Preferences live in localStorage under "dodger.prefs". */
