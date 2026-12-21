@@ -634,7 +634,12 @@ function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, cl
       marker.current = new maplibregl.Marker({ element: el }).setLngLat(at).addTo(map)
     } else {
       marker.current.setLngLat(at)
-      marker.current.getElement().className = `marker ${className}`
+      // Swap only our classes: assigning className would wipe MapLibre's own (position, anchor), dropping the
+      // marker under the route canvas.
+      const el = marker.current.getElement()
+      const ours = (c: string) => c === 'marker' || !c.startsWith('maplibregl-')
+      el.classList.remove(...[...el.classList].filter(ours))
+      el.classList.add('marker', ...className.split(/\s+/).filter(Boolean))
     }
   }, [map, at, className, glyph])
   useEffect(
