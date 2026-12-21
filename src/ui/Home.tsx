@@ -249,9 +249,9 @@ export function Home() {
     if (g && ds) setParking({ point: faceMidpoint(ds, g.segment), faceId: g.id, locating: false })
     else setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
   }
-  // A tap on the map only moves the car before one is found, or after Not here?: a stray tap can't move it blocks away.
+  // A tap on the map moves the car to that block. GPS is often a block off, so the tap always wins; a new block asks
+  // for its side again (ParkFlow), so a stray tap can't save the wrong spot unnoticed.
   const pickForParking = (p: LngLat, faceId?: string) => {
-    if (parking?.faceId && !parking.moving) return
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
     if (id) setParking({ point: p, faceId: id, locating: false, guess: parking?.guess })
   }
