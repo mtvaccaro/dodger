@@ -19,7 +19,11 @@ const SECONDS = Number(process.env.CLIP_SECONDS ?? 12)
 const CRUISE = 7.5 // m/s, about 17 mph
 
 const CLIPS = {
-  map: { view: 'map', q: '' },
+  // The map starts north-up and turns to follow the car once the drive is under way; drive past that before rolling, so
+  // the clip (and its loop) never cuts between the two.
+  map: { view: 'map', q: '', preroll: Number(process.env.PREROLL ?? 13) },
+  // A long map drive for picking stills (the landing page's screenshots); not used on the site.
+  scout: { view: 'map', q: '' },
   day: { view: '3d', q: 'sky=day&weather=clear&holiday=off' },
   dusk: { view: '3d', q: 'sky=dusk&weather=clear&holiday=off' },
   rain: { view: '3d', q: 'sky=night&weather=rain&holiday=off' },
@@ -196,6 +200,13 @@ async function film(browser, name) {
     { stdio: ['pipe', 'inherit', 'inherit'] },
   )
   const frames = FPS * SECONDS
+  for (let f = 0; f < FPS * (clip.preroll ?? 0); f++) {
+    await advance(1 / FPS, CRUISE)
+    await page.clock.runFor(1000 / FPS)
+    if (f % 30 === 0) await page.waitForTimeout(15)
+  }
+  // Tiles for where the pre-roll ended load in real time; let them in before the first recorded frame.
+  if (clip.preroll) for (let i = 0; i < 30; i++) await page.waitForTimeout(50)
   const cdp = await ctx.newCDPSession(page)
   for (let f = 0; f < frames; f++) {
     await advance(1 / FPS, CRUISE)
@@ -233,7 +244,7 @@ async function film(browser, name) {
   console.log(`${name}: site/media/drive-${name}.mp4`)
 }
 
-const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(CLIPS)
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(CLIPS).filter((n) => n !== 'scout')
 // Installed Chrome in its new headless mode draws on the real GPU; the bundled headless shell falls back to a software
 // renderer that takes minutes a frame on the 3D street.
 const browser = await chromium.launch({
