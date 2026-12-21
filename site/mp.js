@@ -42,7 +42,13 @@
     ls('dodger.firstTouch', JSON.stringify(first))
   }
   const path = location.pathname
-  const page = path.startsWith('/curb/sweep-clock') ? 'sweep_clock' : path.startsWith('/curb') ? 'curb' : 'landing'
+  const page = path.startsWith('/curb/sweep-clock')
+    ? 'sweep_clock'
+    : path.startsWith('/curb')
+      ? 'curb'
+      : path.startsWith('/help')
+        ? 'help'
+        : 'landing'
 
   if (on) {
     // Mixpanel's own loader snippet (mixpanel-browser 2.87.0, dist/mixpanel-jslib-snippet.min.js), unchanged.

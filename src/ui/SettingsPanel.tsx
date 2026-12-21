@@ -4,7 +4,7 @@ import { lockNotes, unlockNotes, useNotesOn } from './noteTool.ts'
 import { toast } from './toast.ts'
 import { usePushStatus, useReminderChoice } from './push.ts'
 
-/** The gear: reminders, the home pin and walk that onboarding set, and the privacy note. */
+/** The gear: reminders, the home pin and walk that onboarding set, the privacy note, and the help page (/help/). */
 export function SettingsPanel({
   onReminders,
   onHome,
@@ -70,6 +70,14 @@ export function SettingsPanel({
           </span>
           <ChevronRight size={18} aria-hidden />
         </button>
+        {/* The help page lives on the site, outside the app; a new tab keeps the app where it was. */}
+        <a className="toggle row-link" href="/help/" target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>
+          <span className="toggle-text">
+            <b>Help</b>
+            <small>Install, reminders and how to reach us</small>
+          </span>
+          <ChevronRight size={18} aria-hidden />
+        </a>
         {notes && (
           <button className="toggle row-link" onClick={lockNotes}>
             <span className="toggle-text">

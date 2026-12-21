@@ -18,7 +18,7 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 
 | Event | When | Properties |
 |---|---|---|
-| `landing_page_viewed` | The landing page or a Curb page loads | `page` (`landing`, `curb`, `sweep_clock`), `utm_*`, `referrer_domain`, `page_context` (URL hash) |
+| `landing_page_viewed` | The landing page, a Curb page or the help page (`/help/`) loads | `page` (`landing`, `curb`, `sweep_clock`, `help`), `utm_*`, `referrer_domain`, `page_context` (URL hash) |
 | `try_dodger_clicked` | Any Try Dodger link on the landing page | `location` (`nav`, `top` for the hero, another section id, or `footer`), `utm_source` |
 | `waitlist_joined` | Waitlist form accepted | `neighborhood` |
 | `install_prompt_shown` | iPhone install screen, in-app browser screen, or Android install button | `surface` |
