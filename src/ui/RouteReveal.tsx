@@ -579,18 +579,13 @@ export function RouteReveal({
                   Starts on <b>{facts.startsOn}</b>
                 </p>
               )}
-              {/* How the drive works, and nothing that depends on which spaces are open when you get there. */}
-              <p className="reveal-summary">
-                Best blocks first. Take the first open space you pass.
-                {onHowItWorks && (
-                  <>
-                    {' '}
-                    <button className="text-link" onClick={onHowItWorks}>
-                      How routes work
-                    </button>
-                  </>
-                )}
-              </p>
+              {onHowItWorks && (
+                <p className="reveal-summary">
+                  <button className="text-link" onClick={onHowItWorks}>
+                    How routes work
+                  </button>
+                </p>
+              )}
             </>
           ) : (
             <p className="reveal-summary">No legal spots within your walk. Try one of the changes below.</p>

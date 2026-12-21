@@ -63,7 +63,6 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     return (
       <>
         <h2>Did you get a ticket?</h2>
-        <p className="hint">This keeps your Zero-Ticket Streak honest.</p>
         <div className="row">
           <button onClick={() => leaveSpot(true)}>Yes, ticketed</button>
           <button className="primary" onClick={() => leaveSpot(false)}>

@@ -80,7 +80,6 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
           </button>
           <div className="fr-head">
             <h1>Park near where?</h1>
-            <p>Dodger plans a drive past the blocks near there that stay legal longest.</p>
           </div>
           <button className="fr-opt" onClick={() => setPhase('home')}>
             <span className="fr-ic">
@@ -139,7 +138,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
         {adjusting ? (
           <>
             <h2>Adjust rings</h2>
-            <p className="hint">Drag a ring, or pinch near it. Green is a spot you'd always take; red, only when nothing closer turns up.</p>
+            <p className="hint">Drag a ring or pinch to resize it.</p>
             <div className="legend zone-values">
               <span>
                 <i style={{ background: ZONE_COLOR.green }} />≤ {zones.green} min
@@ -190,7 +189,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                 </p>
               </div>
             ) : (
-              <p className="hint small">A corner is enough, or tap the map. Today, it's saved on this phone.</p>
+              <p className="hint small">Or tap the map.</p>
             )}
             <button className="primary big" disabled={!home} onClick={save}>
               {doneLabel}

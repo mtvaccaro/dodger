@@ -100,7 +100,6 @@ export function DriveGuide({
           </span>
           <div className="drive-end-text">
             <h2>End of the route</h2>
-            <p className="hint">Dodger can plan more blocks from here.</p>
           </div>
         </div>
         {notice && <p className="drive-notice">{notice}</p>}
