@@ -12,12 +12,15 @@
     "format": "prettier --write .",
     "build-data": "node scripts/build-data/index.ts",
     "indexnow": "node scripts/site/indexnow.mjs",
+    "db:migrate": "node scripts/db/migrate.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@upstash/qstash": "^2.13.0",
     "@upstash/redis": "^1.41.1",
     "@vercel/blob": "^3.0.1",
+    "better-auth": "^1.7.31",
     "html-to-image": "^1.11.13",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.93.0",
@@ -30,6 +33,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^26.6.12",
