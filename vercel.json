@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/cron/promote", "schedule": "0 9 * * *" }],
+  "crons": [
+    { "path": "/api/cron/promote", "schedule": "0 9 * * *" },
+    { "path": "/api/asp/poll", "schedule": "0 10 * * *" }
+  ],
   "headers": [
     {
       "source": "/app/push-sw.js",

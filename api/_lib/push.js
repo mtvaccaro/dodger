@@ -18,10 +18,12 @@ import { createHash } from 'node:crypto'
  *   Which reminders this device wants. The app sends every reminder of a spot with these choices, and the server
  *   schedules and sends only the chosen ones.
  * @typedef {{ version: string, carId: string, faceId: string, label: string, deadline: string,
- *   reminders: Reminder[], kinds?: Kinds, queued: string[], waiting: string[] }} Spot
+ *   reminders: Reminder[], kinds?: Kinds, sweep?: boolean, calledOff?: string, queued: string[],
+ *   waiting: string[] }} Spot
  *   `version` changes whenever the reminders or the choices do, and stale messages compare against it. `queued`
  *   holds QStash message ids (to cancel on change); `waiting` the sorted-set members still waiting for the cron.
- *   A spot without `kinds` (from an older app) wants all of its reminders.
+ *   A spot without `kinds` (from an older app) wants all of its reminders. `sweep`: the deadline is a street
+ *   sweep, so a live ASP suspension that day calls it off (api/_lib/asp.js); `calledOff` is the day it was.
  * @typedef {{ sub: webpush.PushSubscription, platform: string, standalone: boolean, createdAt: string,
  *   updatedAt: string, spot?: Spot }} Device
  *   `skip` reminders ("no sweeping tomorrow", the evening before a called-off sweep) can come more than once and
@@ -81,6 +83,15 @@ export async function getDevice(id) {
 /** @param {string} id @param {Device} d */
 export async function putDevice(id, d) {
   await redis().set(key(id), { ...d, updatedAt: new Date().toISOString() }, { ex: DEVICE_TTL_S })
+}
+/** Every device id, a page at a time (SCAN, so Redis is never blocked). */
+export async function* deviceKeys() {
+  let cursor = '0'
+  do {
+    const [next, keys] = await redis().scan(cursor, { match: 'dev:*', count: 200 })
+    for (const k of keys) yield String(k).slice(4)
+    cursor = String(next)
+  } while (cursor !== '0')
 }
 export async function deleteDevice(id) {
   const d = await getDevice(id)

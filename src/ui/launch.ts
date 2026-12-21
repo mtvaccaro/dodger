@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { nyDay } from '../engine/time.ts'
 import { useParking } from '../store/parking.ts'
 import { track, trackOnce } from './analytics.ts'
+import { refreshLiveAsp } from './liveAsp.ts'
 import { reminderKey, syncReminders } from './parkActions.ts'
 import { refreshPush } from './push.ts'
 
@@ -29,8 +30,9 @@ const ymd = (d: Date) => {
 }
 
 /**
- * Once per launch, after the parked car has loaded: count push opens and returns on move day, refresh the push
- * subscription, and re-send the spot if the server never confirmed it (offline when it was saved, say).
+ * Once per launch, after the parked car has loaded: count push opens and returns on move day, pick up snow and
+ * emergency suspensions (again whenever the app comes back to the front), refresh the push subscription, and re-send
+ * the spot if the server never confirmed it (offline when it was saved, say).
  */
 export function useLaunch() {
   useEffect(() => {
@@ -39,11 +41,22 @@ export function useLaunch() {
       const car = useParking.getState().car
       if (car?.deadline && ymd(car.deadline) === ymd(new Date()))
         trackOnce('returned_next_cleaning_day', car.id, { from_push: launch.fromPush })
+      // A changed move time re-sends the reminders itself.
+      const moved = await refreshLiveAsp(true)
       await refreshPush()
       const now = useParking.getState().car
-      if (!now || now.pushFor !== reminderKey(now)) await syncReminders()
+      if (!moved && (!now || now.pushFor !== reminderKey(now))) await syncReminders()
     }
+    const onShow = () => {
+      if (document.visibilityState === 'visible' && useParking.persist.hasHydrated()) void refreshLiveAsp()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    let unsub: (() => void) | undefined
     if (useParking.persist.hasHydrated()) void run()
-    else return useParking.persist.onFinishHydration(() => void run())
+    else unsub = useParking.persist.onFinishHydration(() => void run())
+    return () => {
+      document.removeEventListener('visibilitychange', onShow)
+      unsub?.()
+    }
   }, [])
 }

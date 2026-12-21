@@ -2,7 +2,7 @@
  * Default calendars, copied from the official sources:
  * - NYC DOT ASP suspension calendars 2026 and 2027: https://www.nyc.gov/html/dot/downloads/pdf/asp-calendar-2027.pdf
  * - NYC Public Schools 2026–27 calendar: https://www.schools.nyc.gov/calendar/2026-2027-school-year-calendar
- * The user can add or remove dates in Settings (e.g. snow suspensions); those edits are layered on top.
+ * Snow and emergency suspensions come live from 311 (api/_lib/asp.js) and are layered on top as `CalendarEdits.live`.
  */
 export type AspDay = { date: string; name: string; major?: boolean }
 

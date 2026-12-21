@@ -52,12 +52,14 @@ export async function PUT(req) {
   const deadline = str(b.spot.deadline, 40)
   const reminders = cleanReminders(b.spot.reminders)
   const kinds = cleanKinds(b.spot.kinds)
+  // Whether the deadline is a sweep, which a live suspension can call off. Older apps don't say: never called off.
+  const sweep = b.spot.sweep === true
   if (!carId || !faceId || !label || !deadline || !Number.isFinite(Date.parse(deadline)) || !reminders || !kinds)
     return json({ error: 'bad request' }, 400)
   const d = await getDevice(b.deviceId)
   if (!d) return json({ error: 'not subscribed' }, 404)
   const version = createHash('sha256')
-    .update(JSON.stringify([carId, faceId, deadline, reminders, kinds]))
+    .update(JSON.stringify([carId, faceId, deadline, reminders, kinds, sweep]))
     .digest('base64url')
     .slice(0, 16)
   if (d.spot?.version === version) return json({ ok: true, version, unchanged: true })
@@ -75,6 +77,7 @@ export async function PUT(req) {
     deadline: new Date(Date.parse(deadline)).toISOString(),
     reminders,
     kinds,
+    sweep,
     queued: [],
     waiting: [],
   })

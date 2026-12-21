@@ -184,6 +184,8 @@ export type SpotForServer = {
   /** "6th Avenue, 3rd Street → 4th Street, west side". No coordinates go to the server. */
   label: string
   deadline: Date
+  /** The deadline is a street sweep, which a live ASP suspension can call off (the server then tells the driver). */
+  sweep: boolean
   reminders: (Reminder | SkipReminder)[]
 }
 
@@ -199,6 +201,7 @@ export async function syncSpot(spot: SpotForServer, kinds: AlertKinds): Promise<
         faceId: spot.faceId,
         label: spot.label,
         deadline: spot.deadline.toISOString(),
+        sweep: spot.sweep,
         // Every reminder goes up with the choices; the server schedules only the chosen ones.
         kinds,
         reminders: spot.reminders.map((r) => ({

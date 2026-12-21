@@ -143,12 +143,12 @@ export function remindersFor(car: ParkedCar) {
 
 /**
  * Identifies a set of reminders, so a push confirmation for an older deadline or older settings doesn't count. The
- * trailing `s` marks a spot sent with its "no sweeping tomorrow" pushes: spots confirmed before those existed are
- * sent again on the next launch.
+ * trailing `s2` marks a spot sent with its "no sweeping tomorrow" pushes and whether its deadline is a sweep: spots
+ * confirmed before those existed are sent again on the next launch.
  */
 export function reminderKey(car: ParkedCar) {
   const kinds = usePrefs.getState().alerts
-  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}|s`
+  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}|s2`
 }
 
 /**
@@ -177,6 +177,7 @@ export async function syncReminders() {
       faceId: car.faceId,
       label: car.place,
       deadline: car.deadline!,
+      sweep: car.deadlineKind === 'cleaning',
       reminders: [...allRemindersFor(car), ...(await skipRemindersFor(car))],
     },
     usePrefs.getState().alerts,
