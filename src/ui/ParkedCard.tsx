@@ -1,5 +1,5 @@
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, Snowflake } from 'lucide-react'
+import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, House, Snowflake } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -18,6 +18,7 @@ import { isStandalone, useCanInstall } from './platform.ts'
 import { ReportSheet } from './ReportSheet.tsx'
 import { takeMovedAction } from './launch.ts'
 import { useCalendar } from './useDataset.ts'
+import { usePrefs } from '../store/prefs.ts'
 
 const ASP_X = 'https://x.com/NYCASP'
 const ASP_DOT = 'https://www.nyc.gov/dot/asprules'
@@ -41,6 +42,7 @@ type Props = {
 /** Home while parked: how long the car is good for, whether reminders will come, the spot, and one thing to do. */
 export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onMap }: Props) {
   const cal = useCalendar()
+  const home = usePrefs((p) => p.home)
   const alerts = useAlertState(car)
   const canInstall = useCanInstall()
   // Opened from "Moved the car" on a notification: ask about the ticket straight away, once.
@@ -201,7 +203,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       <section className="spot-card" aria-label="Your car">
         <button className="spot-card-main" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
           {ds && face && (
-            <SpotMap ds={ds} face={face} at={car.at} color={CURB_COLOR[stage]} dashed={stage === 'late'} />
+            <SpotMap ds={ds} face={face} at={car.at} home={home} color={CURB_COLOR[stage]} dashed={stage === 'late'} />
           )}
           <span className="spot-card-text">
             <span className="spot-card-title">
@@ -297,30 +299,46 @@ function Runway({ hours }: { hours: number }) {
 
 const SPOT_W = 320
 const SPOT_H = 120
-/** Meters per pixel in the spot's small map: about three blocks across. */
+/** Meters per pixel in the spot's small map at its closest: about three blocks across. */
 const SPOT_M = 1.2
+/** Room kept around the car and home, in pixels. */
+const SPOT_PAD = 32
 
-/** A small north-up map of the streets around the car, drawn from the dataset so it works offline. */
+/**
+ * A small north-up map of the streets around the car, drawn from the dataset so it works offline. With home set, it
+ * zooms out to show both, so the walk home reads at a glance.
+ */
 function SpotMap({
   ds,
   face,
   at,
+  home,
   color,
   dashed,
 }: {
   ds: Dataset
   face: BlockFace
   at: LngLat
+  home: LngLat | null
   color: string
   /** Past the move time: a sweep is drawn dashed. */
   dashed: boolean
 }) {
   const drawn = useMemo(() => {
-    const kx = 84_300 / SPOT_M
-    const ky = 110_540 / SPOT_M
+    const both = home ? [at, home] : [at]
+    const mid: LngLat = [
+      (Math.min(...both.map((p) => p[0])) + Math.max(...both.map((p) => p[0]))) / 2,
+      (Math.min(...both.map((p) => p[1])) + Math.max(...both.map((p) => p[1]))) / 2,
+    ]
+    // Meters across and up between the two, and the scale that fits them inside the padding.
+    const dx = home ? Math.abs(home[0] - at[0]) * 84_300 : 0
+    const dy = home ? Math.abs(home[1] - at[1]) * 110_540 : 0
+    const m = Math.max(SPOT_M, dx / (SPOT_W - 2 * SPOT_PAD), dy / (SPOT_H - 2 * SPOT_PAD))
+    const kx = 84_300 / m
+    const ky = 110_540 / m
     const proj = ([lng, lat]: LngLat): [number, number] => [
-      SPOT_W / 2 + (lng - at[0]) * kx,
-      SPOT_H / 2 - (lat - at[1]) * ky,
+      SPOT_W / 2 + (lng - mid[0]) * kx,
+      SPOT_H / 2 - (lat - mid[1]) * ky,
     ]
     const inView = ([x, y]: [number, number]) => x > -60 && x < SPOT_W + 60 && y > -60 && y < SPOT_H + 60
     const line = (pts: [number, number][]) =>
@@ -338,12 +356,20 @@ function SpotMap({
     const k = (face.side === 'L' ? 1 : -1) * 5
     const [ox, oy] = [((by - ay) / len) * k, (-(bx - ax) / len) * k]
     const curb = line(pts.map(([x, y]) => [x + ox, y + oy]))
-    return { streets, curb, car: proj(at) }
-  }, [ds, face, at])
+    return { streets, curb, car: proj(at), home: home ? proj(home) : null, thin: m > SPOT_M * 1.5 }
+  }, [ds, face, at, home])
   return (
     <svg className="spot-map" viewBox={`0 0 ${SPOT_W} ${SPOT_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
       {drawn.streets.map((d, i) => (
-        <path key={i} d={d} fill="none" stroke="#222" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          key={i}
+          d={d}
+          fill="none"
+          stroke="#222"
+          strokeWidth={drawn.thin ? 5 : 9}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       ))}
       <path
         d={drawn.curb}
@@ -353,6 +379,12 @@ function SpotMap({
         strokeLinecap="round"
         strokeDasharray={dashed ? '8 9' : undefined}
       />
+      {drawn.home && (
+        <g transform={`translate(${drawn.home[0]} ${drawn.home[1]})`}>
+          <circle r={12} fill="#fff" stroke="#000" strokeWidth={3} />
+          <House x={-7} y={-7} size={14} color="#000" strokeWidth={2.4} />
+        </g>
+      )}
       <g transform={`translate(${drawn.car[0]} ${drawn.car[1]})`}>
         <circle r={14} fill="#ffd60a" stroke="#000" strokeWidth={3} />
         <Car x={-8} y={-8} size={16} color="#000" strokeWidth={2.4} />
