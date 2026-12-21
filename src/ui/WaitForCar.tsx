@@ -1,9 +1,8 @@
 import { CarFront, Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
-import type { Fix } from '../engine/parkGuess.ts'
-import { addFix, isDrivingSpeed } from '../engine/reroute.ts'
+import { addFix, isDrivingSpeed, type TrackFix } from '../engine/reroute.ts'
 import { AT_CAR_M } from './location.ts'
 
 /** Walking pace, for the minutes to the car. */
@@ -14,20 +13,35 @@ const ARRIVED_MS = 900
 /**
  * Start was tapped away from the car. The guide follows the phone, so the drive can't start until you're at the car:
  * this takes the screen, follows the phone, and starts the drive on its own once you get there. Moving at driving
- * speed starts it too: then you're already in the car (the saved spot is out of date), and the drive plans again from
- * the phone once it sees you aren't on the route.
+ * speed starts it too: then you're already in the car (the saved spot is out of date), and `onArrive` gets where the
+ * phone is, so the drive is planned from there.
  */
-export function WaitForCar({ car, onArrive, onCancel }: { car: LngLat; onArrive: () => void; onCancel: () => void }) {
+export function WaitForCar({
+  car,
+  onArrive,
+  onCancel,
+}: {
+  car: LngLat
+  onArrive: (drivingFrom?: LngLat) => void
+  onCancel: () => void
+}) {
   const [meters, setMeters] = useState<number | null>(null)
   const [driving, setDriving] = useState(false)
+  const lastAt = useRef<LngLat | null>(null)
   const arrived = driving || (meters != null && meters <= AT_CAR_M)
 
   useEffect(() => {
-    let fixes: Fix[] = []
+    let fixes: TrackFix[] = []
     const id = navigator.geolocation.watchPosition(
       (pos) => {
         const at: LngLat = [pos.coords.longitude, pos.coords.latitude]
-        fixes = addFix(fixes, { at, t: pos.timestamp || Date.now(), speed: pos.coords.speed })
+        lastAt.current = at
+        fixes = addFix(fixes, {
+          at,
+          t: pos.timestamp || Date.now(),
+          speed: pos.coords.speed,
+          acc: pos.coords.accuracy,
+        })
         setMeters(haversineMeters(at, car))
         if (isDrivingSpeed(fixes)) setDriving(true)
       },
@@ -39,9 +53,9 @@ export function WaitForCar({ car, onArrive, onCancel }: { car: LngLat; onArrive:
 
   useEffect(() => {
     if (!arrived) return
-    const t = setTimeout(onArrive, ARRIVED_MS)
+    const t = setTimeout(() => onArrive(driving ? (lastAt.current ?? undefined) : undefined), ARRIVED_MS)
     return () => clearTimeout(t)
-  }, [arrived, onArrive])
+  }, [arrived, driving, onArrive])
 
   const minutes = meters == null ? null : Math.max(1, Math.round(meters / WALK_M_PER_MIN))
   return createPortal(
