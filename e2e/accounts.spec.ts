@@ -189,8 +189,34 @@ test('after the free day: the parked card works, Find a spot and Save spot hit t
   await expect(page.getByRole('heading', { name: 'Move your car less often' })).toBeVisible()
   expect(fake.signedOut).toBe(true)
   expect(await page.evaluate(() => localStorage.getItem('dodger.session'))).toBeNull()
-  // Signing out isn't a new free day.
+  // Signing out isn't a new free day: the first save asks, and with no spot the wall doesn't promise one.
   expect(await page.evaluate(() => localStorage.getItem('dodger.firstUsedAt'))).not.toBeNull()
+  await firstSave(page)
+  await expect(wall(page)).toBeVisible()
+  await expect(page.getByText('The map and each block’s rules work without an account.')).toBeVisible()
+  await expect(page.getByText(/Your parked spot/)).toHaveCount(0)
+})
+
+test('after the free day, Find a spot with no home asks for the account before Where’s home', async ({ page, context }) => {
+  await fakeApi(context)
+  await firstSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await dayLater(page)
+  await page.getByRole('button', { name: 'Find a spot' }).click()
+  await expect(wall(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(wall(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+})
+
+test('You → Sign in says nothing about a free day', async ({ page, context }) => {
+  await fakeApi(context)
+  await firstSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await tabs(page).getByRole('button', { name: 'You' }).click()
+  await page.getByRole('button', { name: /Sign in/ }).first().click()
+  await expect(page.getByLabel('Email')).toBeVisible()
+  await expect(page.getByText(/In 24 hours/)).toHaveCount(0)
 })
 
 test('the wall never traps anyone: when the code can’t be sent, Not now comes back and the save goes on', async ({
@@ -211,6 +237,11 @@ test('the wall never traps anyone: when the code can’t be sent, Not now comes 
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(wall(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  // For the rest of this launch, nothing more is asked: no wall, no ask, no line about a free day.
+  await nextSave(page)
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await expect(wall(page)).toHaveCount(0)
+  await expect(ask(page)).toHaveCount(0)
 })
 
 test('a phone in use before the wall gets one ask with Not now; its free day starts then', async ({ page, context }) => {
@@ -229,7 +260,7 @@ test('a phone in use before the wall gets one ask with Not now; its free day sta
 
   await nextSave(page)
   await expect(ask(page)).toBeVisible()
-  await expect(page.getByText('In 24 hours, you’ll need a free account to find and save spots.')).toBeVisible()
+  await expect(page.getByText('In 24 hours, you’ll need a free account to find spots, drive routes and save where you parked.')).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('dodger.firstUsedAt'))).not.toBeNull()
