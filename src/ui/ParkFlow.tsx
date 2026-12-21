@@ -22,6 +22,10 @@ type Props = {
   sides?: { face: BlockFace; label: string }[]
   /** The driver picked a curb. */
   onSide?: (faceId: string) => void
+  /** Not here?: pick the block again on the map. */
+  onMove: () => void
+  /** Waiting for that tap. */
+  moving?: boolean
   onCancel: () => void
   onDone: () => void
 }
@@ -37,6 +41,8 @@ export function ParkFlow({
   searchStartedAt,
   sides = [],
   onSide,
+  onMove,
+  moving,
   onCancel,
   onDone,
 }: Props) {
@@ -48,12 +54,12 @@ export function ParkFlow({
   const [openedAt] = useState(() => Date.now())
   const preview = face ? deadlineFor(face, new Date(openedAt), undefined, alongM) : null
 
-  if (!face || !point)
+  if (!face || !point || moving)
     return (
       <>
         <h2>Where's the car?</h2>
         <p className="hint">{locating ? 'Finding you…' : 'Tap the block your car is on.'}</p>
-        <button onClick={onCancel}>Cancel</button>
+        <button onClick={onCancel}>{moving ? 'Back' : 'Cancel'}</button>
       </>
     )
 
@@ -150,12 +156,17 @@ export function ParkFlow({
             .filter((r) => r.spans)
             .map(fmtRule)
             .join('; ')}
-          . Tap exactly where the car is.
+          . Use Not here? to place the car exactly.
         </p>
       )}
-      <p className="hint small">
-        <b>Always check the posted sign.</b> Wrong block? Tap the right one on the map.
-      </p>
+      <div className="park-check">
+        <p className="hint small">
+          <b>Always check the posted sign.</b>
+        </p>
+        <button className="ghost small" onClick={onMove}>
+          Not here?
+        </button>
+      </div>
       <label className="photo-btn">
         {photo ? <Check size={18} /> : <Camera size={18} />}
         {photo ? 'Sign photo added' : 'Add a photo of the sign'}

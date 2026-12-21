@@ -163,7 +163,13 @@ export function Home() {
     if (!driving && map && (map.getBearing() !== 0 || map.getPitch() !== 0))
       map.easeTo({ bearing: 0, pitch: 0, duration: 600 })
   }, [driving, map])
-  const [parking, setParking] = useState<{ point: LngLat | null; faceId: string | null; locating: boolean } | null>(
+  const [parking, setParking] = useState<{
+    point: LngLat | null
+    faceId: string | null
+    locating: boolean
+    /** Not here? was tapped: the next tap on the map places the car. */
+    moving?: boolean
+  } | null>(
     null,
   )
   const geo = useGeoPermission()
@@ -216,7 +222,9 @@ export function Home() {
     if (g && ds) setParking({ point: faceMidpoint(ds, g.segment), faceId: g.id, locating: false })
     else setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
   }
+  // A tap on the map only moves the car before one is found, or after Not here?: a stray tap can't move it blocks away.
   const pickForParking = (p: LngLat, faceId?: string) => {
+    if (parking?.faceId && !parking.moving) return
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
     if (id) setParking({ point: p, faceId: id, locating: false })
   }
@@ -1018,7 +1026,9 @@ export function Home() {
               searchStartedAt={route && request && joined === route ? searchStartedAt : null}
               sides={parkingSides}
               onSide={(faceId) => setParking((p) => p && { ...p, faceId })}
-              onCancel={() => setParking(null)}
+              onMove={() => setParking((p) => p && { ...p, moving: true })}
+              moving={!!parking.moving}
+              onCancel={() => (parking.moving ? setParking({ ...parking, moving: false }) : setParking(null))}
               onDone={() => {
                 const parked = useParking.getState().car
                 // Saved from a drive the phone followed: the lap replays it up to the stretch the guide was on. Saved by

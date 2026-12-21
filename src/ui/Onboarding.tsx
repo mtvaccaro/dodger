@@ -38,7 +38,10 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   const [step, setStep] = useState<OnboardStep>(initial)
   const [privacy, setPrivacy] = useState(false)
   /** The block being saved: where GPS or a tap put the car, and which curb. */
-  const [spot, setSpot] = useState<{ point: LngLat | null; faceId: string | null }>({ point: null, faceId: null })
+  const [spot, setSpot] = useState<{ point: LngLat | null; faceId: string | null; moving?: boolean }>({
+    point: null,
+    faceId: null,
+  })
   const [locating, setLocating] = useState(false)
   /** Where a GPS fix put the car, for the map to fly to; taps on the map leave the camera alone. */
   const [fix, setFix] = useState<LngLat | null>(null)
@@ -102,7 +105,9 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
         : undefined,
     [ds, step, spot.faceId],
   )
+  // Once a block is picked, only Not here? lets a tap move it: a stray tap can't send the car blocks away.
   const pickAt = (p: LngLat, faceId?: string) => {
+    if (spot.faceId && !spot.moving) return
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
     if (id) setSpot({ point: p, faceId: id })
   }
@@ -259,7 +264,9 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             locating={locating}
             sides={sides}
             onSide={(faceId) => setSpot((s) => ({ ...s, faceId }))}
-            onCancel={() => setStep('car')}
+            onMove={() => setSpot((s) => ({ ...s, moving: true }))}
+            moving={!!spot.moving}
+            onCancel={() => (spot.moving ? setSpot((s) => ({ ...s, moving: false })) : setStep('car'))}
             onDone={() => {
               const car = useParking.getState().car
               stepsDone.current++

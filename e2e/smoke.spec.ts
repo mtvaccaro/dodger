@@ -66,11 +66,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(ask).toBeVisible()
   await expect(ask.getByText(/Reminders need iOS 16\.4|iPhone only sends reminders/)).toBeVisible()
   await ask.getByRole('button', { name: 'Not now' }).click()
-  // The spot came from a drive, so the Victory Lap plays straight after; Done closes it.
-  const lap = page.getByRole('dialog', { name: 'Victory Lap' })
-  await expect(lap).toBeVisible()
-  await lap.getByRole('button', { name: 'Done' }).click()
-  await expect(lap).toBeHidden()
+  // The phone never moved onto the route (its GPS stays put here), so there's no Victory Lap: a lap only replays a
+  // drive that was followed.
+  await expect(page.getByRole('dialog', { name: 'Victory Lap' })).toBeHidden()
   // Then a toast that goes away by itself, and Home, which says nothing will remind you yet.
   await expect(page.getByRole('status')).toContainText('Reminders off')
   await expect(page.getByRole('button', { name: /Reminders off\. Manage reminders/ })).toBeVisible()

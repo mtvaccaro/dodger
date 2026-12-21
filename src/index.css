@@ -3248,3 +3248,14 @@ button.primary.signal {
   font-size: 13px;
   color: var(--red);
 }
+
+/* Save spot: the sign reminder, with Not here? to pick the block again. */
+.park-check {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.park-check .hint {
+  margin: 0;
+}
