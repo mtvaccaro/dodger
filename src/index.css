@@ -1715,6 +1715,17 @@ button > .spin {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The first build says more: its detail wraps, and the ruling-out step is red like the blocks it crosses off. */
+.reveal-card.explain .reveal-step {
+  min-height: 64px;
+}
+.reveal-card.explain .reveal-text span {
+  white-space: normal;
+  line-height: 1.35;
+}
+.reveal-icon.out {
+  background: var(--red);
+}
 /* The drawn route, held for a look: the map underneath stays live for panning around it. */
 .reveal.review {
   pointer-events: none;
@@ -2934,124 +2945,6 @@ button.primary.signal {
 .spot-card-main > svg.lucide {
   margin-right: 16px;
   color: var(--text-3);
-}
-
-/* How routes work: a full screen before the first route, and from "How routes work" on a route card. */
-.route-intro {
-  position: fixed;
-  inset: 0;
-  z-index: 75;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: calc(env(safe-area-inset-top) + 36px) 20px calc(env(safe-area-inset-bottom) + 20px);
-  background: var(--bg);
-  overflow-y: auto;
-}
-.route-intro-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-.route-intro h1 {
-  margin: 0;
-  font-size: 30px;
-  font-weight: var(--weight-headline);
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-.route-intro-art {
-  padding: 10px;
-  border-radius: var(--radius-md);
-  background: #0d0d0d;
-}
-.route-intro-art svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.route-intro-line {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 3;
-  stroke-linejoin: round;
-  opacity: 0.9;
-  /* The path's length, 820 units: the line draws on as the car drives it. */
-  stroke-dasharray: 820;
-  animation: route-intro-draw 4.5s ease-in-out infinite;
-}
-.route-intro-car {
-  fill: var(--signal);
-  stroke: #000;
-  stroke-width: 2.5;
-  offset-rotate: 0deg;
-  animation: route-intro-move 4.5s ease-in-out infinite;
-}
-.route-intro-labels {
-  font-family: var(--font);
-  font-size: 12px;
-  font-weight: var(--weight-strong);
-}
-@keyframes route-intro-draw {
-  from {
-    stroke-dashoffset: 820;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes route-intro-move {
-  from {
-    offset-distance: 0%;
-  }
-  to {
-    offset-distance: 100%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .route-intro-line {
-    animation: none;
-    stroke-dasharray: none;
-  }
-  .route-intro-car {
-    display: none;
-  }
-}
-.route-intro-points {
-  display: grid;
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.route-intro-points li {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 2px 14px;
-  align-items: start;
-}
-.route-intro-icon {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-.route-intro-icon.good {
-  background: #32ae7122;
-  color: var(--green);
-}
-.route-intro-points b {
-  font-size: 17px;
-  line-height: 1.25;
-}
-.route-intro-points span:not(.route-intro-icon) {
-  color: var(--text-2);
-  font-size: 15px;
-  line-height: 1.4;
 }
 
 /* This looks wrong: the in-app report form. */

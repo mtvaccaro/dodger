@@ -38,11 +38,9 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await expect(page.getByText('Your rings: 9, 14 and 19 min.')).toBeVisible()
   await walk.getByRole('radio', { name: '5 min', exact: true }).click()
 
-  // Plan a Max Runway sweep from the simulated GPS position, then step through it. The first route opens with how
-  // routes work.
+  // Plan a Max Runway sweep from the simulated GPS position, then step through it. The first build explains each step.
   await page.getByRole('button', { name: 'Plan my route' }).click()
-  await expect(page.getByRole('dialog', { name: 'How your route works' })).toBeVisible()
-  await page.getByRole('button', { name: 'Show my route' }).click()
+  await expect(page.getByText('Reading every parking sign')).toBeVisible()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   // Drives open in 3D; the drawer's button brings the map back.
@@ -154,7 +152,6 @@ test('works offline after the first visit', async ({ page, context }) => {
   await context.setOffline(true)
   await page.reload()
   await page.getByRole('button', { name: 'Find a spot' }).click()
-  await page.getByRole('button', { name: 'Show my route' }).click()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
 })
@@ -238,7 +235,6 @@ test.describe('location not yet allowed', () => {
     // Driving now needs a start: the app says why first. (Headless Chromium reports location as blocked, so this is
     // the turn-it-back-on version of the ask.)
     await page.getByRole('button', { name: 'Find a spot' }).click()
-    await page.getByRole('button', { name: 'Show my route' }).click()
     await expect(page.getByRole('dialog', { name: /Location is off|Start the route where you are/ })).toBeVisible()
     await page.getByRole('button', { name: 'Start from home' }).click()
     await startDrive(page)

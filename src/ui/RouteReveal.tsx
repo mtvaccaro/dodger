@@ -12,7 +12,6 @@ import type { Dataset } from '../engine/types.ts'
 import type { ZoneLimits } from '../engine/zones.ts'
 import { BRAND, CANVAS_FONT as FONT } from './colors.ts'
 import { faceMidpoint } from './dataset.ts'
-import { Logo } from './Logo.tsx'
 
 /**
  * The route being built, played out on the map itself. Planning takes well under a second, but a drive is a lot to
@@ -20,9 +19,14 @@ import { Logo } from './Logo.tsx'
  * numbers, over the real streets: every curb's rules read in a ripple out from where you're headed, a sweep out to the
  * edge of your walk, the curbs that won't work flashing red and dropping out, the rest ranked, and the route drawn out
  * of the car. Then the camera settles into the drive, so the moment ends exactly where driving begins. A tap skips it.
+ *
+ * The first build explains itself: it runs longer, each step says in plain words what it's doing and what the colors
+ * mean, and the best blocks say how long they're good for. Later builds keep to the short numbers.
  */
 
 export const REVEAL_MS = 6000
+/** The first build, with more to read. */
+const EXPLAIN_MS = 10_000
 const YELLOW = BRAND.yellow
 /** Sweep red, always drawn dashed (brand rule: green and red differ by pattern, not just hue). */
 const RED = BRAND.sweep
@@ -51,8 +55,8 @@ type Props = {
   onChoose: (choice: RevealChoice) => void
   /** Faded out after Start: take this away. */
   onExit: () => void
-  /** Open the route explainer again. */
-  onHowItWorks?: () => void
+  /** The first route build: longer, with plainer step text. */
+  explain?: boolean
   /** The parked car, when the drive must start there: Start waits until the phone is at it. */
   car?: LngLat | null
 }
@@ -61,6 +65,14 @@ export type RouteChange = { id: string; label: string; icon: LucideIcon }
 export type RevealChoice = { kind: 'start' } | { kind: 'cancel' } | { kind: 'change'; id: string }
 
 type Face = { id: string; pts: LngLat[]; left: boolean; d: number }
+
+/** How long a block is good for, short enough for a tag on the map. */
+const goodFor = (h: number) =>
+  !isFinite(h)
+    ? 'Good for 45+ days'
+    : h >= 48
+      ? `Good for ${Math.floor(h / 24)}d`
+      : `Good for ${Math.max(1, Math.round(h))}h`
 
 const REASON: Record<LeftOut['why'], string> = {
   noParking: 'No parking',
@@ -90,11 +102,12 @@ export function RouteReveal({
   revising,
   onChoose,
   onExit,
-  onHowItWorks,
+  explain,
   car,
 }: Props) {
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const total = reduce ? 1800 : revising ? 3200 : REVEAL_MS
+  // Reduced motion still leaves time to read the first build's steps.
+  const total = explain ? (reduce ? 5000 : EXPLAIN_MS) : reduce ? 1800 : revising ? 3200 : REVEAL_MS
   /** The route is drawn and held for a look, until Start or a change. */
   const [review, setReview] = useState(false)
   const started = useRef(false)
@@ -155,12 +168,24 @@ export function RouteReveal({
       .sort((a, b) => b[1] - a[1])
       .slice(0, 2)
       .map(([r]) => r.toLowerCase())
+    // The first build tags the two best blocks with how long they're good for.
+    const hours = new Map(route.stops.map((s) => [s.faceId, s.runwayHours]))
+    const best = explain
+      ? kept
+          .filter((f) => [start, target].every((q) => haversineMeters(q, f.pts[0]) > 150))
+          .reduce<Face[]>(
+            (a, f) => (a.length < 2 && a.every((b) => haversineMeters(b.pts[0], f.pts[0]) > 180) ? [...a, f] : a),
+            [],
+          )
+          .map((face) => ({ face, label: goodFor(hours.get(face.id) ?? 0) }))
+      : []
     const reachM = Math.max(200, ...kept.map((f) => f.d), ...ruled.map((r) => r.face.d))
     const steps = driveSteps(route, ds, zones)
     return {
       kept,
       ruled,
       tags,
+      best,
       reasons,
       reachM,
       // Stretches of the drive that never cross themselves, drawn in order so later passes go over earlier ones.
@@ -168,7 +193,7 @@ export function RouteReveal({
       startsOn: steps[0]?.via[0] ?? null,
       stops: steps.length,
     }
-  }, [route, faces, ds, zones, start, target])
+  }, [route, faces, ds, zones, start, target, explain])
 
   const live = useRef({ route, plan, onExit })
   useEffect(() => {
@@ -422,6 +447,13 @@ export function RouteReveal({
         const mid = P(rr.face.pts[Math.floor(rr.face.pts.length / 2)] ?? rr.face.pts[0])
         pill(mid[0], mid[1], REASON[rr.why], RED, a * out, easeOut(ph(p, at, at + 0.04)))
       })
+      // First build: the best blocks say how long they're good for while they're ranked.
+      pl.best.forEach((b, i) => {
+        const at = STEPS[3] + 0.14 * (pl.kept.indexOf(b.face) / m) + 0.02 * i
+        const a = ph(p, at, at + 0.03) * (1 - ph(p, STEPS[4] + 0.04, STEPS[4] + 0.08))
+        const mid = P(b.face.pts[Math.floor(b.face.pts.length / 2)] ?? b.face.pts[0])
+        pill(mid[0], mid[1], b.label, YELLOW, a * out, easeOut(ph(p, at, at + 0.04)))
+      })
 
       // 5. The route, drawn out of the car: a dotted run to where it starts, then the drive, in stretches that never
       // cross themselves. Each gets its own black edge and a slightly lighter yellow than the one before, so where the
@@ -544,16 +576,37 @@ export function RouteReveal({
     const b = STEPS[s + 1] ?? HANDOFF
     return Math.round(v * easeOut(ph(k, a, b))).toLocaleString()
   }
-  const rows: [string, string][] = [
-    ['Reading parking signs', `${n(signs, 0)} signs`],
-    ['Sweeping your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : ''],
-    [
-      'Ruling out what won’t work',
-      facts ? `${n(facts.ruled.length, 2)} blocks${facts.reasons.length ? ` · ${facts.reasons.join(', ')}` : ''}` : '',
-    ],
-    ['Ranking what’s left', facts ? `${n(facts.kept.length, 3)} worth a look` : ''],
-    ['Setting the driving order', facts?.startsOn ? `Starting on ${facts.startsOn}` : ''],
-  ]
+  const out = facts ? n(facts.ruled.length, 2) : ''
+  const reasons = facts?.reasons.length ? `: ${facts.reasons.join(', ')}` : ''
+  const rows: [string, string][] = explain
+    ? [
+        ['Reading every parking sign', `${n(signs, 0)} signs: sweeping, meters, no parking`],
+        [
+          'Finding blocks nearby',
+          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within your walk` : '',
+        ],
+        ['Crossing off blocks in red', facts ? `${out} ${out === '1' ? 'block is' : 'blocks are'} out${reasons}` : ''],
+        [
+          'Ranking the rest in yellow',
+          facts ? `${n(facts.kept.length, 3)} left. The longer you can stay, the higher it ranks.` : '',
+        ],
+        [
+          'Best blocks first',
+          `It may zigzag to keep that order.${facts?.startsOn ? ` Starts on ${facts.startsOn}.` : ''}`,
+        ],
+      ]
+    : [
+        ['Reading parking signs', `${n(signs, 0)} signs`],
+        ['Sweeping your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : ''],
+        [
+          'Ruling out what won’t work',
+          facts
+            ? `${n(facts.ruled.length, 2)} blocks${facts.reasons.length ? ` · ${facts.reasons.join(', ')}` : ''}`
+            : '',
+        ],
+        ['Ranking what’s left', facts ? `${n(facts.kept.length, 3)} worth a look` : ''],
+        ['Setting the driving order', facts?.startsOn ? `Starting on ${facts.startsOn}` : ''],
+      ]
   const active = Math.max(
     0,
     STEPS.findLastIndex((s) => k >= s),
@@ -566,27 +619,21 @@ export function RouteReveal({
       <div className={`reveal review${leaving ? ' leaving' : ''}`}>
         <div className="reveal-card" ref={card} role="dialog" aria-label="Your route">
           <div className="reveal-head">
-            <Logo size={24} />
             <b>Your route</b>
-            <button className="icon-btn sm reveal-close" aria-label="Close" onClick={() => onChoose({ kind: 'cancel' })}>
+            <button
+              className="icon-btn sm reveal-close"
+              aria-label="Close"
+              onClick={() => onChoose({ kind: 'cancel' })}
+            >
               <X size={18} />
             </button>
           </div>
           {facts.stops ? (
-            <>
-              {facts.startsOn && (
-                <p className="reveal-payoff">
-                  Starts on <b>{facts.startsOn}</b>
-                </p>
-              )}
-              {onHowItWorks && (
-                <p className="reveal-summary">
-                  <button className="text-link" onClick={onHowItWorks}>
-                    How routes work
-                  </button>
-                </p>
-              )}
-            </>
+            facts.startsOn && (
+              <p className="reveal-payoff">
+                Starts on <b>{facts.startsOn}</b>
+              </p>
+            )
           ) : (
             <p className="reveal-summary">No legal spots within your walk. Try one of the changes below.</p>
           )}
@@ -609,9 +656,8 @@ export function RouteReveal({
 
   return createPortal(
     <div className="reveal" onClick={() => (skip.current = true)}>
-      <div className="reveal-card" ref={card} role="status" aria-live="polite">
+      <div className={`reveal-card${explain ? ' explain' : ''}`} ref={card} role="status" aria-live="polite">
         <div className="reveal-head">
-          <Logo size={24} />
           <b>{revising ? 'Reworking your route' : 'Building your route'}</b>
           <span>Tap to skip</span>
         </div>
@@ -621,7 +667,7 @@ export function RouteReveal({
           ))}
         </div>
         <div className="reveal-step" key={active}>
-          <span className="reveal-icon">
+          <span className={`reveal-icon${explain && active === 2 ? ' out' : ''}`}>
             <Icon size={20} strokeWidth={2.2} />
           </span>
           <span className="reveal-text">

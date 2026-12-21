@@ -10,8 +10,8 @@ const DEMO_HOME: [number, number] = [-73.9765, 40.6742]
 export function seedDriveLink() {
   const q = new URLSearchParams(location.search)
   const v = q.get('drive')
-  // Home previews (`?parked=`, `?intro=`, see Home.tsx) skip onboarding the same way.
-  if (v !== '3d' && v !== 'map' && !q.has('parked') && !q.has('intro')) return
+  // Home previews (`?parked=`, see Home.tsx) skip onboarding the same way.
+  if (v !== '3d' && v !== 'map' && !q.has('parked')) return
   const prefs = usePrefs.getState()
   if (!prefs.onboarded || !prefs.home) prefs.set({ onboarded: true, home: prefs.home ?? DEMO_HOME })
 }
