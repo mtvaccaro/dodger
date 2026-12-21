@@ -40,6 +40,7 @@ import { Wordmark } from './Logo.tsx'
 import { useAutoPark } from './useAutoPark.ts'
 import { clearOpenDrive, dismissParkGuess, loadOpenDrive, useParkGuess } from './useParkGuess.ts'
 import { forgottenSpot, guessFace } from '../engine/parkGuess.ts'
+import { useViewSwitch } from './useViewSwitch.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { HomeSetup } from './HomeSetup.tsx'
 import { isFirstRoute, markFirstRouteSeen } from './firstRoute.ts'
@@ -76,9 +77,6 @@ const UNKNOWN_CURB: FaceStyle = { color: BRAND.unknown, opacity: 0.22, dashed: t
 
 // three.js and the street scene load only when you first switch a drive to 3D.
 const SIDE_ORDER = ['west', 'north', 'east', 'south']
-/** Switching between 3D and the map: the street's crossfade (drive3d.css fades in 0.25s, with room for a late first frame), and the map's zoom. */
-const FADE_MS = 380
-const ZOOM_MS = 900
 const DriveView3D = lazy(() => import('../drive3d/DriveView.tsx').then((m) => ({ default: m.DriveView })))
 
 export function Home() {
@@ -295,84 +293,6 @@ export function Home() {
     }
   }, [ds])
   const [sheetH, setSheetH] = useState(0)
-  // Switching views is one zoom, done by the map: to 3D, the map tilts and zooms in to the car, then the street fades
-  // in over it; to the map, the map jumps (hidden) to the car, the street fades out, and the map zooms back out.
-  const [leaving3d, setLeaving3d] = useState(false)
-  const [held3d, setHeld3d] = useState(false)
-  const along3d = useRef<number | null>(null)
-  const overview = useRef<maplibregl.CameraOptions | null>(null)
-  const streetCam = (): maplibregl.EaseToOptions | null => {
-    if (!route || !map) return null
-    const from = me ?? driveFrom
-    const hit = from ? locateOnLine(route.polyline, from, 0, route.totalM) : null
-    const m = along3d.current ?? (hit && hit.offM < 60 ? hit.alongM : 0)
-    // The 3D view puts the car low, about four fifths of the way down the street above the drawer.
-    const above = map.getContainer().clientHeight - sheetH
-    return {
-      center: sliceLine(route.polyline, m, m + 1)[0],
-      zoom: 19,
-      pitch: 60,
-      bearing: bearingAt(route.polyline, m),
-      offset: [0, above * 0.8 - map.getContainer().clientHeight / 2],
-    }
-  }
-  const cameraNow = (m: maplibregl.Map): maplibregl.CameraOptions => ({
-    center: m.getCenter(),
-    zoom: m.getZoom(),
-    pitch: m.getPitch(),
-    bearing: m.getBearing(),
-  })
-  // While the street shows, the hidden map keeps up with the car every couple of seconds, so its tiles are loaded
-  // and the switch back starts with no jump (a jump to a new street-level view can stall a frame for half a second).
-  const synced = useRef(0)
-  const onAlong3d = (m: number) => {
-    along3d.current = m
-    if (!map || held || leaving3d || held3d || performance.now() - synced.current < 2000) return
-    const cam = streetCam()
-    if (!cam) return
-    synced.current = performance.now()
-    overview.current ??= cameraNow(map)
-    map.easeTo({ ...cam, duration: 0 })
-  }
-  const switchView = (v: 'map' | '3d') => {
-    if (leaving3d || held3d || v === prefs.driveView) return
-    const cam = streetCam()
-    if (!map || !cam) return prefs.set({ driveView: v })
-    if (v === 'map') {
-      const back = overview.current ?? cameraNow(map)
-      map.easeTo({ ...cam, duration: 0 })
-      setLeaving3d(true)
-      setTimeout(() => {
-        usePrefs.getState().set({ driveView: 'map' })
-        setLeaving3d(false)
-        along3d.current = null
-        overview.current = null
-        map.easeTo({ ...back, duration: ZOOM_MS, essential: true })
-      }, FADE_MS)
-    } else {
-      overview.current = cameraNow(map)
-      map.easeTo({ ...cam, duration: ZOOM_MS, essential: true })
-      setHeld3d(true)
-      setTimeout(() => setHeld3d(false), ZOOM_MS)
-      prefs.set({ driveView: '3d' })
-    }
-  }
-
-  // Route options shows over the map, not the street: the map takes the tap for somewhere else, and opening options
-  // right after a route doesn't wait on the street being built.
-  const show3d = !!route?.path && !!current && !parking && prefs.driveView === '3d' && panel !== 'options'
-  // Fetch the street's code while the route is drawn, so Start driving doesn't wait for it the first time.
-  useEffect(() => {
-    if (reveal && prefs.driveView === '3d') void import('../drive3d/DriveView.tsx')
-  }, [reveal, prefs.driveView])
-  // The street closed some other way (parked, drive ended): put the map back as it was before it followed the car.
-  useEffect(() => {
-    if (show3d || !map || !overview.current) return
-    map.easeTo({ ...overview.current, duration: 600 })
-    overview.current = null
-    along3d.current = null
-  }, [show3d, map])
-
   const rings = useMemo(
     () => (ds && walk && prefs.home ? zoneRings(reachTable(ds, walk, prefs.home), prefs.zones) : undefined),
     [ds, walk, prefs.home, prefs.zones],
@@ -436,6 +356,19 @@ export function Home() {
   }, [route, current])
 
   const me = useMyPosition(!!route)
+  // Route options shows over the map, not the street: the map takes the tap for somewhere else, and opening options
+  // right after a route doesn't wait on the street being built.
+  const show3d = !!route?.path && !!current && !parking && prefs.driveView === '3d' && panel !== 'options'
+  const { leaving3d, held3d, onAlong3d, switchView, chase } = useViewSwitch({
+    map,
+    route,
+    held,
+    show3d,
+  })
+  // Fetch the street's code while the route is drawn, so Start driving doesn't wait for it the first time.
+  useEffect(() => {
+    if (reveal && prefs.driveView === '3d') void import('../drive3d/DriveView.tsx')
+  }, [reveal, prefs.driveView])
 
   // The whole drive from the current stop on, in layers that pass over each other where it doubles back.
   const full = useMemo(() => {
@@ -921,6 +854,7 @@ export function Home() {
         me={held && reveal ? (me ?? reveal.start) : (follow?.car?.at ?? me ?? reveal?.start)}
         onMap={setMap}
         held={held}
+        still={show3d}
         meHeading={held ? null : (follow?.car?.heading ?? null)}
         approach={full || held ? null : follow?.approach}
         start={full || held ? null : follow?.start}
@@ -952,6 +886,7 @@ export function Home() {
             leaving={leaving3d}
             held={held3d}
             onAlong={onAlong3d}
+            cam={chase}
             route={route}
             at={at}
             from={me ?? driveFrom}
@@ -1157,7 +1092,7 @@ export function Home() {
                 setRoute(null)
               }}
               onOptions={() => setPanel('options')}
-              view={{ kind: prefs.driveView, onChange: switchView }}
+              view={{ kind: leaving3d ? 'map' : prefs.driveView, onChange: switchView }}
               progressM={follow?.progressM}
               onMore={request ? extendRoute : undefined}
               extending={extending}
