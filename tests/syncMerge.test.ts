@@ -15,6 +15,7 @@ const prefs = (over: Partial<Prefs> = {}): Prefs => ({
   expandRed: false,
   alerts: { nightBefore: true, soon: true, now: true },
   driveView: '3d',
+  signPhotoShare: false,
   ...over,
 })
 
@@ -198,5 +199,11 @@ describe('later syncs', () => {
       server({ prefs: { data: prefsToWire(prefs()), updatedAt: stamped.prefsUpdatedAt }, car: wire(c), history: [wireMove(h[0])] }),
     )
     expect(p).toMatchObject({ prefs: null, uploadPrefs: false, uploadCar: null, uploadMoves: [], parkingChanged: false })
+  })
+})
+
+describe('sign photo choice', () => {
+  it('stays on each phone', () => {
+    expect('signPhotoShare' in prefsToWire(prefs({ signPhotoShare: true }))).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ import type { Prefs } from './prefs.ts'
 /** Car fields that describe this device, not the car: the photo stays here, and push and calendar are per device. */
 export const DEVICE_CAR_FIELDS = ['hasPhoto', 'pushFor', 'calendarFor'] as const
 /** Prefs fields that stay on the device: the live 311 status is fetched by each device. */
-type SyncedPrefs = Omit<Prefs, 'calendarEdits'> & { calendarEdits: Omit<Prefs['calendarEdits'], 'live'> }
+type SyncedPrefs = Omit<Prefs, 'calendarEdits' | 'signPhotoShare'> & { calendarEdits: Omit<Prefs['calendarEdits'], 'live'> }
 
 /** What the server sends: dates are ISO strings. */
 export type WireCar = Record<string, unknown> & { id: string; parkedAt: string }
@@ -70,15 +70,16 @@ export function toWire(c: ParkedCar | MoveRecord): Record<string, unknown> {
   return out
 }
 
-/** The prefs that sync: everything but the live 311 status. */
+/** The prefs that sync: everything but the live 311 status and the sign photo choice, which each phone makes. */
 export function prefsToWire(p: Prefs): SyncedPrefs {
   const { live: _live, ...edits } = p.calendarEdits
-  return { ...p, calendarEdits: edits }
+  const { signPhotoShare: _share, ...rest } = p
+  return { ...rest, calendarEdits: edits }
 }
 
 /** Server prefs on top of this device's, keeping the live status this device fetched. */
 function prefsFromWire(data: Record<string, unknown>, mine: Prefs): Partial<Prefs> {
-  const theirs = data as Partial<Prefs>
+  const { signPhotoShare: _share, ...theirs } = data as Partial<Prefs>
   const edits = { ...(theirs.calendarEdits ?? {}), ...(mine.calendarEdits.live ? { live: mine.calendarEdits.live } : {}) }
   return { ...theirs, calendarEdits: edits }
 }
