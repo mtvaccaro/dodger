@@ -9,7 +9,6 @@ import {
   Flag,
   House,
   Loader2,
-  Snowflake,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
@@ -22,7 +21,7 @@ import { BRAND, SCORE_COLOR } from './colors.ts'
 import { fmtAgo, fmtRule, fmtTime, fmtWhen, fmtWhenShort } from './format.ts'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
-import { leaveSpot, markSuspended, remindersFor, unmarkSuspended } from './parkActions.ts'
+import { leaveSpot, remindersFor, unmarkSuspended } from './parkActions.ts'
 import { pushStatus, useSyncing } from './push.ts'
 import { AndroidInstall } from './InstallGate.tsx'
 import { isStandalone, useCanInstall } from './platform.ts'
@@ -31,8 +30,6 @@ import { takeMovedAction } from './launch.ts'
 import { useCalendar } from './useDataset.ts'
 import { usePrefs } from '../store/prefs.ts'
 
-const ASP_X = 'https://x.com/NYCASP'
-const ASP_DOT = 'https://www.nyc.gov/dot/asprules'
 
 type Props = {
   car: ParkedCar
@@ -55,8 +52,13 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const cal = useCalendar()
   const home = usePrefs((p) => p.home)
   const marked = usePrefs((p) => p.calendarEdits.addSuspensions)
-  const [confirmSnow, setConfirmSnow] = useState(false)
   const alerts = useAlertState(car)
+  // Suspensions come from Dodger's calendar, never from the driver. Days marked with the old "It’s suspended"
+  // button are dropped and the move time worked out again.
+  useEffect(() => {
+    if (!face || !marked?.length) return
+    void unmarkSuspended(car, face, marked[0])
+  }, [marked, car, face])
   const syncing = useSyncing()
   const canInstall = useCanInstall()
   // Opened from "Moved the car" on a notification: ask about the ticket straight away, once.
@@ -100,11 +102,6 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const otherRule = due && due.at.getTime() === car.deadline!.getTime() ? due.rule : undefined
   const ruleName =
     deadlineIsSweep || car.deadlineKind === 'cleaning' ? 'Sweeping' : otherRule ? fmtRule(otherRule) : 'The next rule'
-  // Snow suspensions are announced the evening before or early that morning.
-  const showSnowCheck = car.deadline && minutesLeft < 14 * 60 && stage !== 'late' && car.deadlineKind === 'cleaning'
-  // Days the driver marked as suspended that haven't passed yet, so a mistaken tap can be taken back.
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(now))
-  const markedDays = (marked ?? []).filter((d) => d >= today).sort()
   const next = alerts.delivered ? remindersFor(car).find((r) => r.at.getTime() > now) : undefined
 
   const hero =
@@ -207,7 +204,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   return (
     <>
       {hero}
-      {/* Due or late, the car and Find a spot come straight after the time, before the snow check and reminders, so
+      {/* Due or late, the car and Find a spot come straight after the time, before the reminders, so
           the move is on screen without scrolling. */}
       {urgent && spotCard}
 
@@ -223,56 +220,6 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
           .
         </Callout>
       )}
-      {markedDays.length > 0 && (
-        <Callout tone="warn" icon={Snowflake} title={`You marked ${markedDays.map(fmtDay).join(' and ')} as suspended`}>
-          Dodger skips that sweep.
-          <div>
-            {markedDays.map((d) => (
-              <button key={d} className="ghost small" onClick={() => void unmarkSuspended(car, face, d)}>
-                Undo{markedDays.length > 1 ? ` ${fmtDay(d)}` : ''}
-              </button>
-            ))}
-          </div>
-        </Callout>
-      )}
-      {showSnowCheck && !markedDays.length && (
-        <Callout tone="warn" icon={Snowflake} title="Snow day? The sweep may be off">
-          Check{' '}
-          <a href={ASP_X} target="_blank" rel="noreferrer">
-            @NYCASP
-          </a>{' '}
-          or{' '}
-          <a href={ASP_DOT} target="_blank" rel="noreferrer">
-            NYC DOT
-          </a>
-          .
-          {face &&
-            (confirmSnow ? (
-              <div>
-                <p>Only if @NYCASP says {WEEKDAY.format(car.deadline!)}’s sweep is off. Dodger then skips it.</p>
-                <button
-                  className="ghost small"
-                  onClick={() => {
-                    setConfirmSnow(false)
-                    void markSuspended(car, face)
-                  }}
-                >
-                  Yes, it’s off
-                </button>{' '}
-                <button className="ghost small" onClick={() => setConfirmSnow(false)}>
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <div>
-                <button className="ghost small" onClick={() => setConfirmSnow(true)}>
-                  It’s suspended
-                </button>
-              </div>
-            ))}
-        </Callout>
-      )}
-
       {alerts.summary !== 'nothing' && syncing && !alerts.delivered ? (
         <div className="home-line" role="status">
           <span className="home-line-icon">
@@ -455,10 +402,3 @@ function SpotMap({
   )
 }
 
-/** "Mon, Dec 21" for a YYYY-MM-DD day. */
-function fmtDay(day: string) {
-  const [y, m, d] = day.split('-').map(Number)
-  return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(y, m - 1, d, 12)),
-  )
-}

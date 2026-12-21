@@ -265,25 +265,7 @@ export function markGoogleCalendar(car: ParkedCar) {
   })
 }
 
-/**
- * The deadline's street cleaning was called off (snow, emergency): record the suspension and move the deadline
- * to the next rule after it.
- */
-export async function markSuspended(car: ParkedCar, face: BlockFace) {
-  if (!car.deadline) return
-  const prefs = usePrefs.getState()
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(car.deadline)
-  const edits = {
-    ...prefs.calendarEdits,
-    addSuspensions: [...new Set([...(prefs.calendarEdits.addSuspensions ?? []), day])],
-  }
-  prefs.set({ calendarEdits: edits })
-  const { deadline, kind, sweepEnd } = deadlineFor(face, new Date(), { ...prefs, calendarEdits: edits }, car.alongM)
-  useParking.getState().updateCar({ deadline, deadlineKind: kind, sweepEnd })
-  await afterDeadlineChange({ ...car, deadline, deadlineKind: kind, sweepEnd })
-}
-
-/** Undo "It’s suspended": the day goes back to the bundled calendar and the deadline is worked out again. */
+/** Drop a day marked by the old "It’s suspended" button and work the deadline out again. */
 export async function unmarkSuspended(car: ParkedCar, face: BlockFace | undefined, day: string) {
   const prefs = usePrefs.getState()
   const edits = {
