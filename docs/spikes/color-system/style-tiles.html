@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dodger style tiles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#d9d9d6;font:450 14px/1.4 Gabarito,system-ui,sans-serif}
+.grid{display:grid;grid-template-columns:repeat(4,370px);gap:20px;align-items:start}
+.tile{background:var(--g);color:var(--t1);border-radius:24px;overflow:hidden}
+.tile header{padding:20px 20px 12px}
+.tile h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rec{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--sel);color:var(--seli);letter-spacing:0}
+.tile header p{margin:6px 0 0;color:var(--t2);font-size:13px}
+.bar{display:flex;height:44px;margin:4px 20px 0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--b1)}
+.barlab{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:10px 20px 0;font-size:12px;color:var(--t2)}
+.barlab span{display:flex;align-items:center;gap:6px}.barlab b{width:10px;height:10px;border-radius:3px;flex:none;box-shadow:0 0 0 1px var(--b2)}
+.barlab em{font-style:normal;color:var(--t3);margin-left:auto;font-variant-numeric:tabular-nums}
+.ramp{display:flex;height:14px;margin:12px 20px 0;border-radius:7px;overflow:hidden}.ramp i{flex:1}
+.ramp.none{height:auto;color:var(--t3);font-size:12px}
+.app{padding:16px 16px 18px;display:grid;gap:10px}
+.card{background:var(--s2);border-radius:16px}
+.hero{padding:14px 16px}.hero .k{color:var(--t2);font-weight:700;font-size:13px}.hero .big{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin:2px 0}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px}.row .ic{width:22px;height:22px;flex:none}.row div{flex:1;display:grid}.row span{color:var(--t2);font-size:12px}
+.pill-s{background:var(--act);color:var(--acti);border:0;border-radius:999px;font:700 12px Gabarito;padding:7px 12px}
+.map{overflow:hidden}.map svg{display:block;width:100%}
+.maplab{display:flex;gap:14px;padding:8px 14px 10px;font-weight:700;font-size:12px}
+.dur{display:flex;gap:6px}.dur div{flex:1;font-size:11px;color:var(--t2)}.dur i{display:block;height:6px;border-radius:3px;margin-bottom:4px}
+.ctrls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{font:700 14px Gabarito,sans-serif;border-radius:999px;border:1px solid transparent;min-height:42px;padding:0 18px}
+.act{width:100%;background:var(--act);color:var(--acti);min-height:48px;font-size:15px}
+.lnk{background:none;color:var(--link);padding:0 4px}
+.seg{display:inline-flex;background:var(--s2);border-radius:999px;padding:3px;font-weight:700;font-size:12px;color:var(--t2)}.seg span{padding:7px 12px;border-radius:999px}.seg .on{background:var(--sel);color:var(--seli)}
+.tog{width:40px;height:24px;border-radius:12px;background:var(--sel);position:relative;margin-left:auto}.tog i{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--seli)}
+.site{border-top:1px solid var(--b1)}
+.sitehero{background:var(--sg);color:var(--st1);padding:22px 20px}
+.sitehero .h{font-size:34px;font-weight:800;letter-spacing:-.035em;line-height:1}
+.sitehero p{margin:8px 0 14px;color:var(--st2)}
+.cta{background:var(--cta);color:var(--ctai)}
+.out{background:none;color:var(--st1);border-color:var(--sb)}
+.band{background:var(--band);color:var(--bandt);padding:20px}
+.band .h2{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.bcard{margin-top:12px;background:var(--bandc);border-radius:16px;padding:12px 14px;display:flex;align-items:baseline;gap:10px}.bcard b{font-size:28px;font-weight:800}.bcard span{color:var(--bandt2);font-size:13px}
+</style></head><body><div class="grid">
+<section class="tile" style="--g:#080d12;--s1:#0f1319;--s2:#161b21;--s3:#20242b;--b1:#31363d;--b2:#484e55;--t1:#f4f7fc;--t2:#c1c8d0;--t3:#a8afb7;--act:#f4f7fc;--acti:#080d12;--sig:#FFD60A;--sigi:#080d12;--link:#b7c4ff;--sel:#b7c4ff;--seli:#080d12;--selt:#191d4f;--legal:#50c88b;--sweep:#ec6359;--met:#c198f0;--warn:#eb9a00;--np:#787e86;--lt:#7ce0a8;--st:#ffb0a6;--wt:#ffb756;--d1:#005d38;--d2:#007a4b;--d3:#00b16f;--d4:#7ce0a8;--sg:#080d12;--ss:#161b21;--st1:#f4f7fc;--st2:#c1c8d0;--sb:#484e55;--cta:#FFD60A;--ctai:#080d12;--band:#191d4f;--bandc:#282d69;--bandt:#f4f6ff;--bandt2:#d4dcff">
+  <header><h2>A · Signal on slate<span class="rec">Recommended</span></h2><p>Cool slate grounds and a periwinkle secondary, the color-wheel complement of Dodger yellow. Yellow is kept for the car, the route and one call to action per screen.</p></header>
+
+  <div class="bar"><i style="flex:34;background:#080d12" title="Ground #080d12"></i><i style="flex:18;background:#161b21" title="Surface #161b21"></i><i style="flex:26;background:#191d4f" title="Secondary #191d4f"></i><i style="flex:8;background:#b7c4ff" title="Selected #b7c4ff"></i><i style="flex:4;background:#FFD60A" title="Yellow #FFD60A"></i><i style="flex:4;background:#50c88b" title="Legal #50c88b"></i><i style="flex:3;background:#ec6359" title="Sweep #ec6359"></i><i style="flex:3;background:#eb9a00" title="Warning #eb9a00"></i></div>
+  <div class="barlab"><span><b style="background:#080d12"></b>Ground<em>#080d12</em></span><span><b style="background:#161b21"></b>Surface<em>#161b21</em></span><span><b style="background:#191d4f"></b>Secondary<em>#191d4f</em></span><span><b style="background:#b7c4ff"></b>Selected<em>#b7c4ff</em></span><span><b style="background:#FFD60A"></b>Yellow<em>#ffd60a</em></span><span><b style="background:#50c88b"></b>Legal<em>#50c88b</em></span><span><b style="background:#ec6359"></b>Sweep<em>#ec6359</em></span><span><b style="background:#eb9a00"></b>Warning<em>#eb9a00</em></span></div>
+  <div class="ramp"><i style="background:#f4f6ff"></i><i style="background:#e7ecff"></i><i style="background:#d4dcff"></i><i style="background:#b7c4ff"></i><i style="background:#97a7fe"></i><i style="background:#7c8ced"></i><i style="background:#6471d9"></i><i style="background:#505bb5"></i><i style="background:#3b448e"></i><i style="background:#282d69"></i><i style="background:#191d4f"></i></div>
+
+  <div class="app">
+    <div class="card hero"><div class="k">Good until</div><div class="big">Mon 9:07 PM</div><div class="k">Good for 1d 2h</div></div>
+    <div class="card row"><svg viewBox="0 0 24 24" class="ic"><path d="M8.7 3A6 6 0 0 1 18 8a21 21 0 0 0 .6 5M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7M10.3 21a1.9 1.9 0 0 0 3.4 0M2 2l20 20" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linecap="round"/></svg><div><b>Reminders off</b><span>Nothing will remind you to move</span></div><button class="pill-s">Turn on</button></div>
+    <div class="card map"><svg viewBox="0 0 320 120">
+      <rect width="320" height="120" fill="var(--s1)"/>
+      <g stroke="var(--s3)" stroke-width="14"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="100" x2="320" y2="100"/><line x1="40" y1="0" x2="40" y2="120"/><line x1="160" y1="0" x2="160" y2="120"/><line x1="280" y1="0" x2="280" y2="120"/></g>
+      <line x1="52" y1="28" x2="148" y2="28" stroke="var(--legal)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="28" x2="268" y2="28" stroke="var(--sweep)" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+      <line x1="52" y1="92" x2="148" y2="92" stroke="var(--met)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="92" x2="268" y2="92" stroke="var(--np)" stroke-width="5" stroke-linecap="round"/>
+      <polyline points="40,110 40,60 160,60 160,12 300,12" fill="none" stroke="var(--sig)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="40" cy="60" r="11" fill="var(--sig)" stroke="var(--g)" stroke-width="3"/>
+    </svg><div class="maplab"><span style="color:var(--lt)">6 days</span><span style="color:var(--st)">8 hours</span><span style="color:var(--t2)">metered · no parking</span></div></div>
+    <div class="dur"><div><i style="background:var(--d1)"></i><span><1 day</span></div><div><i style="background:var(--d2)"></i><span>1–2 days</span></div><div><i style="background:var(--d3)"></i><span>3–4 days</span></div><div><i style="background:var(--d4)"></i><span>5+ days</span></div></div>
+    <div class="ctrls"><button class="act">I moved the car</button></div>
+    <div class="ctrls"><button class="lnk">Find a spot</button><span class="seg"><span class="on">3D</span><span>Map</span></span><span class="tog"><i></i></span></div>
+  </div>
+
+  <div class="site">
+    <div class="sitehero">
+      <div class="h">Dodge the broom</div>
+      <p>Alternate side parking, handled.</p>
+      <div class="ctrls"><button class="cta" style="">Try Dodger</button><button class="out">See how it works</button></div>
+    </div>
+    <div class="band">
+      <div class="h2">New York writes 1.77 million street-cleaning tickets a year.</div>
+      <div class="bcard"><b>$65</b><span>The fine for a missed sweep</span></div>
+    </div>
+  </div>
+</section>
+<section class="tile" style="--g:#0f0c08;--s1:#15120e;--s2:#1d1a16;--s3:#27231f;--b1:#383530;--b2:#504c47;--t1:#f9f6f3;--t2:#cbc6c0;--t3:#b2ada7;--act:#f9f6f3;--acti:#0f0c08;--sig:#FFD60A;--sigi:#0f0c08;--link:#9ed6ba;--sel:#9ed6ba;--seli:#0f0c08;--selt:#002c1c;--legal:#7dbe9f;--sweep:#ec6359;--met:#c198f0;--warn:#eb9a00;--np:#817c77;--lt:#9ed6ba;--st:#ffb0a6;--wt:#ffb756;--d1:#005c3e;--d2:#007953;--d3:#5ba785;--d4:#9ed6ba;--sg:#0f0c08;--ss:#1d1a16;--st1:#f9f6f3;--st2:#cbc6c0;--sb:#504c47;--cta:#FFD60A;--ctai:#0f0c08;--band:#002c1c;--bandc:#00402b;--bandt:#e2fff0;--bandt2:#bbebd3">
+  <header><h2>B · Asphalt and sign green</h2><p>Warm graphite grounds and a deep street-sign green that doubles as the legal color, so the brand color and the good outcome are one idea. Yellow stays the mark and the route.</p></header>
+
+  <div class="bar"><i style="flex:34;background:#0f0c08" title="Ground #0f0c08"></i><i style="flex:18;background:#1d1a16" title="Surface #1d1a16"></i><i style="flex:26;background:#002c1c" title="Secondary #002c1c"></i><i style="flex:8;background:#9ed6ba" title="Selected #9ed6ba"></i><i style="flex:4;background:#FFD60A" title="Yellow #FFD60A"></i><i style="flex:4;background:#7dbe9f" title="Legal #7dbe9f"></i><i style="flex:3;background:#ec6359" title="Sweep #ec6359"></i><i style="flex:3;background:#eb9a00" title="Warning #eb9a00"></i></div>
+  <div class="barlab"><span><b style="background:#0f0c08"></b>Ground<em>#0f0c08</em></span><span><b style="background:#1d1a16"></b>Surface<em>#1d1a16</em></span><span><b style="background:#002c1c"></b>Secondary<em>#002c1c</em></span><span><b style="background:#9ed6ba"></b>Selected<em>#9ed6ba</em></span><span><b style="background:#FFD60A"></b>Yellow<em>#ffd60a</em></span><span><b style="background:#7dbe9f"></b>Legal<em>#7dbe9f</em></span><span><b style="background:#ec6359"></b>Sweep<em>#ec6359</em></span><span><b style="background:#eb9a00"></b>Warning<em>#eb9a00</em></span></div>
+  <div class="ramp"><i style="background:#e2fff0"></i><i style="background:#cdf9e3"></i><i style="background:#bbebd3"></i><i style="background:#9ed6ba"></i><i style="background:#7dbe9f"></i><i style="background:#5ba785"></i><i style="background:#34916b"></i><i style="background:#007953"></i><i style="background:#005c3e"></i><i style="background:#00402b"></i><i style="background:#002c1c"></i></div>
+
+  <div class="app">
+    <div class="card hero"><div class="k">Good until</div><div class="big">Mon 9:07 PM</div><div class="k">Good for 1d 2h</div></div>
+    <div class="card row"><svg viewBox="0 0 24 24" class="ic"><path d="M8.7 3A6 6 0 0 1 18 8a21 21 0 0 0 .6 5M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7M10.3 21a1.9 1.9 0 0 0 3.4 0M2 2l20 20" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linecap="round"/></svg><div><b>Reminders off</b><span>Nothing will remind you to move</span></div><button class="pill-s">Turn on</button></div>
+    <div class="card map"><svg viewBox="0 0 320 120">
+      <rect width="320" height="120" fill="var(--s1)"/>
+      <g stroke="var(--s3)" stroke-width="14"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="100" x2="320" y2="100"/><line x1="40" y1="0" x2="40" y2="120"/><line x1="160" y1="0" x2="160" y2="120"/><line x1="280" y1="0" x2="280" y2="120"/></g>
+      <line x1="52" y1="28" x2="148" y2="28" stroke="var(--legal)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="28" x2="268" y2="28" stroke="var(--sweep)" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+      <line x1="52" y1="92" x2="148" y2="92" stroke="var(--met)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="92" x2="268" y2="92" stroke="var(--np)" stroke-width="5" stroke-linecap="round"/>
+      <polyline points="40,110 40,60 160,60 160,12 300,12" fill="none" stroke="var(--sig)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="40" cy="60" r="11" fill="var(--sig)" stroke="var(--g)" stroke-width="3"/>
+    </svg><div class="maplab"><span style="color:var(--lt)">6 days</span><span style="color:var(--st)">8 hours</span><span style="color:var(--t2)">metered · no parking</span></div></div>
+    <div class="dur"><div><i style="background:var(--d1)"></i><span><1 day</span></div><div><i style="background:var(--d2)"></i><span>1–2 days</span></div><div><i style="background:var(--d3)"></i><span>3–4 days</span></div><div><i style="background:var(--d4)"></i><span>5+ days</span></div></div>
+    <div class="ctrls"><button class="act">I moved the car</button></div>
+    <div class="ctrls"><button class="lnk">Find a spot</button><span class="seg"><span class="on">3D</span><span>Map</span></span><span class="tog"><i></i></span></div>
+  </div>
+
+  <div class="site">
+    <div class="sitehero">
+      <div class="h">Dodge the broom</div>
+      <p>Alternate side parking, handled.</p>
+      <div class="ctrls"><button class="cta" style="">Try Dodger</button><button class="out">See how it works</button></div>
+    </div>
+    <div class="band">
+      <div class="h2">New York writes 1.77 million street-cleaning tickets a year.</div>
+      <div class="bcard"><b>$65</b><span>The fine for a missed sweep</span></div>
+    </div>
+  </div>
+</section>
+<section class="tile" style="--g:#080d12;--s1:#0f1319;--s2:#161b21;--s3:#20242b;--b1:#31363d;--b2:#484e55;--t1:#f4f7fc;--t2:#c1c8d0;--t3:#a8afb7;--act:#f4f7fc;--acti:#080d12;--sig:#FFD60A;--sigi:#080d12;--link:#aac8ff;--sel:#aac8ff;--seli:#080d12;--selt:#011d5b;--legal:#50c88b;--sweep:#ec6359;--met:#c198f0;--warn:#eb9a00;--np:#787e86;--lt:#7ce0a8;--st:#ffb0a6;--wt:#ffb756;--d1:#005d38;--d2:#007a4b;--d3:#00b16f;--d4:#7ce0a8;--sg:#f4f7fc;--ss:#eaedf2;--st1:#011d5b;--st2:#61676e;--sb:#c1c8d0;--cta:#2c5fc4;--ctai:#ffffff;--band:#011d5b;--bandc:#092e77;--bandt:#f2f7ff;--bandt2:#cddfff">
+  <header><h2>C · Paper and ink</h2><p>The landing page moves to a cool white page with ink-blue type and actions; the app keeps slate night grounds. Yellow is a solid fill only: the mark, the car, the route.</p></header>
+
+  <div class="bar"><i style="flex:34;background:#080d12" title="Ground #080d12"></i><i style="flex:18;background:#161b21" title="Surface #161b21"></i><i style="flex:26;background:#011d5b" title="Secondary #011d5b"></i><i style="flex:8;background:#aac8ff" title="Selected #aac8ff"></i><i style="flex:4;background:#FFD60A" title="Yellow #FFD60A"></i><i style="flex:4;background:#50c88b" title="Legal #50c88b"></i><i style="flex:3;background:#ec6359" title="Sweep #ec6359"></i><i style="flex:3;background:#eb9a00" title="Warning #eb9a00"></i></div>
+  <div class="barlab"><span><b style="background:#080d12"></b>Ground<em>#080d12</em></span><span><b style="background:#161b21"></b>Surface<em>#161b21</em></span><span><b style="background:#011d5b"></b>Secondary<em>#011d5b</em></span><span><b style="background:#aac8ff"></b>Selected<em>#aac8ff</em></span><span><b style="background:#FFD60A"></b>Yellow<em>#ffd60a</em></span><span><b style="background:#50c88b"></b>Legal<em>#50c88b</em></span><span><b style="background:#ec6359"></b>Sweep<em>#ec6359</em></span><span><b style="background:#eb9a00"></b>Warning<em>#eb9a00</em></span></div>
+  <div class="ramp"><i style="background:#f2f7ff"></i><i style="background:#e3edff"></i><i style="background:#cddfff"></i><i style="background:#aac8ff"></i><i style="background:#86aef7"></i><i style="background:#6894e6"></i><i style="background:#4a7ad5"></i><i style="background:#2c5fc4"></i><i style="background:#19469e"></i><i style="background:#092e77"></i><i style="background:#011d5b"></i></div>
+
+  <div class="app">
+    <div class="card hero"><div class="k">Good until</div><div class="big">Mon 9:07 PM</div><div class="k">Good for 1d 2h</div></div>
+    <div class="card row"><svg viewBox="0 0 24 24" class="ic"><path d="M8.7 3A6 6 0 0 1 18 8a21 21 0 0 0 .6 5M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7M10.3 21a1.9 1.9 0 0 0 3.4 0M2 2l20 20" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linecap="round"/></svg><div><b>Reminders off</b><span>Nothing will remind you to move</span></div><button class="pill-s">Turn on</button></div>
+    <div class="card map"><svg viewBox="0 0 320 120">
+      <rect width="320" height="120" fill="var(--s1)"/>
+      <g stroke="var(--s3)" stroke-width="14"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="100" x2="320" y2="100"/><line x1="40" y1="0" x2="40" y2="120"/><line x1="160" y1="0" x2="160" y2="120"/><line x1="280" y1="0" x2="280" y2="120"/></g>
+      <line x1="52" y1="28" x2="148" y2="28" stroke="var(--legal)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="28" x2="268" y2="28" stroke="var(--sweep)" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+      <line x1="52" y1="92" x2="148" y2="92" stroke="var(--met)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="92" x2="268" y2="92" stroke="var(--np)" stroke-width="5" stroke-linecap="round"/>
+      <polyline points="40,110 40,60 160,60 160,12 300,12" fill="none" stroke="var(--sig)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="40" cy="60" r="11" fill="var(--sig)" stroke="var(--g)" stroke-width="3"/>
+    </svg><div class="maplab"><span style="color:var(--lt)">6 days</span><span style="color:var(--st)">8 hours</span><span style="color:var(--t2)">metered · no parking</span></div></div>
+    <div class="dur"><div><i style="background:var(--d1)"></i><span><1 day</span></div><div><i style="background:var(--d2)"></i><span>1–2 days</span></div><div><i style="background:var(--d3)"></i><span>3–4 days</span></div><div><i style="background:var(--d4)"></i><span>5+ days</span></div></div>
+    <div class="ctrls"><button class="act">I moved the car</button></div>
+    <div class="ctrls"><button class="lnk">Find a spot</button><span class="seg"><span class="on">3D</span><span>Map</span></span><span class="tog"><i></i></span></div>
+  </div>
+
+  <div class="site">
+    <div class="sitehero">
+      <div class="h">Dodge the broom</div>
+      <p>Alternate side parking, handled.</p>
+      <div class="ctrls"><button class="cta" style="">Try Dodger</button><button class="out">See how it works</button></div>
+    </div>
+    <div class="band">
+      <div class="h2">New York writes 1.77 million street-cleaning tickets a year.</div>
+      <div class="bcard"><b>$65</b><span>The fine for a missed sweep</span></div>
+    </div>
+  </div>
+</section>
+<section class="tile" style="--g:#000000;--s1:#0b0b0b;--s2:#161616;--s3:#202020;--b1:#ffffff14;--b2:#ffffff24;--t1:#ffffff;--t2:#9b9b9b;--t3:#666666;--act:#ffffff;--acti:#000000;--sig:#FFD60A;--sigi:#000000;--link:#ffffff;--sel:#FFD60A;--seli:#000000;--selt:#ffd60a14;--legal:#32ae71;--sweep:#e97762;--met:#b933ad;--warn:#f4a636;--np:#6b6b6b;--lt:#32ae71;--st:#e97762;--wt:#f4a636;--d1:#e97762;--d2:#FFD60A;--d3:#98c23e;--d4:#32ae71;--sg:#000000;--ss:#161616;--st1:#ffffff;--st2:#9b9b9b;--sb:#ffffff24;--cta:#ffffff;--ctai:#000000;--band:#000000;--bandc:#161616;--bandt:#ffffff;--bandt2:#9b9b9b">
+  <header><h2>Today</h2><p>Brand v0.1: black, grays and Dodger yellow on everything that matters.</p></header>
+
+  <div class="bar"><i style="flex:34;background:#000000" title="Ground #000000"></i><i style="flex:18;background:#161616" title="Surface #161616"></i><i style="flex:26;background:#202020" title="Surface 3 #202020"></i><i style="flex:8;background:#FFD60A" title="Selected #FFD60A"></i><i style="flex:4;background:#FFD60A" title="Yellow #FFD60A"></i><i style="flex:4;background:#32ae71" title="Legal #32ae71"></i><i style="flex:3;background:#e97762" title="Sweep #e97762"></i><i style="flex:3;background:#f4a636" title="Warning #f4a636"></i></div>
+  <div class="barlab"><span><b style="background:#000000"></b>Ground<em>#000000</em></span><span><b style="background:#161616"></b>Surface<em>#161616</em></span><span><b style="background:#202020"></b>Surface 3<em>#202020</em></span><span><b style="background:#FFD60A"></b>Selected<em>#ffd60a</em></span><span><b style="background:#FFD60A"></b>Yellow<em>#ffd60a</em></span><span><b style="background:#32ae71"></b>Legal<em>#32ae71</em></span><span><b style="background:#e97762"></b>Sweep<em>#e97762</em></span><span><b style="background:#f4a636"></b>Warning<em>#f4a636</em></span></div>
+  <div class="ramp none">No secondary color</div>
+
+  <div class="app">
+    <div class="card hero"><div class="k">Good until</div><div class="big">Mon 9:07 PM</div><div class="k">Good for 1d 2h</div></div>
+    <div class="card row"><svg viewBox="0 0 24 24" class="ic"><path d="M8.7 3A6 6 0 0 1 18 8a21 21 0 0 0 .6 5M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7M10.3 21a1.9 1.9 0 0 0 3.4 0M2 2l20 20" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linecap="round"/></svg><div><b>Reminders off</b><span>Nothing will remind you to move</span></div><button class="pill-s">Turn on</button></div>
+    <div class="card map"><svg viewBox="0 0 320 120">
+      <rect width="320" height="120" fill="var(--s1)"/>
+      <g stroke="var(--s3)" stroke-width="14"><line x1="0" y1="20" x2="320" y2="20"/><line x1="0" y1="100" x2="320" y2="100"/><line x1="40" y1="0" x2="40" y2="120"/><line x1="160" y1="0" x2="160" y2="120"/><line x1="280" y1="0" x2="280" y2="120"/></g>
+      <line x1="52" y1="28" x2="148" y2="28" stroke="var(--legal)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="28" x2="268" y2="28" stroke="var(--sweep)" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/>
+      <line x1="52" y1="92" x2="148" y2="92" stroke="var(--met)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="172" y1="92" x2="268" y2="92" stroke="var(--np)" stroke-width="5" stroke-linecap="round"/>
+      <polyline points="40,110 40,60 160,60 160,12 300,12" fill="none" stroke="var(--sig)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="40" cy="60" r="11" fill="var(--sig)" stroke="var(--g)" stroke-width="3"/>
+    </svg><div class="maplab"><span style="color:var(--lt)">6 days</span><span style="color:var(--st)">8 hours</span><span style="color:var(--t2)">metered · no parking</span></div></div>
+    <div class="dur"><div><i style="background:var(--d1)"></i><span><1 day</span></div><div><i style="background:var(--d2)"></i><span>1–2 days</span></div><div><i style="background:var(--d3)"></i><span>3–4 days</span></div><div><i style="background:var(--d4)"></i><span>5+ days</span></div></div>
+    <div class="ctrls"><button class="act">I moved the car</button></div>
+    <div class="ctrls"><button class="lnk">Find a spot</button><span class="seg"><span class="on">3D</span><span>Map</span></span><span class="tog"><i></i></span></div>
+  </div>
+
+  <div class="site">
+    <div class="sitehero">
+      <div class="h">Dodge the broom</div>
+      <p>Alternate side parking, handled.</p>
+      <div class="ctrls"><button class="cta" style="box-shadow:0 0 8px rgba(255,214,10,.55),0 0 20px rgba(255,214,10,.25),0 0 40px rgba(255,214,10,.1);">Try Dodger</button><button class="out">See how it works</button></div>
+    </div>
+    <div class="band">
+      <div class="h2">New York writes 1.77 million street-cleaning tickets a year.</div>
+      <div class="bcard"><b>$65</b><span>The fine for a missed sweep</span></div>
+    </div>
+  </div>
+</section>
+</div></body></html>

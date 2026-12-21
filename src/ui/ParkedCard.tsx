@@ -266,7 +266,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
 type Stage = 'calm' | 'due' | 'late'
 /** Minutes before the deadline when Find a spot takes over as the main button. */
 const DUE_MINUTES = 45
-const CURB_COLOR: Record<Stage, string> = { calm: BRAND.legal, due: BRAND.yellow, late: BRAND.sweep }
+const CURB_COLOR: Record<Stage, string> = { calm: BRAND.legal, due: BRAND.warning, late: BRAND.sweep }
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' })
 
