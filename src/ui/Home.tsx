@@ -12,6 +12,7 @@ import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
 import { bearing, bearingAt, clearUntil, locateOnLine, overpassLayers, sliceLine } from '../engine/line.ts'
+import { addFix, isDrivingSpeed, isOffRoute, locateOnRoute, ON_ROUTE_M } from '../engine/reroute.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -35,7 +36,7 @@ import { AT_CAR_M, geoPermission, locate, phoneDistanceFrom, useGeoPermission } 
 import { Wordmark } from './Logo.tsx'
 import { useAutoPark } from './useAutoPark.ts'
 import { clearOpenDrive, dismissParkGuess, loadOpenDrive, useParkGuess } from './useParkGuess.ts'
-import { forgottenSpot, guessFace } from '../engine/parkGuess.ts'
+import { forgottenSpot, guessFace, type Fix } from '../engine/parkGuess.ts'
 import { useViewSwitch } from './useViewSwitch.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { HomeSetup } from './HomeSetup.tsx'
@@ -115,6 +116,8 @@ export function Home() {
   /** What the current drive was planned for; null for a preview, which never reroutes. */
   const [request, setRequest] = useState<FindRequest | null>(null)
   const [rerouting, setRerouting] = useState(false)
+  /** The last reroute failed: say so, and try again. */
+  const [rerouteFailed, setRerouteFailed] = useState(false)
   // Curbs checked on this drive, across reroutes and extra stretches, so a new plan doesn't send you back to them.
   const checked = useRef(new Set<string>())
   /** Show the whole drive ahead instead of just the next stretch. */
@@ -372,7 +375,14 @@ export function Home() {
     }
   }, [route, current])
 
-  const me = useMyPosition(!!route)
+  const { me, driving: atDrivingSpeed } = useMyPosition(!!route)
+  // Once a drive is under way (moving at driving speed, or on the route), the phone is the car: plans start from it,
+  // not from where the car was parked. Before that, they start at the parked car. Stays on until the drive ends.
+  const [inCar, setInCar] = useState(false)
+  if (!route && inCar) setInCar(false)
+  if (route && request && atDrivingSpeed && !inCar) setInCar(true)
+  /** Where a plan made now starts, while a drive is open: you, once you're in the car. */
+  const phoneStart = route && request && inCar && me ? me : null
   // Route options shows over the map, not the street: the map takes the tap for somewhere else, and opening options
   // right after a route doesn't wait on the street being built.
   const show3d = !!route?.path && !!current && !parking && prefs.driveView === '3d' && panel !== 'options'
@@ -410,13 +420,13 @@ export function Home() {
   // turned toward a marked start, with a dashed line to it; the first view keeps both in frame.
   const follow = useMemo(() => {
     if (!route?.path || !current) return null
-    const hit = me ? locateOnLine(route.polyline, me, current.fromM - 50, current.toM + 30) : null
-    const onRoute = !!hit && hit.offM < 40
+    const hit = me ? locateOnRoute(route.polyline, me, current.fromM, current.toM) : null
+    const onRoute = !!hit && hit.offM < ON_ROUTE_M
     const fromM = onRoute ? Math.min(Math.max(current.fromM, hit.alongM), current.toM) : current.fromM
     const ahead = sliceLine(route.polyline, fromM, Math.max(current.toM, fromM + 120))
     // Until you've joined the route the car is where the drive starts (the parked car); where your phone is doesn't
-    // count until you're driving it.
-    const origin = onRoute ? null : driveFrom
+    // count until you're driving. Then the phone is the car.
+    const origin = onRoute ? null : inCar && me ? me : driveFrom
     const legStart = ahead[0]
     const gap = origin ? haversineMeters(origin, legStart) : Infinity
     // Farther than this, you're somewhere else entirely: show the leg on its own.
@@ -425,7 +435,7 @@ export function Home() {
       bearing: bearingAt(route.polyline, Math.min(fromM + 5, current.toM)),
       points: onRoute ? [me!, ...ahead] : origin && near ? [origin, ...ahead] : ahead,
       progressM: onRoute ? hit.alongM : null,
-      offRoute: !!me && !onRoute,
+      hit,
       car: onRoute
         ? // On the route, the car sits on the road and points along it.
           {
@@ -438,13 +448,14 @@ export function Home() {
       approach: origin && near && gap > 12 ? [origin, legStart] : null,
       start: onRoute ? null : legStart,
     }
-  }, [route, current, me, driveFrom])
+  }, [route, current, me, driveFrom, inCar])
 
   // Off the route for a few seconds (a wrong turn, a blocked street): plan again from here, for the same goal,
-  // leaving out the blocks already checked.
-  // A parked car usually starts a little way from the first leg, so only count leaving once you've joined it.
+  // leaving out the blocks already checked. Before you've joined the route that only counts while driving
+  // (reroute.ts): walking to the car isn't leaving it, but driving somewhere else entirely is.
   const [joined, setJoined] = useState<Route | null>(null)
   if (route && follow?.progressM != null && joined !== route) setJoined(route)
+  if (route && request && joined === route && !inCar) setInCar(true)
   // Driven to the end of the last block without parking: ask whether to keep looking, once per route. Driving on past
   // the end isn't "off the route" then, so it doesn't plan again by itself.
   const [endedOn, setEndedOn] = useState<Route | null>(null)
@@ -461,26 +472,51 @@ export function Home() {
       minutes_driving: d ? Math.round((Date.now() - d.startedAt) / 60_000) : null,
     })
   }, [endedOn])
-  const offRoute = !!follow?.offRoute && joined === route && !ended
+  const offRoute =
+    !!follow && !!me && !!request && !ended && isOffRoute(follow.hit, { joined: joined === route, driving: inCar })
   const checkedSoFar = (upTo: number) => {
     for (const st of steps.slice(0, upTo)) for (const x of st.sides) checked.current.add(x.faceId)
     return [...checked.current]
   }
   const replan = useRef<() => void>(() => {})
   const lastReroute = useRef<LngLat | null>(null)
+  const routeNow = useRef(route)
   useEffect(() => {
+    routeNow.current = route
     replan.current = () => {
       if (!route || !request || !me || rerouting) return
-      // Planning again from the same spot gives the same answer (a start a little way off any street, say).
+      // Planning again from the same spot gives the same answer (a start a little way off any street, say). A failed
+      // plan clears this, so it tries again.
       if (lastReroute.current && haversineMeters(lastReroute.current, me) < 40) return
       lastReroute.current = me
+      const from = route
+      const wasJoined = joined === route
       setRerouting(true)
       plan(prefs, { ...request, start: me, startAt: new Date(), skipFaces: checkedSoFar(at) })
-        .then((r) => setRoute(r))
-        .catch(() => {})
+        .then((r) => {
+          // Ended, or planned again some other way, while this ran: leave that alone.
+          if (routeNow.current !== from) return
+          setDriveFrom(me)
+          setRerouteFailed(false)
+          setRoute(r)
+          track('route_rerouted', {
+            route_id: currentDrive()?.routeId ?? null,
+            joined: wasJoined,
+            stops: r.stops.length,
+          })
+        })
+        .catch((e) => {
+          lastReroute.current = null
+          if (routeNow.current === from) setRerouteFailed(true)
+          track('route_reroute_failed', {
+            route_id: currentDrive()?.routeId ?? null,
+            failure_reason: e instanceof PlanError ? e.message.slice(0, 100) : 'unexpected',
+          })
+        })
         .finally(() => setRerouting(false))
     }
   })
+  if (rerouteFailed && !offRoute) setRerouteFailed(false)
 
   const [extending, setExtending] = useState(false)
   // Drives are planned a short stretch at a time; at the end, plan the next one from here.
@@ -499,10 +535,12 @@ export function Home() {
       .catch((e) => setError(planErrorText(e, 'Couldn’t plan more blocks. Try again.')))
       .finally(() => setExtending(false))
   }
+  // Off the route for REROUTE_AFTER_MS: plan again, and keep trying while still off it (after a failed plan, or after
+  // driving on past a new route without taking it).
   useEffect(() => {
     if (!offRoute) return
-    const id = setTimeout(() => replan.current(), REROUTE_AFTER_MS)
-    return () => clearTimeout(id)
+    const id = setInterval(() => replan.current(), REROUTE_AFTER_MS)
+    return () => clearInterval(id)
   }, [offRoute, route])
 
   useEffect(() => {
@@ -533,9 +571,11 @@ export function Home() {
       // now starts where you are, and a preview for later from home. With a car, location is only asked for while
       // undecided, so the drive can follow you; a denied answer doesn't stop the plan.
       const later = first.startAt != null
-      const ask = !again && !later && (!car || geoPermission() === 'prompt')
+      // Mid-drive, once you're in the car, the phone is the car: a new plan (Route options, Try again) starts there.
+      const inCarAt = !again && !later ? phoneStart : null
+      const ask = !again && !later && !inCarAt && (!car || geoPermission() === 'prompt')
       const here = ask ? await locate('route') : null
-      let start = again?.start ?? car?.at ?? here ?? home!
+      let start = again?.start ?? inCarAt ?? car?.at ?? here ?? home!
       // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
       // offered there plans again from the same start, with a shorter build.
       let req = first
@@ -879,6 +919,7 @@ export function Home() {
         approach={full || held || guessFrame ? null : follow?.approach}
         start={full || held || guessFrame ? null : follow?.start}
         follow={full || guessFrame ? null : follow}
+        followKey={routeKey(route)}
         frame={
           guessFrame ??
           (full
@@ -1119,7 +1160,15 @@ export function Home() {
                     }
                   : undefined
               }
-              notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error}
+              notice={
+                rerouting
+                  ? 'Off the route. Finding a new way…'
+                  : rerouteFailed
+                    ? 'Couldn’t find a new way. Trying again…'
+                    : offRoute
+                      ? 'Off the route'
+                      : error
+              }
             />
           ) : panel === 'alerts' ? (
             <AlertsPanel car={car} onBack={() => setPanel(null)} />
@@ -1193,7 +1242,9 @@ function useFollowDrive(route: Route | null, steps: DriveStep[], at: number, set
         const p: LngLat = [pos.coords.longitude, pos.coords.latitude]
         // Only as far as the next stop: the drive passes some streets more than once (the car's own block, often).
         const horizon = steps[Math.min(at + 1, steps.length - 1)].toM
-        const hit = locateOnLine(route.polyline, p, cur.fromM - 50, horizon)
+        let hit = locateOnLine(route.polyline, p, cur.fromM - 50, horizon)
+        // Driven ahead to a later block (a different way there, say): that's progress too.
+        if (!hit || hit.offM > 30) hit = locateOnLine(route.polyline, p, horizon)
         if (!hit || hit.offM > 30 || hit.alongM < cur.toM + 15) return
         const i = steps.findIndex((st) => st.toM >= hit.alongM)
         if (i > at) setStep(i)
@@ -1215,20 +1266,25 @@ function routeKey(r: Route | null): number {
   return k
 }
 
-/** Where you are while a drive is open, for the blue dot. */
-function useMyPosition(active: boolean): LngLat | null {
-  const [me, setMe] = useState<LngLat | null>(null)
+/** Where you are while a drive is open, for the blue dot, and whether you're moving at driving speed. */
+function useMyPosition(active: boolean): { me: LngLat | null; driving: boolean } {
+  const [state, setState] = useState<{ me: LngLat | null; driving: boolean }>({ me: null, driving: false })
   useEffect(() => {
     if (!active || geoPermission() !== 'granted') return
+    let fixes: Fix[] = []
     const id = navigator.geolocation.watchPosition(
-      (pos) => setMe([pos.coords.longitude, pos.coords.latitude]),
+      (pos) => {
+        const at: LngLat = [pos.coords.longitude, pos.coords.latitude]
+        fixes = addFix(fixes, { at, t: pos.timestamp || Date.now(), speed: pos.coords.speed })
+        setState({ me: at, driving: isDrivingSpeed(fixes) })
+      },
       undefined,
       { enableHighAccuracy: true, maximumAge: 2000 },
     )
     return () => {
       navigator.geolocation.clearWatch(id)
-      setMe(null)
+      setState({ me: null, driving: false })
     }
   }, [active])
-  return me
+  return state
 }
