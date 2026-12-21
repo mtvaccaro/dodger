@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 import { mockGps } from './scripts/dev/mockGps.ts'
+import { aspPage } from './scripts/dev/aspPage.ts'
 import { execSync } from 'node:child_process'
 import { relative } from 'node:path'
 
@@ -22,6 +23,7 @@ export default defineConfig({
   plugins: [
     react(),
     mockGps(),
+    aspPage(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'badge-96.png'],

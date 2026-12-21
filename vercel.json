@@ -4,6 +4,10 @@
     { "path": "/api/cron/promote", "schedule": "0 9 * * *" },
     { "path": "/api/asp/poll", "schedule": "0 10 * * *" }
   ],
+  "rewrites": [
+    { "source": "/asp", "destination": "/api/asp/page" },
+    { "source": "/asp/", "destination": "/api/asp/page" }
+  ],
   "headers": [
     {
       "source": "/app/push-sw.js",
