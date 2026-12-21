@@ -1,14 +1,12 @@
 import { Callout } from './Callout.tsx'
-import { Ban, CircleAlert, CircleDollarSign, MapPinned, Sparkles } from 'lucide-react'
+import { Ban, CarFront, CircleAlert, CircleDollarSign, MapPinned, Sparkles } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
 import {
   CalendarClock,
   ChartNoAxesColumn,
-  Expand,
   House,
   MapPin,
   Settings,
-  Shrink,
   SlidersHorizontal,
 } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
@@ -526,7 +524,7 @@ export function Home() {
       const later = first.startAt != null
       const ask = !later && (!car || geoPermission() === 'prompt')
       const here = ask ? await locate('route') : null
-      const start = car?.at ?? here ?? home!
+      let start = car?.at ?? here ?? home!
       // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
       // offered there plans again from the same start, with a shorter build.
       let req = first
@@ -570,6 +568,12 @@ export function Home() {
           setReveal((v) => v && { ...v, leaving: true })
           break
         }
+        // The saved spot is wrong: plan again from where the phone is, which is usually at the car.
+        if (c.id === 'carmoved') {
+          const at = await locate('route')
+          if (at) start = at
+          continue
+        }
         const next = changeRequest(c.id, req)
         if (next) {
           req = next
@@ -608,10 +612,6 @@ export function Home() {
     if (id === 'closer') return { ...req, mode: 'quick', target: null }
     if (id === 'longest') return { ...req, mode: 'max', target: null }
     if (id === 'meters' || id === 'nometers') return { ...req, metered: id === 'meters' }
-    if (id === 'farther' || id === 'nearer') {
-      prefs.set({ expandRed: id === 'farther' })
-      return req
-    }
     return null
   }
 
@@ -627,9 +627,7 @@ export function Home() {
         ? [{ id: 'closer', label: req.near ? 'Keep it closer to there' : 'Keep it closer to home', icon: House }]
         : []),
       ...(req.mode !== 'max' ? [{ id: 'longest', label: 'Find the longest stay', icon: CalendarClock }] : []),
-      prefs.expandRed
-        ? { id: 'nearer', label: 'Stay within my walk', icon: Shrink }
-        : { id: 'farther', label: 'Look a bit farther out', icon: Expand },
+      ...(car && !req.startAt ? [{ id: 'carmoved', label: 'My car is somewhere else', icon: CarFront }] : []),
       ...(req.near ? [] : [meters]),
       { id: 'elsewhere', label: 'Park near somewhere else', icon: MapPin },
       { id: 'options', label: 'More options', icon: SlidersHorizontal },
@@ -803,7 +801,7 @@ export function Home() {
           onChoose={(c) => revealChoice.current(c)}
           onExit={() => setReveal(null)}
           onHowItWorks={() => setIntro({ again: true })}
-          car={car && !reveal.req.startAt ? car.at : null}
+          car={car && !reveal.req.startAt ? reveal.start : null}
         />
       )}
       {awayAsk && (
@@ -1059,26 +1057,13 @@ export function Home() {
                 pickNear(p.at, p.title)
                 setFocus(p.at)
               }}
-              car={car}
               busy={busy}
               disabled={!ds}
               error={error}
               onPlan={findParking}
               onBack={() => setPanel(null)}
               initial={request}
-            >
-              <label className="toggle">
-                <input
-                  type="checkbox"
-                  checked={prefs.expandRed}
-                  onChange={(e) => prefs.set({ expandRed: e.target.checked })}
-                />
-                <span className="toggle-text">
-                  <b>Search farther blocks</b>
-                  <small>Up to a {prefs.zones.red} min walk</small>
-                </span>
-              </label>
-            </FindSpot>
+            />
           ) : route ? (
             <DriveGuide
               steps={steps}
