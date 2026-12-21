@@ -200,7 +200,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
               </ul>
               <div className="fr-grow" />
               <p className="hint small fr-fine">
-                Today, GPS stays on this phone.{' '}
+                Your GPS track stays on this phone.{' '}
                 <button className="text-link" onClick={() => setPrivacy(true)}>
                   What Dodger stores
                 </button>
@@ -273,7 +273,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             <ChevronRight size={18} />
           </button>
           <div className="fr-grow" />
-          <p className="hint small">Today, your location stays on this phone.</p>
+          <p className="hint small">Dodger finds your block on this phone. Signed in, the spot you save goes to your account.</p>
           <button
             className="ghost small"
             onClick={() => {
