@@ -87,7 +87,7 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
   },
 ]
 
-export const PRIVACY_EMAIL = 'help@dodger.nyc'
+export const PRIVACY_EMAIL = 'hello@dodger.nyc'
 
 export const PRIVACY_ID_TITLE = 'Your device ID'
 

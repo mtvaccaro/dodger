@@ -66,7 +66,7 @@ let vapidSet = false
 function vapid() {
   if (vapidSet) return
   webpush.setVapidDetails(
-    env('VAPID_SUBJECT') ?? 'mailto:help@dodger.nyc',
+    env('VAPID_SUBJECT') ?? 'mailto:hello@dodger.nyc',
     env('VAPID_PUBLIC_KEY'),
     env('VAPID_PRIVATE_KEY'),
   )
