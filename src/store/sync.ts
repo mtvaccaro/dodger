@@ -27,7 +27,7 @@ function loadMeta(): Meta {
 const saveMeta = (m: Meta) => localStorage.setItem(META, JSON.stringify(m))
 
 let applying = false
-let running: Promise<void> | null = null
+let running: Promise<boolean> | null = null
 let again = false
 let timer: ReturnType<typeof setTimeout> | undefined
 let started = false
@@ -38,21 +38,28 @@ const hydrated = () =>
     useParking.persist.hasHydrated() ? resolve() : useParking.persist.onFinishHydration(() => resolve()),
   )
 
-/** Run one sync now, or right after the one in flight. Resolves when it's done; never throws. */
-export function syncNow(): Promise<void> {
+/**
+ * Run one sync now, or right after the one in flight. Resolves true when the server has everything this device has,
+ * false when it couldn't be reached or refused; never throws.
+ */
+export function syncNow(): Promise<boolean> {
   if (running) {
     again = true
     return running
   }
   running = (async () => {
+    let ok = false
     do {
       again = false
       try {
         await syncOnce()
+        ok = true
       } catch (e) {
+        ok = false
         if (!(e instanceof ApiError)) console.warn('sync', e)
       }
     } while (again && signedIn())
+    return ok && signedIn()
   })().finally(() => (running = null))
   return running
 }

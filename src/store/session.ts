@@ -73,6 +73,8 @@ async function call<T>(method: string, path: string, body?: unknown, token?: str
 async function me<T>(method: string, path: string, body?: unknown): Promise<T> {
   const s = useSession.getState()
   if (!s.session || s.status !== 'signed-in') throw new ApiError(401)
+  // The dev server's faked session (?auth=signed-in) has no server behind it.
+  if (s.session.token === 'dev-fake') throw new ApiError(0)
   try {
     return (await call<T>(method, path, body, s.session.token)).data
   } catch (e) {
