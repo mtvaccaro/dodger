@@ -5,7 +5,7 @@ import { fmtWhen } from './format.ts'
 import { isStandalone } from './platform.ts'
 
 /**
- * Matt's Note tool: on his phone only (unlocked with NOTES_KEY in Settings), a tab on the screen's edge sends a line,
+ * Matt's Note tool: on his phone only (unlocked with NOTES_KEY on the You tab), a tab on the screen's edge sends a line,
  * a picture of the screen and where it was taken to the "Matt's UX notes" page in Notion (api/notes.js).
  */
 const KEY = 'dodger.notesKey'

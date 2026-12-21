@@ -1,14 +1,7 @@
 import { Callout } from './Callout.tsx'
 import { Ban, CarFront, CircleAlert, CircleDollarSign, MapPinned, Sparkles } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
-import {
-  CalendarClock,
-  ChartNoAxesColumn,
-  House,
-  MapPin,
-  Settings,
-  SlidersHorizontal,
-} from 'lucide-react'
+import { CalendarClock, House, MapPin, SlidersHorizontal } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
@@ -33,7 +26,9 @@ import { FindSpot, type FindRequest } from './FindSpot.tsx'
 import { postScene } from '../dev/mockGps.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
-import { StatsSheet, StreakChip } from './StatsSheet.tsx'
+import { StatsPage, StreakChip } from './StatsPage.tsx'
+import { TabBar, type Tab } from './TabBar.tsx'
+import { YouPage } from './YouPage.tsx'
 import { DEFAULT_FIND, plan, PlanError, planErrorText } from './planner.ts'
 import { AT_CAR_M, geoPermission, locate, phoneDistanceFrom, useGeoPermission } from './location.ts'
 import { Wordmark } from './Logo.tsx'
@@ -46,8 +41,6 @@ import { HomeSetup } from './HomeSetup.tsx'
 import { isFirstRoute, markFirstRouteSeen } from './firstRoute.ts'
 import { VictoryLap } from './VictoryLap.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
-import { PrivacyNote } from './PrivacyNote.tsx'
-import { SettingsPanel } from './SettingsPanel.tsx'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
@@ -63,7 +56,8 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 
 // Dev only: `?film` takes the drawer off the 3D drive, for recording the landing page's clips.
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
-// Dev only: `?panel=alerts`, `?panel=settings` or `?panel=privacy` opens Reminders, Settings or the privacy note.
+// Dev only: `?panel=alerts` opens Reminders over Home; `?panel=settings` the You tab, and `?panel=privacy` the privacy
+// note in it.
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
 // Dev only: `?build=first` or `?build=short` makes the next route build the first one (it explains each step) or a
 // later one, whatever this browser has seen.
@@ -84,10 +78,11 @@ export function Home() {
   const ds = useDataset()
   const walk = useWalkZones(ds, prefs.home, prefs.zones, MARK_AREAS ? prefs.paintedCells : {})
   const [selected, setSelected] = useState<string | null>(null)
-  /** Extra screens: route options in a drive; Reminders and Settings over the parked car or home. */
-  const [panel, setPanel] = useState<'options' | 'alerts' | 'settings' | 'privacy' | null>(() =>
-    devPanel === 'alerts' || devPanel === 'settings' || devPanel === 'privacy' ? devPanel : null,
-  )
+  /** Extra screens: route options in a drive; Reminders over the parked car or home. */
+  const [panel, setPanel] = useState<'options' | 'alerts' | null>(() => (devPanel === 'alerts' ? devPanel : null))
+  /** The tab bar's page: Home, Stats or You (settings). */
+  const [tab, setTab] = useState<Tab>(() => (devPanel === 'settings' || devPanel === 'privacy' ? 'you' : 'home'))
+  const [youKey, setYouKey] = useState(0)
   const [route, setRoute] = useState<Route | null>(null)
   const [busy, setBusy] = useState(false)
   /** The route being built, shown for a few seconds before a drive starts (RouteReveal). */
@@ -102,9 +97,7 @@ export function Home() {
     explain: boolean
     /** Start was tapped: the drive takes over under the fade. */
     leaving?: boolean
-  } | null>(
-    null,
-  )
+  } | null>(null)
   // The reveal owns the camera and the screen until Start. A drive already going (planning again from its options)
   // stays out of the way: no following the car, no 3D view keeping the map at street level, no old route underneath.
   const held = !!reveal && !reveal.leaving
@@ -147,7 +140,14 @@ export function Home() {
   const [after, setAfter] = useState<{ car: ParkedCar; lap: Lap | null; stage: 'ask' | 'lap' } | null>(null)
   const finishAfter = () => {
     setAfter(null)
-    toast({ content: <SavedToastText />, onTap: () => setPanel('alerts'), tapLabel: 'Open reminders' })
+    toast({
+      content: <SavedToastText />,
+      onTap: () => {
+        setTab('home')
+        setPanel('alerts')
+      },
+      tapLabel: 'Open reminders',
+    })
   }
   /** After Save spot: what comes next, given where the spot came from and what this device said about reminders. */
   const afterSave = (lap: Lap | null) => {
@@ -178,7 +178,6 @@ export function Home() {
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
   const auto = useAutoPark(!car && !parking && geo === 'granted')
-  const [showStats, setShowStats] = useState(false)
   /** Parked: the spot on the full map, opened from the spot on Home. */
   const [mapOpen, setMapOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('map'))
 
@@ -255,7 +254,12 @@ export function Home() {
   // Parked and walked off without Save spot: ask during the drive when it looks parked, or the next time the app opens.
   const openGuess = (spot: { at: LngLat | null; since: number }, later: boolean, faces: string[]) => {
     const f = spot.at && ds ? guessFace(ds, spot.at, faces) : null
-    setParking({ point: f ? spot.at : null, faceId: f?.id ?? null, locating: false, guess: { since: spot.since, later } })
+    setParking({
+      point: f ? spot.at : null,
+      faceId: f?.id ?? null,
+      locating: false,
+      guess: { since: spot.since, later },
+    })
     if (spot.at) setFocus(spot.at)
     track('park_guess_shown', {
       when: later ? 'later' : 'drive',
@@ -594,8 +598,7 @@ export function Home() {
       if (then !== 'drive') preview.current = { start, route: planned, req }
       setSearchStartedAt(driving ? Date.now() : null)
       if (driving) startDrive(routeId)
-      if (driving)
-        track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView })
+      if (driving) track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView })
       if (then === 'elsewhere') setNearMode('other')
       setPanel(then === 'drive' ? null : 'options')
     } catch (e) {
@@ -669,12 +672,14 @@ export function Home() {
   }
 
   // Find a spot is open with "Somewhere else" picked: a tap on the map sets where you're headed.
-  const choosingNear = nearMode === 'other' && !!route && panel === 'options' && !parking && !showStats && !selected
+  const choosingNear = nearMode === 'other' && !!route && panel === 'options' && !parking && !selected
 
   const face = selected ? byId.get(selected) : null
   // Home is a page of its own over the map; the map shows for a drive, saving a spot, a tapped curb or the spot itself.
   const onHome = !route && !parking && !selected && !reveal && !(mapOpen && car)
-  const sheetOpen = !onHome || showStats || panel === 'settings' || panel === 'alerts' || panel === 'privacy'
+  const sheetOpen = !onHome || panel === 'alerts'
+  // The tab bar: only on the three pages, never over a sheet, a drive, Save spot or what follows it.
+  const showTabs = onHome && !sheetOpen && !nearAsk && !after && !lap && !awayAsk
   const carFace = car ? byId.get(car.faceId) : undefined
   const carSide = ds && carFace ? curbCompass(ds, carFace) : null
   const stop = selected ? stopById.get(selected) : null
@@ -781,7 +786,7 @@ export function Home() {
 
   return (
     <div
-      className={`app${reveal ? ' revealing' : ''}${held ? ' reveal-held' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}
+      className={`app${showTabs ? ' with-tabs' : ''}${reveal ? ' revealing' : ''}${held ? ' reveal-held' : ''}${film && prefs.driveView === '3d' && route ? ' film3d' : ''}`}
     >
       {reveal && ds && map && (
         <RouteReveal
@@ -834,19 +839,10 @@ export function Home() {
       )}
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} history={moves} onDone={() => setLap(null)} />}
       {after?.stage === 'ask' && car && (
-        <ReminderAsk
-          car={car}
-          onDone={() => (after.lap ? setAfter({ ...after, stage: 'lap' }) : finishAfter())}
-        />
+        <ReminderAsk car={car} onDone={() => (after.lap ? setAfter({ ...after, stage: 'lap' }) : finishAfter())} />
       )}
       {after?.stage === 'lap' && after.lap && (
-        <VictoryLap
-          lap={after.lap}
-          car={after.car}
-          ds={ds}
-          history={moves}
-          onDone={() => finishAfter()}
-        />
+        <VictoryLap lap={after.lap} car={after.car} ds={ds} history={moves} onDone={() => finishAfter()} />
       )}
       <MapView
         home={prefs.home}
@@ -924,7 +920,11 @@ export function Home() {
           </button>
         </div>
       )}
-      {onHome && (
+      {onHome && tab === 'stats' && <StatsPage />}
+      {onHome && tab === 'you' && (
+        <YouPage key={youKey} car={car} initial={devPanel === 'privacy' && !youKey ? 'privacy' : 'main'} />
+      )}
+      {onHome && tab === 'home' && (
         <main className="home-page">
           {car ? (
             <ParkedCard
@@ -940,7 +940,7 @@ export function Home() {
             />
           ) : (
             <>
-              <StreakChip onClick={() => setShowStats(true)} />
+              <StreakChip onClick={() => setTab('stats')} />
               <h1 className="home-title">No spot saved</h1>
               <p className="home-sub">Save where you parked and Dodger tells you when to move.</p>
               <div className="home-grow" />
@@ -959,38 +959,36 @@ export function Home() {
       )}
       <div className="topbar" hidden={!!route}>
         <Wordmark />
-        <span className="actions">
-          <button className="round-btn" onClick={() => setShowStats(true)} aria-label="Stats">
-            <ChartNoAxesColumn size={20} />
-          </button>
-          <button className="round-btn" onClick={() => setPanel('settings')} aria-label="Settings">
-            <Settings size={20} />
-          </button>
-        </span>
       </div>
+      {showTabs && (
+        <TabBar
+          tab={tab}
+          onTab={(t) => {
+            // You again from inside Reminders or Privacy: back to the You list.
+            if (t === 'you' && tab === 'you') setYouKey((k) => k + 1)
+            setTab(t)
+          }}
+        />
+      )}
       {sheetOpen && (
         <Sheet
-          fixed={!!route && !parking && !selected && !showStats}
+          fixed={!!route && !parking && !selected}
           screen={
-            showStats
-              ? 'stats'
-              : parking
-                ? 'park'
-                : selected
-                  ? `face:${selected}`
-                  : route
-                    ? `route:${showList ? 'list' : at}`
-                    : panel === 'settings' || panel === 'alerts' || panel === 'privacy'
-                      ? panel
-                      : car
-                        ? 'car'
-                        : 'home'
+            parking
+              ? 'park'
+              : selected
+                ? `face:${selected}`
+                : route
+                  ? `route:${showList ? 'list' : at}`
+                  : panel === 'alerts'
+                    ? panel
+                    : car
+                      ? 'car'
+                      : 'home'
           }
           onInset={setSheetH}
         >
-          {showStats ? (
-            <StatsSheet onClose={() => setShowStats(false)} />
-          ) : parking ? (
+          {parking ? (
             <ParkFlow
               face={parking.faceId ? (byId.get(parking.faceId) ?? null) : null}
               point={parking.point}
@@ -1111,15 +1109,6 @@ export function Home() {
               }
               notice={rerouting ? 'Off the route. Finding a new way…' : offRoute && request ? 'Off the route' : error}
             />
-          ) : panel === 'settings' ? (
-            <SettingsPanel
-              onReminders={() => setPanel('alerts')}
-              onHome={() => prefs.set({ onboarded: false })}
-              onPrivacy={() => setPanel('privacy')}
-              onBack={() => setPanel(null)}
-            />
-          ) : panel === 'privacy' ? (
-            <PrivacyNote onBack={() => setPanel('settings')} backLabel="Back" />
           ) : panel === 'alerts' ? (
             <AlertsPanel car={car} onBack={() => setPanel(null)} />
           ) : car ? (

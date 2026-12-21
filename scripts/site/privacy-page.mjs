@@ -63,7 +63,7 @@ export function renderPrivacyPage() {
 ${sections}
 
 <h2>${esc(PRIVACY_ID_TITLE)}</h2>
-<p>${linked(PRIVACY_ID_HELP.replace('this ID', 'your device ID'))} In the app it’s under Settings, Privacy.</p>
+<p>${linked(PRIVACY_ID_HELP.replace('this ID', 'your device ID'))} In the app it’s under You, Privacy.</p>
 <p class="id" id="device" hidden></p>
 <p class="updated">Updated ${esc(PRIVACY_UPDATED)}</p>
 </article>
@@ -72,7 +72,7 @@ ${sections}
 
 <script>
 // This browser's device id, if Dodger or dodger.nyc has made one here. A Home Screen app on iPhone keeps its own;
-// it's shown in the app under Settings, Privacy.
+// it's shown in the app under You, Privacy.
 try {
   const id = localStorage.getItem('dodger.deviceId')
   const el = document.getElementById('device')

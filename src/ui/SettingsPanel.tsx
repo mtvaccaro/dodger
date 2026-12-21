@@ -5,17 +5,15 @@ import { lockNotes, unlockNotes, useNotesOn } from './noteTool.ts'
 import { toast } from './toast.ts'
 import { usePushStatus, useReminderChoice } from './push.ts'
 
-/** The gear: reminders, the home pin and walk that onboarding set, the privacy note, and the help page (/help/). */
+/** The You tab's page: reminders, the home pin and walk that onboarding set, the privacy note, and the help page (/help/). */
 export function SettingsPanel({
   onReminders,
   onHome,
   onPrivacy,
-  onBack,
 }: {
   onReminders: () => void
   onHome: () => void
   onPrivacy: () => void
-  onBack: () => void
 }) {
   const status = usePushStatus()
   const choice = useReminderChoice()
@@ -42,14 +40,15 @@ export function SettingsPanel({
           : 'Off'
   return (
     <>
-      <div className="step-title">
-        <h2 onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold} style={{ userSelect: 'none', WebkitUserSelect: 'none' }}>
-          Settings
-        </h2>
-        <button className="ghost small" onClick={onBack}>
-          Done
-        </button>
-      </div>
+      <h1
+        className="page-title"
+        onPointerDown={startHold}
+        onPointerUp={endHold}
+        onPointerLeave={endHold}
+        style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
+      >
+        You
+      </h1>
       <div className="toggle-group">
         <button className="toggle row-link" onClick={onReminders}>
           <span className="toggle-text">

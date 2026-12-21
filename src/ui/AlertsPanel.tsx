@@ -28,9 +28,17 @@ const KINDS: { key: keyof AlertKinds; label: string; detail: string }[] = [
 /**
  * Reminders: whether they reach this device and how, which ones go out (for every spot), this spot on or off, the
  * calendar backup, and how to turn notifications back on in the phone's settings. Opens from the parked card's
- * badge, the saved toast, and Settings (with no car parked).
+ * badge, the saved toast, and the You tab.
  */
-export function AlertsPanel({ car, onBack }: { car: ParkedCar | null; onBack: () => void }) {
+export function AlertsPanel({
+  car,
+  onBack,
+  backLabel = 'Done',
+}: {
+  car: ParkedCar | null
+  onBack: () => void
+  backLabel?: string
+}) {
   const prefs = usePrefs()
   const updateCar = useParking((s) => s.updateCar)
   const status = usePushStatus()
@@ -49,7 +57,7 @@ export function AlertsPanel({ car, onBack }: { car: ParkedCar | null; onBack: ()
       <div className="step-title">
         <h2>Reminders</h2>
         <button className="ghost small" onClick={onBack}>
-          Done
+          {backLabel}
         </button>
       </div>
 
