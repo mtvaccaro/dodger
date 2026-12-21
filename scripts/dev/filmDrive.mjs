@@ -209,6 +209,11 @@ async function film(browser, name) {
   ff.stdin.end()
   await new Promise((r) => ff.on('close', r))
   // The first frame, for the poster.
+  await new Promise((r) =>
+    spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${OUT}drive-${name}.mp4`, '-frames:v', '1', '-q:v', '4', `${OUT}drive-${name}.jpg`], {
+      stdio: 'inherit',
+    }).on('close', r),
+  )
   await ctx.close()
   console.log(`${name}: site/media/drive-${name}.mp4`)
 }
