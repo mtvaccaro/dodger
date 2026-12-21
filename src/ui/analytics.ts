@@ -50,6 +50,7 @@ export type TrackEvent =
   | 'account_ask_shown'
   | 'account_ask_dismissed'
   | 'account_code_sent'
+  | 'account_error'
   | 'signed_in'
   | 'signed_out'
   | 'account_deleted'

@@ -1,3 +1,5 @@
+import { track } from './analytics.ts'
+import { BAD_EMAIL, errorLine } from './accountErrors.ts'
 import { ApiError, api, markExpired, sendCode, setSession, signInWithCode, signOut, useSession } from '../store/session.ts'
 import { clearAccountData, syncNow } from '../store/sync.ts'
 import { deviceId } from './device.ts'
@@ -45,22 +47,16 @@ export const skipAccountAsk = () => sessionStorage.setItem(ASKED, '1')
 export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim())
 
 /** What went wrong, as the line to show. */
+/** The line to show for a failed send or sign-in; failures the person can't fix are tracked as `account_error`. */
 function message(e: unknown, stage: 'send' | 'code'): string {
-  if (!(e instanceof ApiError) || e.status === 0) return 'Couldn’t reach Dodger. Check your connection and try again.'
-  if (e.body.code === 'CODE_LIMIT' || e.status === 429) return 'Too many codes sent. Try again in an hour.'
-  if (e.body.code === 'EMAIL_FAILED' || e.status === 502) return 'Couldn’t send the email. Try again in a minute.'
-  if (e.status === 503) return 'Sign-in isn’t available right now. Try again later.'
-  if (stage === 'code') {
-    if (e.body.code === 'OTP_EXPIRED') return 'That code expired. Send a new one.'
-    if (e.body.code === 'TOO_MANY_ATTEMPTS' || e.status === 403) return 'Too many tries. Send a new code.'
-    return 'That code didn’t work. Check the email, or send a new code.'
-  }
-  return 'Enter an email address like name@example.com.'
+  const { line, unexpected } = errorLine(e, stage)
+  if (unexpected) track('account_error', unexpected)
+  return line
 }
 
 /** Email a code. Returns the error line, or null when it's on its way. */
 export async function requestCode(email: string): Promise<string | null> {
-  if (!validEmail(email)) return 'Enter an email address like name@example.com.'
+  if (!validEmail(email)) return BAD_EMAIL
   if (devAccountAsk || devAuth) return null
   try {
     await sendCode(email.trim().toLowerCase())
