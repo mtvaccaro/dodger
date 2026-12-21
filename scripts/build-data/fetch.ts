@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { BOUNDARY, PAD_METERS, RAW_DIR, SOURCES } from './config.ts'
+import { BOROUGH, BOUNDARY, PAD_METERS, RAW_DIR, SOURCES } from './config.ts'
 import { bbox, lngLatToStatePlane } from './geo.ts'
 
 const UA = { 'User-Agent': 'dodger-build-data' }
@@ -85,7 +85,7 @@ export async function fetchAll(refresh = false) {
     () =>
       socrata<RawSign>(
         SOURCES.signs,
-        `borough='Brooklyn' AND record_type='Current' AND sign_x_coord between ${xMin} and ${xMax} AND sign_y_coord between ${yMin} and ${yMax}`,
+        `borough='${BOROUGH[0]}' AND record_type='Current' AND sign_x_coord between ${xMin} and ${xMax} AND sign_y_coord between ${yMin} and ${yMax}`,
       ),
     refresh,
   )
@@ -101,7 +101,7 @@ export async function fetchAll(refresh = false) {
     () =>
       socrata(
         `${SOURCES.pluto}`,
-        `borough='BK' AND latitude between ${s} and ${n} AND longitude between ${w} and ${e}`,
+        `borough='${BOROUGH[1]}' AND latitude between ${s} and ${n} AND longitude between ${w} and ${e}`,
         'address,unitsres,latitude,longitude,bldgclass,numfloors,numbldgs,lotfront,lotdepth,bldgfront,bldgdepth',
       ),
     refresh,
@@ -122,27 +122,48 @@ export async function fetchAll(refresh = false) {
     data: { stations: { station_id: string; name: string; lat: number; lon: number; capacity: number }[] }
   }>('citibike.json', () => getJson(SOURCES.citibike), refresh)
 
-  const query = `[out:json][timeout:120];
-(
-  way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street)$"](${s},${w},${n},${e});
-  way["highway"~"^(footway|pedestrian|path|steps)$"](${s},${w},${n},${e});
-  way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street)$"]["sidewalk"!="no"](${s},${w},${n},${e});
-);
-(._;>;);
-out body;`
+  // Spike: Overpass times out on a whole borough, so fetch in tiles and merge by element id.
+  const N = Number(process.env.OSM_TILES ?? 1)
   const osm = await cached<{ elements: OsmElement[] }>(
     'osm.json',
     async () => {
-      let last: unknown
-      for (const url of SOURCES.overpass) {
-        try {
-          return await getJson(url, { method: 'POST', body: new URLSearchParams({ data: query }) })
-        } catch (err) {
-          console.warn(`overpass ${url} failed: ${err}`)
-          last = err
+      const seen = new Map<string, OsmElement>()
+      for (let i = 0; i < N; i++)
+        for (let j = 0; j < N; j++) {
+          const ts = s + ((n - s) * i) / N
+          const tn = s + ((n - s) * (i + 1)) / N
+          const tw = w + ((e - w) * j) / N
+          const te = w + ((e - w) * (j + 1)) / N
+          const box = `${ts},${tw},${tn},${te}`
+          const query = `[out:json][timeout:300];
+(
+  way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street)$"](${box});
+  way["highway"~"^(footway|pedestrian|path|steps)$"](${box});
+);
+(._;>;);
+out body;`
+          const tileFile = `${fileURLToPath(RAW_DIR)}osm-tile-${N}-${i}-${j}.json`
+          let got: { elements: OsmElement[] } | null = existsSync(tileFile) ? JSON.parse(readFileSync(tileFile, 'utf8')) : null
+          const mirrors = process.env.OVERPASS_FIRST
+            ? [...SOURCES.overpass.slice(Number(process.env.OVERPASS_FIRST)), ...SOURCES.overpass.slice(0, Number(process.env.OVERPASS_FIRST))]
+            : SOURCES.overpass
+          for (let round = 0; !got && round < 8; round++) {
+            for (const url of mirrors) {
+              try {
+                got = await getJson(url, { method: 'POST', body: new URLSearchParams({ data: query }) })
+                break
+              } catch (err) {
+                console.warn(`overpass ${url} tile ${i},${j} round ${round} failed: ${String(err).slice(0, 80)}`)
+              }
+            }
+            if (!got) await new Promise((r) => setTimeout(r, 30_000 * (round + 1)))
+          }
+          if (!got) throw new Error(`tile ${i},${j} failed`)
+          writeFileSync(tileFile, JSON.stringify(got))
+          for (const el of got.elements) seen.set(`${el.type}${el.id}`, el)
+          console.log(`osm tile ${i},${j}: ${got.elements.length} elements, ${seen.size} total`)
         }
-      }
-      throw last
+      return { elements: [...seen.values()] }
     },
     refresh,
   )

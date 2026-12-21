@@ -241,10 +241,34 @@ export function compile(raw: {
     const k = normName(sg.name)
     byName.set(k, [...(byName.get(k) ?? []), sg.id])
   }
-  const allDrivable = segments.filter((sg) => sg.oneway !== null && sg.name).map((sg) => sg.id)
+  const allDrivableIds = segments.filter((sg) => sg.oneway !== null && sg.name).map((sg) => sg.id)
+  // Spike: a grid index so the unnamed fallback doesn't scan every segment in a borough.
+  const CELL = 50
+  const grid = new Map<string, number[]>()
+  for (const id of allDrivableIds) {
+    const xs = segXY[id].map((q) => q[0])
+    const ys = segXY[id].map((q) => q[1])
+    for (let cx = Math.floor(Math.min(...xs) / CELL); cx <= Math.floor(Math.max(...xs) / CELL); cx++)
+      for (let cy = Math.floor(Math.min(...ys) / CELL); cy <= Math.floor(Math.max(...ys) / CELL); cy++) {
+        const k = `${cx},${cy}`
+        const list = grid.get(k)
+        if (list) list.push(id)
+        else grid.set(k, [id])
+      }
+  }
+  const allDrivable = { near: true } as const
+  function nearDrivable(p: LngLat, r: number): number[] {
+    const [px, py] = toXY(p)
+    const out = new Set<number>()
+    for (let cx = Math.floor((px - r) / CELL); cx <= Math.floor((px + r) / CELL); cx++)
+      for (let cy = Math.floor((py - r) / CELL); cy <= Math.floor((py + r) / CELL); cy++)
+        for (const id of grid.get(`${cx},${cy}`) ?? []) out.add(id)
+    return [...out]
+  }
 
   /** Nearest point on each candidate segment within maxDist, closest first. */
-  function snapAll(p: LngLat, candidates: number[], maxDist: number): Snap[] {
+  function snapAll(p: LngLat, cands: number[] | typeof allDrivable, maxDist: number): Snap[] {
+    const candidates = Array.isArray(cands) ? cands : nearDrivable(p, maxDist)
     const [px, py] = toXY(p)
     const out: Snap[] = []
     for (const id of candidates) {
@@ -276,7 +300,7 @@ export function compile(raw: {
     }
     return out.sort((a, b) => a.dist - b.dist)
   }
-  const snap = (p: LngLat, candidates: number[], maxDist: number) => snapAll(p, candidates, maxDist)[0] ?? null
+  const snap = (p: LngLat, candidates: number[] | typeof allDrivable, maxDist: number) => snapAll(p, candidates, maxDist)[0] ?? null
 
   /**
    * DOT sign coordinates sit on the street centerline, so the curb comes from the sign's compass side.

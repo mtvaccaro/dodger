@@ -1,4 +1,19 @@
+import { readFileSync } from 'node:fs'
 import type { LngLat } from '../../src/engine/geo.ts'
+
+/** Spike: DODGER_AREA=brooklyn|manhattan|queens|bronx|staten-island builds a whole borough (largest land ring). */
+export const AREA = process.env.DODGER_AREA ?? ''
+const AREA_BOROUGH: Record<string, [string, string]> = {
+  brooklyn: ['Brooklyn', 'BK'],
+  manhattan: ['Manhattan', 'MN'],
+  queens: ['Queens', 'QN'],
+  bronx: ['Bronx', 'BX'],
+  'staten-island': ['Staten Island', 'SI'],
+}
+export const BOROUGH = AREA ? AREA_BOROUGH[AREA] : (['Brooklyn', 'BK'] as [string, string])
+const areaRings: LngLat[][] | null = AREA
+  ? JSON.parse(readFileSync(new URL(`./areas/${AREA}.json`, import.meta.url), 'utf8'))
+  : null
 
 /**
  * Park Slope and its neighbors: Prospect Heights, Gowanus, Carroll Gardens, Cobble Hill, Boerum Hill, South Slope
@@ -7,7 +22,7 @@ import type { LngLat } from '../../src/engine/geo.ts'
  * Corners are OSM intersection nodes, so the edge streets run along the polygon edges and both their curbs count.
  * The polygon need not be convex.
  */
-export const BOUNDARY: LngLat[] = [
+const PARK_SLOPE_AREA: LngLat[] = [
   [-73.997785, 40.691196], // Atlantic Ave & Hicks St
   [-73.992368, 40.689688], // Atlantic Ave & Court St
   [-73.989168, 40.688615], // Atlantic Ave & Smith St
@@ -33,6 +48,7 @@ export const BOUNDARY: LngLat[] = [
   [-74.003755, 40.678795], // Hamilton Ave & Hicks St
   [-74.001003, 40.68535], // Hicks St & Degraw St
 ]
+export const BOUNDARY: LngLat[] = areaRings ? areaRings[0] : PARK_SLOPE_AREA
 
 /**
  * Rough neighborhood centers, for the build report only: each sign or block counts toward the nearest one, and
@@ -68,9 +84,12 @@ export const EPSG_2263 =
   '+proj=lcc +lat_0=40.1666666666667 +lon_0=-74 +lat_1=41.0333333333333 +lat_2=40.6666666666667 ' +
   '+x_0=300000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs'
 
-export const RAW_DIR = new URL('../../data/raw/', import.meta.url)
-export const OUT_FILE = new URL('../../public/data/parkslope.json', import.meta.url)
-export const SCENE_FILE = new URL('../../public/data/parkslope-3d.json', import.meta.url)
+export const RAW_DIR = new URL(AREA ? `../../data/raw-${AREA}/` : '../../data/raw/', import.meta.url)
+export const OUT_FILE = new URL(AREA ? `../../data/out-${AREA}/parkslope.json` : '../../public/data/parkslope.json', import.meta.url)
+export const SCENE_FILE = new URL(
+  AREA ? `../../data/out-${AREA}/parkslope-3d.json` : '../../public/data/parkslope-3d.json',
+  import.meta.url,
+)
 
 export const SOURCES = {
   signs: 'https://data.cityofnewyork.us/resource/nfid-uabd.json',
