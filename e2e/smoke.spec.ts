@@ -355,8 +355,9 @@ test.describe('a wrong turn never strands the driver', () => {
     await expect(wait.or(start).first()).toBeVisible({ timeout: 15_000 })
     if (!(await wait.isVisible())) await start.click()
     await expect(wait).toBeVisible()
-    // GPS jumping 10–20 m around one spot isn't driving.
-    for (const [dx, dy] of [
+    // GPS jumping 10–20 m around one spot isn't driving, and neither is one 120 m jump that then stays put. Longer than
+    // the 6 s it takes to count as driving (SUSTAIN_MS in reroute.ts).
+    const jitter = [
       [15, 0],
       [-12, 8],
       [4, -18],
@@ -365,10 +366,12 @@ test.describe('a wrong turn never strands the driver', () => {
       [0, 0],
       [-14, 10],
       [18, -4],
-    ]) {
+    ]
+    for (const [dx, dy] of [...jitter, ...jitter.map(([x, y]) => [x + 120, y])]) {
       await context.setGeolocation({ longitude: elsewhere[0] + dx / 84_300, latitude: elsewhere[1] + dy / 111_000 })
       await page.waitForTimeout(700)
     }
+    await context.setGeolocation({ longitude: elsewhere[0], latitude: elsewhere[1] })
     await expect(wait).toBeVisible()
     await expect(wait.getByRole('heading', { name: 'Head to your car' })).toBeVisible()
     // Driving from here, for about 8 s: you're in the car already. The drive starts on a route planned from the phone,

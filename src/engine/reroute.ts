@@ -71,7 +71,7 @@ export function addFix(track: TrackFix[], fix: TrackFix): TrackFix[] {
  *   least SUSTAIN_MS says faster than DRIVING_MPS, and the ground covered agrees. A phone that says 0 isn't driving,
  *   whatever its position does.
  * - Without it, the net distance covered (start to end, not the sum of jumps), less both fixes' accuracy, has to be
- *   faster than DRIVING_MPS and at least MIN_NET_M, and keep going the same way: the halfway fix lies between.
+ *   faster than DRIVING_MPS and at least MIN_NET_M, gained steadily: every quarter of the time moves on (steadyBetween).
  */
 export function isDrivingSpeed(track: TrackFix[]): boolean {
   const last = track.at(-1)
@@ -87,14 +87,35 @@ export function isDrivingSpeed(track: TrackFix[]): boolean {
     const net = away(from)
     return net >= MIN_NET_M && net / ((last.t - from.t) / 1000) > DRIVING_MPS / 2
   }
-  // The oldest fix still kept, as long as it's at least SUSTAIN_MS back: slow driving gets the longer stretch it needs.
-  const from = track.find((f) => last.t - f.t >= SUSTAIN_MS)
-  if (!from) return false
-  const net = away(from)
-  if (net < MIN_NET_M || net / ((last.t - from.t) / 1000) <= DRIVING_MPS) return false
-  // Still going the same way: the fix halfway through lies about between the two.
-  const half = (from.t + last.t) / 2
-  const mid = track.reduce((best, f) => (Math.abs(f.t - half) < Math.abs(best.t - half) ? f : best))
-  const legs = haversineMeters(from.at, mid.at) + haversineMeters(mid.at, last.at)
-  return legs <= haversineMeters(from.at, last.at) * 1.3 + (mid.acc ?? 0) * 2
+  // Any stretch from SUSTAIN_MS back to the oldest fix kept, newest first: slow driving gets the longer stretch it
+  // needs, and pulling away from a light counts without waiting for the stop to age out.
+  for (let i = track.length - 1; i >= 0; i--) {
+    const from = track[i]
+    if (last.t - from.t < SUSTAIN_MS) continue
+    if (steadyBetween(track.slice(i), away(from))) return true
+  }
+  return false
+}
+
+/**
+ * Moving steadily from the first fix to the last: at least MIN_NET_M and faster than DRIVING_MPS, net of accuracy, and
+ * getting farther from the start in every quarter of the time. A position that jumps once and stays put covers it all in one quarter;
+ * jitter around one spot never gets MIN_NET_M from where it started.
+ */
+function steadyBetween(fixes: TrackFix[], net: number): boolean {
+  const from = fixes[0]
+  const last = fixes.at(-1)!
+  const dt = (last.t - from.t) / 1000
+  if (net < MIN_NET_M || net / dt <= DRIVING_MPS) return false
+  const at = (t: number) => fixes.reduce((best, f) => (Math.abs(f.t - t) < Math.abs(best.t - t) ? f : best))
+  const total = haversineMeters(from.at, last.at)
+  let gone = 0
+  for (let q = 1; q <= 4; q++) {
+    const f = q === 4 ? last : at(from.t + ((last.t - from.t) * q) / 4)
+    const d = haversineMeters(from.at, f.at)
+    // Each quarter adds at least a tenth of the way.
+    if (d - gone < total * 0.1) return false
+    gone = d
+  }
+  return true
 }
