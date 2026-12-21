@@ -47,7 +47,7 @@
 <p><strong>Reminders.</strong> When reminders are on, the server keeps a random device ID, your browser’s push address and your phone type. For a saved spot it keeps the block’s name, your move-by time and the reminders’ times and text. It doesn’t keep GPS coordinates or an address.</p>
 <p><strong>When it’s deleted.</strong> The spot is cleared when you move the car or when the move-by time passes. The whole record is deleted when you turn off reminders, when your phone stops accepting Dodger’s notifications, or 120 days after you last open Dodger.</p>
 <p><strong>Questions.</strong> A question you send from dodger.nyc is kept with your email, emailed to us and added to our task list in Notion. It stays until we delete it.</p>
-<p><strong>Feedback.</strong> Feedback you send from Settings is kept with any screenshot you add, the app version, your phone type and the block you’re parked on, and added to our task list in Notion. It doesn’t include GPS coordinates. It stays until we delete it.</p>
+<p><strong>Feedback.</strong> Feedback you send from the You tab is kept with any screenshot you add, the app version, your phone type and the block you’re parked on, and added to our task list in Notion. It doesn’t include GPS coordinates. It stays until we delete it.</p>
 
 <h2>Shared with</h2>
 <p class="sum">Search, maps, reminder delivery and usage analytics.</p>
@@ -57,7 +57,7 @@
 <p><strong>Usage analytics.</strong> Mixpanel records events, like a route planned or a spot saved, and a replay of the screen, tied to the device ID. Events don’t include coordinates or addresses, and replays leave out the map and the search box. Mixpanel also gets your IP address, which it uses to estimate your city. Data stays there until it’s deleted.</p>
 
 <h2>Your device ID</h2>
-<p>To delete usage data or a question you sent, email <a href="mailto:hello@dodger.nyc">hello@dodger.nyc</a> with your device ID. Turn off reminders to delete the server record. In the app it’s under Settings, Privacy.</p>
+<p>To delete usage data or a question you sent, email <a href="mailto:hello@dodger.nyc">hello@dodger.nyc</a> with your device ID. Turn off reminders to delete the server record. In the app it’s under You, Privacy.</p>
 <p class="id" id="device" hidden></p>
 <p class="updated">Updated December 20, 2026</p>
 </article>
@@ -66,7 +66,7 @@
 
 <script>
 // This browser's device id, if Dodger or dodger.nyc has made one here. A Home Screen app on iPhone keeps its own;
-// it's shown in the app under Settings, Privacy.
+// it's shown in the app under You, Privacy.
 try {
   const id = localStorage.getItem('dodger.deviceId')
   const el = document.getElementById('device')

@@ -62,7 +62,7 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
       },
       {
         name: 'Feedback',
-        text: 'Feedback you send from Settings is kept with any screenshot you add, the app version, your phone type and the block you’re parked on, and added to our task list in Notion. It doesn’t include GPS coordinates. It stays until we delete it.',
+        text: 'Feedback you send from the You tab is kept with any screenshot you add, the app version, your phone type and the block you’re parked on, and added to our task list in Notion. It doesn’t include GPS coordinates. It stays until we delete it.',
       },
     ],
   },

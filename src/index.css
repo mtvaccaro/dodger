@@ -89,10 +89,6 @@ svg.lucide {
 .topbar[hidden] {
   display: none;
 }
-.topbar .actions {
-  display: flex;
-  gap: 8px;
-}
 .wordmark {
   display: inline-flex;
   align-items: center;
@@ -105,19 +101,6 @@ svg.lucide {
   display: block;
   height: 24px;
   width: auto;
-}
-.round-btn {
-  width: 38px;
-  height: 38px;
-  min-height: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #141414d9;
-  border: 1px solid var(--line-2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 /* The bottom sheet. */
@@ -165,7 +148,8 @@ svg.lucide {
   border-radius: 3px;
   background: var(--line-2);
 }
-.sheet h2 {
+.sheet h2,
+.tab-page h2 {
   margin: 0;
   font-size: 24px;
   font-weight: 700;
@@ -180,11 +164,13 @@ svg.lucide {
   letter-spacing: 0.1em;
   color: var(--text-2);
 }
-.sheet p {
+.sheet p,
+.tab-page p {
   margin: 0;
 }
 /* Section labels in a sheet: plain sentence case, no small caps. */
 .sheet .label,
+.tab-page .label,
 .eyebrow {
   margin: 10px 0 -4px;
   font-size: 15px;
@@ -1314,7 +1300,8 @@ button.on {
   border-radius: 50%;
 }
 
-.sheet .step-title h2 {
+.sheet .step-title h2,
+.tab-page .step-title h2 {
   font-size: 22px;
 }
 .hint.small {
@@ -2702,7 +2689,8 @@ button.ghost.small.danger {
 .privacy-id a {
   color: var(--text);
 }
-.sheet .privacy-updated {
+.sheet .privacy-updated,
+.tab-page .privacy-updated {
   color: var(--text-3);
   font-size: 13px;
 }
@@ -2728,9 +2716,90 @@ button.text-link {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 68px) 20px calc(env(safe-area-inset-bottom) + 12px);
+  padding: calc(env(safe-area-inset-top) + 68px) 20px calc(var(--tabbar-h, env(safe-area-inset-bottom)) + 12px);
   background: var(--bg);
   overflow-y: auto;
+}
+
+/* Taller than the screen, a page scrolls: its cards keep their height instead of squeezing under the tab bar. */
+.home-page > *,
+.tab-page > * {
+  flex-shrink: 0;
+}
+
+/* Stats and You: full pages under the wordmark, like Home, scrolling above the tab bar. */
+.tab-page {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: calc(env(safe-area-inset-top) + 68px) 20px calc(var(--tabbar-h, env(safe-area-inset-bottom)) + 20px);
+  background: var(--bg);
+  overflow-y: auto;
+}
+.page-title {
+  margin: 12px 0 4px;
+  font-size: 34px;
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.tab-page h3 {
+  margin: 10px 0 0;
+  font-size: 18px;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.01em;
+}
+
+/*
+ * The tab bar: part of the app frame, solid black like the pages, with a short fade above it instead of a rule so
+ * scrolling content dims as it reaches the bar. The current tab is white and drawn heavier; the others recede to gray.
+ */
+.app.with-tabs {
+  --tabbar-h: calc(60px + max(env(safe-area-inset-bottom), 6px));
+}
+.tabbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px 12px max(env(safe-area-inset-bottom), 6px);
+  background: var(--bg);
+}
+.tabbar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 24px;
+  background: linear-gradient(#0000, var(--bg));
+  pointer-events: none;
+}
+.tabbar button {
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  transition: color 0.15s ease;
+}
+.tabbar button[aria-current='page'] {
+  color: var(--text);
+}
+.tabbar button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -4px;
 }
 .home-page h2 {
   margin: 12px 0 0;

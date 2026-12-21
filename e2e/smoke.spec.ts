@@ -108,11 +108,17 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
     await expect(page.getByRole('button', { name: 'In your calendar' }).first()).toBeVisible()
   }
   await page.getByRole('button', { name: 'Done' }).click()
-  // The gear reaches Reminders too.
-  await page.getByRole('button', { name: 'Settings' }).click()
+  // The You tab reaches Reminders too, as a page of its own.
+  const tabs = page.getByRole('navigation', { name: 'Main' })
+  await tabs.getByRole('button', { name: 'You' }).click()
+  await expect(page.getByRole('heading', { name: 'You' })).toBeVisible()
   await page.getByRole('button', { name: /^Reminders/ }).click()
   await expect(page.getByRole('heading', { name: 'Reminders' })).toBeVisible()
-  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'You' })).toBeVisible()
+  await tabs.getByRole('button', { name: 'Stats' }).click()
+  await expect(page.getByRole('heading', { name: 'Your parking record' })).toBeVisible()
+  await tabs.getByRole('button', { name: 'Home' }).click()
 
   // The parked car survives a reload (IndexedDB).
   await page.reload()
@@ -123,6 +129,10 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await page.getByRole('button', { name: /1-move zero-ticket streak/ }).click()
   await expect(page.getByRole('heading', { name: 'Your parking record' })).toBeVisible()
   await expect(page.getByText('Your best blocks')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Stats' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
 })
 
 test('works offline after the first visit', async ({ page, context }) => {
@@ -193,7 +203,7 @@ test('someone set up before the car-first run keeps their home and rings', async
   await page.reload()
   await expect(page.getByRole('button', { name: /Find a spot/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Move your car less often' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'You' }).click()
   await page.getByRole('button', { name: /Home and walking distance/ }).click()
   await expect(page.getByText('Your rings: 6, 11 and 17 min.')).toBeVisible()
   await page.getByRole('button', { name: 'Save' }).click()

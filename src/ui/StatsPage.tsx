@@ -15,16 +15,12 @@ export function StreakChip({ onClick }: { onClick: () => void }) {
   )
 }
 
-export function StatsSheet({ onClose }: { onClose: () => void }) {
+/** The Stats tab's page. */
+export function StatsPage() {
   const s = useStats()
   return (
-    <>
-      <div className="row-between">
-        <h2>Your parking record</h2>
-        <button className="ghost small" onClick={onClose}>
-          Done
-        </button>
-      </div>
+    <main className="tab-page">
+      <h1 className="page-title">Your parking record</h1>
       {!s.totalSpots ? (
         <p className="hint">Stats start with your first saved spot.</p>
       ) : (
@@ -78,7 +74,7 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
           )}
         </>
       )}
-    </>
+    </main>
   )
 }
 
