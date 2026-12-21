@@ -12,7 +12,7 @@ The milestone plan lives in `docs/plan.md`.
 - `src/worker/` Web Worker that runs the router off the main thread.
 - `src/ui/` React screens and components. `src/store/` Zustand stores; preferences in localStorage, routes/history/photos in IndexedDB.
 - `tests/` Vitest tests for the engine; `tests/fixture.ts` is a 3x3 street grid for router and zone tests.
-- `e2e/` Playwright smoke tests.
+- `e2e/` Playwright tests: `smoke.spec.ts` (the whole flow) and `devices.spec.ts` (the device checks a browser can cover, as WebKit iPhone Safari and Chromium Android Chrome). What still needs a real phone is `docs/beta-test-checklist.md`.
 - `api/` Vercel functions for push reminders (plain JS with JSDoc, not TypeScript: Vercel's Node builder can't compile with TypeScript 7). `api/_lib/push.js` holds the device records (Upstash Redis), scheduling (QStash delayed messages; past 6.5 days they wait for the daily `api/cron/promote.js`) and sending (web-push, VAPID). Also `api/ics.js` (served .ics for iPhone), `api/waitlist.js` and `api/report.js` (This looks wrong: a Notion row in Site questions, plus the Redis list `reports`), and `api/feedback.js` (Send feedback on the You tab: a row in the Notion Feedback database, plus the Redis list `feedback`). Tests in `tests/pushServer.test.ts` mock all three services.
 - `public/push-sw.js` push and notification-click handlers, pulled into the generated service worker by Workbox `importScripts`.
 - `site/` the landing page, served at `/`. `npm run build` copies it into `dist/`; the app itself builds to `dist/app/` and is served at `/app/`. `site/sw.js` retires the service worker from when the app lived at `/`.
@@ -23,7 +23,7 @@ The milestone plan lives in `docs/plan.md`.
 - `/app/gps.html` on the dev server: fake GPS. Click or drag a pin, or drive the app's current route; the app (any tab, or a phone on the LAN) follows it until "Use real GPS". Relay in `scripts/dev/mockGps.ts`, app side in `src/dev/mockGps.ts`; neither ships in a build.
 - `/app/?plan=<lat>,<lng>` on the dev server: makes that point home, skips onboarding and opens the route view from there, with no location ask (`src/ui/App.tsx`, `src/ui/Home.tsx`).
 - `npm test` Vitest (engine and pipeline)
-- `npm run e2e` Playwright smoke tests against a production build at iPhone size, including an offline reload
+- `npm run e2e` Playwright against a production build: the smoke run (Chromium, iPhone size) and the device checks (WebKit iPhone, Chromium Pixel; needs `npx playwright install webkit` once). `E2E_PORT=<port>` runs its preview server on another port.
 - `npm run lint` oxlint
 - `npm run build` typecheck and production build
 - `npm run build-data` rebuild the Park Slope dataset
