@@ -51,6 +51,8 @@ import { HomeSetup } from './HomeSetup.tsx'
 import { isFirstRoute } from './firstRoute.ts'
 import { VictoryLap } from './VictoryLap.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
+import { AccountAsk } from './AccountAsk.tsx'
+import { accountStepFor, devAccountAsk, skipAccountAsk } from './account.ts'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
@@ -150,7 +152,9 @@ export function Home() {
    * Just saved a spot: the reminders ask when this device hasn't answered it yet, then the Victory Lap when the spot
    * came from a drive, then a toast over the parked card. Either step is skipped when it doesn't apply.
    */
-  const [after, setAfter] = useState<{ car: ParkedCar; lap: Lap | null; stage: 'ask' | 'lap' } | null>(null)
+  const [after, setAfter] = useState<{ car: ParkedCar; lap: Lap | null; stage: 'account' | 'ask' | 'lap' } | null>(
+    null,
+  )
   const finishAfter = () => {
     setAfter(null)
     toast({
@@ -163,9 +167,16 @@ export function Home() {
     })
   }
   /** After Save spot: what comes next, given where the spot came from and what this device said about reminders. */
-  const afterSave = (lap: Lap | null) => {
+  // Dev only: ?first=account opens the account ask over Home, as it shows after Save spot.
+  const [devAsk, setDevAsk] = useState(devAccountAsk)
+  const afterSave = async (lap: Lap | null) => {
     const parked = useParking.getState().car
     if (!parked) return
+    // Signed out, with sign-in offered: the account ask comes first, since there's now a spot worth keeping.
+    if ((await accountStepFor()) === 'ask') return setAfter({ car: parked, lap, stage: 'account' })
+    afterAccount(parked, lap)
+  }
+  const afterAccount = (parked: ParkedCar, lap: Lap | null) => {
     const step = reminderStepFor(parked)
     if (step === 'silent') void resumePush()
     if (step === 'ask') setAfter({ car: parked, lap, stage: 'ask' })
@@ -843,7 +854,7 @@ export function Home() {
         fromDrive ? 3 : undefined,
       )
       const parked = useParking.getState().car
-      afterSave(fromDrive && parked ? buildLap(r, parked.at, byId, reached) : null)
+      void afterSave(fromDrive && parked ? buildLap(r, parked.at, byId, reached) : null)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ds])
@@ -951,6 +962,17 @@ export function Home() {
         />
       )}
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} onDone={() => setLap(null)} />}
+      {devAsk && <AccountAsk car={car} surface="after_save" onDone={() => setDevAsk(false)} />}
+      {after?.stage === 'account' && (
+        <AccountAsk
+          car={car ?? after.car}
+          surface="after_save"
+          onDone={(signedIn) => {
+            if (!signedIn) skipAccountAsk()
+            afterAccount(useParking.getState().car ?? after.car, after.lap)
+          }}
+        />
+      )}
       {after?.stage === 'ask' && car && (
         <ReminderAsk car={car} onDone={() => (after.lap ? setAfter({ ...after, stage: 'lap' }) : finishAfter())} />
       )}
@@ -1125,7 +1147,7 @@ export function Home() {
                 setParking(null)
                 setRoute(null)
                 setPanel(null)
-                afterSave(lap)
+                void afterSave(lap)
               }}
             />
           ) : face && info ? (

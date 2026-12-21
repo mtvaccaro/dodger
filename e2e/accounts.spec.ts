@@ -1,0 +1,130 @@
+import { expect, test, type BrowserContext } from '@playwright/test'
+
+/**
+ * Accounts against the production build, with /api faked in the browser: the account ask after the first Save spot,
+ * signing in with an emailed code, the spot reaching the server, and sign-out clearing the phone. The real server
+ * code is covered by tests/accounts.test.ts and sync by tests/sync.test.ts.
+ */
+
+type Fake = { codes: string[]; tries: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
+
+async function fakeApi(context: BrowserContext): Promise<Fake> {
+  const fake: Fake = { codes: [], tries: [], cars: [], prefs: null, signedOut: false }
+  const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => ({
+    status,
+    contentType: 'application/json',
+    headers,
+    body: JSON.stringify(body),
+  })
+  await context.route('**/api/auth/**', async (route) => {
+    const url = new URL(route.request().url())
+    const body = route.request().postDataJSON?.() ?? {}
+    if (url.pathname.endsWith('/get-session')) return route.fulfill(json(null))
+    if (url.pathname.endsWith('/send-verification-otp')) {
+      fake.codes.push(body.email)
+      return route.fulfill(json({ success: true }))
+    }
+    if (url.pathname.endsWith('/sign-in/email-otp')) {
+      fake.tries.push(body.otp)
+      if (body.otp !== '424242') return route.fulfill(json({ code: 'INVALID_OTP', message: 'Invalid OTP' }, 400))
+      return route.fulfill(
+        json({ token: 't1', user: { id: 'u1', email: body.email } }, 200, { 'set-auth-token': 't1' }),
+      )
+    }
+    if (url.pathname.endsWith('/sign-out')) {
+      fake.signedOut = true
+      return route.fulfill(json({ success: true }))
+    }
+    return route.fulfill(json({}, 404))
+  })
+  await context.route('**/api/me**', async (route) => {
+    const req = route.request()
+    if (req.headers().authorization !== 'Bearer t1') return route.fulfill(json({ error: 'sign in' }, 401))
+    const url = new URL(req.url())
+    const body = req.postDataJSON?.() ?? {}
+    if (req.method() === 'GET') {
+      const car = fake.cars.find((c) => !c.leftAt) ?? null
+      return route.fulfill(json({ user: { id: 'u1' }, prefs: fake.prefs, car, history: [], nextBefore: null }))
+    }
+    if (url.pathname === '/api/me/prefs') {
+      fake.prefs = { data: body.data, updatedAt: body.updatedAt }
+      return route.fulfill(json({ saved: true, prefs: fake.prefs }))
+    }
+    if (url.pathname === '/api/me/car') {
+      fake.cars = [...fake.cars.filter((c) => c.id !== body.car.id), body.car]
+      return route.fulfill(json({ car: body.car }))
+    }
+    return route.fulfill(json({ result: 'left' }))
+  })
+  // Push isn't part of this test.
+  await context.route('**/api/push/**', (route) => route.fulfill(json({ error: 'off' }, 503)))
+  return fake
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date('2027-01-05T08:00:00-05:00') })
+})
+
+test('the first Save spot asks to sign in; the code signs in and the spot reaches the server; sign out clears the phone', async ({
+  page,
+  context,
+}) => {
+  const fake = await fakeApi(context)
+  await page.goto('/app/')
+  await page.getByRole('button', { name: 'Get started' }).click()
+  await expect(page.getByRole('heading', { name: 'Where’s your car?' })).toBeVisible()
+  await page.getByRole('button', { name: /Use my location/ }).click()
+  await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
+  await page.getByRole('button', { name: 'Save spot' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Keep your spot on every phone' })).toBeVisible()
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  await expect(page.getByText('Enter an email address like name@example.com.')).toBeVisible()
+  await page.getByLabel('Email').fill('Driver@Example.com')
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  await expect(page.getByRole('heading', { name: 'Enter the code from your email' })).toBeVisible()
+  expect(fake.codes).toEqual(['driver@example.com'])
+
+  // Six boxes over one input: typing the sixth digit signs in, with no button press.
+  const code = page.getByLabel('6-digit code', { exact: true })
+  await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+  await code.pressSequentially('111111')
+  await expect(page.getByText('That code didn’t work. Check the email, or send a new code.')).toBeVisible()
+  await expect(code).toHaveAttribute('aria-invalid', 'true')
+  // Backspace steps back through the boxes.
+  await code.press('Backspace')
+  await code.press('Backspace')
+  await expect(page.locator('.code-box.filled')).toHaveCount(4)
+  for (let i = 0; i < 4; i++) await code.press('Backspace')
+  await expect(page.locator('.code-box.filled')).toHaveCount(0)
+  await code.pressSequentially('424242')
+
+  // Then on as before accounts (notifications are blocked in this browser, so there's no reminders ask): Home.
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  // One try per full code: no double submit.
+  expect(fake.tries).toEqual(['111111', '424242'])
+  await expect.poll(() => fake.cars.length, { timeout: 15_000 }).toBe(1)
+  await expect.poll(() => fake.prefs !== null).toBe(true)
+  expect(fake.cars[0]).not.toHaveProperty('hasPhoto')
+
+  // You → Account → Sign out: back to a signed-out first run.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'You' }).click()
+  await page.getByRole('button', { name: /Account/ }).click()
+  await expect(page.getByText('Signed in as driver@example.com')).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign out of Dodger?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('heading', { name: 'Move your car less often' })).toBeVisible()
+  expect(fake.signedOut).toBe(true)
+  expect(await page.evaluate(() => localStorage.getItem('dodger.session'))).toBeNull()
+})
+
+test('with no accounts on the server, saving a spot goes on as before', async ({ page }) => {
+  await page.goto('/app/')
+  await page.getByRole('button', { name: 'Get started' }).click()
+  await page.getByRole('button', { name: /Use my location/ }).click()
+  await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
+  await page.getByRole('button', { name: 'Save spot' }).click()
+  await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Keep your spot on every phone' })).toHaveCount(0)
+})

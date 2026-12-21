@@ -16,6 +16,8 @@ import { ParkFlow } from './ParkFlow.tsx'
 import { canPromptInstall, inAppBrowser, installSkipped, isIOS, isStandalone } from './platform.ts'
 import { PrivacyNote } from './PrivacyNote.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
+import { AccountAsk } from './AccountAsk.tsx'
+import { accountStepFor, skipAccountAsk } from './account.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
@@ -27,8 +29,17 @@ import './onboarding.css'
  * where the car is, which side, and the reminders ask. Home and walk distance wait for the first Find a spot
  * (HomeSetup). Android offers install last, since Chrome and the installed app share storage there.
  */
-export type OnboardStep = 'welcome' | 'install' | 'car' | 'pick' | 'reminders' | 'android'
-const STEP_INDEX: Record<OnboardStep, number> = { welcome: 1, install: 2, car: 3, pick: 4, reminders: 5, android: 6 }
+export type OnboardStep = 'welcome' | 'install' | 'car' | 'pick' | 'account' | 'reminders' | 'android'
+// account came after the others were numbered; it shows between pick and reminders.
+const STEP_INDEX: Record<OnboardStep, number> = {
+  welcome: 1,
+  install: 2,
+  car: 3,
+  pick: 4,
+  reminders: 5,
+  android: 6,
+  account: 7,
+}
 const SIDE_ORDER = ['west', 'north', 'east', 'south']
 
 /** iPhone in the browser, or any in-app browser: the install (or open-in-Safari) guide comes right after Welcome. */
@@ -79,6 +90,13 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
     usePrefs.getState().set({ onboarded: true, welcomed: true })
     if (useParking.getState().car) toast({ content: <SavedToastText /> })
   }
+  /** After the spot is saved and the account is settled: the reminders ask, when there's anything to ask. */
+  const toReminders = (car: ParkedCar) => {
+    const next = reminderStepFor(car)
+    if (next === 'silent') void resumePush()
+    if (next === 'ask') setStep('reminders')
+    else afterReminders()
+  }
   /** Reminders are settled (or there was nothing to ask): offer install on Android, else Home. */
   const afterReminders = () => {
     if (canPromptInstall() && !isStandalone()) setStep('android')
@@ -126,6 +144,17 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   }
 
   if (step === 'install') return <InstallGate onSkip={() => go('car')} />
+  if (step === 'account' && saved)
+    return (
+      <AccountAsk
+        car={saved}
+        surface="after_save"
+        onDone={(signedIn) => {
+          if (!signedIn) skipAccountAsk()
+          toReminders(useParking.getState().car ?? saved)
+        }}
+      />
+    )
   if (step === 'reminders' && saved) return <ReminderAsk car={saved} onDone={afterReminders} />
 
   if (step === 'welcome')
@@ -279,10 +308,8 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
               track('walkthrough_step_completed', { step_name: 'pick', step_index: STEP_INDEX.pick })
               if (!car) return finish()
               setSaved(car)
-              const next = reminderStepFor(car)
-              if (next === 'silent') void resumePush()
-              if (next === 'ask') setStep('reminders')
-              else afterReminders()
+              // Signed out, with sign-in offered: the account ask, then the reminders ask.
+              void accountStepFor().then((a) => (a === 'ask' ? setStep('account') : toReminders(car)))
             }}
           />
         </div>

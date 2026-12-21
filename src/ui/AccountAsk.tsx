@@ -1,0 +1,155 @@
+import { CircleCheck, Loader2, Mail } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { ParkedCar } from '../store/parking.ts'
+import { requestCode, submitCode } from './account.ts'
+import { CodeBoxes } from './CodeBoxes.tsx'
+import { track } from './analytics.ts'
+import { Callout } from './Callout.tsx'
+import { fmtWhen } from './format.ts'
+import { toast } from './toast.ts'
+
+/**
+ * Sign in with an emailed code, full screen. After Save spot (with `car`) it's the account ask; from the You tab it's
+ * plain sign-in. Two steps: the email, then the 6-digit code. Not now leaves everything on this phone as it was.
+ */
+export function AccountAsk({
+  car,
+  surface,
+  onDone,
+}: {
+  car?: ParkedCar | null
+  surface: 'after_save' | 'you'
+  onDone: (signedIn: boolean) => void
+}) {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [step, setStep] = useState<'email' | 'code'>('email')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const codeInput = useRef<HTMLInputElement>(null)
+  useEffect(() => track('account_ask_shown', { surface }), [surface])
+  useEffect(() => {
+    if (step === 'code') codeInput.current?.focus()
+  }, [step])
+
+  const send = async (again = false) => {
+    setBusy(true)
+    setError(null)
+    const err = await requestCode(email)
+    setBusy(false)
+    if (err) return setError(err)
+    track('account_code_sent', { surface, again })
+    if (again) toast({ content: `New code sent to ${email.trim()}.` })
+    setCode('')
+    setStep('code')
+  }
+  const signIn = async (c = code) => {
+    setBusy(true)
+    setError(null)
+    const err = await submitCode(email, c)
+    setBusy(false)
+    if (err) return setError(err)
+    track('signed_in', { surface })
+    toast({ content: `Signed in as ${email.trim().toLowerCase()}.` })
+    onDone(true)
+  }
+
+  return (
+    <div className="app install-gate reminder-ask" role="dialog" aria-modal="true" aria-labelledby="account-ask-title">
+      <form
+        className="install-card"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!busy) void (step === 'email' ? send() : signIn())
+        }}
+      >
+        {car?.deadline && (
+          <p className="ask-saved">
+            <CircleCheck size={18} aria-hidden /> Spot saved. Move by {fmtWhen(car.deadline)}.
+          </p>
+        )}
+        <span className="ask-icon" aria-hidden>
+          <Mail size={22} strokeWidth={2.2} />
+        </span>
+        {step === 'email' ? (
+          <>
+            <h1 id="account-ask-title">Keep your spot on every phone</h1>
+            <p>
+              Sign in with your email. Your spot, moves and settings are saved to your Dodger account and come back if
+              you clear Safari or switch phones.
+            </p>
+            <label className="field">
+              Email
+              <input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <h1 id="account-ask-title">Enter the code from your email</h1>
+            <p>
+              We sent a 6-digit code to <b>{email.trim()}</b>. It works for 10 minutes.
+            </p>
+            <CodeBoxes
+              inputRef={codeInput}
+              value={code}
+              onChange={(c) => {
+                setCode(c)
+                if (error) setError(null)
+              }}
+              onComplete={(c) => {
+                if (!busy) void signIn(c)
+              }}
+              invalid={!!error}
+              describedBy={error ? 'account-error' : undefined}
+            />
+          </>
+        )}
+        {error && (
+          <div id="account-error">
+            <Callout tone="alert" icon={Mail} title={error} />
+          </div>
+        )}
+        <button type="submit" className="primary big" disabled={busy}>
+          {busy ? <Loader2 size={18} className="spin" aria-label="Working" /> : step === 'email' ? 'Email me a code' : 'Sign in'}
+        </button>
+        {step === 'code' && (
+          <>
+            <button type="button" className="ghost small" disabled={busy} onClick={() => void send(true)}>
+              Send a new code
+            </button>
+            <button
+              type="button"
+              className="ghost small"
+              onClick={() => {
+                setStep('email')
+                setError(null)
+              }}
+            >
+              Use a different email
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className="ghost small"
+          onClick={() => {
+            track('account_ask_dismissed', { surface, step })
+            onDone(false)
+          }}
+        >
+          Not now
+        </button>
+        {step === 'email' && <p className="hint small">Sign photos stay on this phone unless you send them.</p>}
+      </form>
+    </div>
+  )
+}
