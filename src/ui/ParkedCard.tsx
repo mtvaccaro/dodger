@@ -208,6 +208,9 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       </div>
     </section>
   )
+  // Every reminder's time has passed (parked in a sweep that's on now, say): there's nothing to turn on.
+  const noneLeft = !alerts.delivered && alerts.on && !alerts.pending
+  const label = alerts.delivered ? ALERT_LABEL[alerts.summary] : noneLeft ? 'No reminders left' : 'Reminders off'
   return (
     <>
       {hero}
@@ -227,22 +230,28 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       ) : (
         alerts.summary !== 'nothing' && (
           <button
-            className={`home-line${alerts.delivered ? '' : ' off'}`}
+            className={`home-line${alerts.delivered || noneLeft ? '' : ' off'}`}
             onClick={onAlerts}
-            aria-label={`${alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}. Manage reminders`}
+            aria-label={`${label}. Manage reminders`}
           >
             <span className="home-line-icon">{alerts.delivered ? <Bell size={20} /> : <BellOff size={20} />}</span>
             <span className="home-line-text">
-              <b>{alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}</b>
+              <b>{label}</b>
               <span>
                 {alerts.delivered
                   ? next
                     ? `Next ${fmtMoveTime(next.at, new Date(now))}`
                     : 'None left before this move'
-                  : 'Nothing will remind you to move'}
+                  : noneLeft
+                    ? 'It’s time to move'
+                    : 'Nothing will remind you to move'}
               </span>
             </span>
-            {alerts.delivered ? <ChevronRight size={18} /> : <span className="home-line-pill">Turn on</span>}
+            {alerts.delivered || noneLeft ? (
+              <ChevronRight size={18} />
+            ) : (
+              <span className="home-line-pill">Turn on</span>
+            )}
           </button>
         )
       )}

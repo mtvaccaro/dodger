@@ -24,6 +24,8 @@ import {
 export function reminderStepFor(car: ParkedCar): 'silent' | 'ask' | 'none' {
   const kinds = usePrefs.getState().alerts
   if (!car.deadline || car.alertsOff || !Object.values(kinds).some(Boolean)) return 'none'
+  // Every reminder's time has already passed (the move time is now): nothing to ask about.
+  if (!remindersFor(car).length) return 'none'
   const status = pushStatus()
   if (status === 'on') return 'silent'
   const choice = reminderChoice()

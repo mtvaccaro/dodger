@@ -209,6 +209,8 @@ function SpotPushStatus({ car, syncing }: { car: ParkedCar; syncing: boolean }) 
 function CalendarSection({ car, status }: { car: ParkedCar; status: PushStatus }) {
   const state = useAlertState(car)
   if (!car.deadline || !state.on) return null
+  if (!state.pending)
+    return <p className="hint">No reminders left before this move. Nothing to add to your calendar.</p>
   return (
     <>
       <p className="section-title">{status === 'on' ? 'Calendar backup' : 'Add to your calendar'}</p>
@@ -234,6 +236,7 @@ export function CalendarButtons({
   const state = useAlertState(car)
   const [picking, setPicking] = useState(false)
   const google = !isIOS ? googleCalendarLink(car) : null
+  if (!state.pending) return null
   const addIcs = () => {
     exportIcs(car)
     setPicking(false)
