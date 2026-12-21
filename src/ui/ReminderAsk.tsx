@@ -1,4 +1,4 @@
-import { BellOff, BellRing, CircleCheck } from 'lucide-react'
+import { BellOff, BellRing, CircleCheck, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { CalendarButtons } from './AlertsPanel.tsx'
@@ -57,7 +57,14 @@ export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => voi
               The night before, 45 minutes before and 10 minutes before. Even with Dodger closed.
             </p>
             <button className="primary big" disabled={busy} onClick={turnOn}>
-              {busy ? 'Turning on…' : 'Turn on reminders'}
+              {busy ? (
+          <>
+            <Loader2 size={18} className="spin" aria-hidden />
+            Turning on…
+          </>
+        ) : (
+          'Turn on reminders'
+        )}
             </button>
             <button className="ghost small" onClick={calendar}>
               Use my calendar instead

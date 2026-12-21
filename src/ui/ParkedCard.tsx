@@ -1,5 +1,5 @@
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, House, Snowflake } from 'lucide-react'
+import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, House, Loader2, Snowflake } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -12,7 +12,7 @@ import { fmtAgo, fmtRule, fmtTime, fmtWhen, fmtWhenShort } from './format.ts'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
 import { leaveSpot, markSuspended, remindersFor } from './parkActions.ts'
-import { pushStatus } from './push.ts'
+import { pushStatus, useSyncing } from './push.ts'
 import { AndroidInstall } from './InstallGate.tsx'
 import { isStandalone, useCanInstall } from './platform.ts'
 import { ReportSheet } from './ReportSheet.tsx'
@@ -44,6 +44,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const cal = useCalendar()
   const home = usePrefs((p) => p.home)
   const alerts = useAlertState(car)
+  const syncing = useSyncing()
   const canInstall = useCanInstall()
   // Opened from "Moved the car" on a notification: ask about the ticket straight away, once.
   const [asking, setAsking] = useState(takeMovedAction)
@@ -178,7 +179,16 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
         </Callout>
       )}
 
-      {alerts.summary !== 'nothing' && (
+      {alerts.summary !== 'nothing' && syncing && !alerts.delivered ? (
+        <div className="home-line" role="status">
+          <span className="home-line-icon">
+            <Loader2 size={20} className="spin" aria-hidden />
+          </span>
+          <span className="home-line-text">
+            <b>Setting up reminders…</b>
+          </span>
+        </div>
+      ) : alerts.summary !== 'nothing' && (
         <button
           className={`home-line${alerts.delivered ? '' : ' off'}`}
           onClick={onAlerts}

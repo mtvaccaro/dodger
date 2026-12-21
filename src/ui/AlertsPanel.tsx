@@ -1,4 +1,4 @@
-import { BellOff, BellRing, CalendarCheck, CalendarPlus, Check, RefreshCw } from 'lucide-react'
+import { BellOff, BellRing, CalendarCheck, CalendarPlus, Check, Loader2, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
@@ -151,7 +151,14 @@ function DeliveryStatus({ car }: { car: ParkedCar | null }) {
         </Callout>
       )}
       <button className="primary" disabled={busy} onClick={turnOn}>
-        {busy ? 'Turning on…' : 'Turn on reminders'}
+        {busy ? (
+          <>
+            <Loader2 size={18} className="spin" aria-hidden />
+            Turning on…
+          </>
+        ) : (
+          'Turn on reminders'
+        )}
       </button>
     </>
   )

@@ -1489,7 +1489,13 @@ button.on {
 }
 .search-field .spin {
   margin-right: 8px;
+}
+.spin {
   animation: spin 0.8s linear infinite;
+}
+button > .spin {
+  vertical-align: -3px;
+  margin-right: 8px;
 }
 @keyframes spin {
   to {
