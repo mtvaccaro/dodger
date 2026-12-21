@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { LngLat } from '../src/engine/geo.ts'
-import { addFix, isDrivingSpeed, isOffRoute, locateOnRoute } from '../src/engine/reroute.ts'
-import type { Fix } from '../src/engine/parkGuess.ts'
+import {
+  addFix,
+  isDrivingSpeed,
+  isOffRoute,
+  locateOnRoute,
+  rerouteWaitMs,
+  type TrackFix,
+} from '../src/engine/reroute.ts'
 
 // About 111 m per 0.001° of latitude; 84 m per 0.001° of longitude here.
 const N = 0.001
@@ -56,36 +62,85 @@ describe('off the route', () => {
 })
 
 describe('driving speed', () => {
-  const at = (northM: number): LngLat => [-73.98, 40.67 + northM / 111_000]
-  const drive = (mps: number, seconds: number, speed?: number | null) => {
-    let track: Fix[] = []
-    for (let s = 0; s <= seconds; s++) track = addFix(track, { at: at(mps * s), t: s * 1000, speed })
+  const at = (northM: number, eastM = 0): LngLat => [-73.98 + eastM / 84_300, 40.67 + northM / 111_000]
+  /** One fix a second at `mps` due north, with the phone's speed (or none) and accuracy. */
+  const drive = (mps: number, seconds: number, speed?: number | null, acc = 5) => {
+    let track: TrackFix[] = []
+    for (let s = 0; s <= seconds; s++) track = addFix(track, { at: at(mps * s), t: s * 1000, speed, acc })
     return track
   }
+  // A fixed sequence of 10–20 m jumps in all directions around one spot, so the test is the same every run.
+  const jitter = (seconds: number, speed?: number | null) => {
+    let track: TrackFix[] = []
+    for (let s = 0; s <= seconds; s++) {
+      const r = 10 + ((s * 7) % 11)
+      const a = s * 2.4
+      track = addFix(track, { at: at(r * Math.cos(a), r * Math.sin(a)), t: s * 1000, speed, acc: 5 })
+    }
+    return track
+  }
+  const everySecond = (track: TrackFix[]) => track.map((_, i) => isDrivingSpeed(track.slice(0, i + 1)))
 
-  it('reads 10 m/s over a few seconds as driving', () => {
-    expect(isDrivingSpeed(drive(10, 5))).toBe(true)
+  it('reads a steady 10 m/s as driving once it has lasted', () => {
+    expect(isDrivingSpeed(drive(10, 8))).toBe(true)
+    // Not in the first couple of seconds.
+    expect(isDrivingSpeed(drive(10, 2))).toBe(false)
   })
 
-  it('reads walking as not driving', () => {
-    expect(isDrivingSpeed(drive(1.4, 10))).toBe(false)
+  it('reads slow driving, looking for a spot, as driving given a little longer', () => {
+    expect(isDrivingSpeed(drive(5, 10))).toBe(true)
   })
 
-  it('needs a few seconds of fixes, so one GPS jump is not driving', () => {
-    let track: Fix[] = []
-    track = addFix(track, { at: at(0), t: 0 })
-    track = addFix(track, { at: at(12), t: 1000 })
-    expect(isDrivingSpeed(track)).toBe(false)
+  it('never reads walking or a jog as driving', () => {
+    expect(everySecond(drive(1.4, 20)).some(Boolean)).toBe(false)
+    expect(everySecond(drive(2.5, 20)).some(Boolean)).toBe(false)
   })
 
-  it('takes the phone’s own speed when it has one', () => {
-    expect(isDrivingSpeed([{ at: at(0), t: 0, speed: 9 }])).toBe(true)
-    expect(isDrivingSpeed(drive(0, 5, 0))).toBe(false)
+  it('never reads GPS jitter standing still as driving', () => {
+    expect(everySecond(jitter(20)).some(Boolean)).toBe(false)
+  })
+
+  it('never reads one big jump as driving', () => {
+    let track: TrackFix[] = []
+    for (let s = 0; s <= 10; s++) track = addFix(track, { at: at(s === 6 ? 15 : 0), t: s * 1000, acc: 5 })
+    expect(everySecond(track).some(Boolean)).toBe(false)
+  })
+
+  it('trusts the phone’s own speed: 0 is standing still whatever the position does', () => {
+    expect(everySecond(jitter(20, 0)).some(Boolean)).toBe(false)
+    expect(isDrivingSpeed(drive(10, 8, 0))).toBe(false)
+    expect(isDrivingSpeed(drive(10, 8, 9))).toBe(true)
+  })
+
+  it('needs the phone’s speed to agree with the ground covered', () => {
+    // A noisy speed reading while the position jumps around one spot.
+    expect(everySecond(jitter(20, 12)).some(Boolean)).toBe(false)
+  })
+
+  it('takes off each fix’s accuracy: a vague fix can’t make a car move', () => {
+    expect(isDrivingSpeed(drive(6, 7, null, 30))).toBe(false)
   })
 
   it('forgets old fixes', () => {
     let track = drive(10, 5)
     track = addFix(track, { at: at(50), t: 60_000 })
     expect(track).toHaveLength(1)
+  })
+})
+
+describe('driving speed, from the phone’s own speed', () => {
+  it('counts from when the car pulled away, not from the oldest fix', () => {
+    let track: TrackFix[] = []
+    // Ten seconds at a light, then 8 m/s.
+    for (let s = 0; s <= 10; s++) track = addFix(track, { at: [-73.98, 40.67], t: s * 1000, speed: 0, acc: 5 })
+    for (let s = 1; s <= 8; s++)
+      track = addFix(track, { at: [-73.98, 40.67 + (8 * s) / 111_000], t: (10 + s) * 1000, speed: 8, acc: 5 })
+    expect(isDrivingSpeed(track)).toBe(true)
+  })
+})
+
+describe('rerouting again after a failure', () => {
+  it('waits 4 s, then backs off to 8, 16 and at most 30 s', () => {
+    expect([0, 1, 2, 3, 4, 5, 9].map(rerouteWaitMs)).toEqual([4000, 4000, 8000, 16000, 30000, 30000, 30000])
   })
 })

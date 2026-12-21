@@ -355,16 +355,28 @@ test.describe('a wrong turn never strands the driver', () => {
     await expect(wait.or(start).first()).toBeVisible({ timeout: 15_000 })
     if (!(await wait.isVisible())) await start.click()
     await expect(wait).toBeVisible()
-    await page.waitForTimeout(4000)
+    // GPS jumping 10–20 m around one spot isn't driving.
+    for (const [dx, dy] of [
+      [15, 0],
+      [-12, 8],
+      [4, -18],
+      [-16, -6],
+      [10, 14],
+      [0, 0],
+      [-14, 10],
+      [18, -4],
+    ]) {
+      await context.setGeolocation({ longitude: elsewhere[0] + dx / 84_300, latitude: elsewhere[1] + dy / 111_000 })
+      await page.waitForTimeout(700)
+    }
     await expect(wait).toBeVisible()
-    // Driving from here: you're in the car already. The drive starts, and the route comes to you.
-    const driven = drive(context, elsewhere, [-73.9835, 40.684], 12)
+    await expect(wait.getByRole('heading', { name: 'Head to your car' })).toBeVisible()
+    // Driving from here, for about 8 s: you're in the car already. The drive starts on a route planned from the phone,
+    // not from the old spot, so it never says you're off it.
+    await drive(context, elsewhere, [-73.9823, 40.6831], 12)
     await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
-    await expect(page.locator('.drive-notice').first()).toContainText(/Off the route|Finding a new way/, {
-      timeout: 15_000,
-    })
-    await driven
-    await expect(page.locator('.drive-notice')).toHaveCount(0, { timeout: 15_000 })
+    await page.waitForTimeout(6000)
+    await expect(page.locator('.drive-notice')).toHaveCount(0)
   })
 })
 

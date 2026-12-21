@@ -12,7 +12,15 @@ import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Route, RouteStop } from '../engine/router.ts'
 import { driveSteps, type DriveStep } from '../engine/steps.ts'
 import { bearing, bearingAt, clearUntil, locateOnLine, overpassLayers, sliceLine } from '../engine/line.ts'
-import { addFix, isDrivingSpeed, isOffRoute, locateOnRoute, ON_ROUTE_M } from '../engine/reroute.ts'
+import {
+  addFix,
+  isDrivingSpeed,
+  isOffRoute,
+  locateOnRoute,
+  ON_ROUTE_M,
+  rerouteWaitMs,
+  type TrackFix,
+} from '../engine/reroute.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -36,7 +44,7 @@ import { AT_CAR_M, geoPermission, locate, phoneDistanceFrom, useGeoPermission } 
 import { Wordmark } from './Logo.tsx'
 import { useAutoPark } from './useAutoPark.ts'
 import { clearOpenDrive, dismissParkGuess, loadOpenDrive, useParkGuess } from './useParkGuess.ts'
-import { forgottenSpot, guessFace, type Fix } from '../engine/parkGuess.ts'
+import { forgottenSpot, guessFace } from '../engine/parkGuess.ts'
 import { useViewSwitch } from './useViewSwitch.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { HomeSetup } from './HomeSetup.tsx'
@@ -110,7 +118,7 @@ export function Home() {
   /** Where the current drive was planned from (you, the car or home), so the map can start you there without GPS. */
   const [driveFrom, setDriveFrom] = useState<LngLat | null>(null)
   /** Find a spot before the map is up, away from the car: waits until you're at it, or Cancel. */
-  const [awayAsk, setAwayAsk] = useState<{ at: LngLat; go: (start: boolean) => void } | null>(null)
+  const [awayAsk, setAwayAsk] = useState<{ at: LngLat; go: (start: false | { from?: LngLat }) => void } | null>(null)
   // A new version waits until the route or drive ends (appUpdate.ts).
   useEffect(() => holdUpdate('route', !!route || !!reveal), [route, reveal])
   /** What the current drive was planned for; null for a preview, which never reroutes. */
@@ -479,16 +487,22 @@ export function Home() {
     return [...checked.current]
   }
   const replan = useRef<() => void>(() => {})
-  const lastReroute = useRef<LngLat | null>(null)
+  const lastReroute = useRef<{ at: LngLat; t: number } | null>(null)
+  /** Reroutes failed in a row, for the wait before the next try (4, 8, 16, then 30 s). */
+  const failures = useRef(0)
+  /** Bumped after each try while off the route, so the next one gets scheduled. */
+  const [rerouteTick, setRerouteTick] = useState(0)
   const routeNow = useRef(route)
   useEffect(() => {
     routeNow.current = route
     replan.current = () => {
       if (!route || !request || !me || rerouting) return
-      // Planning again from the same spot gives the same answer (a start a little way off any street, say). A failed
-      // plan clears this, so it tries again.
-      if (lastReroute.current && haversineMeters(lastReroute.current, me) < 40) return
-      lastReroute.current = me
+      // Planning again from the same spot soon after gives the same answer (a start a little way off any street, say).
+      // After a while, or a failed plan, it tries again: stopped just past a new route's start, the route never gets
+      // joined and you'd otherwise be left off it with no new plan.
+      const last = lastReroute.current
+      if (last && haversineMeters(last.at, me) < 40 && Date.now() - last.t < SAME_SPOT_RETRY_MS) return
+      lastReroute.current = { at: me, t: Date.now() }
       const from = route
       const wasJoined = joined === route
       setRerouting(true)
@@ -496,6 +510,9 @@ export function Home() {
         .then((r) => {
           // Ended, or planned again some other way, while this ran: leave that alone.
           if (routeNow.current !== from) return
+          // Nothing legal from here: keep the route you have, say so, and try again from wherever you get to.
+          if (!r.stops.length) throw new PlanError('No blocks from here')
+          failures.current = 0
           setDriveFrom(me)
           setRerouteFailed(false)
           setRoute(r)
@@ -507,6 +524,7 @@ export function Home() {
         })
         .catch((e) => {
           lastReroute.current = null
+          failures.current++
           if (routeNow.current === from) setRerouteFailed(true)
           track('route_reroute_failed', {
             route_id: currentDrive()?.routeId ?? null,
@@ -517,6 +535,9 @@ export function Home() {
     }
   })
   if (rerouteFailed && !offRoute) setRerouteFailed(false)
+  useEffect(() => {
+    if (!offRoute) failures.current = 0
+  }, [offRoute])
 
   const [extending, setExtending] = useState(false)
   // Drives are planned a short stretch at a time; at the end, plan the next one from here.
@@ -536,12 +557,16 @@ export function Home() {
       .finally(() => setExtending(false))
   }
   // Off the route for REROUTE_AFTER_MS: plan again, and keep trying while still off it (after a failed plan, or after
-  // driving on past a new route without taking it).
+  // driving on past a new route without taking it). After failures, wait longer each time: 4, 8, 16, then 30 s.
   useEffect(() => {
-    if (!offRoute) return
-    const id = setInterval(() => replan.current(), REROUTE_AFTER_MS)
-    return () => clearInterval(id)
-  }, [offRoute, route])
+    if (!offRoute || rerouting) return
+    const wait = rerouteWaitMs(failures.current)
+    const id = setTimeout(() => {
+      replan.current()
+      setRerouteTick((k) => k + 1)
+    }, wait)
+    return () => clearTimeout(id)
+  }, [offRoute, route, rerouting, rerouteTick])
 
   useEffect(() => {
     // Dev only: the drive's line, for scripts that drive it (scripts/dev/filmDrive.mjs).
@@ -582,6 +607,8 @@ export function Home() {
       let planned: Route
       let then: 'drive' | 'options' | 'elsewhere' = 'drive'
       let routeId = ''
+      /** Where the phone was when Head to your car saw it driving. */
+      let drivingFrom: LngLat | undefined
       for (let revising = false; ; revising = true) {
         const target = req.near ?? home!
         const reuse = !revising && again ? again.route : null
@@ -621,14 +648,19 @@ export function Home() {
         // Without the map yet there's no route card to start from, so the wait for the car happens here.
         if (!map && car && !later) {
           const m = await phoneDistanceFrom(car.at)
-          if (m != null && m > AT_CAR_M && !(await new Promise<boolean>((go) => setAwayAsk({ at: car.at, go })))) {
-            setReveal(null)
-            return
+          if (m != null && m > AT_CAR_M) {
+            const went = await new Promise<false | { from?: LngLat }>((go) => setAwayAsk({ at: car.at, go }))
+            if (!went) {
+              setReveal(null)
+              return
+            }
+            drivingFrom = went.from
           }
         }
         const c: RevealChoice = map ? await choice : { kind: 'start' }
         if (!map) setReveal(null)
         if (c.kind === 'start') {
+          drivingFrom ??= c.from
           setReveal((v) => v && { ...v, leaving: true })
           break
         }
@@ -651,6 +683,23 @@ export function Home() {
         then = c.id === 'elsewhere' ? 'elsewhere' : 'options'
         setReveal(null)
         break
+      }
+      // Head to your car saw you driving: you're in the car already, somewhere else. Plan from the phone now, so the drive
+      // doesn't open on a route from the old spot. If that fails, the drive reroutes from the phone in a few seconds.
+      if (drivingFrom) {
+        const fromPhone = await plan(usePrefs.getState(), {
+          start: drivingFrom,
+          startAt: new Date(),
+          mode: req.mode,
+          target: req.target,
+          near: req.near,
+          metered: req.metered,
+        }).catch(() => null)
+        if (fromPhone?.stops.length) {
+          planned = fromPhone
+          start = drivingFrom
+        }
+        setInCar(true)
       }
       setDriveFrom(start)
       setRoute(planned)
@@ -872,8 +921,8 @@ export function Home() {
       {awayAsk && (
         <WaitForCar
           car={awayAsk.at}
-          onArrive={() => {
-            awayAsk.go(true)
+          onArrive={(from) => {
+            awayAsk.go({ from })
             setAwayAsk(null)
           }}
           onCancel={() => {
@@ -1214,8 +1263,8 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
 }
 
 /** The part of a polyline between `fromM` and `toM` meters from its start. */
-/** How long to be off the route before planning a new one. */
-const REROUTE_AFTER_MS = 4000
+/** Still off the route near where the last reroute started: try again after this long. */
+const SAME_SPOT_RETRY_MS = 15_000
 
 /** Away from the app this long with a drive open, and coming back asks whether you parked. */
 const RESUME_ASK_MS = 10 * 60_000
@@ -1271,11 +1320,16 @@ function useMyPosition(active: boolean): { me: LngLat | null; driving: boolean }
   const [state, setState] = useState<{ me: LngLat | null; driving: boolean }>({ me: null, driving: false })
   useEffect(() => {
     if (!active || geoPermission() !== 'granted') return
-    let fixes: Fix[] = []
+    let fixes: TrackFix[] = []
     const id = navigator.geolocation.watchPosition(
       (pos) => {
         const at: LngLat = [pos.coords.longitude, pos.coords.latitude]
-        fixes = addFix(fixes, { at, t: pos.timestamp || Date.now(), speed: pos.coords.speed })
+        fixes = addFix(fixes, {
+          at,
+          t: pos.timestamp || Date.now(),
+          speed: pos.coords.speed,
+          acc: pos.coords.accuracy,
+        })
         setState({ me: at, driving: isDrivingSpeed(fixes) })
       },
       undefined,

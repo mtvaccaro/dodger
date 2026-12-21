@@ -71,7 +71,8 @@ type Props = {
 }
 
 export type RouteChange = { id: string; label: string; icon: LucideIcon }
-export type RevealChoice = { kind: 'start' } | { kind: 'cancel' } | { kind: 'change'; id: string }
+/** `from`: Start found you already driving, away from the saved car; plan from there. */
+export type RevealChoice = { kind: 'start'; from?: LngLat } | { kind: 'cancel' } | { kind: 'change'; id: string }
 
 type Face = { id: string; pts: LngLat[]; left: boolean; d: number }
 
@@ -124,10 +125,10 @@ export function RouteReveal({
   /** Start found the phone away from the car: wait for it there. */
   const [waiting, setWaiting] = useState(false)
   const [checking, setChecking] = useState(false)
-  const beginDrive = () => {
+  const beginDrive = (from?: LngLat) => {
     if (started.current) return
     started.current = true
-    onChoose({ kind: 'start' })
+    onChoose({ kind: 'start', from })
   }
   const checkThenStart = async () => {
     if (!car) return beginDrive()
@@ -689,7 +690,9 @@ export function RouteReveal({
           <button className="primary big" disabled={checking} onClick={checkThenStart}>
             {checking ? 'Finding you…' : 'Start driving'}
           </button>
-          {waiting && car && <WaitForCar car={car} onArrive={beginDrive} onCancel={() => setWaiting(false)} />}
+          {waiting && car && (
+            <WaitForCar car={car} onArrive={(from) => beginDrive(from)} onCancel={() => setWaiting(false)} />
+          )}
         </div>
       </div>,
       document.body,
