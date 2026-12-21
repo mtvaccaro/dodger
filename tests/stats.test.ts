@@ -24,6 +24,20 @@ describe('computeStats', () => {
     })
   })
 
+  it('counts the spot the car is in now toward spot stats, not streaks or stays', () => {
+    const s = computeStats([], day(3), { parkedAt: day(2), walkMinutes: 5, score: 88, searchMinutes: 7 })
+    expect(s).toMatchObject({
+      totalSpots: 1,
+      totalMoves: 0,
+      bestScore: 88,
+      weekScore: 88,
+      avgWalkMinutes: 5,
+      fastestSearchMinutes: 7,
+      streakMoves: 0,
+      longestRunwayHours: null,
+    })
+  })
+
   it('counts the zero-ticket streak since the last ticket', () => {
     const s = computeStats(
       [move('1R', 1, 3), move('2L', 3, 5, true), move('1R', 5, 12), move('3L', 12, 15), move('1R', 15, 20)],

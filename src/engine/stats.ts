@@ -16,7 +16,12 @@ export type MoveLog = {
 /** Three or more spots in a row at 9+ ("hot") or under 7 ("cold"), counting back from the latest. */
 export type ScoreRun = { kind: 'hot' | 'cold'; count: number }
 
+/** The spot the car is in now: counts toward spot stats (score, walk, time to park) but not stays or streaks. */
+export type CurrentPark = Pick<MoveLog, 'parkedAt' | 'walkMinutes' | 'score' | 'searchMinutes'>
+
 export type Stats = {
+  /** Spots counted, the current one included. */
+  totalSpots: number
   /** Moves in a row, most recent first, without a ticket. */
   streakMoves: number
   /** Whole weeks since the streak began (first ticket-free move after the last ticket). */
@@ -41,7 +46,7 @@ export type Stats = {
 /** Cap each stay's weight so one month-long stay doesn't swamp the MVP ranking. */
 const MVP_CAP_HOURS = 14 * 24
 
-export function computeStats(history: MoveLog[], now = new Date()): Stats {
+export function computeStats(history: MoveLog[], now = new Date(), current?: CurrentPark | null): Stats {
   const moves = [...history].sort((a, b) => a.leftAt.getTime() - b.leftAt.getTime())
   let streakMoves = 0
   let streakStart: Date | null = null
@@ -51,8 +56,9 @@ export function computeStats(history: MoveLog[], now = new Date()): Stats {
   }
   const streakWeeks = streakStart ? Math.floor((now.getTime() - streakStart.getTime()) / (7 * 86400_000)) : 0
 
-  const walks = moves.map((m) => m.walkMinutes).filter((w) => w > 0)
-  const searches = moves.flatMap((m) => (m.searchMinutes != null ? [m.searchMinutes] : []))
+  const spots: (CurrentPark & { leftAt?: Date })[] = current ? [...moves, current] : moves
+  const walks = spots.map((m) => m.walkMinutes).filter((w) => w > 0)
+  const searches = spots.flatMap((m) => (m.searchMinutes != null ? [m.searchMinutes] : []))
   const clean = moves.filter((m) => !m.ticket)
   const stays = clean.map((m) => (m.leftAt.getTime() - m.parkedAt.getTime()) / 3600_000)
 
@@ -65,8 +71,9 @@ export function computeStats(history: MoveLog[], now = new Date()): Stats {
   }
   const mvpBlocks = [...byFace.values()].sort((a, b) => b.score - a.score || b.times - a.times).slice(0, 3)
 
-  const scored = moves.filter((m) => m.score != null)
-  const week = scored.filter((m) => now.getTime() - m.leftAt.getTime() <= 7 * 86400_000)
+  const scored = spots.filter((m) => m.score != null)
+  // A spot counts toward this week when it was left in the last 7 days, or is still the car's spot.
+  const week = scored.filter((m) => !m.leftAt || now.getTime() - m.leftAt.getTime() <= 7 * 86400_000)
   let run: ScoreRun | null = null
   const latest = scored.at(-1)?.score
   if (latest != null && (latest >= 90 || latest < 70)) {
@@ -91,6 +98,7 @@ export function computeStats(history: MoveLog[], now = new Date()): Stats {
     longestRunwayHours: stays.length ? Math.max(...stays) : null,
     mvpBlocks,
     totalMoves: moves.length,
+    totalSpots: spots.length,
     tickets: moves.filter((m) => m.ticket).length,
     avgSearchMinutes: searches.length ? searches.reduce((a, b) => a + b, 0) / searches.length : null,
     fastestSearchMinutes: searches.length ? Math.min(...searches) : null,
