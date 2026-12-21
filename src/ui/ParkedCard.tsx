@@ -1,5 +1,16 @@
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, CalendarCheck, Car, ChevronRight, CircleAlert, Flag, House, Loader2, Snowflake } from 'lucide-react'
+import {
+  Bell,
+  BellOff,
+  CalendarCheck,
+  Car,
+  ChevronRight,
+  CircleAlert,
+  Flag,
+  House,
+  Loader2,
+  Snowflake,
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
@@ -142,9 +153,58 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
 
   // Find a spot leads; it turns yellow once the move is due.
   const urgent = stage !== 'calm'
+  const spotCard = (
+    <section className="spot-card" aria-label="Your car">
+      <button className="spot-card-main" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
+        {ds && face && (
+          <SpotMap ds={ds} face={face} at={car.at} home={home} color={CURB_COLOR[stage]} dashed={stage === 'late'} />
+        )}
+        <span className="spot-card-text">
+          <span className="spot-card-title">
+            <b>
+              {face?.name ?? car.place}
+              {side && `, ${side} side`}
+            </b>
+            {/* A label, not a control: flat, small, square-cornered. */}
+            {car.score != null && (
+              <span className="score-tag" title="Spot score">
+                <i style={{ background: SCORE_COLOR[band(car.score)] }} />
+                {fmtScore(car.score)}
+              </span>
+            )}
+          </span>
+          <span>
+            {face ? `${face.from} → ${face.to}` : 'Parked'}
+            {' · '}
+            {sweep.next
+              ? `sweeping ${fmtWhenShort(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
+              : `parked ${fmtAgo(now - car.parkedAt.getTime())} ago`}
+          </span>
+        </span>
+        <ChevronRight size={18} />
+      </button>
+      <div className="spot-card-actions">
+        {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
+        <button className={urgent ? 'primary big signal' : 'primary big'} onClick={onFind} disabled={busy}>
+          {busy ? 'Planning…' : 'Find a spot'}
+        </button>
+        <div className="spot-card-more">
+          <button className="ghost" onClick={() => setAsking(true)}>
+            Moved the car
+          </button>
+          <button className="ghost report-link" onClick={() => setReporting(true)}>
+            <Flag size={14} /> This looks wrong
+          </button>
+        </div>
+      </div>
+    </section>
+  )
   return (
     <>
       {hero}
+      {/* Due or late, the car and Find a spot come straight after the time, before the snow check and reminders, so
+          the move is on screen without scrolling. */}
+      {urgent && spotCard}
 
       {sweep.skipped.length > 0 && stage === 'calm' && (
         <Callout tone="good" icon={CalendarCheck} title="Sweeping is suspended, so you can stay put">
@@ -188,71 +248,30 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             <b>Setting up reminders…</b>
           </span>
         </div>
-      ) : alerts.summary !== 'nothing' && (
-        <button
-          className={`home-line${alerts.delivered ? '' : ' off'}`}
-          onClick={onAlerts}
-          aria-label={`${alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}. Manage reminders`}
-        >
-          <span className="home-line-icon">{alerts.delivered ? <Bell size={20} /> : <BellOff size={20} />}</span>
-          <span className="home-line-text">
-            <b>{alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}</b>
-            <span>
-              {alerts.delivered
-                ? next
-                  ? `Next ${fmtWhenShort(next.at, new Date(now))}`
-                  : 'None left before this move'
-                : 'Nothing will remind you to move'}
+      ) : (
+        alerts.summary !== 'nothing' && (
+          <button
+            className={`home-line${alerts.delivered ? '' : ' off'}`}
+            onClick={onAlerts}
+            aria-label={`${alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}. Manage reminders`}
+          >
+            <span className="home-line-icon">{alerts.delivered ? <Bell size={20} /> : <BellOff size={20} />}</span>
+            <span className="home-line-text">
+              <b>{alerts.delivered ? ALERT_LABEL[alerts.summary] : 'Reminders off'}</b>
+              <span>
+                {alerts.delivered
+                  ? next
+                    ? `Next ${fmtWhenShort(next.at, new Date(now))}`
+                    : 'None left before this move'
+                  : 'Nothing will remind you to move'}
+              </span>
             </span>
-          </span>
-          {alerts.delivered ? <ChevronRight size={18} /> : <span className="home-line-pill">Turn on</span>}
-        </button>
+            {alerts.delivered ? <ChevronRight size={18} /> : <span className="home-line-pill">Turn on</span>}
+          </button>
+        )
       )}
 
-      <section className="spot-card" aria-label="Your car">
-        <button className="spot-card-main" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
-          {ds && face && (
-            <SpotMap ds={ds} face={face} at={car.at} home={home} color={CURB_COLOR[stage]} dashed={stage === 'late'} />
-          )}
-          <span className="spot-card-text">
-            <span className="spot-card-title">
-              <b>
-                {face?.name ?? car.place}
-                {side && `, ${side} side`}
-              </b>
-              {/* A label, not a control: flat, small, square-cornered. */}
-              {car.score != null && (
-                <span className="score-tag" title="Spot score">
-                  <i style={{ background: SCORE_COLOR[band(car.score)] }} />
-                  {fmtScore(car.score)}
-                </span>
-              )}
-            </span>
-            <span>
-              {face ? `${face.from} → ${face.to}` : 'Parked'}
-              {' · '}
-              {sweep.next
-                ? `sweeping ${fmtWhenShort(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
-                : `parked ${fmtAgo(now - car.parkedAt.getTime())} ago`}
-            </span>
-          </span>
-          <ChevronRight size={18} />
-        </button>
-        <div className="spot-card-actions">
-          {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
-          <button className={urgent ? 'primary big signal' : 'primary big'} onClick={onFind} disabled={busy}>
-            {busy ? 'Planning…' : 'Find a spot'}
-          </button>
-          <div className="spot-card-more">
-            <button className="ghost" onClick={() => setAsking(true)}>
-              Moved the car
-            </button>
-            <button className="ghost report-link" onClick={() => setReporting(true)}>
-              <Flag size={14} /> This looks wrong
-            </button>
-          </div>
-        </div>
-      </section>
+      {!urgent && spotCard}
 
       <div className="home-grow" />
       {canInstall && !isStandalone() && <AndroidInstall surface="parked_card" />}
