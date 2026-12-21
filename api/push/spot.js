@@ -1,3 +1,4 @@
+import { linkIfSignedIn } from '../_lib/account.js'
 import { createHash } from 'node:crypto'
 import {
   cleanKinds,
@@ -58,6 +59,7 @@ export async function PUT(req) {
     return json({ error: 'bad request' }, 400)
   const d = await getDevice(b.deviceId)
   if (!d) return json({ error: 'not subscribed' }, 404)
+  await linkIfSignedIn(req, b.deviceId)
   const version = createHash('sha256')
     .update(JSON.stringify([carId, faceId, deadline, reminders, kinds, sweep]))
     .digest('base64url')

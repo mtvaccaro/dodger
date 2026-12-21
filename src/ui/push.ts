@@ -1,3 +1,4 @@
+import { bearerToken } from '../store/session.ts'
 import { useSyncExternalStore } from 'react'
 import type { Reminder, SkipReminder } from '../engine/reminders.ts'
 import type { AlertKinds } from '../store/prefs.ts'
@@ -102,11 +103,11 @@ export function usePushStatus(): PushStatus {
 }
 
 async function api(path: string, method: string, body?: unknown): Promise<Response> {
-  return fetch(path, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  const headers: Record<string, string> = body ? { 'Content-Type': 'application/json' } : {}
+  // Signed in: the server lists this device under the account, so a move on another phone cancels its reminders.
+  const token = bearerToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  return fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined })
 }
 
 /** The service worker, or null if it isn't running (dev server, or it hasn't installed yet). */

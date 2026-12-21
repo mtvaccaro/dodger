@@ -2,7 +2,7 @@
 
 ## Context
 
-Dodger is a single-user, mobile-first web app for street parking in Park Slope, Brooklyn. Finding a spot means driving a route that passes as much legal curb as possible with the longest ticket-free runway, weighed against the walk home. All state lives on the device; there is no login and no backend.
+Dodger is a single-user, mobile-first web app for street parking in Park Slope, Brooklyn. Finding a spot means driving a route that passes as much legal curb as possible with the longest ticket-free runway, weighed against the walk home. State lives on the device. Signing in (optional, an emailed code) keeps a server copy of settings, the car and move history and syncs it across phones; reminders run on a small server (Vercel functions with Redis and QStash).
 
 The repo at `~/dodger` is empty apart from a README and `.gitignore` (commit `a44c857`).
 

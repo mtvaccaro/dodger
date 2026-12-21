@@ -35,6 +35,12 @@ export function setSession(s: Session | null) {
   useSession.setState({ session: s, status: s ? 'signed-in' : 'signed-out' })
 }
 
+/** The token to send with other calls (push), when signed in for real. */
+export function bearerToken(): string | null {
+  const s = useSession.getState()
+  return s.status === 'signed-in' && s.session && s.session.token !== 'dev-fake' ? s.session.token : null
+}
+
 export function markExpired() {
   if (!useSession.getState().session) return
   localStorage.setItem(`${KEY}.expired`, '1')

@@ -57,7 +57,7 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
       },
       {
         name: 'Reminders',
-        text: 'When reminders are on, the server keeps a random device ID, your browser’s push address and your phone type. For a saved spot it keeps the block’s name, your move-by time and the reminders’ times and text. It doesn’t keep GPS coordinates or an address.',
+        text: 'When reminders are on, the server keeps a random device ID, your browser’s push address and your phone type. For a saved spot it keeps the block’s name, your move-by time and the reminders’ times and text. It doesn’t keep GPS coordinates or an address. When you’re signed in, the device is listed under your account, so moving the car on one phone cancels the other phones’ reminders for it.',
       },
       {
         name: 'When it’s deleted',
@@ -100,7 +100,7 @@ export const PRIVACY_CARDS: PrivacyCard[] = [
       },
       {
         name: 'Usage analytics',
-        text: 'Mixpanel records events, like a route planned or a spot saved, and a replay of the screen, tied to the device ID. Events don’t include coordinates or addresses, and replays leave out the map and the search box. Mixpanel also gets your IP address, which it uses to estimate your city. Data stays there until it’s deleted.',
+        text: 'Mixpanel records events, like a route planned or a spot saved, and a replay of the screen, tied to the device ID, and to your account’s user ID when you’re signed in. Events don’t include coordinates or addresses, and replays leave out the map and the search box. Mixpanel also gets your IP address, which it uses to estimate your city. Data stays there until it’s deleted.',
       },
     ],
   },

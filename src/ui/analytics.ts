@@ -1,4 +1,5 @@
 import { deviceId, uuid } from './device.ts'
+import { useSession } from '../store/session.ts'
 import { browser, isStandalone, platform } from './platform.ts'
 
 /**
@@ -152,13 +153,36 @@ function mixpanel(): Promise<Mixpanel | null> {
         record_block_selector: '',
         record_collect_fonts: true,
       })
-      // The device id stays the distinct id, so app events, landing page events and push deliveries join up.
+      // Signed out, the device id is the distinct id, so app events, landing page events and push deliveries join up.
+      // Signed in, the account's user id is, with the device id kept as $device_id so earlier events join the user.
       mp.register({ distinct_id: deviceId(), $device_id: deviceId(), platform, browser })
+      const user = accountUserId()
+      if (user) mp.identify(user)
       return mp
     })
     .catch(() => null)
   return sdk
 }
+
+/** The account's user id for analytics while a session is kept on this phone (signed in, or ended); null signed out. */
+function accountUserId(): string | null {
+  const s = useSession.getState()
+  return s.session && s.session.token !== 'dev-fake' ? s.session.user.id : null
+}
+
+// Sign-in identifies this device's events as the user's; sign-out goes back to the anonymous device id.
+useSession.subscribe((s, prev) => {
+  if (!TOKEN || s.session?.user.id === prev.session?.user.id) return
+  void mixpanel().then((mp) => {
+    if (!mp) return
+    const user = accountUserId()
+    if (user) mp.identify(user)
+    else {
+      mp.reset()
+      mp.register({ distinct_id: deviceId(), $device_id: deviceId(), platform, browser })
+    }
+  })
+})
 
 function send(event: TrackEvent, props: Props) {
   firstSeen()
@@ -171,7 +195,7 @@ function send(event: TrackEvent, props: Props) {
   void mixpanel().then((mp) => {
     if (mp) return mp.track(event, { ...properties, time })
     // The SDK didn't load (blocked, say): post straight to the ingestion API instead.
-    const body = { event, properties: { token: TOKEN, distinct_id: deviceId(), time, $insert_id: uuid(), platform, browser, ...properties } }
+    const body = { event, properties: { token: TOKEN, distinct_id: accountUserId() ?? deviceId(), $device_id: deviceId(), time, $insert_id: uuid(), platform, browser, ...properties } }
     return fetch('https://api-js.mixpanel.com/track', {
       method: 'POST',
       keepalive: true,

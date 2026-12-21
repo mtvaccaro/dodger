@@ -1,4 +1,4 @@
-import { MAX_BODY, cleanCar, signedIn, writeCar } from '../../_lib/account.js'
+import { MAX_BODY, cleanCar, clearStaleReminders, signedIn, writeCar } from '../../_lib/account.js'
 import { json, readJson } from '../../_lib/push.js'
 
 /**
@@ -13,6 +13,10 @@ export async function PUT(req) {
   const car = cleanCar(b?.car)
   if (!car) return json({ error: 'bad request' }, 400)
   const { result, car: current } = await writeCar(s.user.id, car)
-  if (result === 'saved') return json({ car: current })
+  if (result === 'saved') {
+    // A new car replaces the old one everywhere: other phones' reminders for an earlier car stop.
+    await clearStaleReminders(s.user.id, { keep: car.id })
+    return json({ car: current })
+  }
   return json({ error: result === 'older' ? 'newer car on server' : 'car already left', car: current }, 409)
 }

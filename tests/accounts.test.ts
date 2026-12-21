@@ -422,3 +422,55 @@ describe('origins allowed to sign in', () => {
     })
   })
 })
+
+describe('push devices and the account', () => {
+  const PHONE = '8b3e4d2a-1c0f-4e3b-9c5a-4d1b6f3f9e33'
+  const TABLET = '9c4f5e3b-2d1a-4f4c-8d6b-5e2c7a4a0f44'
+  const sub = { endpoint: 'https://web.push.apple.com/x', keys: { p256dh: 'p', auth: 'a' } }
+  const subscribeApi = () => import('../api/push/subscribe.js')
+  const withSpot = (carId: string, queued: string[]) => ({
+    sub,
+    platform: 'ios',
+    standalone: true,
+    createdAt: '',
+    updatedAt: '',
+    spot: { version: 'v', carId, faceId: '12R', label: 'l', deadline: ago(-20), reminders: [], queued, waiting: [] },
+  })
+  const userId = async () => (await call(me.GET, 'GET')).body.user.id as string
+  const linked = async () => [...(sets.get(`user:${await userId()}:devices`) ?? [])].sort()
+
+  it('a push subscribe from a signed-in app links the device; signed out, or with a bad token, it doesn’t', async () => {
+    const { POST } = await subscribeApi()
+    const body = { deviceId: PHONE, subscription: sub, platform: 'ios' }
+    expect((await call(POST, 'POST', body, { path: '/api/push/subscribe', token: null })).status).toBe(200)
+    expect((await call(POST, 'POST', body, { path: '/api/push/subscribe', token: 'forged' })).status).toBe(200)
+    expect(await linked()).toEqual([])
+    expect((await call(POST, 'POST', body, { path: '/api/push/subscribe' })).status).toBe(200)
+    expect(await linked()).toEqual([PHONE])
+  })
+
+  it('moving the car cancels the other phones’ reminders for it', async () => {
+    await call(carApi.PUT, 'PUT', { car: car('100', 3) })
+    const id = await userId()
+    await push.putDevice(PHONE, withSpot('100', ['m1']))
+    await push.putDevice(TABLET, withSpot('100', ['m2']))
+    await push.linkDevice(id, PHONE)
+    await push.linkDevice(id, TABLET)
+    await call(leaveApi.POST, 'POST', { id: '100', ticket: false })
+    expect(cancelled.sort()).toEqual(['m1', 'm2'])
+    expect((await push.getDevice(TABLET))?.spot).toBeUndefined()
+    expect(await push.getDevice(TABLET)).not.toBeNull()
+  })
+
+  it('a new car cancels reminders for older cars, and keeps the new car’s', async () => {
+    await call(carApi.PUT, 'PUT', { car: car('100', 3) })
+    const id = await userId()
+    await push.putDevice(PHONE, withSpot('200', ['new']))
+    await push.putDevice(TABLET, withSpot('100', ['old']))
+    await push.linkDevice(id, PHONE)
+    await push.linkDevice(id, TABLET)
+    await call(carApi.PUT, 'PUT', { car: car('200', 1) })
+    expect(cancelled).toEqual(['old'])
+    expect((await push.getDevice(PHONE))?.spot?.carId).toBe('200')
+  })
+})

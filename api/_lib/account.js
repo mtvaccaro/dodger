@@ -7,7 +7,14 @@
  */
 import { authDeletes, missingAuthConfig, sessionUser } from './auth.js'
 import { missingDbConfig, sql } from './db.js'
-import { deleteUserDevices, json, missingConfig as missingPushConfig, rateLimit } from './push.js'
+import {
+  clearUserSpots,
+  deleteUserDevices,
+  json,
+  linkDevice,
+  missingConfig as missingPushConfig,
+  rateLimit,
+} from './push.js'
 
 /** Biggest JSON body accepted, and biggest stored object. Prefs with painted squares are the largest, a few KB. */
 export const MAX_BODY = 64_000
@@ -21,6 +28,35 @@ export const missingConfig = () => [...missingAuthConfig(), ...missingDbConfig()
 export const notConfigured = () => {
   const missing = missingConfig()
   return missing.length ? json({ error: 'accounts not configured', missing }, 503) : null
+}
+
+/**
+ * A push call (subscribe, spot) from a signed-in app: list the device under its user. Does nothing, and never fails
+ * the push call, when accounts aren't set up or the request has no valid session.
+ * @param {Request} req @param {string} deviceId
+ */
+export async function linkIfSignedIn(req, deviceId) {
+  if (!req.headers.get('authorization') || missingConfig().length) return
+  try {
+    const who = await sessionUser(req)
+    if (who) await linkDevice(who.id, deviceId)
+  } catch (e) {
+    console.warn('linkIfSignedIn', e)
+  }
+}
+
+/**
+ * Reminders on the user's other phones for cars that aren't current any more: cancelled, best effort. `keep` is the
+ * current car's id; `left`, the car that just left.
+ * @param {string} userId @param {{ left?: string, keep?: string }} o
+ */
+export async function clearStaleReminders(userId, { left, keep }) {
+  if (missingPushConfig().length) return
+  try {
+    await clearUserSpots(userId, (spot) => (left ? spot.carId === left : spot.carId !== keep))
+  } catch (e) {
+    console.warn('clearStaleReminders', e)
+  }
 }
 
 const iso = (v) => (v == null ? null : new Date(v).toISOString())
