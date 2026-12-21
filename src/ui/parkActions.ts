@@ -15,6 +15,7 @@ import { downloadIcs, scheduleInApp } from './notify.ts'
 import { clearSpot, pushStatus, setSyncing, syncSpot } from './push.ts'
 import { isIOS, isStandalone } from './platform.ts'
 import { plan } from './planner.ts'
+import { clearOpenDrive } from './useParkGuess.ts'
 
 export const faceLabel = (f: BlockFace) => `${f.name}, ${f.from} → ${f.to} (${f.side === 'L' ? 'left' : 'right'} side)`
 
@@ -46,6 +47,8 @@ export async function parkCar(
   routeScore?: number,
   /** How long the drive took, when parking from one. */
   searchMinutes?: number,
+  /** When the car was parked, if earlier than now: a spot saved after the fact. */
+  parkedAt?: Date,
 ) {
   const now = new Date()
   const { deadline, kind, sweepEnd } = deadlineFor(face, now, undefined, alongM)
@@ -56,7 +59,7 @@ export async function parkCar(
     faceId: face.id,
     alongM,
     place: faceLabel(face),
-    parkedAt: now,
+    parkedAt: parkedAt ?? now,
     deadline,
     deadlineKind: kind,
     street: face.name,
@@ -80,6 +83,7 @@ export async function parkCar(
   // Activation: the first spot saved on this device, and how long it took from the first visit.
   const first = !localStorage.getItem('dodger.activated')
   if (first) localStorage.setItem('dodger.activated', String(Date.now()))
+  clearOpenDrive()
   const drive = endDrive()
   track('spot_saved', {
     route_id: drive?.routeId ?? null,
@@ -88,6 +92,7 @@ export async function parkCar(
     time_to_value_seconds: first ? secondsSinceFirstSeen() : null,
     runway_hours: Number.isFinite(runwayHours) ? Math.round(runwayHours) : null,
     search_minutes: searchMinutes ?? null,
+    park_guess: parkedAt != null,
   })
   await afterDeadlineChange(car)
 }

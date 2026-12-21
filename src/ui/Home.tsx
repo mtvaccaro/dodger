@@ -38,6 +38,8 @@ import { DEFAULT_FIND, plan, PlanError, planErrorText } from './planner.ts'
 import { AT_CAR_M, geoPermission, locate, phoneDistanceFrom, useGeoPermission } from './location.ts'
 import { Wordmark } from './Logo.tsx'
 import { useAutoPark } from './useAutoPark.ts'
+import { clearOpenDrive, dismissParkGuess, loadOpenDrive, useParkGuess } from './useParkGuess.ts'
+import { forgottenSpot, guessFace } from '../engine/parkGuess.ts'
 import { RouteReveal, type RevealChoice, type RouteChange } from './RouteReveal.tsx'
 import { HomeSetup } from './HomeSetup.tsx'
 import { isFirstRoute, markFirstRouteSeen } from './firstRoute.ts'
@@ -172,6 +174,8 @@ export function Home() {
     locating: boolean
     /** Not here? was tapped: the next tap on the map places the car. */
     moving?: boolean
+    /** Dodger noticed a likely park and is asking (useParkGuess): when the car stopped, and whether it's after the fact. */
+    guess?: { since: number; later: boolean }
   } | null>(null)
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
@@ -239,6 +243,7 @@ export function Home() {
       .sort((a, b) => SIDE_ORDER.indexOf(a.label) - SIDE_ORDER.indexOf(b.label))
   }, [ds, parkingFace, byId])
   const stopById = useMemo(() => new Map(route?.stops.map((s) => [s.faceId, s]) ?? []), [route])
+  const routeFaces = useMemo(() => route?.stops.map((s) => s.faceId) ?? [], [route])
   // The drive as stops in driving order; the guide shows one at a time.
   const steps = useMemo(() => (route && ds ? driveSteps(route, ds, prefs.zones) : []), [route, ds, prefs.zones])
   const [guide, setGuide] = useState<{ route: Route; at: number; list: boolean } | null>(null)
@@ -248,6 +253,47 @@ export function Home() {
   const current = steps[at]
   const scoreByFace = useMemo(() => new Map(steps.flatMap((st) => st.sides.map((x) => [x.faceId, x.score]))), [steps])
   useFollowDrive(route, steps, at, setStep)
+
+  // Parked and walked off without Save spot: ask during the drive when it looks parked, or the next time the app opens.
+  const openGuess = (spot: { at: LngLat | null; since: number }, later: boolean, faces: string[]) => {
+    const f = spot.at && ds ? guessFace(ds, spot.at, faces) : null
+    setParking({ point: f ? spot.at : null, faceId: f?.id ?? null, locating: false, guess: { since: spot.since, later } })
+    if (spot.at) setFocus(spot.at)
+    track('park_guess_shown', {
+      when: later ? 'later' : 'drive',
+      block_guessed: !!f,
+      minutes_since_stop: Math.round((Date.now() - spot.since) / 60_000),
+    })
+  }
+  useParkGuess(!!route && !!request && searchStartedAt != null && !parking, car?.id ?? null, routeFaces, (spot) =>
+    openGuess(spot, false, routeFaces),
+  )
+  const askForgotten = useRef<() => void>(() => {})
+  useEffect(() => {
+    askForgotten.current = () => {
+      if (!ds || parking || reveal) return
+      const d = loadOpenDrive()
+      const spot = forgottenSpot(d, useParking.getState().car?.id ?? null, Date.now())
+      if (spot && d) openGuess(spot, true, d.faces)
+      else if (!route) clearOpenDrive()
+    }
+  })
+  // On opening the app, and on coming back to it after a while with a drive still open (the phone was locked).
+  useEffect(() => {
+    if (!ds) return
+    const ask = () => askForgotten.current()
+    const unhydrated = useParking.persist.hasHydrated() ? (ask(), null) : useParking.persist.onFinishHydration(ask)
+    let hiddenAt = 0
+    const onVisible = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt > RESUME_ASK_MS) ask()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      unhydrated?.()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [ds])
   const [sheetH, setSheetH] = useState(0)
   // Switching views is one zoom, done by the map: to 3D, the map tilts and zooms in to the car, then the street fades
   // in over it; to the map, the map jumps (hidden) to the car, the street fades out, and the map zooms back out.
@@ -927,7 +973,7 @@ export function Home() {
           Full route
         </button>
       )}
-      {auto.prompt && (
+      {auto.prompt && !parking && (
         <div className="prompt">
           <span>Parked here?</span>
           <button onClick={auto.dismiss}>Not parked</button>
@@ -1023,7 +1069,18 @@ export function Home() {
               onSide={(faceId) => setParking((p) => p && { ...p, faceId })}
               onMove={() => setParking((p) => p && { ...p, moving: true })}
               moving={!!parking.moving}
-              onCancel={() => (parking.moving ? setParking({ ...parking, moving: false }) : setParking(null))}
+              guess={parking.guess && { since: new Date(parking.guess.since), later: parking.guess.later }}
+              onCancel={() => {
+                if (parking.moving) return setParking({ ...parking, moving: false })
+                // Still driving: forget this spot but keep the drive. Not parked, after the fact: forget the drive too,
+                // unless it's still open on screen.
+                if (parking.guess) {
+                  track('park_guess_dismissed', { when: parking.guess.later ? 'later' : 'drive' })
+                  if (parking.guess.later && !route) clearOpenDrive()
+                  else dismissParkGuess()
+                }
+                setParking(null)
+              }}
               onDone={() => {
                 const parked = useParking.getState().car
                 // Saved from a drive the phone followed: the lap replays it up to the stretch the guide was on. Saved by
@@ -1089,6 +1146,7 @@ export function Home() {
               onShowList={(list) => setGuide({ route, at, list })}
               onPark={(faceId) => void startParking(undefined, faceId)}
               onEnd={() => {
+                clearOpenDrive()
                 const d = endDrive()
                 if (d && request)
                   track('route_follow_abandoned', {
@@ -1171,6 +1229,9 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
 }
 
 /** The part of a polyline between `fromM` and `toM` meters from its start. */
+/** Away from the app this long with a drive open, and coming back asks whether you parked. */
+const RESUME_ASK_MS = 10 * 60_000
+
 /** How long to be off the route before planning a new one. */
 const REROUTE_AFTER_MS = 4000
 

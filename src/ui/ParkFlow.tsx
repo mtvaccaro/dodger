@@ -28,6 +28,11 @@ type Props = {
   moving?: boolean
   onCancel: () => void
   onDone: () => void
+  /**
+   * Dodger noticed a likely park and is asking about it: during the drive (`later` false), or on opening the app
+   * after a drive that never ended in Save spot. `since`: when the car stopped, saved as when you parked.
+   */
+  guess?: { since: Date; later: boolean }
 }
 
 /** Confirm the block the car is on, optionally attach a sign photo, and save. */
@@ -45,6 +50,7 @@ export function ParkFlow({
   moving,
   onCancel,
   onDone,
+  guess,
 }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   // GPS can't tell one side of a street from the other, and each side has its own rules, so the driver says which
@@ -54,12 +60,13 @@ export function ParkFlow({
   const [openedAt] = useState(() => Date.now())
   const preview = face ? deadlineFor(face, new Date(openedAt), undefined, alongM) : null
 
+  const cancelLabel = guess ? (guess.later ? 'Not parked' : 'Still driving') : 'Cancel'
   if (!face || !point || moving)
     return (
       <>
-        <h2>Where's the car?</h2>
+        <h2>{guess && !moving ? 'Did you park?' : "Where's the car?"}</h2>
         <p className="hint">{locating ? 'Finding you…' : 'Tap the block your car is on.'}</p>
-        <button onClick={onCancel}>{moving ? 'Back' : 'Cancel'}</button>
+        <button onClick={onCancel}>{moving ? 'Back' : cancelLabel}</button>
       </>
     )
 
@@ -72,7 +79,7 @@ export function ParkFlow({
     // A search over two hours means the drive was left open, not that it took that long.
     const took = searchStartedAt ? (Date.now() - searchStartedAt) / 60_000 : null
     const searchMinutes = took != null && took <= MAX_SEARCH_MIN ? Math.max(1, Math.round(took)) : undefined
-    await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore, searchMinutes)
+    await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore, searchMinutes, guess?.since)
     onDone()
   }
 
@@ -80,10 +87,10 @@ export function ParkFlow({
     <>
       <div className="card-head">
         <div>
-          <h2>{face.name}</h2>
+          <h2>{guess ? `${guess.later ? 'Did you park' : 'Parked'} on ${face.name}?` : face.name}</h2>
           <p className="hint">
             {face.from} → {face.to}
-            {walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
+            {guess?.later ? ` · around ${fmtWhen(guess.since)}` : walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
           </p>
         </div>
       </div>
@@ -178,7 +185,7 @@ export function ParkFlow({
         />
       </label>
       <div className="row">
-        <button onClick={onCancel}>Cancel</button>
+        <button onClick={onCancel}>{cancelLabel}</button>
         <button className="primary" disabled={saving || !confirmed} onClick={save}>
           {saving ? 'Saving…' : 'Save spot'}
         </button>

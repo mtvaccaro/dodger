@@ -34,6 +34,8 @@ export type TrackEvent =
   | 'route_extended'
   // Activation
   | 'spot_saved'
+  | 'park_guess_shown'
+  | 'park_guess_dismissed'
   // Reminders
   | 'reminder_soft_ask_shown'
   | 'reminder_soft_ask_dismissed'
