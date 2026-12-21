@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
-import { REASON_LABEL, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
+import { REASON_LABEL, fmtPast, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
 import { deadlineFor, parkCar } from './parkActions.ts'
 import { unlockLapSound } from './lapSound.ts'
 
@@ -64,7 +64,13 @@ export function ParkFlow({
   if (!face || !point || moving)
     return (
       <>
-        <h2>{guess && !moving ? 'Did you park?' : "Where's the car?"}</h2>
+        <h2>
+          {guess && !moving
+            ? guess.later
+              ? `Did you park around ${fmtPast(guess.since)}?`
+              : 'Did you park?'
+            : "Where's the car?"}
+        </h2>
         <p className="hint">{locating ? 'Finding you…' : 'Tap the block your car is on.'}</p>
         <button onClick={onCancel}>{moving ? 'Back' : cancelLabel}</button>
       </>
@@ -90,7 +96,7 @@ export function ParkFlow({
           <h2>{guess ? `${guess.later ? 'Did you park' : 'Parked'} on ${face.name}?` : face.name}</h2>
           <p className="hint">
             {face.from} → {face.to}
-            {guess?.later ? ` · around ${fmtWhen(guess.since)}` : walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
+            {guess?.later ? ` · around ${fmtPast(guess.since)}` : walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
           </p>
         </div>
       </div>

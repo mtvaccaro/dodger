@@ -25,6 +25,12 @@ export function fmtWhen(d: Date | null, now = new Date()): string {
 
 export const fmtTime = (d: Date) => TIME.format(d)
 
+const DAY_KEY = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+/** A time just past: "9:21 PM" today, "Sat 9:21 PM" before today. */
+export function fmtPast(d: Date, now = new Date()): string {
+  return DAY_KEY.format(d) === DAY_KEY.format(now) ? TIME.format(d) : DAY_TIME.format(d)
+}
+
 const SHORT_DATE = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric' })
 /** fmtWhen for tight spaces: "Thu 11:30 AM" within a week, otherwise just "Jan 7". */
 export function fmtWhenShort(d: Date | null, now = new Date()): string {
