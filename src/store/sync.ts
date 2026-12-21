@@ -1,0 +1,147 @@
+import { del, keys } from 'idb-keyval'
+import { prefsToWire, reconcile, toWire, type Local } from './merge.ts'
+import { useParking } from './parking.ts'
+import { usePrefs, type Prefs } from './prefs.ts'
+import { ApiError, api, useSession } from './session.ts'
+
+/**
+ * Accounts sync. The zustand stores stay the source of truth on the device; this keeps the server copy in step.
+ * Every change, and every open, focus and reconnect, runs one sync: pull the server copy, combine it with the device
+ * (`reconcile` in merge.ts), apply the result here, then upload what the server is missing. A failed upload changes
+ * nothing local; the next sync tries again. Signed out, none of it runs.
+ */
+
+type Meta = { prefsUpdatedAt: string | null; carDirty: boolean }
+const META = 'dodger.sync'
+const DEBOUNCE_MS = 2000
+
+function loadMeta(): Meta {
+  try {
+    const m = JSON.parse(localStorage.getItem(META) ?? 'null')
+    if (m) return { prefsUpdatedAt: m.prefsUpdatedAt ?? null, carDirty: !!m.carDirty }
+  } catch {
+    // fall through
+  }
+  return { prefsUpdatedAt: null, carDirty: false }
+}
+const saveMeta = (m: Meta) => localStorage.setItem(META, JSON.stringify(m))
+
+let applying = false
+let running: Promise<void> | null = null
+let again = false
+let timer: ReturnType<typeof setTimeout> | undefined
+let started = false
+
+const signedIn = () => useSession.getState().status === 'signed-in'
+const hydrated = () =>
+  new Promise<void>((resolve) =>
+    useParking.persist.hasHydrated() ? resolve() : useParking.persist.onFinishHydration(() => resolve()),
+  )
+
+/** Run one sync now, or right after the one in flight. Resolves when it's done; never throws. */
+export function syncNow(): Promise<void> {
+  if (running) {
+    again = true
+    return running
+  }
+  running = (async () => {
+    do {
+      again = false
+      try {
+        await syncOnce()
+      } catch (e) {
+        if (!(e instanceof ApiError)) console.warn('sync', e)
+      }
+    } while (again && signedIn())
+  })().finally(() => (running = null))
+  return running
+}
+
+/** Sync after changes settle. */
+export function syncSoon() {
+  if (!signedIn()) return
+  clearTimeout(timer)
+  timer = setTimeout(() => void syncNow(), DEBOUNCE_MS)
+}
+
+async function syncOnce() {
+  if (!signedIn()) return
+  await hydrated()
+  const server = await api.pull()
+  const meta = loadMeta()
+  const { car, history } = useParking.getState()
+  const local: Local = { prefs: usePrefs.getState(), car, history, ...meta }
+  const plan = reconcile(local, server)
+
+  applying = true
+  try {
+    if (plan.prefs) usePrefs.getState().set(plan.prefs)
+    if (plan.parkingChanged) useParking.setState({ car: plan.car, history: plan.history })
+  } finally {
+    applying = false
+  }
+  meta.prefsUpdatedAt = plan.prefsUpdatedAt
+  if (!plan.uploadCar) meta.carDirty = false
+  saveMeta(meta)
+
+  if (plan.uploadPrefs) {
+    const at = meta.prefsUpdatedAt ?? new Date().toISOString()
+    const r = await api.putPrefs(prefsToWire(usePrefs.getState()), at)
+    saveMeta({ ...loadMeta(), prefsUpdatedAt: r.saved ? at : r.prefs.updatedAt })
+    if (!r.saved) again = true
+  }
+  for (const m of plan.uploadMoves) await api.leave(m.id, m.leftAt.toISOString(), m.ticket, toWire(m))
+  if (plan.uploadCar) {
+    try {
+      await api.putCar(toWire(plan.uploadCar))
+      if (useParking.getState().car?.id === plan.uploadCar.id) saveMeta({ ...loadMeta(), carDirty: false })
+    } catch (e) {
+      // 409: the server has a newer car, or this one was moved on another device. The next pull settles it.
+      if (e instanceof ApiError && e.status === 409) {
+        saveMeta({ ...loadMeta(), carDirty: false })
+        again = true
+      } else throw e
+    }
+  }
+}
+
+/** Start syncing: watch the stores and pull on open, focus and reconnect. Safe to call more than once. */
+export function startSync() {
+  if (started) return
+  started = true
+  usePrefs.subscribe((p, prev) => {
+    if (applying || !signedIn() || samePrefs(p, prev)) return
+    saveMeta({ ...loadMeta(), prefsUpdatedAt: new Date().toISOString() })
+    syncSoon()
+  })
+  useParking.subscribe((s, prev) => {
+    if (applying || !signedIn() || (s.car === prev.car && s.history === prev.history)) return
+    if (s.car && s.car !== prev.car) saveMeta({ ...loadMeta(), carDirty: true })
+    syncSoon()
+  })
+  useSession.subscribe((s, prev) => {
+    if (s.status === 'signed-in' && prev.status !== 'signed-in') void syncNow()
+  })
+  window.addEventListener('online', () => signedIn() && void syncNow())
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && signedIn() && void syncNow())
+  if (signedIn()) void syncNow()
+}
+
+const samePrefs = (a: Prefs, b: Prefs) => JSON.stringify(prefsToWire(a)) === JSON.stringify(prefsToWire(b))
+
+/**
+ * Wipe the account's data from this device: prefs, the car, history, photos and the sync record. For sign-out and
+ * account delete, which return the app to a signed-out first run.
+ */
+export async function clearAccountData() {
+  applying = true
+  try {
+    usePrefs.getState().reset()
+    useParking.setState({ car: null, history: [] })
+  } finally {
+    applying = false
+  }
+  localStorage.removeItem(META)
+  const all = await keys()
+  await Promise.all(all.filter((k) => typeof k === 'string' && (k.startsWith('photo:') || k === 'dodger.prebaked')).map((k) => del(k)))
+}
