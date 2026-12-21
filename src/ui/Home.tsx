@@ -949,6 +949,7 @@ export function Home() {
               error={error}
               onAlerts={() => setPanel('alerts')}
               onMap={() => setMapOpen(true)}
+              walkMinutes={carFace && walk ? walk.get(carFace.id)?.minutes : null}
             />
           ) : (
             <>

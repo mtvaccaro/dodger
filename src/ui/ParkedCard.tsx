@@ -3,22 +3,20 @@ import {
   Bell,
   BellOff,
   CalendarCheck,
-  Car,
   ChevronRight,
   CircleAlert,
   Flag,
-  House,
   Loader2,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
 import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
-import type { LngLat } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { BRAND, SCORE_COLOR } from './colors.ts'
-import { fmtAgo, fmtRule, fmtTime, fmtWhen, fmtWhenShort } from './format.ts'
+import { fmtAgo, fmtRule, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
+import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
 import { leaveSpot, remindersFor, unmarkSuspended } from './parkActions.ts'
@@ -45,10 +43,12 @@ type Props = {
   onAlerts: () => void
   /** Show the spot on the full map. */
   onMap: () => void
+  /** Walk from the spot to home as it's set now; null without home or before walk times are worked out. */
+  walkMinutes?: number | null
 }
 
 /** Home while parked: how long the car is good for, whether reminders will come, the spot, and one thing to do. */
-export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onMap }: Props) {
+export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onMap, walkMinutes }: Props) {
   const cal = useCalendar()
   const home = usePrefs((p) => p.home)
   const marked = usePrefs((p) => p.calendarEdits.addSuspensions)
@@ -159,7 +159,15 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     <section className="spot-card" aria-label="Your car">
       <button className="spot-card-main" onClick={onMap} aria-label={`${face?.name ?? 'Your spot'}. Show on the map`}>
         {ds && face && (
-          <SpotMap ds={ds} face={face} at={car.at} home={home} color={CURB_COLOR[stage]} dashed={stage === 'late'} />
+          <SpotMap
+            ds={ds}
+            face={face}
+            at={car.at}
+            home={home}
+            walkText={walkMinutes != null && Number.isFinite(walkMinutes) ? fmtWalk(walkMinutes) : 'Home'}
+            color={CURB_COLOR[stage]}
+            dashed={stage === 'late'}
+          />
         )}
         <span className="spot-card-text">
           <span className="spot-card-title">
@@ -303,102 +311,6 @@ function Runway({ hours }: { hours: number }) {
       {Math.round(h)}
       <small>h</small>
     </>
-  )
-}
-
-const SPOT_W = 320
-const SPOT_H = 120
-/** Meters per pixel in the spot's small map at its closest: about three blocks across. */
-const SPOT_M = 1.2
-/** Room kept around the car and home, in pixels. */
-const SPOT_PAD = 32
-
-/**
- * A small north-up map of the streets around the car, drawn from the dataset so it works offline. With home set, it
- * zooms out to show both, so the walk home reads at a glance.
- */
-function SpotMap({
-  ds,
-  face,
-  at,
-  home,
-  color,
-  dashed,
-}: {
-  ds: Dataset
-  face: BlockFace
-  at: LngLat
-  home: LngLat | null
-  color: string
-  /** Past the move time: a sweep is drawn dashed. */
-  dashed: boolean
-}) {
-  const drawn = useMemo(() => {
-    const both = home ? [at, home] : [at]
-    const mid: LngLat = [
-      (Math.min(...both.map((p) => p[0])) + Math.max(...both.map((p) => p[0]))) / 2,
-      (Math.min(...both.map((p) => p[1])) + Math.max(...both.map((p) => p[1]))) / 2,
-    ]
-    // Meters across and up between the two, and the scale that fits them inside the padding.
-    const dx = home ? Math.abs(home[0] - at[0]) * 84_300 : 0
-    const dy = home ? Math.abs(home[1] - at[1]) * 110_540 : 0
-    const m = Math.max(SPOT_M, dx / (SPOT_W - 2 * SPOT_PAD), dy / (SPOT_H - 2 * SPOT_PAD))
-    const kx = 84_300 / m
-    const ky = 110_540 / m
-    const proj = ([lng, lat]: LngLat): [number, number] => [
-      SPOT_W / 2 + (lng - mid[0]) * kx,
-      SPOT_H / 2 - (lat - mid[1]) * ky,
-    ]
-    const inView = ([x, y]: [number, number]) => x > -60 && x < SPOT_W + 60 && y > -60 && y < SPOT_H + 60
-    const line = (pts: [number, number][]) =>
-      pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('')
-    const streets: string[] = []
-    for (const sg of ds.segments) {
-      const pts = sg.nodes.map((n) => proj(ds.nodes[n]))
-      if (pts.some(inView)) streets.push(line(pts))
-    }
-    // The car's curb, set off the centerline toward its side of the street.
-    const pts = ds.segments[face.segment].nodes.map((n) => proj(ds.nodes[n]))
-    const [ax, ay] = pts[0]
-    const [bx, by] = pts.at(-1)!
-    const len = Math.hypot(bx - ax, by - ay) || 1
-    const k = (face.side === 'L' ? 1 : -1) * 5
-    const [ox, oy] = [((by - ay) / len) * k, (-(bx - ax) / len) * k]
-    const curb = line(pts.map(([x, y]) => [x + ox, y + oy]))
-    return { streets, curb, car: proj(at), home: home ? proj(home) : null, thin: m > SPOT_M * 1.5 }
-  }, [ds, face, at, home])
-  return (
-    <svg className="spot-map" viewBox={`0 0 ${SPOT_W} ${SPOT_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
-      {drawn.streets.map((d, i) => (
-        <path
-          key={i}
-          d={d}
-          fill="none"
-          stroke="#20242b"
-          strokeWidth={drawn.thin ? 5 : 9}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ))}
-      <path
-        d={drawn.curb}
-        fill="none"
-        stroke={color}
-        strokeWidth={5}
-        strokeLinecap="round"
-        strokeDasharray={dashed ? '8 9' : undefined}
-      />
-      {drawn.home && (
-        <g transform={`translate(${drawn.home[0]} ${drawn.home[1]})`}>
-          <circle r={12} fill="#fff" stroke="#000" strokeWidth={3} />
-          <House x={-7} y={-7} size={14} color="#000" strokeWidth={2.4} />
-        </g>
-      )}
-      <g transform={`translate(${drawn.car[0]} ${drawn.car[1]})`}>
-        <circle r={14} fill="#ffd60a" stroke="#000" strokeWidth={3} />
-        <Car x={-8} y={-8} size={16} color="#000" strokeWidth={2.4} />
-      </g>
-    </svg>
   )
 }
 
