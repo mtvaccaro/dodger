@@ -3,12 +3,13 @@
 // Every clip is the same drive: the app plans from the same parked spot at the same moment, then a scripted GPS drives
 // the route at city speed. Time is faked and stepped one frame at a time, so the clips play at a smooth 30 fps however
 // slowly the software renderer draws them. Clips land in site/media/.
+// Env: BASE (the dev server's /app/ URL), OUT (another folder, for trying a change), CLIP_SECONDS, PREROLL, LIFT.
 import { spawn } from 'node:child_process'
 import { mkdirSync, unlinkSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
 const BASE = process.env.BASE ?? 'http://localhost:5173/app/'
-const OUT = new URL('../../site/media/', import.meta.url).pathname
+const OUT = process.env.OUT ?? new URL('../../site/media/', import.meta.url).pathname
 const HOME = [-73.9812, 40.6748]
 /** Parked mid-block on Carroll Street between 6th and 7th Avenues. */
 const START = [-73.9797023, 40.67450665]
@@ -21,13 +22,23 @@ const CRUISE = 7.5 // m/s, about 17 mph
 const CLIPS = {
   // The map starts north-up and turns to follow the car at the first corner; drive past that turn before rolling, and
   // blend the last half second into the first so the loop has no seam.
-  map: { view: 'map', q: '', preroll: Number(process.env.PREROLL ?? 16), seam: 0.5 },
+  map: { view: 'map', q: '', preroll: 16, seam: 0.5 },
   // A long map drive for picking stills (the landing page's screenshots); not used on the site.
   scout: { view: 'map', q: '' },
   day: { view: '3d', q: 'sky=day&weather=clear&holiday=off' },
-  dusk: { view: '3d', q: 'sky=dusk&weather=clear&holiday=off' },
+  // The hero: the street full screen, on the same stretch as `snow` and `map`, where both sides of 4th Avenue show
+  // legal. The page crops its bottom (to 500/852 on desktop, 584/1150 on phones), so the car is lifted into view.
+  dusk: {
+    view: '3d',
+    q: 'sky=dusk&weather=clear&holiday=off',
+    preroll: 16,
+    seam: 0.5,
+    lift: Number(process.env.LIFT ?? 72),
+  },
   rain: { view: '3d', q: 'sky=night&weather=rain&holiday=off' },
-  snow: { view: '3d', q: 'sky=dusk&weather=snow&holiday=winter' },
+  // The 3D half of the landing page's 3D | Map switch: the same stretch of the same drive as `map`, frame for frame, so
+  // the switch can keep the play position. It keeps the drive drawer and its side cards, as the app shows them.
+  snow: { view: '3d', q: 'sky=dusk&weather=snow&holiday=winter', drawer: true, preroll: 16, seam: 0.5 },
 }
 
 async function film(browser, name) {
@@ -86,8 +97,15 @@ async function film(browser, name) {
   )
   await page.clock.install({ time: NOW })
   // ?plan= makes HOME home and plans straight from there, the way the dev server's route preview does.
-  await page.goto(`${BASE}?film&plan=${HOME[1]},${HOME[0]}&${clip.q}`)
+  // ?film takes the drive drawer off the 3D street; clips with `drawer` keep it, side cards and all, as the app shows it.
+  const film = clip.drawer ? '' : 'film&'
+  await page.goto(`${BASE}?${film}plan=${HOME[1]},${HOME[0]}&${clip.q}`)
   await page.evaluate((s) => (window.__fix = s), START)
+  if (clip.lift) {
+    // Draws the street `lift` px higher, so the car sits higher in the frame. The strip it leaves at the bottom is below
+    // where the page crops the clip; the turn card stays where the app puts it.
+    await page.addStyleTag({ content: `.app.film3d .d3-canvas{transform:translateY(-${clip.lift}px)}` })
+  }
 
   // Fake time only moves when stepped; real time lets fetches and the planner's worker finish.
   const step = async (ms) => {
@@ -114,7 +132,7 @@ async function film(browser, name) {
 
   await until('reveal', () => !!document.querySelector('.reveal') || !!window.__route)
   // ?plan= clears the query once it plans; put the clip's sky and weather back before the drive view reads them.
-  await page.evaluate((q) => history.replaceState(null, '', `${location.pathname}?film&${q}`), clip.q)
+  await page.evaluate(([film, q]) => history.replaceState(null, '', `${location.pathname}?${film}${q}`), [film, clip.q])
   if (await page.evaluate(() => !!document.querySelector('.reveal'))) {
     await click('.reveal')
     await until('review', () => !!document.querySelector('.reveal.review'))
@@ -200,13 +218,14 @@ async function film(browser, name) {
     { stdio: ['pipe', 'inherit', 'inherit'] },
   )
   const frames = FPS * (SECONDS + (clip.seam ?? 0))
-  for (let f = 0; f < FPS * (clip.preroll ?? 0); f++) {
+  const preroll = Number(process.env.PREROLL ?? clip.preroll ?? 0)
+  for (let f = 0; f < FPS * preroll; f++) {
     await advance(1 / FPS, CRUISE)
     await page.clock.runFor(1000 / FPS)
     if (f % 30 === 0) await page.waitForTimeout(15)
   }
   // Tiles for where the pre-roll ended load in real time; let them in before the first recorded frame.
-  if (clip.preroll) for (let i = 0; i < 30; i++) await page.waitForTimeout(50)
+  if (preroll) for (let i = 0; i < 30; i++) await page.waitForTimeout(50)
   const cdp = await ctx.newCDPSession(page)
   for (let f = 0; f < frames; f++) {
     await advance(1 / FPS, CRUISE)
