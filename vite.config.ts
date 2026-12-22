@@ -47,9 +47,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,json,png}'],
-        // Street data loads as tiles around the car and home (src/data/tileStore.ts), cached as it's fetched below.
+        // Street data loads as tiles around the car and home (src/data/tileStore.ts). coverage.json and the bundle of
+        // every tile (tiles/all-*.json) are precached, so the street data works offline from the first visit, as
+        // parkslope.json did. Single tiles (named by their cell, so they start with a digit) are cached as fetched below.
         // parkslope.json is the pipeline's whole file; the app no longer reads it.
-        globIgnores: ['data/tiles/**', 'data/coverage.json', 'data/parkslope.json'],
+        globIgnores: ['data/tiles/[0-9]*', 'data/parkslope.json'],
         // Push and notification-click handlers (public/push-sw.js), added to the generated service worker.
         importScripts: ['push-sw.js'],
         // The API lives on the same origin; never answer it from the app shell.

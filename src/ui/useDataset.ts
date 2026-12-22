@@ -13,16 +13,23 @@ export function useDataset(): Dataset | null {
   const [ds, setDs] = useState<Dataset | null>(null)
   useEffect(() => {
     let live = true
-    loadDataset().then((d) => {
-      if (!live) return
-      setDs(d)
-      const { home } = usePrefs.getState()
-      const car = useParking.getState().car
-      if (home) warmRouter(car ? [home, car.at] : [home])
-    })
+    const load = () =>
+      loadDataset().then(
+        (d) => {
+          if (!live) return
+          setDs(d)
+          const { home } = usePrefs.getState()
+          const car = useParking.getState().car
+          if (home) warmRouter(car ? [home, car.at] : [home])
+        },
+        // No street data yet (offline before it was ever cached): try again when the connection comes back.
+        () => live && window.addEventListener('online', load, { once: true }),
+      )
+    load()
     const off = onDatasetGrow((d) => live && setDs(d))
     return () => {
       live = false
+      window.removeEventListener('online', load)
       off()
     }
   }, [])
