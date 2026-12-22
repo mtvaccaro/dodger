@@ -3,7 +3,8 @@
 // Every clip is the same drive: the app plans from the same parked spot at the same moment, then a scripted GPS drives
 // the route at city speed. Time is faked and stepped one frame at a time, so the clips play at a smooth 30 fps however
 // slowly the software renderer draws them. Clips land in site/media/.
-// Env: BASE (the dev server's /app/ URL), OUT (another folder, for trying a change), CLIP_SECONDS, PREROLL, LIFT.
+// Env: BASE (the dev server's /app/ URL), OUT (another folder, for trying a change), CLIP_SECONDS, PREROLL, LIFT,
+// LOG=1 (print the block and its side cards each second).
 import { spawn } from 'node:child_process'
 import { mkdirSync, unlinkSync } from 'node:fs'
 import { chromium } from '@playwright/test'
@@ -18,27 +19,30 @@ const NOW = new Date('2026-12-22T15:30:00-05:00')
 const FPS = 30
 const SECONDS = Number(process.env.CLIP_SECONDS ?? 12)
 const CRUISE = 7.5 // m/s, about 17 mph
+const LOG = !!process.env.LOG
 
 const CLIPS = {
-  // The map starts north-up and turns to follow the car at the first corner; drive past that turn before rolling, and
-  // blend the last half second into the first so the loop has no seam.
-  map: { view: 'map', q: '', preroll: 16, seam: 0.5 },
+  // The landing page's clips roll on blocks where both sides have sweep signs on file, so the side cards compare two
+  // real sides (LOG=1 prints them along the drive). The map and `snow` roll 93 s in, on Whitwell Place: 17 hours on the
+  // left, 16 days on the right. Each blends its last half second into its first, so the loop has no seam.
+  map: { view: 'map', q: '', preroll: 93, seam: 0.5 },
   // A long map drive for picking stills (the landing page's screenshots); not used on the site.
   scout: { view: 'map', q: '' },
   day: { view: '3d', q: 'sky=day&weather=clear&holiday=off' },
-  // The hero: the street full screen, on the same stretch as `snow` and `map`, where both sides of 4th Avenue show
-  // legal. The page crops its bottom (to 500/852 on desktop, 584/1150 on phones), so the car is lifted into view.
+  // The hero: the street full screen, later in the drive than `snow` so the two don't open on the same shot: Carroll
+  // Street, both sides legal. The page crops its bottom (to 500/852 on desktop, 584/1150 on phones), so the car is lifted
+  // into view.
   dusk: {
     view: '3d',
     q: 'sky=dusk&weather=clear&holiday=off',
-    preroll: 16,
+    preroll: 112,
     seam: 0.5,
     lift: Number(process.env.LIFT ?? 72),
   },
   rain: { view: '3d', q: 'sky=night&weather=rain&holiday=off' },
   // The 3D half of the landing page's 3D | Map switch: the same stretch of the same drive as `map`, frame for frame, so
   // the switch can keep the play position. It keeps the drive drawer and its side cards, as the app shows them.
-  snow: { view: '3d', q: 'sky=dusk&weather=snow&holiday=winter', drawer: true, preroll: 16, seam: 0.5 },
+  snow: { view: '3d', q: 'sky=dusk&weather=snow&holiday=winter', drawer: true, preroll: 93, seam: 0.5 },
 }
 
 async function film(browser, name) {
@@ -230,6 +234,16 @@ async function film(browser, name) {
   for (let f = 0; f < frames; f++) {
     await advance(1 / FPS, CRUISE)
     await page.clock.runFor(1000 / FPS)
+    if (LOG && f % FPS === 0) {
+      // What the drawer says each second: the block and both side cards, for picking where a clip should roll.
+      const at = await page.evaluate(() =>
+        [
+          document.querySelector('.drive-block h2')?.textContent,
+          ...[...document.querySelectorAll('.side-card')].map((c) => c.getAttribute('aria-label')),
+        ].join(' | '),
+      )
+      console.log(`${name} ${(preroll + f / FPS).toFixed(0)}s ${at}`)
+    }
     // Straight from the compositor: Playwright's screenshot waits on animation frames, which the fake clock holds.
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 92 })
     const shot = Buffer.from(data, 'base64')
