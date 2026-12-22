@@ -5,12 +5,14 @@
  * Sources, in order: 311's live status that api/_lib/asp.js polls into Redis (`asp:status`, today and the next two
  * days), then NYC DOT's published suspension calendar (api/_lib/aspCalendar.js, generated from
  * src/engine/calendarData.ts). A day is suspended if either says so, the same rule the app's Calendar uses. Sundays
- * never have alternate side parking.
+ * never have alternate side parking. It answers for one borough (Brooklyn unless the request names another); when 311
+ * suspends some boroughs only, the page names the borough and says which ones are suspended.
  *
  * The page lives at ASP_PATH. To move it (to /curb/asp/, say), change ASP_PATH here, the two rewrites in vercel.json,
  * and the links in site/index.html and site/curb/index.html.
  */
 import { ASP_DAYS } from './aspCalendar.js'
+import { BOROUGHS, BOROUGH_NAMES, DEFAULT_BOROUGH, boroughList, suspendedIn } from './boroughs.js'
 
 export const ASP_PATH = '/asp/'
 export const SITE = 'https://dodger.nyc'
@@ -21,9 +23,11 @@ const STALE_MS = 6 * 3_600_000
 
 /** @typedef {import('./asp.js').Status} Status */
 /**
- * @typedef {{ date: string, state: 'on' | 'suspended' | 'sunday', reason: string, major: boolean, live: boolean }} Day
+ * @typedef {{ date: string, state: 'on' | 'suspended' | 'sunday', reason: string, major: boolean, live: boolean,
+ *   only: string[], borough: string }} Day
  *   `reason`: what follows "suspended for" ("Christmas Day", "snow"), or '' when there's nothing to name.
- *   `live`: 311's live status covered this day.
+ *   `live`: 311's live status covered this day. `only`: the boroughs 311 suspended when that's some but not all five,
+ *   else empty. `borough`: the borough the page answers for.
  * @typedef {{ start: string, end: string, name: string }} Holiday consecutive days with one name, merged; `name` is
  *   '' for a live suspension 311 gave no reason for
  * @typedef {{ today: Day, tomorrow: Day, next: Holiday | null, upcoming: Holiday[], live: boolean,
@@ -50,20 +54,21 @@ const weekdayOf = (date) => new Date(`${date}T12:00:00Z`).getUTCDay()
 
 /**
  * Today, tomorrow, the next suspension and the coming year's holidays.
- * @param {{ now: number, status: Status | null }} input `status` is null when Redis is down or not configured.
+ * @param {{ now: number, status: Status | null, borough?: string }} input `status` is null when Redis is down or
+ *   not configured; `borough` defaults to Brooklyn.
  * @returns {Answer}
  */
-export function answer({ now, status }) {
+export function answer({ now, status, borough = DEFAULT_BOROUGH }) {
   const fresh = !!status?.checkedAt && now - Date.parse(status.checkedAt) < STALE_MS
   const liveDays = fresh ? (status?.days ?? {}) : {}
   const today = nyDate(now)
-  const day = (date) => dayOf(date, liveDays[date])
+  const day = (date) => dayOf(date, liveDays[date], borough)
   const upcoming = holidaysBetween(today, addDays(today, 365))
   const t = day(today)
   const tm = day(addDays(today, 1))
   // The next suspension after today: a live one tomorrow or the day after counts, ahead of the calendar.
   const liveNext = Object.values(liveDays)
-    .filter((d) => d.date > today && d.suspended && !CALENDAR.has(d.date))
+    .filter((d) => d.date > today && suspendedIn(d, borough) && !CALENDAR.has(d.date))
     .sort((a, b) => a.date.localeCompare(b.date))[0]
   const calNext = upcoming.find((h) => h.start > today) ?? null
   const next =
@@ -73,15 +78,30 @@ export function answer({ now, status }) {
   return { today: t, tomorrow: tm, next, upcoming, live: fresh, checkedAt: fresh ? status.checkedAt : null, now }
 }
 
-/** @param {string} date @param {import('./asp.js').DayStatus | undefined} live @returns {Day} */
-function dayOf(date, live) {
+/**
+ * @param {string} date @param {import('./asp.js').DayStatus | undefined} live @param {string} borough
+ * @returns {Day}
+ */
+function dayOf(date, live, borough) {
   const cal = CALENDAR.get(date)
-  const base = { date, major: !!cal?.major, live: !!live }
+  const base = { date, major: !!cal?.major, live: !!live, only: [], borough }
   // ASP never runs on Sundays, so a holiday that lands on one suspends nothing.
   if (weekdayOf(date) === 0) return { ...base, state: 'sunday', reason: '' }
   if (cal) return { ...base, state: 'suspended', reason: cal.name }
-  if (live?.suspended) return { ...base, state: 'suspended', reason: live.reason === 'Suspended' ? '' : live.reason }
-  return { ...base, state: 'on', reason: '' }
+  // A day stored before 311's boroughs were kept (no list) can't say which: no split.
+  const covered = live?.suspended && Array.isArray(live.boroughs) ? BOROUGHS.filter((b) => suspendedIn(live, b)) : []
+  const only = covered.length && covered.length < BOROUGHS.length ? covered : []
+  if (suspendedIn(live, borough))
+    return { ...base, only, state: 'suspended', reason: live?.reason === 'Suspended' ? '' : (live?.reason ?? '') }
+  return { ...base, only, state: 'on', reason: '' }
+}
+
+/** " in Brooklyn" when 311 suspended some boroughs only that day, so the answer says whose it is. */
+const where = (/** @type {Day} */ d) => (d.only.length ? ` in ${BOROUGH_NAMES[d.borough] ?? d.borough}` : '')
+
+/** "Suspended today in Queens and Staten Island only." when 311 suspended some boroughs only, else ''. */
+export function onlyLine(/** @type {Day} */ d, /** @type {string} */ when) {
+  return d.only.length ? `Suspended${when ? ` ${when}` : ''} in ${boroughList(d.only)} only.` : ''
 }
 
 const reasonName = (r) => (r === 'Suspended' ? '' : r)
@@ -121,20 +141,22 @@ const forReason = (r) => (r ? ` for ${r}` : '')
 /** The page's first sentence: the answer for today. */
 export function headline(/** @type {Day} */ d) {
   const when = `today, ${longDate(d.date)}`
-  if (d.state === 'suspended') return `Alternate side parking is suspended ${when}${d.reason ? `, for ${d.reason}` : ''}.`
+  if (d.state === 'suspended')
+    return `Alternate side parking is suspended${where(d)} ${when}${d.reason ? `, for ${d.reason}` : ''}.`
   if (d.state === 'sunday') return `Alternate side parking isn’t in effect ${when}. It never runs on Sundays.`
-  return `Alternate side parking is in effect ${when}.`
+  return `Alternate side parking is in effect${where(d)} ${when}.`
 }
 
 /** "Tomorrow, Tuesday, Dec 22: in effect." */
 export function tomorrowLine(/** @type {Day} */ d) {
   const what =
     d.state === 'suspended'
-      ? `suspended${forReason(d.reason)}`
+      ? `suspended${where(d)}${forReason(d.reason)}`
       : d.state === 'sunday'
         ? 'not in effect (Sunday)'
-        : 'in effect'
-  return `Tomorrow, ${longDate(d.date)}: ${what}.`
+        : `in effect${where(d)}`
+  const only = onlyLine(d, '')
+  return `Tomorrow, ${longDate(d.date)}: ${what}.${only ? ` ${only}` : ''}`
 }
 
 export function nextLine(/** @type {Holiday | null} */ h) {
@@ -151,7 +173,8 @@ export function sourceLine(/** @type {Answer} */ a) {
 
 /** The meta description: the answer plus tomorrow, under ~160 characters. */
 export function description(/** @type {Answer} */ a) {
-  return `${headline(a.today)} ${tomorrowLine(a.tomorrow)} ${nextLine(a.next)}`.slice(0, 300)
+  const only = onlyLine(a.today, 'today')
+  return `${headline(a.today)}${only ? ` ${only}` : ''} ${tomorrowLine(a.tomorrow)} ${nextLine(a.next)}`.slice(0, 300)
 }
 
 // ---------- Page ----------
@@ -198,10 +221,12 @@ ${hs.map((h) => `  <li><time datetime="${h.start}">${esc(range(h))}</time><span>
 </ul>`,
     )
     .join('\n')
+  const only = onlyLine(t, 'today')
   const major =
-    t.state === 'suspended' && t.major
+    (only ? `\n  <p class="sub">${esc(only)}</p>` : '') +
+    (t.state === 'suspended' && t.major
       ? `\n  <p class="sub">It’s a major legal holiday, so parking meters are suspended too.</p>`
-      : ''
+      : '')
 
   return `<!DOCTYPE html>
 <html lang="en">

@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CALENDAR } from '../src/engine/calendarData.ts'
 import { ASP_DAYS } from '../api/_lib/aspCalendar.js'
-import { answer, cacheControl, description, headline, renderPage, sourceLine } from '../api/_lib/aspPage.js'
+import { answer, cacheControl, description, headline, renderPage, sourceLine, tomorrowLine } from '../api/_lib/aspPage.js'
 
 // Noon in New York on a date (EST, so UTC−5).
 const noon = (date: string) => Date.parse(`${date}T17:00:00Z`)
-const live = (now: number, days: Record<string, { suspended: boolean; reason?: string }>) => ({
+const live = (now: number, days: Record<string, { suspended: boolean; reason?: string; boroughs?: string[] }>) => ({
   checkedAt: new Date(now - 10 * 60_000).toISOString(),
   days: Object.fromEntries(
-    Object.entries(days).map(([date, d]) => [date, { date, suspended: d.suspended, reason: d.reason ?? '', name: '', message: '' }]),
+    Object.entries(days).map(([date, d]) => [date, { date, suspended: d.suspended, boroughs: d.boroughs, reason: d.reason ?? '', name: '', message: '' }]),
   ),
 })
 
@@ -53,6 +53,24 @@ describe('ASP status page answer', () => {
     expect(description(a)).toContain('Tomorrow, Tuesday, Dec 22: suspended for snow.')
     expect(a.next).toEqual({ start: '2026-12-22', end: '2026-12-22', name: 'snow' })
     expect(description(a)).toContain('Next suspension: Tue, Dec 22 (snow).')
+  })
+
+  it('names the borough when 311 suspends some boroughs only', () => {
+    const now = Date.parse('2026-12-21T15:00:00Z') // Monday 10 AM
+    const queens = { suspended: true, boroughs: ['queens', 'staten-island'], reason: 'snow' }
+    const status = live(now, { '2026-12-21': queens, '2026-12-22': { suspended: false, boroughs: [] } })
+    const bk = answer({ now, status })
+    expect(headline(bk.today)).toBe('Alternate side parking is in effect in Brooklyn today, Monday, Dec 21.')
+    expect(description(bk)).toContain('Suspended today in Queens and Staten Island only.')
+    const q = answer({ now, status, borough: 'queens' })
+    expect(headline(q.today)).toBe('Alternate side parking is suspended in Queens today, Monday, Dec 21, for snow.')
+    // A citywide suspension doesn't name a borough.
+    const all = { suspended: true, boroughs: ['manhattan', 'bronx', 'brooklyn', 'queens', 'staten-island'], reason: 'snow' }
+    const city = answer({ now, status: live(now, { '2026-12-22': all }) })
+    expect(tomorrowLine(city.tomorrow)).toBe('Tomorrow, Tuesday, Dec 22: suspended for snow.')
+    const tq = answer({ now, status: live(now, { '2026-12-22': { ...queens, boroughs: ['queens'] } }) })
+    expect(tomorrowLine(tq.tomorrow)).toBe('Tomorrow, Tuesday, Dec 22: in effect in Brooklyn. Suspended in Queens only.')
+    expect(tq.next?.start).not.toBe('2026-12-22')
   })
 
   it('no Redis: answers from the calendar and says so', () => {

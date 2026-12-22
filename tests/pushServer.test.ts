@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // In-memory stand-ins for Upstash Redis, QStash and web-push.
 const kv = new Map<string, unknown>()
-const zset = new Map<string, number>()
+const zsets = new Map<string, Map<string, number>>()
+const zsetOf = (k: string) => zsets.get(k) ?? zsets.set(k, new Map()).get(k)!
+/** The reminders waiting for the daily cron. */
+const due = () => zsetOf('due')
 const published: { body: { id: string; version: string; kind: string }; notBefore: number; id: string }[] = []
 const cancelled: string[] = []
 const sent: { endpoint: string; payload: Record<string, unknown> }[] = []
@@ -27,17 +30,15 @@ vi.mock('@upstash/redis', () => ({
       return n
     }
     async expire() {}
-    async zadd(_: string, { score, member }: { score: number; member: string }) {
-      zset.set(member, score)
+    async zadd(k: string, { score, member }: { score: number; member: string }) {
+      zsetOf(k).set(member, score)
     }
-    async zrem(_: string, ...m: string[]) {
-      m.forEach((x) => zset.delete(x))
+    async zrem(k: string, ...m: string[]) {
+      m.forEach((x) => zsetOf(k).delete(x))
     }
-    async zrange(_: string, min: number, max: number) {
-      return [...zset]
-        .filter(([, s]) => s >= min && s <= max)
-        .sort((a, b) => a[1] - b[1])
-        .flatMap(([m, s]) => [m, s])
+    async zrange(k: string, min: number, max: number, o?: { withScores?: boolean }) {
+      const rows = [...zsetOf(k)].filter(([, s]) => s >= min && s <= max).sort((a, b) => a[1] - b[1])
+      return o?.withScores ? rows.flatMap(([m, s]) => [m, s]) : rows.map(([m]) => m)
     }
   },
 }))
@@ -88,7 +89,7 @@ function spot(deadlineInHours: number) {
 
 beforeEach(() => {
   kv.clear()
-  zset.clear()
+  zsets.clear()
   published.length = 0
   cancelled.length = 0
   sent.length = 0
@@ -112,13 +113,13 @@ describe('push scheduling', () => {
   it('holds reminders beyond QStash’s 7-day limit until the daily cron', async () => {
     await park(19 * 24)
     expect(published).toHaveLength(0)
-    expect(zset.size).toBe(4)
+    expect(due().size).toBe(4)
     expect(await lib.promoteDue()).toEqual({ promoted: 0, dropped: 0 })
     // Twelve days later the cron hands them over.
     vi.useFakeTimers({ now: Date.now() + 13 * 24 * HOUR, toFake: ['Date'] })
     expect(await lib.promoteDue()).toEqual({ promoted: 4, dropped: 0 })
     vi.useRealTimers()
-    expect(zset.size).toBe(0)
+    expect(due().size).toBe(0)
     expect((await lib.getDevice(ID))!.spot!.queued).toHaveLength(4)
   })
 
@@ -206,7 +207,7 @@ describe('push scheduling', () => {
     const at = new Date(Date.now() + 10 * 24 * HOUR).toISOString()
     await lib.schedule(ID, { ...base, reminders: [{ kind: 'skip', at, title: 't', body: 'b', path: '/app/' }] })
     expect(published).toHaveLength(0)
-    expect([...zset.keys()].some((m) => m.endsWith('|skip-0'))).toBe(true)
+    expect([...due().keys()].some((m) => m.endsWith('|skip-0'))).toBe(true)
   })
 
   it('reads the choices from a request, treating a missing one as on', () => {
@@ -280,6 +281,30 @@ describe('rate limits', () => {
     expect((await lib.getDevice(ID))!.spot!.reminders.filter((r) => r.kind === 'skip')).toHaveLength(3)
     expect((await PUT(post('/api/push/spot', body([...s.reminders, skip, skip, skip, skip]), '10.2.0.2', 'PUT'))).status).toBe(400)
     expect((await PUT(post('/api/push/spot', body([s.reminders[0], s.reminders[0]]), '10.2.0.3', 'PUT'))).status).toBe(400)
+  })
+
+  it('stores the spot’s borough, refuses an unknown one, and keeps older spots’ versions', async () => {
+    const { PUT } = await import('../api/push/spot.js')
+    await lib.putDevice(ID, { sub, platform: 'ios', standalone: true, createdAt: '', updatedAt: '' })
+    const s = spot(30)
+    const body = (extra: object) => ({
+      deviceId: ID,
+      spot: { carId: 'car1', faceId: '12R', label: s.label, deadline: s.deadline, reminders: s.reminders, sweep: true, ...extra },
+    })
+    const plain = await (await PUT(post('/api/push/spot', body({}), '10.3.0.1', 'PUT'))).json()
+    expect((await lib.getDevice(ID))!.spot!.borough).toBeUndefined()
+    // Indexed by its sweep deadline, for the 311 poll.
+    expect(zsetOf(lib.SWEEPS).get(ID)).toBe(Date.parse(s.deadline))
+    const queens = await (await PUT(post('/api/push/spot', body({ borough: 'queens' }), '10.3.0.2', 'PUT'))).json()
+    expect(queens.version).not.toBe(plain.version)
+    expect((await lib.getDevice(ID))!.spot!.borough).toBe('queens')
+    expect((await PUT(post('/api/push/spot', body({ borough: 'jersey' }), '10.3.0.3', 'PUT'))).status).toBe(400)
+    // No borough hashes as before boroughs existed, so a spot already saved isn't rescheduled.
+    const again = await (await PUT(post('/api/push/spot', body({}), '10.3.0.4', 'PUT'))).json()
+    expect(again.version).toBe(plain.version)
+    const { DELETE } = await import('../api/push/spot.js')
+    await DELETE(post('/api/push/spot', { deviceId: ID }, '10.3.0.5', 'DELETE'))
+    expect(zsetOf(lib.SWEEPS).has(ID)).toBe(false)
   })
 
   it('caps new devices per day across everyone, but lets known devices refresh', async () => {
