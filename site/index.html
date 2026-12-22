@@ -396,7 +396,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 .ev.tk .ic{background:none}.ev.tk b{color:var(--warning)}
 .ev.ok .ic{background:var(--success);color:var(--bg-base)}
 .ev b{color:#fff;font-weight:700}
-.tally{margin-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tally{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .tally>div{padding:22px;border-radius:var(--r-md);background:var(--bg-card)}
 .tally h3{margin:0;font-size:14px;font-weight:600;color:var(--text-tertiary)}
 .tally .v{display:grid;margin-top:10px}
@@ -614,12 +614,11 @@ section{padding:clamp(72px,10vw,140px) 0}
     </div>
     <div class="life-bar reveal">
       <div class="life-toggle" role="group" aria-label="Show the week"><button type="button" class="ta" data-to="a" aria-pressed="true">Without Dodger</button><button type="button" class="tb" data-to="b" aria-pressed="false">With Dodger</button></div>
-      <span class="src">Tickets: <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>, 2025–26. Days parked: the best block within a 5-minute walk against a typical one, from <a href="https://data.cityofnewyork.us/d/nfid-uabd">NYC DOT signs</a>, measured from 7 PM.</span>
+      <span class="src">Tickets: <a href="https://data.cityofnewyork.us/d/9mwx-gamw">NYC Open Data</a>, 2025–26.</span>
     </div>
     <div class="days7 reveal" id="days7" aria-live="polite"></div>
     <div class="tally reveal">
       <div><h3>Moves this week</h3><div class="v"><b class="a">3</b><b class="b">1</b></div></div>
-      <div><h3>Days parked</h3><div class="v"><b class="a">2.8</b><b class="b">6.1</b></div></div>
     </div>
   </div>
 </section>

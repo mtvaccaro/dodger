@@ -16,7 +16,6 @@ Brooklyn residents who park on the street and move for alternate side parking ev
 
 ## Proof points (use only these, with the source nearby on the site)
 
-- The best block within a five-minute walk stays legal 6.1 days on average, against 2.8 for a typical block (measured from 7 PM, from the city's sign data). Say "about 6 days" when the source isn't next to it.
 - New York writes 1.77 million street-cleaning tickets a year (NYC Open Data, July 2025 to June 2026).
 - The street-cleaning fine is $65.
 - 8,193 parking signs and 1,816 hydrants across the neighborhoods Dodger covers (NYC DOT, NYC Open Data).
@@ -30,6 +29,7 @@ Brooklyn residents who park on the street and move for alternate side parking ev
 - Dodger is pro-transit. Never frame transit, bike lanes or the city as the enemy. The enemy is the guesswork.
 - Dodger is civic-minded: it helps people follow the rules with less hassle, move on time and keep streets clean. Wanting to avoid a ticket, a sticker or a tow is fine and is what the rules are for: "Dodge the ticket" and "skip the $65 ticket" are on-message (Matt, Dec 21). What's off-message is beating enforcement, loopholes or gaming the system. Ticket features are about knowing and paying on time, and a dispute is about due process and accurate records, never "beat your ticket". Treat the city, DSNY, transit and neighbors as partners; when city data shows a problem, suggest a fix rather than a gotcha.
 - Not affiliated with NYC DOT or DSNY; never imply it.
+- No "about 6 days", "6.1 days" or "2.8 vs 6.1" claim (Matt, Dec 22). It was measured in Park Slope only and doesn't hold across Brooklyn. Don't give any number of days a spot stays legal.
 - No offline or works-without-signal promise (Matt, Dec 21). Don't say routes, countdowns or reminders keep working in a garage, a dead zone or without signal.
 - Privacy: describe only what Dodger does today, in the present tense ("Today, GPS stays on the phone"). Make no promises about what it will or won't do later. The privacy note (`src/ui/privacyText.ts`, `/privacy/`) holds the current facts.
 
