@@ -152,3 +152,14 @@ export function addTiles(ds: Dataset, tiles: Tile[]): void {
 export function shallowCopy(ds: Dataset): Dataset {
   return { ...ds, nodes: ds.nodes.slice(), segments: ds.segments.slice(), blockFaces: ds.blockFaces.slice() }
 }
+
+/**
+ * The whole-file dataset (public/data/parkslope.json) has null where a segment number isn't in use; tiles just leave
+ * it out. Make those slots holes again, so `forEach` and `map` skip them as they do in a dataset built from tiles.
+ */
+export function withHoles(ds: Dataset): Dataset {
+  ds.segments.forEach((sg, i) => {
+    if (sg === null) delete ds.segments[i]
+  })
+  return ds
+}
