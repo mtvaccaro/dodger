@@ -84,7 +84,7 @@ h3{font-size:clamp(17px,1.6vw,20px);font-weight:700;letter-spacing:-.02em;line-h
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px)}
 section{padding:clamp(72px,10vw,140px) 0}
 /* Bands: these sections sit on the deep periwinkle and remap the tokens inside them. */
-.life,#data,#get{background:var(--band);color:var(--band-text);--bg-card:var(--band-card);--bg-surface:var(--band-card);--text-primary:var(--band-text);--text-body:var(--band-text-2);--text-muted:var(--band-text-2);--text-tertiary:var(--band-text-2);--border-subtle:var(--band-card);--border-medium:#d4dcff55;--accent-subtle:var(--band-card)}
+.life,#data{background:var(--band);color:var(--band-text);--bg-card:var(--band-card);--bg-surface:var(--band-card);--text-primary:var(--band-text);--text-body:var(--band-text-2);--text-muted:var(--band-text-2);--text-tertiary:var(--band-text-2);--border-subtle:var(--band-card);--border-medium:#d4dcff55;--accent-subtle:var(--band-card)}
 .hl-muted{color:var(--text-muted)}.hl-bright{color:var(--text-primary)}
 .lead{color:var(--text-body);font-size:18px;max-width:36em;margin-top:20px}
 .head{max-width:760px}
@@ -271,8 +271,11 @@ section{padding:clamp(72px,10vw,140px) 0}
 /* Tall enough for the drive card to show the car and its route above the drawer. */
 .feat .media{height:400px}
 .media{background:none}
-.mini{position:absolute;left:24px;right:24px;top:28px;bottom:0;border-radius:22px 22px 0 0;overflow:hidden;background:#0b0b0b;box-shadow:0 0 0 1px #ffffff1f,0 18px 50px rgba(0,0,0,.6)}
-.mini>div{height:100%;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+/* The app screens sit in a phone frame (bezel, island, status strip) on a darker stage, so they read as screenshots, apart from the page's own cards. */
+.feat .media{background:radial-gradient(90% 70% at 50% 100%,#191d4f99,transparent 70%),#0b0f14}
+.mini{position:absolute;left:32px;right:32px;top:28px;bottom:0;border-radius:38px 38px 0 0;overflow:hidden;background:#000;padding:26px 0 0;border:8px solid #2b2f36;border-bottom:0;box-shadow:0 0 0 1px #ffffff1a,0 18px 50px rgba(0,0,0,.6)}
+.mini::before{content:'';position:absolute;z-index:2;top:6px;left:50%;translate:-50% 0;width:72px;height:18px;border-radius:12px;background:#000;box-shadow:0 0 0 1px #ffffff14}
+.mini>div{height:100%;border-radius:4px 4px 0 0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
 .mini img{display:block;width:100%;transform:translateY(calc(-1 * var(--y)))}
 /* The walk-ring screen: narrow enough that all three rings and their minute labels fit in the frame. */
 .mini.fit img{width:min(100%,300px);margin:0 auto}
@@ -280,7 +283,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 .mini.dock>div{position:relative;-webkit-mask-image:linear-gradient(transparent,#000 9%);mask-image:linear-gradient(transparent,#000 9%)}
 .mini.dock img{position:absolute;left:0;bottom:0;transform:none}
 /* Step 3: the reminders themselves, stacked like a lock screen. They slide in one after another when the card shows. */
-.pushes{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:20px 22px;background:radial-gradient(90% 80% at 50% 110%,var(--band),transparent 65%),linear-gradient(var(--bg-card),var(--bg-base))}
+.mini.lock>div{-webkit-mask-image:none;mask-image:none}
+.pushes{display:flex;flex-direction:column;justify-content:flex-start;gap:8px;padding:12px 12px 0;background:radial-gradient(90% 80% at 50% 110%,var(--band),transparent 65%),linear-gradient(var(--bg-card),var(--bg-base))}
 .pushes .ls-note{margin:0;font-size:12.5px}
 .pushes .ls-note b{font-size:13.5px;margin:4px 0 1px}
 .js .pushes .push{opacity:0;transform:translateY(14px) scale(.97);transition:opacity .5s var(--ease-out),transform .6s var(--ease-out)}
@@ -290,6 +294,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 .feat .txt{padding:24px}
 .feat .txt p{color:var(--text-body);margin-top:8px;font-size:15.5px}
 @media(max-width:960px){.feats{grid-template-columns:minmax(0,1fr)}.feat{max-width:560px}}
+/* On phones the three cards stack: shorter screens keep the steps from taking over the page. */
+@media(max-width:600px){.feats{margin-top:40px}.feat .media{height:330px}}
 .route{width:86%;display:grid;position:relative}
 .route::before{content:'';position:absolute;left:13px;top:14px;bottom:14px;width:4px;border-radius:4px;background:linear-gradient(#7ce0a8,#007a4b 60%,var(--o))}
 .route div{display:flex;align-items:center;gap:14px;padding:7px 0;position:relative;font-size:14px}
@@ -434,9 +440,10 @@ section{padding:clamp(72px,10vw,140px) 0}
 @media(max-width:960px){.plans{grid-template-columns:minmax(0,1fr)}.plan{max-width:560px}}
 
 /* steps, goals, comparison */
-.bul.step{background:var(--accent)}
-.feat h3{display:flex;align-items:center;gap:10px}
-.feat h3 .bul{width:26px;height:26px;font-size:13px}
+/* Step numbers are plain page type, so they don't read as an app badge. */
+.feat h3{display:flex;align-items:baseline;gap:12px}
+.feat h3 .step{flex:none;font-size:15px;font-weight:700;color:var(--text-tertiary);font-variant-numeric:tabular-nums}
+.feat .txt{border-top:1px solid var(--border-subtle)}
 /* Goals: tap one and the route card re-plans. Until the visitor taps, they take turns, with a bar showing time to the next. */
 .goals{align-self:center}
 .goals-h{font-size:clamp(26px,2.6vw,34px);letter-spacing:-.03em;margin:0}
@@ -459,7 +466,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 .nums4{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;margin-top:56px}
 @media(max-width:900px){.nums4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* NYC data: the real curb map, lit by sweep day, beside the numbers and where each comes from. */
-.nyc{position:relative;padding-top:0}
+.nyc{position:relative}
 .nyc-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;margin-top:48px;align-items:stretch}
 .curbmap{margin:0;padding:18px;border-radius:var(--r-xl);background:var(--bg-surface);box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .days{display:flex;gap:6px;flex-wrap:wrap}
@@ -482,18 +489,8 @@ section{padding:clamp(72px,10vw,140px) 0}
 .fact .src:hover{color:var(--text-body)}
 .fact b{display:block;margin-top:0;font-size:clamp(40px,6vw,88px);font-weight:800;letter-spacing:-.045em;line-height:1;color:var(--text-primary);font-variant-numeric:tabular-nums}
 .fact p{margin-top:8px;color:var(--text-body);font-size:16px}
-.nyc-more{margin-top:28px;font-size:14px;color:var(--text-tertiary)}
-/* Teaser for Dodger's data-stories publication, The Curb (site/curb/). */
-.curb-teaser{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);align-items:center;gap:32px;margin-top:40px;padding:clamp(28px,4vw,48px);min-height:260px;border-radius:var(--r-xl);background:var(--bg-card);text-decoration:none;overflow:hidden;transition:transform .25s var(--ease-out)}
-.curb-teaser:hover{transform:translateY(-3px)}
-.curb-teaser .t{display:flex;flex-direction:column;gap:12px;max-width:34em}
-.curb-teaser b{font-size:clamp(28px,3.2vw,40px);font-weight:800;letter-spacing:-.04em;line-height:1.05}
-.curb-teaser .d{font-size:17px;line-height:1.5;color:var(--text-body)}
-.curb-teaser .go{margin-top:8px;font-weight:700;color:var(--accent)}
-.curb-teaser .thumb{width:100%;height:220px}
-.curb-teaser .thumb path{fill:none;stroke-linecap:round;stroke-width:3.2;stroke:#2e2e2e}
-.curb-teaser .thumb path.on{stroke:var(--accent)}
-@media(max-width:620px){.curb-teaser{grid-template-columns:minmax(0,1fr)}.curb-teaser .thumb{order:-1;height:180px}}
+.nyc-more{margin-top:28px;font-size:15px;color:var(--text-tertiary);max-width:40em}
+.nyc-more a{color:var(--text-primary);text-underline-offset:3px}
 @media(max-width:960px){.nyc-grid{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}.fact{padding:22px}}
 @media(max-width:520px){.facts{gap:8px}.fact{padding:18px}.fact b{font-size:40px}.fact p{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.js #curbs.draw path{animation:none;stroke-dasharray:none}.modes.auto .mode .bar{animation:none}}
@@ -518,7 +515,7 @@ section{padding:clamp(72px,10vw,140px) 0}
 @media(max-width:860px){.faq{grid-template-columns:minmax(0,1fr)}}
 
 /* cta */
-.cta-band{position:relative;overflow:hidden;text-align:center;border-radius:var(--r-xl);padding:clamp(56px,8vw,96px) 24px;background:var(--bg-surface)}
+.cta-band{position:relative;overflow:hidden;text-align:center;border-radius:var(--r-xl);padding:clamp(56px,8vw,96px) 24px;background:var(--band);color:var(--band-text);--text-primary:var(--band-text);--text-muted:var(--band-text-2)}
 .cta-band .hero-orb{height:420px;bottom:-200px}
 /* A very faint street grid and route behind the closing call to action, fading out toward the middle so the copy stays clean. */
 .cta-map{position:absolute;inset:0;width:100%;height:100%;opacity:.4;-webkit-mask:radial-gradient(ellipse 60% 70% at 50% 50%,transparent 20%,#000 75%);mask:radial-gradient(ellipse 60% 70% at 50% 50%,transparent 20%,#000 75%)}
@@ -577,7 +574,7 @@ section{padding:clamp(72px,10vw,140px) 0}
       <span class="sr-only">Dodge the street sweeper, the ticket, the DSNY sticker and the tow.</span>
       <span aria-hidden="true"><span class="dodge-lead hl-muted">Dodge the</span> <span class="dodge-slot"><span class="dodge-item"><span class="dodge-word hl-bright">broom</span><span class="dodge-ic"><img src="graphics/dodger-broom.svg" alt="" width="100" height="100"></span></span></span></span>
     </h1>
-    <p class="lead reveal"><strong class="hl-bright">Alternate side parking, handled.</strong></p>
+    <p class="lead reveal"><strong class="hl-bright">Alternate side parking, handled.</strong> <span class="hl-muted">One drive to the block near home where you can stay longest, and a reminder before the next sweep.</span></p>
     <div class="ctas reveal">
       <a class="btn btn-primary" href="/app/">Try Dodger</a>
       <a class="btn btn-secondary" href="#how-it-works">See how it works</a>
@@ -630,58 +627,35 @@ section{padding:clamp(72px,10vw,140px) 0}
 <section id="how-it-works">
   <div class="wrap">
     <div class="head reveal">
-      <h2><span class="hl-muted">Pick a place.</span> <span class="hl-bright">Follow one route. Park.</span></h2>
-      <p class="lead">Dodger plans a single drive past the best blocks for you, in order. The first open space you pass is the best one you can get right now.</p>
+      <h2><span class="hl-muted">One route past the best blocks,</span> <span class="hl-bright">then 3 reminders before the sweep.</span></h2>
+      <p class="lead">Pick where to park near. Dodger orders the drive so the first open space you pass is the best one you can get right now.</p>
     </div>
     <div class="feats">
       <article class="card feat reveal">
         <div class="media"><div class="mini fit" style="--y:6%"><div><img src="screens/2-zones.jpg" alt="Home setup: walk rings around home, with a choice of a 5, 10 or 15 minute walk"></div></div></div>
         <div class="txt">
-          <h3><span class="bul step">1</span>Choose where to park near</h3>
+          <h3><span class="step">1</span>Choose where to park near</h3>
           <p>Home by default, or tap anywhere on the map. Pick how long a walk home is OK: 5, 10 or 15 minutes.</p>
         </div>
       </article>
       <article class="card feat reveal">
         <div class="media"><div class="mini dock"><div><img src="screens/6-drive.jpg" alt="Drive screen: the next block on the route, its score, how long it stays legal and a Parked here button"></div></div></div>
         <div class="txt">
-          <h3><span class="bul step">2</span>Follow the route</h3>
+          <h3><span class="step">2</span>Follow the route</h3>
           <p>Tap Find a spot. Turn-by-turn directions take you past the best blocks first and tell you which side to watch.</p>
         </div>
       </article>
       <article class="card feat reveal">
-        <div class="media pushes" aria-label="Three Dodger notifications: the night before, 45 minutes before and 10 minutes before the sweep">
+        <div class="media"><div class="mini lock"><div class="pushes" role="img" aria-label="Three Dodger notifications: the night before, 45 minutes before and 10 minutes before the sweep">
           <div class="ls-note push"><div class="ls-app"><img class="logo" src="/favicon.svg" alt="">DODGER<em>8:00 PM</em></div><b>Move your car by 9:00 AM tomorrow</b><span>President St gets swept 9:00–10:30 AM.</span></div>
           <div class="ls-note push"><div class="ls-app"><img class="logo" src="/favicon.svg" alt="">DODGER<em>8:15 AM</em></div><b>Sweeper in 45 minutes</b><span>Your route is ready. Tap to drive.</span></div>
           <div class="ls-note push"><div class="ls-app"><img class="logo" src="/favicon.svg" alt="">DODGER<em>8:50 AM</em></div><b>10 minutes left</b><span>Move now and skip the $65 ticket.</span></div>
-        </div>
+        </div></div></div>
         <div class="txt">
-          <h3><span class="bul step">3</span>Park and get reminded</h3>
+          <h3><span class="step">3</span>Park and get reminded</h3>
           <p>Dodger reminds you at 8 PM the night before the sweep, then again 45 and 10 minutes before.</p>
         </div>
       </article>
-    </div>
-  </div>
-</section>
-
-<section class="d3s" id="drive-3d" aria-labelledby="d3-h" data-view="3d">
-  <div class="wrap">
-    <div class="d3s-grid">
-      <div class="d3s-head reveal">
-        <h2 id="d3-h"><span class="hl-bright">See the next sweep on both sides before you stop.</span> <span class="hl-muted">Park on the side that stays legal longer.</span></h2>
-        <p class="lead">Dodger guides you past the best blocks first, in 3D or on the map.</p>
-      </div>
-      <div class="d3s-stage reveal">
-        <figure class="d3s-fig">
-          <div class="phone"><div class="screen"><div class="isl"></div><video class="v3d" src="media/drive-snow.mp4" poster="media/drive-snow.jpg" muted loop playsinline preload="metadata" aria-label="A Dodger drive in Brooklyn, in 3D"></video><video class="vmap" src="media/drive-map.mp4" poster="media/drive-map.jpg" muted loop playsinline preload="metadata" aria-label="The same drive on the map"></video></div></div>
-        </figure>
-        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="popglow" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter></svg>
-            <div class="seg" role="radiogroup" aria-label="Drive view">
-              <span class="seg-thumb" aria-hidden="true"></span>
-              <button type="button" role="radio" aria-checked="true" data-view="3d"><svg class="pop" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="42.5" rx="17" ry="3" fill="#000" opacity=".4"/><rect x="8" y="34" width="8" height="8" rx="2.5" fill="#141414"/><rect x="32" y="34" width="8" height="8" rx="2.5" fill="#141414"/><path d="M13 20l3.2-9.2C16.8 9.1 18.4 8 20.2 8h7.6c1.8 0 3.4 1.1 4 2.8L35 20z" fill="#2f63d6"/><path d="M16.6 19l2.6-7.4c.3-.9 1.1-1.4 2-1.4h5.6c.9 0 1.7.5 2 1.4l2.6 7.4z" fill="#1d2430"/><path d="M18.5 17.5l2-5.3h3.2l-3.6 5.3z" fill="#fff" opacity=".35"/><rect x="5" y="18" width="38" height="19" rx="7" fill="#3d7bff"/><rect x="5" y="18" width="38" height="5" rx="2.5" fill="#8fb4ff" opacity=".7"/><rect x="8" y="24" width="9" height="4.4" rx="2.2" fill="#ff3b30"/><rect x="31" y="24" width="9" height="4.4" rx="2.2" fill="#ff3b30"/><rect x="8" y="24" width="9" height="4.4" rx="2.2" fill="#ff7a70" opacity=".8" filter="url(#popglow)"/><rect x="31" y="24" width="9" height="4.4" rx="2.2" fill="#ff7a70" opacity=".8" filter="url(#popglow)"/><rect x="18.5" y="29" width="11" height="4.6" rx="1.2" fill="#fff"/><rect x="20" y="30.6" width="8" height="1.4" rx=".7" fill="#9b9b9b"/><rect x="7" y="34" width="34" height="2.6" rx="1.3" fill="#2552b8"/></svg><span>3D</span></button>
-              <button type="button" role="radio" aria-checked="false" data-view="map"><svg class="pop" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="43" rx="16" ry="3" fill="#000" opacity=".35"/><path d="M5 13l12-4v29L5 42z" fill="#2c3a33"/><path d="M17 9l14 4v29l-14-4z" fill="#3b4d43"/><path d="M31 13l12-4v29l-12 4z" fill="#2c3a33"/><path d="M8 34c5-2 7-9 12-10s9 5 14 3 6-7 7-9" fill="none" stroke="#ffd60a" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 5" /><path d="M8 34c5-2 7-9 12-10s9 5 14 3 6-7 7-9" fill="none" stroke="#ffd60a" stroke-width="2.2" stroke-linecap="round" opacity=".55"/><path d="M33 4c-4.4 0-7 3.2-7 6.6 0 4.6 7 11.4 7 11.4s7-6.8 7-11.4C40 7.2 37.4 4 33 4z" fill="#ff4d4d"/><circle cx="33" cy="10.6" r="2.6" fill="#fff"/></svg><span>Map</span></button>
-            </div>
-        </div>
-      </div>
     </div>
   </div>
 </section>
@@ -707,11 +681,34 @@ section{padding:clamp(72px,10vw,140px) 0}
   </div>
 </section>
 
+<section class="d3s" id="drive-3d" aria-labelledby="d3-h" data-view="3d">
+  <div class="wrap">
+    <div class="d3s-grid">
+      <div class="d3s-head reveal">
+        <h2 id="d3-h"><span class="hl-bright">See which side stays legal longer</span> <span class="hl-muted">before you stop.</span></h2>
+        <p class="lead">The drive shows the next sweep on both sides of each block, in 3D or on the map.</p>
+      </div>
+      <div class="d3s-stage reveal">
+        <figure class="d3s-fig">
+          <div class="phone"><div class="screen"><div class="isl"></div><video class="v3d" src="media/drive-snow.mp4" poster="media/drive-snow.jpg" muted loop playsinline preload="metadata" aria-label="A Dodger drive in Brooklyn, in 3D"></video><video class="vmap" src="media/drive-map.mp4" poster="media/drive-map.jpg" muted loop playsinline preload="metadata" aria-label="The same drive on the map"></video></div></div>
+        </figure>
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="popglow" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="1.6"/></filter></svg>
+            <div class="seg" role="radiogroup" aria-label="Drive view">
+              <span class="seg-thumb" aria-hidden="true"></span>
+              <button type="button" role="radio" aria-checked="true" data-view="3d"><svg class="pop" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="42.5" rx="17" ry="3" fill="#000" opacity=".4"/><rect x="8" y="34" width="8" height="8" rx="2.5" fill="#141414"/><rect x="32" y="34" width="8" height="8" rx="2.5" fill="#141414"/><path d="M13 20l3.2-9.2C16.8 9.1 18.4 8 20.2 8h7.6c1.8 0 3.4 1.1 4 2.8L35 20z" fill="#2f63d6"/><path d="M16.6 19l2.6-7.4c.3-.9 1.1-1.4 2-1.4h5.6c.9 0 1.7.5 2 1.4l2.6 7.4z" fill="#1d2430"/><path d="M18.5 17.5l2-5.3h3.2l-3.6 5.3z" fill="#fff" opacity=".35"/><rect x="5" y="18" width="38" height="19" rx="7" fill="#3d7bff"/><rect x="5" y="18" width="38" height="5" rx="2.5" fill="#8fb4ff" opacity=".7"/><rect x="8" y="24" width="9" height="4.4" rx="2.2" fill="#ff3b30"/><rect x="31" y="24" width="9" height="4.4" rx="2.2" fill="#ff3b30"/><rect x="8" y="24" width="9" height="4.4" rx="2.2" fill="#ff7a70" opacity=".8" filter="url(#popglow)"/><rect x="31" y="24" width="9" height="4.4" rx="2.2" fill="#ff7a70" opacity=".8" filter="url(#popglow)"/><rect x="18.5" y="29" width="11" height="4.6" rx="1.2" fill="#fff"/><rect x="20" y="30.6" width="8" height="1.4" rx=".7" fill="#9b9b9b"/><rect x="7" y="34" width="34" height="2.6" rx="1.3" fill="#2552b8"/></svg><span>3D</span></button>
+              <button type="button" role="radio" aria-checked="false" data-view="map"><svg class="pop" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="43" rx="16" ry="3" fill="#000" opacity=".35"/><path d="M5 13l12-4v29L5 42z" fill="#2c3a33"/><path d="M17 9l14 4v29l-14-4z" fill="#3b4d43"/><path d="M31 13l12-4v29l-12 4z" fill="#2c3a33"/><path d="M8 34c5-2 7-9 12-10s9 5 14 3 6-7 7-9" fill="none" stroke="#ffd60a" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 5" /><path d="M8 34c5-2 7-9 12-10s9 5 14 3 6-7 7-9" fill="none" stroke="#ffd60a" stroke-width="2.2" stroke-linecap="round" opacity=".55"/><path d="M33 4c-4.4 0-7 3.2-7 6.6 0 4.6 7 11.4 7 11.4s7-6.8 7-11.4C40 7.2 37.4 4 33 4z" fill="#ff4d4d"/><circle cx="33" cy="10.6" r="2.6" fill="#fff"/></svg><span>Map</span></button>
+            </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="nyc" id="data" aria-labelledby="nyc-h">
   <div class="wrap">
     <div class="head reveal">
-      <h2 id="nyc-h"><span class="hl-muted">Public data, straight from the city.</span> <span class="hl-bright">Every sign, hydrant and sweep on your block.</span></h2>
-      <p class="lead">Every block Dodger covers, drawn from the city's own data.</p>
+      <h2 id="nyc-h"><span class="hl-muted">Public data, straight from the city.</span> <span class="hl-bright">Every sign and sweep on your block.</span></h2>
+      <p class="lead">Built from NYC DOT's record of every parking sign and the city's hydrant list. Tap a day to see which blocks get swept.</p>
     </div>
     <div class="nyc-grid">
       <figure class="curbmap reveal">
@@ -724,8 +721,7 @@ section{padding:clamp(72px,10vw,140px) 0}
         <div class="fact reveal"><b data-countup="1816">1,816</b><p>hydrants</p><a class="src" href="https://data.cityofnewyork.us/d/5bgh-vtsn">NYC Open Data</a></div>
       </div>
     </div>
-    <p class="nyc-more reveal">Also built on MapPLUTO, OpenStreetMap and OpenFreeMap.</p>
-    <a class="curb-teaser reveal" href="/curb/sweep-clock/"><span class="t"><b>Following the broom</b><span class="d">Watch the sweepers work through Park Slope, hour by hour.</span><span class="go">Read the story <span aria-hidden="true">→</span></span></span><svg class="thumb" id="teaserMap" aria-hidden="true"></svg></a>
+    <p class="nyc-more reveal">Also built on MapPLUTO, OpenStreetMap and OpenFreeMap. Stories from this data, like the sweepers' path through Park Slope hour by hour, are in <a href="/curb/">The Curb</a>.</p>
   </div>
 </section>
 
@@ -752,7 +748,7 @@ section{padding:clamp(72px,10vw,140px) 0}
   </div>
 </section>
 
-<section id="get" style="padding-top:0">
+<section id="get" style="padding-top:0;padding-bottom:clamp(48px,6vw,80px)">
   <div class="wrap">
     <div class="cta-band reveal">
       <svg class="cta-map" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="blk" id="ctaBlocks"></g><path class="rt" d="M-20 380H300V220H620V300H900V140H1220"/><circle cx="900" cy="140" r="9"/></svg>
@@ -902,13 +898,6 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
       svg.innerHTML = data.map(([d, , ok]) => { const y = parseFloat(d.split(' ')[1]); return `<path pathLength="1" class="${ok ? '' : 'x'}" style="--d:${(y / j.h * 1.1).toFixed(2)}s" d="${d}"/>` }).join('')
       paths = [...svg.children]
       show(day)
-      // The Curb teaser's thumbnail: the same curbs at the week's busiest half hour, Tuesday 11:30 AM.
-      const thumb = $('teaserMap')
-      if (thumb) {
-        const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
-        thumb.setAttribute('viewBox', `0 0 ${j.w} ${j.h}`)
-        thumb.innerHTML = data.map(c => `<path class="${on(c[3]) ? 'on' : ''}" d="${c[0]}"/>`).join('')
-      }
       new IntersectionObserver(([e]) => {
         visible = e.isIntersecting
         if (visible && !svg.classList.contains('draw')) svg.classList.add('draw')
@@ -975,7 +964,6 @@ const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
     ['How does it decide which blocks are best?', 'Each block side is weighed on the walk to your destination and how long you can stay before the next sweep. Choose Longest stay, Close to home, or Good until a day you pick, and the route changes to match. Hydrants, bus stops and no-standing zones are left out.'],
     ['How does it know the rules?', "Dodger is built from NYC DOT's record of every parking sign, matched to the side of the street it faces. The sign on the pole always wins, so give it a glance when you park."],
     ['Does it know when ASP is suspended?', 'Yes. Every scheduled suspension through 2027 is built in, along with the public school calendar for school-day signs. When the city calls off a sweep for snow or an emergency, Dodger picks it up from 311’s live status and moves your countdown to the next sweep.'],
-    ['Does it work without signal?', 'Yes. Routes and countdowns keep working in a garage or a dead zone.'],
   ]
   $('qs').innerHTML = qs.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')
 
