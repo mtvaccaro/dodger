@@ -47,6 +47,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,json,png}'],
+        // Street data loads as tiles around the car and home (src/data/tileStore.ts), cached as it's fetched below.
+        // parkslope.json is the pipeline's whole file; the app no longer reads it.
+        globIgnores: ['data/tiles/**', 'data/coverage.json', 'data/parkslope.json'],
         // Push and notification-click handlers (public/push-sw.js), added to the generated service worker.
         importScripts: ['push-sw.js'],
         // The API lives on the same origin; never answer it from the app shell.
@@ -56,6 +59,18 @@ export default defineConfig({
         skipWaiting: true,
         // Keep map style, fonts and tiles you've seen, so the map still draws with no signal.
         runtimeCaching: [
+          // Which tiles exist: fresh when online, the last copy offline.
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('/data/coverage.json'),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'dodger-coverage', networkTimeoutSeconds: 4 },
+          },
+          // Tile files are named by their content, so a cached one never goes stale.
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/data/tiles/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'dodger-tiles', expiration: { maxEntries: 400 } },
+          },
           // Gabarito, the brand font: keep the stylesheet fresh and the font files once fetched, so offline reloads keep it.
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\//,

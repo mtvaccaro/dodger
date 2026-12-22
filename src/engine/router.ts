@@ -136,7 +136,7 @@ export function buildDriveGraph(ds: Dataset) {
     out.get(e.from)!.push(e)
   }
   for (const sg of ds.segments) {
-    if (sg.oneway === null) continue
+    if (!sg || sg.oneway === null) continue
     const a = sg.nodes[0]
     const b = sg.nodes.at(-1)!
     add({ seg: sg.id, dir: 1, from: a, to: b, m: sg.lengthM })

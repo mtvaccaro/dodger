@@ -133,7 +133,7 @@ type Crossing = { a: string; b: string; at: LngLat; ta: string[]; tb: string[] }
 export function crossStreets(ds: Dataset): Crossing[] {
   const atNode = new Map<number, Set<string>>()
   for (const s of ds.segments) {
-    if (s.oneway === null || !s.name) continue
+    if (!s || s.oneway === null || !s.name) continue
     for (const n of [s.nodes[0], s.nodes[s.nodes.length - 1]]) {
       let set = atNode.get(n)
       if (!set) atNode.set(n, (set = new Set()))

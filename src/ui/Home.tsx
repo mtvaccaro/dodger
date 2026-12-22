@@ -25,7 +25,7 @@ import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { BRAND, MUTED } from './colors.ts'
-import { blockFaceGeoJSON, curbCompass, faceMidpoint, type FaceStyle } from './dataset.ts'
+import { blockFaceGeoJSON, curbCompass, ensureArea, faceMidpoint, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
 import { REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
@@ -244,9 +244,11 @@ export function Home() {
   const startParking = async (at?: LngLat, guess?: string) => {
     setParking({ point: null, faceId: null, locating: !at })
     const p = at ?? (await locate('park'))
-    const hit = p && ds ? nearestFace(ds, p) : null
-    const g = !hit && guess && ds ? byId.get(guess) : undefined
-    if (g && ds) setParking({ point: faceMidpoint(ds, g.segment), faceId: g.id, locating: false })
+    // Make sure the streets around the car are in: still loading on a fresh open, or somewhere new.
+    const data = p ? await ensureArea([p]).catch(() => ds) : ds
+    const hit = p && data ? nearestFace(data, p) : null
+    const g = !hit && guess && data ? data.blockFaces.find((f) => f.id === guess) : undefined
+    if (g && data) setParking({ point: faceMidpoint(data, g.segment), faceId: g.id, locating: false })
     else setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
   }
   // A tap on the map moves the car to that block. GPS is often a block off, so the tap always wins; a new block asks

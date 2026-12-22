@@ -4,7 +4,8 @@ import { CAR_CURB_M } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
 import { DEFAULT_ROUTE, type Route, type RouteParams } from '../engine/router.ts'
 import type { Prefs } from '../store/prefs.ts'
-import type { PlanRequest, PlanResponse } from '../worker/protocol.ts'
+import type { PlanRequest, PlanResponse, WarmRequest } from '../worker/protocol.ts'
+import { ensureArea } from './dataset.ts'
 
 let worker: Worker | null = null
 let nextId = 1
@@ -22,6 +23,11 @@ function getWorker(): Worker {
     }
   }
   return worker
+}
+
+/** Have the router load the streets around home and the car now, so the first Find a spot doesn't wait for them. */
+export function warmRouter(points: LngLat[]) {
+  if (points.length) getWorker().postMessage({ warm: points } satisfies WarmRequest)
 }
 
 export type RouteMode = 'max' | 'quick' | 'target'
@@ -84,10 +90,14 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
     calendarEdits: prefs.calendarEdits,
     params: routeParams(prefs, input),
   }
-  return new Promise((resolve, reject) => {
-    waiting.set(req.id, { resolve, reject })
-    getWorker().postMessage(req)
-  })
+  // The main thread needs the same streets the worker plans on, to draw the route and name its blocks.
+  return ensureArea([home, req.params.start]).then(
+    () =>
+      new Promise<Route>((resolve, reject) => {
+        waiting.set(req.id, { resolve, reject })
+        getWorker().postMessage(req)
+      }),
+  )
 }
 
 /** What a one-tap start uses: park near home, longest stay, driving now. */

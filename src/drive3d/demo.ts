@@ -53,7 +53,7 @@ export function demoRoute(name: string, ds: Dataset, cal: Calendar, now: Date): 
   let startM = 0
   for (const leg of demo.legs) {
     const seg = ds.segments.findIndex((sg) => {
-      if (sg.name !== leg.street || sg.oneway === null) return false
+      if (!sg || sg.name !== leg.street || sg.oneway === null) return false
       const [a, b] = [sg.nodes[0], sg.nodes.at(-1)!]
       return (a === at && sg.oneway !== -1 && meets(b, leg.to)) || (b === at && sg.oneway === 0 && meets(a, leg.to))
     })

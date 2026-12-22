@@ -1,16 +1,64 @@
 import type { FeatureCollection, LineString } from 'geojson'
+import { TileStore } from '../data/tileStore.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { Dataset } from '../engine/types.ts'
+import { useParking } from '../store/parking.ts'
+import { usePrefs } from '../store/prefs.ts'
 
-let pending: Promise<Dataset> | null = null
+const store = new TileStore()
+let current: Promise<Dataset> | null = null
+const listeners = new Set<(ds: Dataset) => void>()
+let watching = false
 
-/** Load the bundled dataset (Park Slope and its neighbors) once per session. The service worker caches it for offline use. */
-export function loadDataset(): Promise<Dataset> {
-  pending ??= fetch(`${import.meta.env.BASE_URL}data/parkslope.json`).then((r) => {
-    if (!r.ok) throw new Error(`dataset ${r.status}`)
-    return r.json() as Promise<Dataset>
+/** Where the app needs streets: the parked car and home. */
+function anchors(): LngLat[] {
+  const out: LngLat[] = []
+  const car = useParking.getState().car
+  if (car) out.push(car.at)
+  const home = usePrefs.getState().home
+  if (home) out.push(home)
+  return out
+}
+
+/** Load more tiles when the car or home moves somewhere new. */
+function watchAnchors() {
+  if (watching) return
+  watching = true
+  useParking.subscribe((s, prev) => {
+    if (s.car && s.car.at !== prev.car?.at) void ensureArea([s.car.at]).catch(() => {})
   })
-  return pending
+  usePrefs.subscribe((s, prev) => {
+    if (s.home && s.home !== prev.home) void ensureArea([s.home]).catch(() => {})
+  })
+}
+
+/**
+ * The dataset around the car and home (all of it while coverage is small), loaded once and then grown as needed. The
+ * service worker keeps the tiles for offline use.
+ */
+export function loadDataset(): Promise<Dataset> {
+  watchAnchors()
+  current ??= ensureArea([]).catch((e) => {
+    current = null
+    throw e
+  })
+  return current
+}
+
+/** Make sure the streets around these points (and the car and home) are loaded; resolves to the dataset. */
+export async function ensureArea(points: LngLat[]): Promise<Dataset> {
+  const { ds, grew } = await store.ensure([...anchors(), ...points])
+  if (grew) {
+    current = Promise.resolve(ds)
+    for (const l of listeners) l(ds)
+  }
+  return ds
+}
+
+/** Called with the new dataset whenever more tiles load. Returns the unsubscribe. */
+export function onDatasetGrow(fn: (ds: Dataset) => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
 }
 
 /** `dashed`: a curb whose rules aren't known, drawn as a dashed line so it reads as unknown rather than empty. */

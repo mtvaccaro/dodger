@@ -114,7 +114,7 @@ export function layout(lap: Lap, w: number, h: number, pad: number, canonical = 
 function nearbyStreets(ds: Dataset, project: (p: LngLat) => Pt, w: number, h: number): Pt[][] {
   const out: Pt[][] = []
   for (const sg of ds.segments) {
-    if (sg.oneway === null) continue
+    if (!sg || sg.oneway === null) continue
     const pts = sg.nodes.map((i) => project(ds.nodes[i] as LngLat))
     if (pts.some(([x, y]) => x > -60 && x < w + 60 && y > -60 && y < h + 60)) out.push(pts)
   }
