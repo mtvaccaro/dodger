@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   addTiles,
@@ -7,7 +6,6 @@ import {
   tileKeyOf,
   tileKeysNear,
   TILE_M,
-  withHoles,
   type Coverage,
   type Tile,
 } from '../src/engine/tiles.ts'
@@ -16,8 +14,10 @@ import { buildWalkGraph, computeWalkZones, DEFAULT_ZONES } from '../src/engine/z
 import { Calendar } from '../src/engine/calendar.ts'
 import type { LngLat } from '../src/engine/geo.ts'
 import type { Dataset } from '../src/engine/types.ts'
+import { parkSlopeData } from './parkSlopeData.ts'
 
-const whole: Dataset = withHoles(JSON.parse(readFileSync('public/data/parkslope.json', 'utf8')))
+// Everything within 5 km of Park Slope stands in for the whole borough: big enough that a 2.5 km load is a part of it.
+const whole: Dataset = parkSlopeData(5000)
 const tiles = splitIntoTiles(whole)
 const coverage: Coverage = {
   version: 1,
@@ -44,8 +44,9 @@ const CAR: LngLat = [-73.9817, 40.6694]
 describe('tiles', () => {
   it('puts every segment in exactly one tile', () => {
     const ids = [...tiles.values()].flatMap((t) => t.segments.map((s) => s.id))
-    expect(ids.length).toBe(whole.segments.length)
-    expect(new Set(ids).size).toBe(whole.segments.length)
+    const count = whole.segments.filter(Boolean).length
+    expect(ids.length).toBe(count)
+    expect(new Set(ids).size).toBe(count)
   })
 
   it('merging every tile gives back the whole dataset', () => {

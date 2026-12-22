@@ -1,15 +1,16 @@
-import type { LngLat } from '../engine/geo.ts'
+import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
 import {
   addTiles,
   LOAD_ALL_BYTES,
   emptyDataset,
+  mergeScenes,
   shallowCopy,
   tileKeysNear,
   type Coverage,
   type Tile,
   type TileEntry,
 } from '../engine/tiles.ts'
-import type { Dataset } from '../engine/types.ts'
+import type { Dataset, Scene } from '../engine/types.ts'
 
 /** Tiles within this distance of the car and home are loaded: routes planned on this disc match whole-borough ones. */
 export const AREA_M = 2500
@@ -50,8 +51,8 @@ export class TileStore {
       return cov.tiles.filter((t) => keys.has(t.key))
     }
     const found = points.length ? near(points) : []
-    // Nothing to center on yet, or only points outside the covered area: the middle of the covered area.
-    return found.length || this.ds ? found : near([centroid(cov.boundary)])
+    // Nothing to center on yet, or only points outside the covered area: where the map opens (MapView).
+    return found.length || this.ds ? found : near([PARK_SLOPE_CENTER])
   }
 
   private bundle: Promise<Tile[]> | null = null
@@ -100,9 +101,27 @@ export class TileStore {
     this.ds = next
     return { ds: next, grew: true }
   }
-}
 
-function centroid(ring: LngLat[]): LngLat {
-  const n = ring.length || 1
-  return [ring.reduce((s, p) => s + p[0], 0) / n, ring.reduce((s, p) => s + p[1], 0) / n]
+  private sceneTiles = new Map<string, Promise<Scene>>()
+
+  /**
+   * The 3D scene (buildings, trees, hydrants) for the tiles loaded so far: the drive view's streets. A scene tile that
+   * can't be fetched is left out, so the drive still runs with fewer buildings.
+   */
+  async scene(): Promise<Scene> {
+    const cov = await this.coverage()
+    const tiles = (cov.scene ?? []).filter((e) => this.loaded.has(e.key))
+    const got = await Promise.allSettled(
+      tiles.map((e) => {
+        let p = this.sceneTiles.get(e.key)
+        if (!p) {
+          p = getJSON<Scene>(`${base()}scene/${e.file}`)
+          this.sceneTiles.set(e.key, p)
+          p.catch(() => this.sceneTiles.delete(e.key))
+        }
+        return p
+      }),
+    )
+    return mergeScenes(got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
+  }
 }

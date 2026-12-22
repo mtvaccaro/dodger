@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withHoles } from '../src/engine/tiles.ts'
+import { parkSlopeData } from './parkSlopeData.ts'
 import { computeWalkZones, WALK_M_PER_MIN, zoneFor } from '../src/engine/zones.ts'
 import { gridDataset } from './fixture.ts'
 
@@ -45,16 +45,15 @@ describe('painted blocks', () => {
 
 describe('painted squares', () => {
   it('line up with the avenues, cover every street, and suggest 4th Ave and Flatbush never, PPW always', async () => {
-    const { readFileSync } = await import('node:fs')
     const { cellIndex, gridFor, paintFromCells, suggestedCells } = await import('../src/engine/cells.ts')
-    const ds = withHoles(JSON.parse(readFileSync('public/data/parkslope.json', 'utf8')))
+    const ds = parkSlopeData()
     const g = gridFor(ds)
     expect(g.angleDeg).toBeGreaterThan(25)
     expect(g.angleDeg).toBeLessThan(40)
     const { segCell, cells } = cellIndex(ds, g)
     expect(segCell).toHaveLength(ds.segments.length)
     expect(cells.size).toBeGreaterThan(40)
-    expect(cells.size).toBeLessThan(400) // Park Slope and its neighbors, about 7.6 km²
+    expect(cells.size).toBeLessThan(1000) // the tiles around Park Slope, about 30 km²
     const p = paintFromCells(ds, suggestedCells(ds, g), g)
     const by = (name: string) =>
       ds.segments.flatMap((s: { name: string }, i: number) => (s.name === name ? [p[i]] : []))

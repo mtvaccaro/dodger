@@ -1,4 +1,4 @@
-// Draws every block side in public/data/parkslope.json as a curb line for the landing page,
+// Draws every block side in the street tiles in public/data as a curb line for the landing page,
 // and writes site/graphics/curbs.json, plus site/graphics/asp.json from the app's ASP calendar. Run after `npm run build-data`:
 //   node scripts/site/curbs.mjs
 // Each curb is [path, sweepDays, parkable, sweeps, street, from, to, curb metres]:
@@ -7,11 +7,11 @@
 // sweeps lists each street-cleaning window flat as day, start, end (minutes after midnight).
 // The landing page's curb map and The Curb's live strip read it. The sweep clock story (site/curb/sweep-clock/) reads
 // site/graphics/curbs-parkslope.json, a frozen Park Slope-only copy, because its numbers are Park Slope's.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { readFirstArea } from '../build-data/tiles.ts'
 
-const d = JSON.parse(readFileSync(new URL('../../public/data/parkslope.json', import.meta.url)))
-// Unused segment numbers are null (scripts/build-data/stableIds.ts): make them holes, which forEach and map skip.
-d.segments.forEach((s, i) => s === null && delete d.segments[i])
+// The first covered area only (Park Slope and its neighbors): the landing page map stays that size.
+const d = readFirstArea()
 const M = 111320 // metres per degree of latitude
 const lat0 = 40.673, k = Math.cos(lat0 * Math.PI / 180)
 const UNIT = 2.6 // metres per SVG unit

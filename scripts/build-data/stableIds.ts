@@ -16,8 +16,15 @@ function endsKey(nodes: LngLat[], sg: Segment): { key: string; forward: boolean 
   return a <= b ? { key: `${a}|${b}`, forward: true } : { key: `${b}|${a}`, forward: false }
 }
 
-/** The previous build, if any: its segments by end points. */
-export type PreviousIds = { byEnds: Map<string, { id: number; name: string; drivable: boolean; forward: boolean }[]>; next: number }
+/** The previous build, if any: its segments by end points, and its nodes by position. */
+export type PreviousIds = {
+  byEnds: Map<string, { id: number; name: string; drivable: boolean; forward: boolean }[]>
+  next: number
+  nodesAt: Map<string, number[]>
+  nextNode: number
+}
+
+const nodeKey = (p: LngLat) => `${p[0]},${p[1]}`
 
 export function indexPrevious(prev: Dataset): PreviousIds {
   const byEnds: PreviousIds['byEnds'] = new Map()
@@ -30,7 +37,39 @@ export function indexPrevious(prev: Dataset): PreviousIds {
     list.push({ id: sg.id, name: sg.name, drivable: sg.oneway !== null, forward })
     byEnds.set(key, list)
   })
-  return { byEnds, next: max + 1 }
+  const nodesAt: PreviousIds['nodesAt'] = new Map()
+  let maxNode = -1
+  prev.nodes.forEach((p, n) => {
+    if (!p) return
+    maxNode = Math.max(maxNode, n)
+    const k = nodeKey(p)
+    const list = nodesAt.get(k)
+    if (list) list.push(n)
+    else nodesAt.set(k, [n])
+  })
+  return { byEnds, next: max + 1, nodesAt, nextNode: maxNode + 1 }
+}
+
+/**
+ * Node numbers carry over too, by position. Nothing on a phone names a node, but tiles list them, so stable node
+ * numbers keep an unchanged tile's file unchanged and a rebuild's diff small. Run after `renumber`.
+ */
+export function renumberNodes(dataset: Dataset, prev: PreviousIds | null): void {
+  if (!prev) return
+  const taken = new Set<number>()
+  const ids: number[] = new Array(dataset.nodes.length)
+  dataset.nodes.forEach((p, i) => {
+    const id = prev.nodesAt.get(nodeKey(p))?.find((n) => !taken.has(n))
+    if (id === undefined) return
+    taken.add(id)
+    ids[i] = id
+  })
+  let next = prev.nextNode
+  for (let i = 0; i < ids.length; i++) if (ids[i] === undefined) ids[i] = next++
+  const nodes: LngLat[] = new Array(ids.reduce((m, id) => Math.max(m, id + 1), 0))
+  dataset.nodes.forEach((p, i) => (nodes[ids[i]] = p))
+  dataset.nodes = nodes
+  dataset.segments.forEach((sg) => (sg.nodes = sg.nodes.map((n) => ids[n])))
 }
 
 /** Swap OSM's left and right tags, for a way turned around. */
@@ -58,12 +97,16 @@ export function assignIds(
   let turned = 0
   segments.forEach((sg, i) => {
     const { key, forward } = endsKey(nodes, sg)
-    const candidates = (prev.byEnds.get(key) ?? []).filter((c) => !taken.has(c.id) && c.drivable === (sg.oneway !== null))
+    // A one-way that now runs the other way can't be turned back, and keeping its number would swap its L and R, so a
+    // spot saved on its left would land on its right: it gets a new number instead.
+    const candidates = (prev.byEnds.get(key) ?? []).filter(
+      (c) => !taken.has(c.id) && c.drivable === (sg.oneway !== null) && (sg.oneway !== 1 || c.forward === forward),
+    )
     const match = candidates.find((c) => c.name === sg.name) ?? candidates[0]
     if (!match) return
     taken.add(match.id)
     ids[i] = match.id
-    // A one-way runs in its legal direction whatever the previous build did; only two-way streets can turn around.
+    // Only two-way streets can turn around; a one-way runs in its legal direction.
     if (match.forward !== forward && sg.oneway === 0) {
       sg.nodes.reverse()
       if (sg.tags) sg.tags = swapSides(sg.tags)

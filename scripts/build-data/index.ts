@@ -1,14 +1,15 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import type { LngLat } from '../../src/engine/geo.ts'
 import { withHoles } from '../../src/engine/tiles.ts'
 import type { Dataset } from '../../src/engine/types.ts'
 import { compile, halfway } from './compile.ts'
-import { NEIGHBORHOODS, OUT_FILE, PARK_SLOPE, SCENE_FILE } from './config.ts'
+import { FIRST_AREA, NEIGHBORHOODS, OUT_FILE, PARK_SLOPE, SCENE_FILE, TILES_DIR } from './config.ts'
 import { pointInPolygon } from './geo.ts'
 import { indexPrevious } from './stableIds.ts'
-import { writeTiles } from './tiles.ts'
+import { readTiles, writeTiles } from './tiles.ts'
 import { fetchAll } from './fetch.ts'
 
 const refresh = process.argv.includes('--refresh')
@@ -17,20 +18,25 @@ console.log(
   `raw: signs ${raw.signs.length}, hydrants ${raw.hydrants.length}, trees ${raw.trees.length}, pluto ${raw.pluto.length}, citibike ${raw.citibike.length}, osm ${raw.osm.length}`,
 )
 
-// Segment numbers carry over from the last build (stableIds.ts): the file being replaced, or DODGER_PREVIOUS.
+// Segment and node numbers carry over from the last build (stableIds.ts): the tiles in public/data that this build
+// replaces, or DODGER_PREVIOUS (a whole-dataset file, or a folder holding coverage.json and tiles/).
 // --renumber starts over from 0, which moves every spot and route saved on a phone; don't, once anyone uses the data.
-const previousFile = process.env.DODGER_PREVIOUS ?? fileURLToPath(OUT_FILE)
-const previous =
-  !process.argv.includes('--renumber') && existsSync(previousFile)
-    ? indexPrevious(withHoles(JSON.parse(readFileSync(previousFile, 'utf8')) as Dataset))
-    : null
+const previousFrom = process.env.DODGER_PREVIOUS ?? fileURLToPath(TILES_DIR)
+const previous = process.argv.includes('--renumber')
+  ? null
+  : previousFrom.endsWith('.json')
+    ? indexPrevious(withHoles(JSON.parse(readFileSync(previousFrom, 'utf8')) as Dataset))
+    : existsSync(join(previousFrom, 'coverage.json'))
+      ? indexPrevious(readTiles({ dir: previousFrom }))
+      : null
 const { dataset, scene, stats, numbering } = compile(raw, previous)
 console.log(
   previous
-    ? `segment numbers from ${previousFile}: ${numbering.kept} kept (${numbering.turned} turned to their old direction), ${numbering.added} new, ${numbering.dropped} gone`
+    ? `segment numbers from ${previousFrom}: ${numbering.kept} kept (${numbering.turned} turned to their old direction), ${numbering.added} new, ${numbering.dropped} gone`
     : 'segment numbers: new (no previous build)',
 )
 const json = JSON.stringify(dataset)
+mkdirSync(fileURLToPath(new URL('.', OUT_FILE)), { recursive: true })
 writeFileSync(fileURLToPath(OUT_FILE), json)
 
 const faces = dataset.blockFaces
@@ -51,6 +57,7 @@ for (const [text, n] of [...stats.noRuleTexts].sort((a, b) => b[1] - a[1]).slice
 // Per-neighborhood report: how much of each area the sign parser and snapping cover.
 const hood = (p: LngLat) => {
   if (pointInPolygon(p, PARK_SLOPE)) return 'Park Slope'
+  if (!pointInPolygon(p, FIRST_AREA)) return 'Rest of Brooklyn'
   const d = (q: LngLat) => Math.hypot((q[0] - p[0]) * 0.76, q[1] - p[1])
   return NEIGHBORHOODS.reduce((a, b) => (d(b.at) < d(a.at) ? b : a)).name
 }
@@ -93,7 +100,7 @@ for (const b of faces) {
   if (b.disqualified === 'notParking') r.notParking++
 }
 console.log('\nneighborhood        signs  snapped  unsnapped  unparsed  faces  viable  noData  notParking')
-for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name)]) {
+for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name), 'Rest of Brooklyn']) {
   const r = rows.get(name)
   if (!r) continue
   const pct = (n: number, d: number) => `${n} (${d ? Math.round((n / d) * 100) : 0}%)`
@@ -121,7 +128,7 @@ for (const f of stats.noSign) {
 const cols = ['noData', 'zero', 'unparsed', 'anytimeOnly', 'parkable', 'snapping', 'median', 'arterial', 'noFrontage', 'structure', 'osmNoParking', 'short']
 console.log(`\n${'no sign data'.padEnd(18)} ${cols.map((c) => c.padStart(Math.max(6, c.length))).join(' ')}`)
 const total = new Map<string, number>()
-for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name)]) {
+for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name), 'Rest of Brooklyn']) {
   const m = noSign.get(name)
   if (!m) continue
   for (const [k, v] of m) total.set(k, (total.get(k) ?? 0) + v)
@@ -139,4 +146,5 @@ console.log(
   `wrote ${SCENE_FILE.pathname}: ${scene.lots.length} buildings, ${scene.hydrants.length} hydrants, ${scene.trees.length} trees, ${scene.zones.length} zones, ${(gzipSync(sceneJson).length / 1024).toFixed(0)} KB gzipped`,
 )
 
-writeTiles(dataset, fileURLToPath(new URL('.', OUT_FILE)))
+const cov = writeTiles(dataset, fileURLToPath(TILES_DIR), scene)
+console.log(`coverage: ${cov.tiles.length} tiles, ${cov.segmentCount} segment numbers, ${cov.nodeCount} node numbers`)

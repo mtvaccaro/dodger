@@ -42,10 +42,11 @@ describe('stable segment numbers', () => {
     expect(r).toMatchObject({ kept: 2, turned: 1, added: 1, dropped: 1 })
   })
 
-  it('never turns a one-way around', () => {
-    const next = [seg(0, 2, 1, 'Union Street', 1)]
+  it('gives a one-way that now runs the other way a new number, so its sides never swap', () => {
+    const next = [seg(0, 2, 1, 'Union Street', 1), seg(1, 0, 1, 'Union Street', 1)]
     const r = assignIds(next, nodes, indexPrevious(prev))
-    expect(r.ids).toEqual([1])
+    // Was 1 (from node 1 to 2), now from 2 to 1: new. Was two-way 0, now one-way the same way round: kept.
+    expect(r.ids).toEqual([3, 0])
     expect(next[0].nodes).toEqual([2, 1])
   })
 

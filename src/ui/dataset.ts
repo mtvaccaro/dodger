@@ -1,7 +1,7 @@
 import type { FeatureCollection, LineString } from 'geojson'
 import { TileStore } from '../data/tileStore.ts'
 import type { LngLat } from '../engine/geo.ts'
-import type { Dataset } from '../engine/types.ts'
+import type { Dataset, Scene } from '../engine/types.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 
@@ -56,6 +56,11 @@ export async function ensureArea(points: LngLat[]): Promise<Dataset> {
 }
 
 /** Called with the new dataset whenever more tiles load. Returns the unsubscribe. */
+/** The 3D scene for the streets loaded so far (src/data/tileStore.ts). Call after ensureArea for the drive. */
+export function loadScene(): Promise<Scene> {
+  return store.scene()
+}
+
 export function onDatasetGrow(fn: (ds: Dataset) => void): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)
