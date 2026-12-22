@@ -10,6 +10,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const d = JSON.parse(readFileSync(new URL('../../public/data/parkslope.json', import.meta.url)))
+// Unused segment numbers are null (scripts/build-data/stableIds.ts): make them holes, which forEach and map skip.
+d.segments.forEach((s, i) => s === null && delete d.segments[i])
 const M = 111320 // metres per degree of latitude
 const lat0 = 40.673, k = Math.cos(lat0 * Math.PI / 180)
 const UNIT = 2.6 // metres per SVG unit

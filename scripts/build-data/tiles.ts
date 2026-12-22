@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { LOAD_ALL_BYTES, splitIntoTiles, TILE_M, type Coverage, type Tile, type TileEntry } from '../../src/engine/tiles.ts'
+import { LOAD_ALL_BYTES, splitIntoTiles, withHoles, TILE_M, type Coverage, type Tile, type TileEntry } from '../../src/engine/tiles.ts'
 import type { Dataset } from '../../src/engine/types.ts'
 
 export function writeTiles(ds: Dataset, outDir: string): Coverage {
@@ -53,5 +53,5 @@ export function writeTiles(ds: Dataset, outDir: string): Coverage {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const src = process.argv[2] ?? fileURLToPath(new URL('../../public/data/parkslope.json', import.meta.url))
   const out = process.argv[3] ?? fileURLToPath(new URL('../../public/data/', import.meta.url))
-  writeTiles(JSON.parse(readFileSync(src, 'utf8')) as Dataset, out)
+  writeTiles(withHoles(JSON.parse(readFileSync(src, 'utf8')) as Dataset), out)
 }

@@ -7,6 +7,7 @@ import {
   tileKeyOf,
   tileKeysNear,
   TILE_M,
+  withHoles,
   type Coverage,
   type Tile,
 } from '../src/engine/tiles.ts'
@@ -16,7 +17,7 @@ import { Calendar } from '../src/engine/calendar.ts'
 import type { LngLat } from '../src/engine/geo.ts'
 import type { Dataset } from '../src/engine/types.ts'
 
-const whole: Dataset = JSON.parse(readFileSync('public/data/parkslope.json', 'utf8'))
+const whole: Dataset = withHoles(JSON.parse(readFileSync('public/data/parkslope.json', 'utf8')))
 const tiles = splitIntoTiles(whole)
 const coverage: Coverage = {
   version: 1,

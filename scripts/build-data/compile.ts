@@ -11,6 +11,7 @@ import type {
   Side,
 } from '../../src/engine/types.ts'
 import { BOUNDARY, EDGE_BUFFER_METERS, PAD_METERS } from './config.ts'
+import { assignIds, renumber, type PreviousIds } from './stableIds.ts'
 import type { OsmElement, PlutoLot, RawSign, RawTree } from './fetch.ts'
 import { bbox, pointInPolygon, statePlaneToLngLat } from './geo.ts'
 
@@ -145,14 +146,18 @@ function mergeContinuations(segments: Segment[]) {
   kept.forEach((sg, i) => segments.push({ ...sg, id: i }))
 }
 
-export function compile(raw: {
-  signs: RawSign[]
-  hydrants: Record<string, string>[]
-  pluto: PlutoLot[]
-  trees: RawTree[]
-  citibike: { lat: number; lon: number; capacity: number }[]
-  osm: OsmElement[]
-}) {
+export function compile(
+  raw: {
+    signs: RawSign[]
+    hydrants: Record<string, string>[]
+    pluto: PlutoLot[]
+    trees: RawTree[]
+    citibike: { lat: number; lon: number; capacity: number }[]
+    osm: OsmElement[]
+  },
+  /** The previous build's segments, so segment numbers carry over (stableIds.ts). */
+  previous: PreviousIds | null = null,
+) {
   /** Inside the boundary, or on one of the edge streets that run along it. */
   const inArea = (p: LngLat) => pointInPolygon(p, BOUNDARY) || distToEdge(p, BOUNDARY) <= EDGE_BUFFER_METERS
   const [w, s, e, n] = bbox(BOUNDARY, PAD_METERS)
@@ -229,6 +234,8 @@ export function compile(raw: {
   }
 
   mergeContinuations(segments)
+  // Segment numbers carry over from the previous build; until the end, segments are worked on by index.
+  const numbering = assignIds(segments as TaggedSegment[], nodes, previous)
   // OSM tags ride along through merging for the unsigned-curb checks, then come off: the app doesn't need them.
   const segTags = segments.map((sg) => (sg as TaggedSegment).tags ?? {})
   for (const sg of segments) delete (sg as TaggedSegment).tags
@@ -702,7 +709,9 @@ export function compile(raw: {
     segments,
     blockFaces,
   }
-  return { dataset, scene, stats }
+  renumber(dataset, scene, numbering.ids)
+  for (const n of stats.noSign) n.id = `${numbering.ids[parseInt(n.id)]}${n.id.slice(-1)}`
+  return { dataset, scene, stats, numbering }
 }
 
 /** Union of overlapping [lo, hi] spans, clipped to [0, length]. */

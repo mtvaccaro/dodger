@@ -55,6 +55,8 @@ async function all() {
 const bytes = async (stream) => Buffer.concat(await Readable.fromWeb(stream).toArray())
 
 const data = JSON.parse(readFileSync(new URL('../../public/data/parkslope.json', import.meta.url), 'utf8'))
+// Unused segment numbers are null (scripts/build-data/stableIds.ts): make them holes, which forEach and map skip.
+data.segments.forEach((s, i) => s === null && delete data.segments[i])
 const faces = new Map(data.blockFaces.map((f) => [f.id, f]))
 const since = Date.now() - days * 86_400_000
 

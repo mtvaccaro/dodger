@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
+import { withHoles } from '../src/engine/tiles.ts'
 import { describe, expect, it } from 'vitest'
 import type { LngLat } from '../src/engine/geo.ts'
 import type { Dataset } from '../src/engine/types.ts'
 import { HOME_LABEL_SIZE, LABEL_SIZE, layoutSpotMap, overlaps, shortStreet, textWidth } from '../src/ui/spotMap.ts'
 
-const ds: Dataset = JSON.parse(readFileSync(new URL('../public/data/parkslope.json', import.meta.url), 'utf8'))
+const ds: Dataset = withHoles(JSON.parse(readFileSync(new URL('../public/data/parkslope.json', import.meta.url), 'utf8')))
 // 6th Street between 7th and 6th Avenues, where Matt was parked.
 const face = ds.blockFaces.find((b) => b.name === '6th Street' && b.from === '7th Avenue' && b.to === '6th Avenue')!
 const sg = ds.segments[face.segment]

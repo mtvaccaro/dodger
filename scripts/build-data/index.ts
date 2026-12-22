@@ -1,10 +1,13 @@
-import { writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import type { LngLat } from '../../src/engine/geo.ts'
+import { withHoles } from '../../src/engine/tiles.ts'
+import type { Dataset } from '../../src/engine/types.ts'
 import { compile, halfway } from './compile.ts'
 import { NEIGHBORHOODS, OUT_FILE, PARK_SLOPE, SCENE_FILE } from './config.ts'
 import { pointInPolygon } from './geo.ts'
+import { indexPrevious } from './stableIds.ts'
 import { writeTiles } from './tiles.ts'
 import { fetchAll } from './fetch.ts'
 
@@ -14,7 +17,19 @@ console.log(
   `raw: signs ${raw.signs.length}, hydrants ${raw.hydrants.length}, trees ${raw.trees.length}, pluto ${raw.pluto.length}, citibike ${raw.citibike.length}, osm ${raw.osm.length}`,
 )
 
-const { dataset, scene, stats } = compile(raw)
+// Segment numbers carry over from the last build (stableIds.ts): the file being replaced, or DODGER_PREVIOUS.
+// --renumber starts over from 0, which moves every spot and route saved on a phone; don't, once anyone uses the data.
+const previousFile = process.env.DODGER_PREVIOUS ?? fileURLToPath(OUT_FILE)
+const previous =
+  !process.argv.includes('--renumber') && existsSync(previousFile)
+    ? indexPrevious(withHoles(JSON.parse(readFileSync(previousFile, 'utf8')) as Dataset))
+    : null
+const { dataset, scene, stats, numbering } = compile(raw, previous)
+console.log(
+  previous
+    ? `segment numbers from ${previousFile}: ${numbering.kept} kept (${numbering.turned} turned to their old direction), ${numbering.added} new, ${numbering.dropped} gone`
+    : 'segment numbers: new (no previous build)',
+)
 const json = JSON.stringify(dataset)
 writeFileSync(fileURLToPath(OUT_FILE), json)
 
@@ -24,7 +39,7 @@ const reasons: Record<string, number> = {}
 for (const b of faces) if (b.disqualified) reasons[b.disqualified] = (reasons[b.disqualified] ?? 0) + 1
 
 console.log(`signs in boundary ${stats.signsInside}, snapped ${stats.signsSnapped}, unparsed ${stats.signsUnparsed}`)
-console.log(`segments ${dataset.segments.length}, nodes ${dataset.nodes.length}`)
+console.log(`segments ${dataset.segments.filter(Boolean).length} (numbered to ${dataset.segments.length}), nodes ${dataset.nodes.length}`)
 console.log(
   `block-faces ${faces.length}, viable ${count((b) => !b.disqualified)}, disqualified ${JSON.stringify(reasons)}`,
 )

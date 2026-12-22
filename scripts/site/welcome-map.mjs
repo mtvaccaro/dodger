@@ -5,6 +5,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const ds = JSON.parse(readFileSync('public/data/parkslope.json', 'utf8'))
+// Unused segment numbers are null (scripts/build-data/stableIds.ts): make them holes, which forEach and map skip.
+ds.segments.forEach((s, i) => s === null && delete ds.segments[i])
 
 /** A polyline moved sideways by d px: + to the left of travel, matching the dataset's L side. */
 function offset(p, d) {
@@ -42,6 +44,7 @@ function trim(p, t) {
 // The route: shortest paths over the street graph through a few corners, drawn as one yellow line.
 const adj = new Map()
 for (const s of ds.segments) {
+  if (!s) continue
   const a = s.nodes[0]
   const b = s.nodes[s.nodes.length - 1]
   for (const [u, v, nodes] of [
@@ -103,7 +106,7 @@ const CORNERS = [
   ['7th Avenue', 'Garfield Place'],
 ]
 const namesAt = new Map()
-for (const s of ds.segments)
+for (const s of ds.segments.filter(Boolean))
   for (const n of [s.nodes[0], s.nodes[s.nodes.length - 1]]) {
     if (!namesAt.has(n)) namesAt.set(n, new Set())
     namesAt.get(n).add(s.name)

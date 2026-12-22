@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { withHoles } from '../src/engine/tiles.ts'
 import { computeWalkZones, WALK_M_PER_MIN, zoneFor } from '../src/engine/zones.ts'
 import { gridDataset } from './fixture.ts'
 
@@ -46,7 +47,7 @@ describe('painted squares', () => {
   it('line up with the avenues, cover every street, and suggest 4th Ave and Flatbush never, PPW always', async () => {
     const { readFileSync } = await import('node:fs')
     const { cellIndex, gridFor, paintFromCells, suggestedCells } = await import('../src/engine/cells.ts')
-    const ds = JSON.parse(readFileSync('public/data/parkslope.json', 'utf8'))
+    const ds = withHoles(JSON.parse(readFileSync('public/data/parkslope.json', 'utf8')))
     const g = gridFor(ds)
     expect(g.angleDeg).toBeGreaterThan(25)
     expect(g.angleDeg).toBeLessThan(40)
