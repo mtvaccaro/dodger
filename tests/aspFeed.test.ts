@@ -2,6 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // In-memory stand-ins for Upstash Redis, QStash, web-push and 311.
 const kv = new Map<string, unknown>()
+const zsets = new Map<string, Map<string, number>>()
+/** Device records read (ids) and SCAN calls, to check the poll reads only the devices it needs. */
+const reads: string[] = []
+const scans = { n: 0 }
+const zsetOf = (k: string) => zsets.get(k) ?? zsets.set(k, new Map()).get(k)!
 const published: { url: string; body: { slot: number }; notBefore: number; deduplicationId: string }[] = []
 const cancelled: string[] = []
 const sent: { endpoint: string; payload: Record<string, unknown> }[] = []
@@ -9,6 +14,7 @@ const sent: { endpoint: string; payload: Record<string, unknown> }[] = []
 vi.mock('@upstash/redis', () => ({
   Redis: class {
     async get(k: string) {
+      if (k.startsWith('dev:')) reads.push(k.slice(4))
       return kv.get(k) ?? null
     }
     async set(k: string, v: unknown, o?: { nx?: boolean }) {
@@ -19,8 +25,23 @@ vi.mock('@upstash/redis', () => ({
     async del(k: string) {
       kv.delete(k)
     }
-    async zrem() {}
+    async zadd(k: string, { score, member }: { score: number; member: string }) {
+      zsetOf(k).set(member, score)
+    }
+    async zrem(k: string, ...m: string[]) {
+      m.forEach((x) => zsetOf(k).delete(x))
+    }
+    async zrange(k: string, min: number, max: number) {
+      return [...zsetOf(k)]
+        .filter(([, s]) => s >= min && s <= max)
+        .sort((a, b) => a[1] - b[1])
+        .map(([m]) => m)
+    }
+    async zremrangebyscore(k: string, min: number, max: number) {
+      for (const [m, s] of zsetOf(k)) if (s >= min && s <= max) zsetOf(k).delete(m)
+    }
     async scan(cursor: string, { match }: { match: string }) {
+      scans.n++
       const prefix = match.replace('*', '')
       return ['0', cursor === '0' ? [...kv.keys()].filter((k) => k.startsWith(prefix)) : []]
     }
@@ -96,7 +117,22 @@ describe('reading 311', () => {
     expect(asp.parseDay(day311('2026-03-09', e), '2026-03-09')).toMatchObject({ suspended: true, reason: 'Suspended' })
   })
 
-  it('treats a normal day, a meters-only suspension and another borough’s suspension as in effect', () => {
+  it('keeps the boroughs a suspension covers: the ones named, all but the excepted, or all five', () => {
+    const msg = (message: string) =>
+      asp.parseDay(day311('2026-12-22', { status: 'SUSPENDED', name: 'Snow', message }), '2026-12-22')
+    expect(msg('Alternate side parking is suspended in Queens.')).toMatchObject({ suspended: true, boroughs: ['queens'] })
+    expect(msg('Suspended in Staten Island and the Bronx due to snow.').boroughs).toEqual(['bronx', 'staten-island'])
+    expect(msg('Alternate side parking is suspended in all boroughs except Manhattan.').boroughs).toEqual([
+      'bronx',
+      'brooklyn',
+      'queens',
+      'staten-island',
+    ])
+    expect(msg('Alternate side parking is suspended citywide, including Brooklyn.').boroughs).toHaveLength(5)
+    expect(msg('Alternate side parking is suspended due to snow.').boroughs).toHaveLength(5)
+  })
+
+  it('treats a normal day and a meters-only suspension as in effect everywhere', () => {
     expect(asp.parseDay(day311('2026-12-22'), '2026-12-22').suspended).toBe(false)
     const meters = {
       status: 'SUSPENDED',
@@ -107,9 +143,9 @@ describe('reading 311', () => {
     const queens = {
       status: 'SUSPENDED',
       name: 'Water main',
-      message: 'Alternate side parking is suspended in Queens.',
+      message: 'Alternate side parking is in effect in Queens. Meters are suspended.',
     }
-    expect(asp.parseDay(day311('2026-12-22', queens), '2026-12-22').suspended).toBe(false)
+    expect(asp.parseDay(day311('2026-12-22', queens), '2026-12-22')).toMatchObject({ suspended: false, boroughs: [] })
   })
 
   it('refuses an answer for the wrong day or one that isn’t JSON', () => {
@@ -138,7 +174,7 @@ describe('polling', () => {
     queued: ['q1', 'q2'],
     waiting: [],
   })
-  const device = (s: ReturnType<typeof spot>) => ({
+  const device = (s: ReturnType<typeof spot> & { borough?: string }) => ({
     sub,
     platform: 'ios',
     standalone: true,
@@ -149,6 +185,9 @@ describe('polling', () => {
 
   beforeEach(() => {
     kv.clear()
+    zsets.clear()
+    reads.length = 0
+    scans.n = 0
     published.length = 0
     cancelled.length = 0
     sent.length = 0
@@ -247,14 +286,96 @@ describe('polling', () => {
     expect(await asp.claimSlot(slot)).toBe(false)
   })
 
-  it('serves only the suspended days to the app', async () => {
+  const QUEENS_SNOW = { ...SNOW, message: 'Alternate side parking is suspended in Queens due to snow.' }
+
+  it('tells only the phones parked in the borough 311 suspended', async () => {
+    answers['2026-01-26'] = day311('2026-01-26', QUEENS_SNOW)
+    answers['2026-01-27'] = day311('2026-01-27')
+    await push.putDevice(ID, device(spot(MONDAY_9AM))) // no borough: Brooklyn
+    await push.putDevice(ID2, device({ ...spot(MONDAY_9AM), borough: 'queens' }))
+    const r = await asp.pollAsp(NOW)
+    expect(r).toMatchObject({ suspended: ['2026-01-26'], told: 1 })
+    expect(sent).toHaveLength(1)
+    expect((await push.getDevice(ID2))!.spot).toMatchObject({ calledOff: '2026-01-26' })
+    expect((await push.getDevice(ID))!.spot!.calledOff).toBeUndefined()
+    expect(cancelled).toEqual(['q1', 'q2'])
+  })
+
+  it('reads only the devices sweeping on a suspended day, through the index', async () => {
+    await push.putDevice(ID, device(spot(MONDAY_9AM)))
+    await push.putDevice(ID2, device(spot('2026-01-28T14:00:00.000Z'))) // Wednesday: not suspended
+    await asp.pollAsp(NOW) // first poll: adds older records to the index once
+    reads.length = 0
+    scans.n = 0
+    answers['2026-01-27'] = day311('2026-01-27', SNOW)
+    await asp.pollAsp(NOW + 30 * 60_000)
+    expect(scans.n).toBe(0)
+    expect(reads).not.toContain(ID2)
+  })
+
+  it('keeps the index in step as a spot is saved, called off, moved and cleared', async () => {
+    const index = () => [...zsetOf(push.SWEEPS).keys()]
+    await push.putDevice(ID, device(spot(MONDAY_9AM)))
+    await push.putDevice(ID2, device(spot(MONDAY_9AM, false))) // not a sweep: never indexed
+    expect(index()).toEqual([ID])
+    await asp.pollAsp(NOW) // called off: nothing left to call off
+    expect(index()).toEqual([])
+    await push.putDevice(ID, device({ ...spot('2026-01-28T14:00:00.000Z'), version: 'v2' })) // parked again
+    expect(zsetOf(push.SWEEPS).get(ID)).toBe(Date.parse('2026-01-28T14:00:00.000Z'))
+    const { spot: _, ...moved } = (await push.getDevice(ID))!
+    await push.putDevice(ID, moved) // moved the car
+    expect(index()).toEqual([])
+    await push.putDevice(ID, device(spot(MONDAY_9AM)))
+    await push.deleteDevice(ID)
+    expect(index()).toEqual([])
+    // The deadline's cleanup forgets the spot, and with it the index entry.
+    await push.putDevice(ID2, device(spot(MONDAY_9AM)))
+    vi.useFakeTimers({ now: Date.parse(MONDAY_9AM) + 2 * 60_000, toFake: ['Date'] })
+    expect(await push.deliver({ id: ID2, version: 'v1', kind: 'cleanup' })).toBe('sent')
+    vi.useRealTimers()
+    expect(index()).toEqual([])
+  })
+
+  it('finds devices saved before the index, once', async () => {
+    // Written straight to Redis, as the server did before the index existed.
+    kv.set(`dev:${ID}`, device(spot(MONDAY_9AM)))
+    expect((await asp.pollAsp(NOW)).told).toBe(1)
+    expect(scans.n).toBe(1)
+    await asp.pollAsp(NOW + 30 * 60_000)
+    expect(scans.n).toBe(1)
+  })
+
+  it('drops an index entry whose device record expired', async () => {
+    await push.putDevice(ID, device(spot(MONDAY_9AM)))
+    kv.delete(`dev:${ID}`)
+    await asp.pollAsp(NOW)
+    expect(zsetOf(push.SWEEPS).has(ID)).toBe(false)
+  })
+
+  it('serves only the suspended days to the app, per borough', async () => {
     process.env.UPSTASH_REDIS_REST_URL = 'https://redis.test'
+    answers['2026-01-27'] = day311('2026-01-27', QUEENS_SNOW)
     await asp.pollAsp(NOW)
     const { GET } = await import('../api/asp/index.js')
-    const body = await (await GET()).json()
-    expect(body.suspended).toEqual([
+    const get = async (q = '') => (await GET(new Request(`https://dodger.nyc/api/asp${q}`))).json()
+    const both = [
       { date: '2026-01-26', reason: 'snow' },
       { date: '2026-01-27', reason: 'snow' },
-    ])
+    ]
+    // Older apps send no borough: Brooklyn.
+    expect((await get()).suspended).toEqual([both[0]])
+    expect(await get('?borough=brooklyn')).toMatchObject({ borough: 'brooklyn', suspended: [both[0]] })
+    expect((await get('?borough=queens')).suspended).toEqual(both)
+    expect((await GET(new Request('https://dodger.nyc/api/asp?borough=jersey'))).status).toBe(400)
+  })
+
+  it('reads a status stored before boroughs as Brooklyn’s', async () => {
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.test'
+    const day = { date: '2026-01-26', suspended: true, reason: 'snow', name: '', message: '' }
+    kv.set('asp:status', { checkedAt: new Date(NOW).toISOString(), days: { '2026-01-26': day } })
+    const { GET } = await import('../api/asp/index.js')
+    const get = async (q: string) => (await GET(new Request(`https://dodger.nyc/api/asp${q}`))).json()
+    expect((await get('?borough=brooklyn')).suspended).toHaveLength(1)
+    expect((await get('?borough=queens')).suspended).toHaveLength(0)
   })
 })

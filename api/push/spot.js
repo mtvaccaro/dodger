@@ -11,6 +11,7 @@ import {
   rateLimit,
   readJson,
   schedule,
+  spotBorough,
   unschedule,
   validId,
   wants,
@@ -55,13 +56,25 @@ export async function PUT(req) {
   const kinds = cleanKinds(b.spot.kinds)
   // Whether the deadline is a sweep, which a live suspension can call off. Older apps don't say: never called off.
   const sweep = b.spot.sweep === true
-  if (!carId || !faceId || !label || !deadline || !Number.isFinite(Date.parse(deadline)) || !reminders || !kinds)
+  // Which borough's suspensions apply. Older apps don't say: Brooklyn.
+  const borough = spotBorough(b.spot.borough)
+  if (
+    !carId ||
+    !faceId ||
+    !label ||
+    !deadline ||
+    !Number.isFinite(Date.parse(deadline)) ||
+    !reminders ||
+    !kinds ||
+    borough === null
+  )
     return json({ error: 'bad request' }, 400)
   const d = await getDevice(b.deviceId)
   if (!d) return json({ error: 'not subscribed' }, 404)
   await linkIfSignedIn(req, b.deviceId)
   const version = createHash('sha256')
-    .update(JSON.stringify([carId, faceId, deadline, reminders, kinds, sweep]))
+    // The borough joins the hash only when sent, so spots saved before it existed keep their version.
+    .update(JSON.stringify([carId, faceId, deadline, reminders, kinds, sweep, ...(borough ? [borough] : [])]))
     .digest('base64url')
     .slice(0, 16)
   if (d.spot?.version === version) return json({ ok: true, version, unchanged: true })
@@ -80,6 +93,7 @@ export async function PUT(req) {
     reminders,
     kinds,
     sweep,
+    ...(borough ? { borough } : {}),
     queued: [],
     waiting: [],
   })

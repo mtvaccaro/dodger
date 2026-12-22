@@ -9,7 +9,17 @@ import { afterDeadlineChange, deadlineFor } from './parkActions.ts'
  * Snow and emergency suspensions, from 311 through Dodger's server (api/asp). The driver never marks a day: the app
  * reads what the city announced, layers it over the bundled calendar (`calendarEdits.live`), and works the parked
  * car's move time out again. Offline or on an error, the last answer stays.
+ *
+ * 311 can suspend some boroughs only, so the app asks for the borough its streets are in. Every block in the dataset
+ * is in Brooklyn today; when the data covers more, `aspBorough` reads it from the parked car's block (or home's).
  */
+
+/** The borough ids the server knows (api/_lib/boroughs.js). */
+export type Borough = 'manhattan' | 'bronx' | 'brooklyn' | 'queens' | 'staten-island'
+/** The borough whose suspensions apply to this phone. */
+export function aspBorough(): Borough {
+  return 'brooklyn'
+}
 
 const EVERY_MS = 10 * 60_000
 let last = 0
@@ -31,7 +41,7 @@ async function fetchLive(): Promise<LiveSuspension[] | null> {
   if (devAsp === 'today' || devAsp === 'tomorrow')
     return [{ date: nyDay(new Date(), devAsp === 'today' ? 0 : 1).key, reason: 'snow' }]
   try {
-    const res = await fetch('/api/asp')
+    const res = await fetch(`/api/asp?borough=${aspBorough()}`)
     if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
     return clean((await res.json()).suspended)
   } catch {

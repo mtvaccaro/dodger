@@ -12,6 +12,7 @@ import { Client, Receiver } from '@upstash/qstash'
 import { Redis } from '@upstash/redis'
 import * as webpush from 'web-push'
 import { createHash } from 'node:crypto'
+import { cleanBorough } from './boroughs.js'
 /**
  * @typedef {'nightBefore' | 'soon' | 'now' | 'skip' | 'test' | 'cleanup'} Kind
  * @typedef {{ kind: Kind, at: string, title: string, body: string, path: string }} Reminder
@@ -20,12 +21,13 @@ import { createHash } from 'node:crypto'
  *   Which reminders this device wants. The app sends every reminder of a spot with these choices, and the server
  *   schedules and sends only the chosen ones.
  * @typedef {{ version: string, carId: string, faceId: string, label: string, deadline: string,
- *   reminders: Reminder[], kinds?: Kinds, sweep?: boolean, calledOff?: string, queued: string[],
- *   waiting: string[] }} Spot
+ *   reminders: Reminder[], kinds?: Kinds, sweep?: boolean, calledOff?: string, borough?: string,
+ *   queued: string[], waiting: string[] }} Spot
  *   `version` changes whenever the reminders or the choices do, and stale messages compare against it. `queued`
  *   holds QStash message ids (to cancel on change); `waiting` the sorted-set members still waiting for the cron.
  *   A spot without `kinds` (from an older app) wants all of its reminders. `sweep`: the deadline is a street
  *   sweep, so a live ASP suspension that day calls it off (api/_lib/asp.js); `calledOff` is the day it was.
+ *   `borough` (api/_lib/boroughs.js) picks which borough's suspensions apply; a spot without one is in Brooklyn.
  * @typedef {{ sub: webpush.PushSubscription, platform: string, standalone: boolean, createdAt: string,
  *   updatedAt: string, spot?: Spot }} Device
  *   `skip` reminders ("no sweeping tomorrow", the evening before a called-off sweep) can come more than once and
@@ -39,6 +41,8 @@ export const QUEUE_AHEAD_MS = 6.5 * DAY
 /** Device records expire this long after the app last checked in. */
 const DEVICE_TTL_S = 120 * 86_400
 const DUE = 'due'
+/** A spot's borough from a request: undefined when the app didn't say (Brooklyn), null when it's not one of five. */
+export const spotBorough = (v) => (v == null ? undefined : cleanBorough(v, undefined))
 const env = (k) => process.env[k]?.trim() || undefined
 /** The env vars push needs that aren't set, so endpoints can answer 503 plainly instead of failing midway. */
 export function missingConfig() {
@@ -85,6 +89,7 @@ export async function getDevice(id) {
 /** @param {string} id @param {Device} d */
 export async function putDevice(id, d) {
   await redis().set(key(id), { ...d, updatedAt: new Date().toISOString() }, { ex: DEVICE_TTL_S })
+  await indexSpot(id, d.spot)
 }
 /** Every device id, a page at a time (SCAN, so Redis is never blocked). */
 export async function* deviceKeys() {
@@ -99,6 +104,40 @@ export async function deleteDevice(id) {
   const d = await getDevice(id)
   if (d?.spot) await unschedule(d.spot)
   await redis().del(key(id))
+  await redis().zrem(SWEEPS, id)
+}
+// ---------- Sweep index ----------
+/**
+ * Devices whose spot's deadline is a sweep that a suspension could still call off, scored by the deadline, so the
+ * 311 poll reads only the devices sweeping on a suspended day (api/_lib/asp.js) instead of scanning them all. One
+ * member per device; putDevice and deleteDevice keep it in step with the record, so saving, moving, clearing,
+ * calling off and the deadline's cleanup all update it. Devices saved before it existed are added once by
+ * indexAllSpots.
+ */
+export const SWEEPS = 'asp:sweeps'
+/** @param {string} id @param {Spot | undefined} spot */
+export async function indexSpot(id, spot) {
+  const due = spot ? Date.parse(spot.deadline) : NaN
+  if (spot?.sweep && !spot.calledOff && Number.isFinite(due)) await redis().zadd(SWEEPS, { score: due, member: id })
+  else await redis().zrem(SWEEPS, id)
+}
+/** Ids of devices with a sweep deadline from `from` through `to` (ms). @returns {Promise<string[]>} */
+export async function sweepsBetween(from, to) {
+  return ((await redis().zrange(SWEEPS, from, to, { byScore: true })) ?? []).map(String)
+}
+/** Drop entries whose deadline passed before `before` (a device with no newer spot). */
+export async function pruneSweeps(before) {
+  await redis().zremrangebyscore(SWEEPS, 0, before)
+}
+/** Index every device's spot: once, for records saved before the index. Returns how many devices it read. */
+export async function indexAllSpots() {
+  let n = 0
+  for await (const id of deviceKeys()) {
+    const d = await getDevice(id)
+    if (d) await indexSpot(id, d.spot)
+    n++
+  }
+  return n
 }
 // A signed-in user's devices, so deleting the account can find them. Filled when a device subscribes while signed in.
 const userDevicesKey = (userId) => `user:${userId}:devices`

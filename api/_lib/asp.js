@@ -4,16 +4,31 @@
  * Source: NYC 311's day calendar, the JSON that portal.311.nyc.gov's own status widget loads. It needs no key and
  * takes any date, and it carries the same entries as the keyed NYC API portal product (GetCalendar): holidays from
  * DOT's calendar and the snow and emergency calls 311 adds as they're announced. It's undocumented, so parsing is
- * strict and anything unexpected counts as "no news" (the bundled calendar still applies).
+ * strict and anything unexpected counts as "no news" (the bundled calendar still applies). A suspension can cover
+ * some boroughs only, so each day keeps the boroughs it covers (api/_lib/boroughs.js).
  *
  * A QStash message chain polls every 30 minutes from 5 AM to midnight New York time; the daily cron restarts it if
  * it ever breaks. Each poll stores the next three days in Redis (`asp:status`, read by GET /api/asp) and pushes
- * "No sweeping tomorrow" to every parked device whose move time falls on a newly suspended day, cancelling the move
- * reminders the server had queued for it. Found between 10 PM and 6:30 AM, the push waits until 6:30 AM unless the
+ * "No sweeping tomorrow" to every parked device whose move time falls on a newly suspended day in its spot's
+ * borough, cancelling the move reminders the server had queued for it. It finds those devices through the sweep
+ * index (`asp:sweeps`, push.js), reading only the devices sweeping that day. Found between 10 PM and 6:30 AM, the push waits until 6:30 AM unless the
  * sweep starts before then. The app works out the new move time when it opens.
  */
 import { Client } from '@upstash/qstash'
-import { deviceKeys, getDevice, origin, push, putDevice, redis, schedule, unschedule } from './push.js'
+import { BOROUGHS, boroughOf, suspendedIn } from './boroughs.js'
+import {
+  getDevice,
+  indexAllSpots,
+  origin,
+  pruneSweeps,
+  push,
+  putDevice,
+  redis,
+  schedule,
+  SWEEPS,
+  sweepsBetween,
+  unschedule,
+} from './push.js'
 
 export const SOURCE_URL = 'https://portal.311.nyc.gov/home-cal/'
 export const POLL_PATH = '/api/asp/poll'
@@ -22,12 +37,16 @@ const DAYS_AHEAD = 3
 const SLOT_MS = 30 * 60_000
 /** No polls between midnight and this New York hour. */
 const FIRST_HOUR = 5
-const BOROUGHS = /\b(manhattan|bronx|queens|staten island|brooklyn)\b/gi
+const BOROUGH_WORDS = /\b(manhattan|bronx|queens|staten island|brooklyn)\b/gi
+/** Set once every device saved before the sweep index has been added to it. */
+const INDEXED_KEY = 'asp:sweeps:indexed'
 
 /**
- * @typedef {{ date: string, suspended: boolean, reason: string, name: string, message: string }} DayStatus
- *   `date` is YYYY-MM-DD in New York; `reason` is what the app shows after "suspended for" ("snow", "Christmas Day"),
- *   or "Suspended" when 311 gives none.
+ * @typedef {{ date: string, suspended: boolean, boroughs?: string[], reason: string, name: string,
+ *   message: string }} DayStatus
+ *   `date` is YYYY-MM-DD in New York; `suspended`: in at least one borough, and `boroughs` says which (all five for a
+ *   citywide suspension; a day stored before this list existed meant Brooklyn, see suspendedIn). `reason` is what the
+ *   app shows after "suspended for" ("snow", "Christmas Day"), or "Suspended" when 311 gives none.
  * @typedef {{ checkedAt: string, days: Record<string, DayStatus> }} Status
  */
 
@@ -74,7 +93,7 @@ export function addDays(date, n) {
 
 /**
  * Read one day's answer from 311. Suspended only when 311 says SUSPENDED and the message doesn't keep alternate
- * side in effect (a meters-only suspension) or limit it to boroughs other than Brooklyn.
+ * side in effect (a meters-only suspension); in the boroughs the message names, or all five when it names none.
  * @param {string} text the response body @param {string} date YYYY-MM-DD @returns {DayStatus}
  */
 export function parseDay(text, date) {
@@ -90,10 +109,25 @@ export function parseDay(text, date) {
   const name = String(asp.CalendarDetailName ?? '').trim()
   const message = String(asp.CalendarDetailMessage ?? '').trim()
   const stillOn = /alternate side parking (is|are|remains?|will remain) in effect/i.test(message)
-  const boroughs = [...message.matchAll(BOROUGHS)].map((x) => x[1].toLowerCase())
-  const elsewhere = boroughs.length > 0 && !boroughs.includes('brooklyn') && !/citywide|all five/i.test(message)
-  const suspended = /^suspended$/i.test(status) && !stillOn && !elsewhere
-  return { date, suspended, reason: suspended ? reasonOf(name, message) : '', name, message }
+  const boroughs = /^suspended$/i.test(status) && !stillOn ? boroughsIn(message) : []
+  const suspended = boroughs.length > 0
+  return { date, suspended, boroughs, reason: suspended ? reasonOf(name, message) : '', name, message }
+}
+
+/**
+ * The boroughs a suspension message covers: the ones it names ("in Queens and Staten Island"), all but the ones
+ * after "except", or all five when it names none or says citywide.
+ */
+export function boroughsIn(message) {
+  const named = (text) => [...text.matchAll(BOROUGH_WORDS)].map((x) => x[1].toLowerCase().replace(' ', '-'))
+  const except = message.search(/\bexcept\b/i)
+  if (except >= 0) {
+    const out = named(message.slice(except))
+    if (out.length) return BOROUGHS.filter((b) => !out.includes(b))
+  }
+  const these = named(message)
+  if (!these.length || /citywide|all (five )?boroughs/i.test(message)) return [...BOROUGHS]
+  return BOROUGHS.filter((b) => these.includes(b))
 }
 
 /** "snow" for weather calls, the holiday's name without its year, or "Suspended" when there's nothing to say. */
@@ -168,53 +202,71 @@ export async function pollAsp(now = Date.now()) {
 }
 
 /**
- * Push to each device whose next sweep is one of `off` and cancel the reminders queued for it. Only spots the app
- * marked as a sweep (`sweep: true`): a suspension doesn't lift other rules. Holidays never match, since the app
- * already moved those deadlines past them. Once per device and day.
+ * Push to each device whose next sweep is one of `off` in its spot's borough and cancel the reminders queued for
+ * it. Only spots the app marked as a sweep (`sweep: true`): a suspension doesn't lift other rules. Holidays never
+ * match, since the app already moved those deadlines past them. Once per device and day. Reads only the devices
+ * the sweep index lists for each day.
  */
 async function tellParked(off, now) {
-  const byDate = new Map(off.map((d) => [d.date, d]))
+  await ensureIndexed()
+  await pruneSweeps(now - 86_400_000)
   let told = 0
-  for await (const id of deviceKeys()) {
-    const d = await getDevice(id)
-    const spot = d?.spot
-    if (!spot?.sweep || spot.calledOff) continue
-    const due = Date.parse(spot.deadline)
-    if (!(due > now)) continue
-    const day = byDate.get(nyParts(due).date)
-    if (!day) continue
-    const claim = await redis().set(`aspsent:${id}:${day.date}`, 1, { nx: true, ex: 4 * 86_400 })
-    if (claim !== 'OK') continue
-    await unschedule(spot)
-    // A new version makes any reminder that slipped past the cancel stale; the app sends the next spot when it opens.
-    const called = { ...spot, version: `${spot.version}-off`, calledOff: day.date, queued: [], waiting: [] }
-    // Overnight it waits until 6:30 AM, unless the sweep starts before then. Its "today" or "tomorrow" is the day
-    // it arrives.
-    const quiet = afterQuiet(now)
-    const at = quiet > now && quiet < due ? quiet : now
-    const msg = calledOffPush(day, spot.label, nyParts(at).date)
-    if (at > now) {
-      // Held: it goes out as the spot's one reminder, through the usual queue (deliver checks the version).
-      called.reminders = [{ kind: 'skip', at: new Date(at).toISOString(), ...msg, path: '/app/' }]
-      d.spot = await schedule(id, called)
-      await putDevice(id, d)
-      told++
-      continue
-    }
-    called.reminders = []
-    d.spot = called
-    await putDevice(id, d)
-    const r = await push(id, d, {
-      ...msg,
-      url: '/app/',
-      kind: 'skip',
-      tag: `skip-${spot.carId}`,
-      version: called.version,
-      actions: false,
-    })
-    if (r === 'sent') told++
+  for (const day of off) {
+    const from = nyAt(day.date, 0, 0)
+    const to = nyAt(addDays(day.date, 1), 0, 0) - 1
+    for (const id of await sweepsBetween(Math.max(from, now + 1), to)) told += await tellOne(id, day, now)
   }
   return told
+}
+
+/** Add the devices saved before the sweep index to it, once. */
+async function ensureIndexed() {
+  if (await redis().get(INDEXED_KEY)) return
+  await indexAllSpots()
+  await redis().set(INDEXED_KEY, 1)
+}
+
+/** Tell one device its sweep on `day` is off, if it still is and the day is off in its borough. Returns 1 if told. */
+async function tellOne(id, day, now) {
+  const d = await getDevice(id)
+  const spot = d?.spot
+  if (!d) {
+    // The record expired: nothing to keep in the index.
+    await redis().zrem(SWEEPS, id)
+    return 0
+  }
+  if (!spot?.sweep || spot.calledOff) return 0
+  const due = Date.parse(spot.deadline)
+  if (!(due > now) || nyParts(due).date !== day.date || !suspendedIn(day, boroughOf(spot))) return 0
+  const claim = await redis().set(`aspsent:${id}:${day.date}`, 1, { nx: true, ex: 4 * 86_400 })
+  if (claim !== 'OK') return 0
+  await unschedule(spot)
+  // A new version makes any reminder that slipped past the cancel stale; the app sends the next spot when it opens.
+  const called = { ...spot, version: `${spot.version}-off`, calledOff: day.date, queued: [], waiting: [] }
+  // Overnight it waits until 6:30 AM, unless the sweep starts before then. Its "today" or "tomorrow" is the day
+  // it arrives.
+  const quiet = afterQuiet(now)
+  const at = quiet > now && quiet < due ? quiet : now
+  const msg = calledOffPush(day, spot.label, nyParts(at).date)
+  if (at > now) {
+    // Held: it goes out as the spot's one reminder, through the usual queue (deliver checks the version).
+    called.reminders = [{ kind: 'skip', at: new Date(at).toISOString(), ...msg, path: '/app/' }]
+    d.spot = await schedule(id, called)
+    await putDevice(id, d)
+    return 1
+  }
+  called.reminders = []
+  d.spot = called
+  await putDevice(id, d)
+  const r = await push(id, d, {
+    ...msg,
+    url: '/app/',
+    kind: 'skip',
+    tag: `skip-${spot.carId}`,
+    version: called.version,
+    actions: false,
+  })
+  return r === 'sent' ? 1 : 0
 }
 
 // ---------- Polling chain ----------
