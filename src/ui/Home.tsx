@@ -215,6 +215,11 @@ export function Home() {
      * and where to look on the map when no block was guessed.
      */
     guess?: { since: number; later: boolean; near?: LngLat }
+    /**
+     * Set while GPS (or the map data around a given point) may still fill this sheet in. A tap on the map, Cancel or
+     * a new Save spot drops it, so a fix that arrives late never replaces a block picked by hand (DODGER-209).
+     */
+    fillId?: number
   } | null>(null)
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
@@ -258,9 +263,11 @@ export function Home() {
   /** `guess`: the block to assume when there's no GPS fix (the guide's current stop). */
   /** Counts taps and fixes, so streets that finish loading only place the car for the latest one. */
   const placeSeq = useRef(0)
+  /** Park near where? → Where I am now: bumped when a place is picked by hand, so a late fix is dropped. */
+  const nearFill = useRef(0)
   const startParking = async (at?: LngLat, guess?: string) => {
     const seq = ++placeSeq.current
-    setParking({ point: null, faceId: null, locating: !at })
+    setParking({ point: null, faceId: null, locating: !at, fillId: seq })
     const p = at ?? (await locate('park'))
     if (seq !== placeSeq.current) return
     // Make sure the streets around the car are in: still loading on a fresh open, or somewhere new.
@@ -269,8 +276,12 @@ export function Home() {
     if (seq !== placeSeq.current) return
     const hit = p && data ? nearestFace(data, p) : null
     const g = !hit && guess && data ? data.blockFaces.find((f) => f.id === guess) : undefined
-    if (g && data) setParking({ point: faceMidpoint(data, g.segment), faceId: g.id, locating: false })
-    else setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
+    const next =
+      g && data
+        ? { point: faceMidpoint(data, g.segment), faceId: g.id, locating: false }
+        : { point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false }
+    // Only while nothing was picked by hand in the meantime and the sheet is still this one (not cancelled).
+    setParking((prev) => (prev?.fillId === seq ? next : prev))
   }
   // A tap on the map moves the car to that block. GPS is often a block off, so the tap always wins; a new block asks
   // for its side again (ParkFlow), so a stray tap can't save the wrong spot unnoticed. A tap where the streets haven't
@@ -1035,10 +1046,15 @@ export function Home() {
           }}
           onHere={async () => {
             // Location asks in the app first; without it, stay here for Home or Somewhere else.
+            const id = ++nearFill.current
             const here = await locate('route')
-            if (here) findNearPlace(here, null)
+            // A place picked while the fix was coming wins over it.
+            if (here && nearFill.current === id) findNearPlace(here, null)
           }}
-          onSomewhere={(p) => findNearPlace(p.at, p.title)}
+          onSomewhere={(p) => {
+            nearFill.current++
+            findNearPlace(p.at, p.title)
+          }}
         />
       )}
       {lap && <VictoryLap lap={lap.lap} car={lap.car} ds={ds} onDone={() => setLap(null)} />}
