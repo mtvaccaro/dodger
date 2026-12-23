@@ -71,12 +71,23 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 const ask = (page: Page) => page.getByRole('heading', { name: 'Keep your spot on every phone' })
 const wall = (page: Page) => page.getByRole('heading', { name: 'Create your free account to keep using Dodger' })
 
+/**
+ * Save spot takes only a GPS reading made in the last few seconds (DODGER-218), and the browser's emulated position
+ * keeps the time it was set. So set it just before the tap and again once the GPS watch is open, the way a phone
+ * hands in a new reading, then tap.
+ */
+async function tapWithFreshFix(page: Page, button: string | RegExp, at = { longitude: -73.9787, latitude: 40.6752 }) {
+  await page.context().setGeolocation(at)
+  await page.getByRole('button', { name: button }).click()
+  await page.context().setGeolocation(at)
+}
+
 /** First run up to the first saved spot. */
 async function firstSave(page: Page) {
   await page.goto('/app/')
   await page.getByRole('button', { name: 'Get started' }).click()
   await expect(page.getByRole('heading', { name: 'Where’s your car?' })).toBeVisible()
-  await page.getByRole('button', { name: /Use my location/ }).click()
+  await tapWithFreshFix(page, /Use my location/)
   await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
   await page.getByRole('button', { name: 'Save spot' }).click()
 }
@@ -84,7 +95,7 @@ async function firstSave(page: Page) {
 async function nextSave(page: Page) {
   await page.getByRole('button', { name: 'Moved the car' }).click()
   await page.getByRole('button', { name: 'No ticket' }).click()
-  await page.getByRole('button', { name: 'Save where I parked' }).click()
+  await tapWithFreshFix(page, 'Save where I parked')
   await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
   await page.getByRole('button', { name: 'Save spot' }).click()
 }
