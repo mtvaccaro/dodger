@@ -18,6 +18,8 @@ import { isStandalone, useCanInstall } from './platform.ts'
 import { ReportSheet } from './ReportSheet.tsx'
 import { SignPhoto } from './SignPhoto.tsx'
 import { takeMovedAction } from './launch.ts'
+import { answerCarMoved, useCarMovedAsk } from './carMoved.ts'
+import type { MovedReason } from '../engine/carMoved.ts'
 import { useCalendar } from './useDataset.ts'
 import { usePrefs } from '../store/prefs.ts'
 
@@ -58,6 +60,8 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const [now, setNow] = useState(() => Date.now())
   const [reporting, setReporting] = useState(false)
   const [showPhoto, setShowPhoto] = useState(false)
+  // Something says the car left while Dodger was closed (carMoved.ts): ask before anything else.
+  const movedAsk = useCarMovedAsk(car)
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000)
@@ -67,6 +71,27 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   useEffect(() => {
     if (pushStatus() !== 'on') scheduleInApp(remindersFor(car))
   }, [car])
+
+  if (movedAsk && !asking)
+    return (
+      <>
+        <h2>Did you move the car?</h2>
+        <p className="hint">{movedWhy(movedAsk, car.street ?? face?.name ?? null, car.deadline, new Date(now))}</p>
+        <div className="row">
+          <button onClick={() => answerCarMoved(false)}>It’s still there</button>
+          <button
+            className="primary"
+            onClick={() => {
+              answerCarMoved(true)
+              setAsking(true)
+            }}
+          >
+            Moved the car
+          </button>
+        </div>
+        <p className="hint small">Moved the car stops this spot’s reminders.</p>
+      </>
+    )
 
   if (asking)
     return (
@@ -325,4 +350,14 @@ function MoveBig({ at, now }: { at: Date; now: number }) {
       {small && <small>{small}</small>}
     </span>
   )
+}
+
+/** Why Dodger thinks the car moved, in a line under the question. */
+function movedWhy(reason: MovedReason, street: string | null, deadline: Date | null, now: Date): string {
+  if (reason === 'drive')
+    return street ? `You started a drive from ${street} and didn’t save a new spot.` : 'You started a drive and didn’t save a new spot.'
+  if (reason === 'driving')
+    return street ? `You’re moving at driving speed, away from ${street}.` : 'You’re moving at driving speed, away from the car.'
+  const by = deadline ? ` by ${fmtMoveTime(deadline, now)}` : ''
+  return street ? `The car had to move off ${street}${by}. Dodger was closed then.` : `The car had to move${by}. Dodger was closed then.`
 }
