@@ -57,6 +57,8 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `spot_saved` | A parked spot is saved. The first one on the device is activation | `route_id`, `from_drive`, `first_time_activation`, `time_to_value_seconds` (first only, from first seen), `runway_hours`, `search_minutes`, `park_guess` (saved from Dodger asking whether you parked) |
 | `park_guess_shown` | Dodger noticed a likely park and asked about it: during the drive (stopped 90 s, or walked away from the car), or on opening the app after a drive that never ended in Save spot | `when` (`drive` or `later`), `block_guessed`, `minutes_since_stop` |
 | `park_guess_dismissed` | Still driving or Not parked on that ask | `when` |
+| `car_moved_ask_shown` | Dodger asked "Did you move the car?" on the parked card, on opening or coming back to the app | `reason` (`drive`: a drive from the car never ended in Save spot; `driving`: phone far from the car at driving speed; `late`: the move time passed while the app was closed), `hours_since_seen`, `distance_m` (phone to car, when GPS was sampled) |
+| `car_moved_ask_answered` | Moved the car or It’s still there on that ask | `reason`, `answer` (`moved` or `still_there`) |
 
 ## Reminders
 

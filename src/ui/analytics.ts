@@ -42,6 +42,8 @@ export type TrackEvent =
   | 'spot_saved'
   | 'park_guess_shown'
   | 'park_guess_dismissed'
+  | 'car_moved_ask_shown'
+  | 'car_moved_ask_answered'
   // Reminders
   | 'reminder_soft_ask_shown'
   | 'reminder_soft_ask_dismissed'
