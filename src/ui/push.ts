@@ -178,6 +178,7 @@ export async function refreshPush() {
     return
   }
   await subscribe()
+  await retryClearSpot()
 }
 
 export type SpotForServer = {
@@ -220,20 +221,59 @@ export async function syncSpot(spot: SpotForServer, kinds: AlertKinds): Promise<
     })
     // The server lost this device (expired, or the push service dropped it): subscribe again and retry once.
     if (res.status === 404 && (await subscribe())) return syncSpot(spot, kinds)
+    // The new spot replaced the old one on the server, cancelling its reminders: nothing left to clear.
+    if (res.ok) setClearPending(false)
     return res.ok
   } catch {
     return false
   }
 }
 
+const CLEAR_KEY = 'dodger.push.clearPending'
+const clearPending = () => {
+  try {
+    return localStorage.getItem(CLEAR_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const setClearPending = (on: boolean) => {
+  try {
+    if (on) localStorage.setItem(CLEAR_KEY, '1')
+    else localStorage.removeItem(CLEAR_KEY)
+  } catch {
+    // Private mode: the next launch sends the spot (or its absence) again anyway.
+  }
+}
+
 /**
  * Cancel the spot's reminders on the server (moved the car, or turned reminders off). `unlink` (sign-out, sent while
  * the session still works) also takes this device off the account, so another phone's car can't cancel its reminders.
+ * If it can't get through (offline), it's remembered and tried again when the phone is back online or Dodger comes
+ * back to the front, until it does or a new spot replaces the old one. Returns whether the server took it.
  */
-export async function clearSpot(o: { unlink?: boolean } = {}) {
-  if (devPush) return
-  if (!saved()) return
-  await api('/api/push/spot', 'DELETE', { deviceId: deviceId(), ...(o.unlink ? { unlink: true } : {}) }).catch(() => {})
+export async function clearSpot(o: { unlink?: boolean } = {}): Promise<boolean> {
+  if (devPush) return true
+  if (!saved()) return true
+  setClearPending(true)
+  try {
+    const res = await api('/api/push/spot', 'DELETE', { deviceId: deviceId(), ...(o.unlink ? { unlink: true } : {}) })
+    // 4xx: the server won't take it however often it's sent (no such device, a bad request). Only retry the rest.
+    if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) setClearPending(false)
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+/** A cancel that didn't get through earlier: send it again. */
+export async function retryClearSpot() {
+  if (clearPending()) await clearSpot()
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  window.addEventListener('online', () => void retryClearSpot())
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void retryClearSpot())
 }
 
 /** A push right now, to prove the pipeline works. */
@@ -260,6 +300,7 @@ export async function disablePush() {
     return
   }
   await api('/api/push/subscribe', 'DELETE', { deviceId: deviceId() }).catch(() => {})
+  setClearPending(false)
   try {
     const sub = await (await registration())?.pushManager.getSubscription()
     await sub?.unsubscribe()

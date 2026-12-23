@@ -74,11 +74,22 @@ export function syncNow(): Promise<boolean> {
   return running
 }
 
+/** Going to the background with a change still waiting: send it now, before the phone is locked or the app closed. */
+function flush() {
+  if (timer === undefined || !signedIn()) return
+  clearTimeout(timer)
+  timer = undefined
+  void syncNow()
+}
+
 /** Sync after changes settle. */
 export function syncSoon() {
   if (!signedIn()) return
   clearTimeout(timer)
-  timer = setTimeout(() => void syncNow(), DEBOUNCE_MS)
+  timer = setTimeout(() => {
+    timer = undefined
+    void syncNow()
+  }, DEBOUNCE_MS)
 }
 
 async function syncOnce() {
@@ -135,13 +146,22 @@ export function startSync() {
   useParking.subscribe((s, prev) => {
     if (applying || !signedIn() || (s.car === prev.car && s.history === prev.history)) return
     if (s.car && s.car !== prev.car) saveMeta({ ...loadMeta(), carDirty: true })
-    syncSoon()
+    // Parked or moved: other phones' reminders hang on it, so it goes now. Edits to the same car can wait.
+    if (s.car?.id !== prev.car?.id) {
+      clearTimeout(timer)
+      timer = undefined
+      void syncNow()
+    } else syncSoon()
   })
   useSession.subscribe((s, prev) => {
     if (s.status === 'signed-in' && prev.status !== 'signed-in') void syncNow()
   })
   window.addEventListener('online', () => signedIn() && void syncNow())
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && signedIn() && void syncNow())
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') flush()
+    else if (signedIn()) void syncNow()
+  })
+  window.addEventListener('pagehide', flush)
   if (signedIn()) void syncNow()
 }
 

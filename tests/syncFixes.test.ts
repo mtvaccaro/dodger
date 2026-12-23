@@ -92,13 +92,23 @@ function storage() {
   }
 }
 
+const on: Record<string, (() => void)[]> = {}
+const listen = (type: string, f: () => void) => void (on[type] ??= []).push(f)
+const doc = { addEventListener: listen, visibilityState: 'visible' }
+const hide = () => {
+  doc.visibilityState = 'hidden'
+  on.visibilitychange?.forEach((f) => f())
+}
+
 async function device(signedIn = true) {
   vi.resetModules()
   idb.current = new Map()
   const ls = storage()
   vi.stubGlobal('localStorage', ls)
-  vi.stubGlobal('window', { addEventListener: () => {}, localStorage: ls })
-  vi.stubGlobal('document', { addEventListener: () => {}, visibilityState: 'visible' })
+  for (const k of Object.keys(on)) delete on[k]
+  vi.stubGlobal('window', { addEventListener: listen, localStorage: ls })
+  vi.stubGlobal('document', doc)
+  doc.visibilityState = 'visible'
   vi.stubGlobal('location', { origin: 'http://x', search: '' })
   if (signedIn) localStorage.setItem('dodger.session', JSON.stringify({ token, user: { id: 'u1', email: 'a@b.co' } }))
   const parking = await import('../src/store/parking.ts')
@@ -255,6 +265,35 @@ describe('sync fixes', () => {
     await b.sync.syncNow()
     expect(b.prefs.getState().alerts.nightBefore).toBe(false)
     expect(reschedule).toHaveBeenCalledTimes(1)
+  })
+
+  it('Moved the car reaches the server right away, without waiting for changes to settle', async () => {
+    const a = await device()
+    a.sync.startSync()
+    a.prefs.getState().set({ onboarded: true })
+    await a.parking.getState().park(car('c', 10))
+    await tick()
+    await a.sync.syncNow()
+    expect(srv.cars.get('c')?.leftAt).toBeNull()
+    a.parking.getState().leave(false)
+    await tick()
+    await tick()
+    expect(srv.cars.get('c')?.leftAt).not.toBeNull()
+  })
+
+  it('a change still waiting to sync is sent when the app goes to the background', async () => {
+    const a = await device()
+    a.sync.startSync()
+    a.prefs.getState().set({ onboarded: true })
+    await a.sync.syncNow()
+    await tick()
+    a.prefs.getState().set({ home: [-73.99, 40.68] })
+    await tick()
+    expect(srv.prefs?.data).not.toMatchObject({ home: [-73.99, 40.68] })
+    hide()
+    await tick()
+    await tick()
+    expect(srv.prefs?.data).toMatchObject({ home: [-73.99, 40.68] })
   })
 
   it('“It’s still there” after the move time passed works out the next one', async () => {
