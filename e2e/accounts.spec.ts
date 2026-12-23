@@ -6,10 +6,10 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
  * code is covered by tests/accounts.test.ts and sync by tests/sync.test.ts.
  */
 
-type Fake = { sendStatus: number; codes: string[]; tries: string[]; moves: string[]; cars: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
+type Fake = { sendStatus: number; codes: string[]; tries: string[]; moves: string[]; cars: Record<string, unknown>[]; history: Record<string, unknown>[]; prefs: unknown; signedOut: boolean }
 
 async function fakeApi(context: BrowserContext): Promise<Fake> {
-  const fake: Fake = { sendStatus: 200, codes: [], tries: [], moves: [], cars: [], prefs: null, signedOut: false }
+  const fake: Fake = { sendStatus: 200, codes: [], tries: [], moves: [], cars: [], history: [], prefs: null, signedOut: false }
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => ({
     status,
     contentType: 'application/json',
@@ -45,7 +45,8 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
     const body = req.postDataJSON?.() ?? {}
     if (req.method() === 'GET') {
       const car = fake.cars.find((c) => !c.leftAt) ?? null
-      return route.fulfill(json({ user: { id: 'u1' }, prefs: fake.prefs, car, history: [], nextBefore: null }))
+      // Moves come back as history, as on the real server: sync uploads any move the server doesn't list.
+      return route.fulfill(json({ user: { id: 'u1' }, prefs: fake.prefs, car, history: fake.history, nextBefore: null }))
     }
     if (url.pathname === '/api/me/prefs') {
       fake.prefs = { data: body.data, updatedAt: body.updatedAt }
@@ -55,7 +56,12 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
       fake.cars = [...fake.cars.filter((c) => c.id !== body.car.id), body.car]
       return route.fulfill(json({ car: body.car }))
     }
-    if (url.pathname === '/api/me/car/leave') fake.moves.push(body.id)
+    if (url.pathname === '/api/me/car/leave') {
+      fake.moves.push(body.id)
+      const move = { ...body.car, id: body.id, leftAt: body.leftAt, ticket: body.ticket }
+      fake.history = [...fake.history.filter((m) => m.id !== body.id), move]
+      fake.cars = fake.cars.map((c) => (c.id === body.id ? { ...c, leftAt: body.leftAt } : c))
+    }
     return route.fulfill(json({ result: 'left' }))
   })
   // Push isn't part of this test.

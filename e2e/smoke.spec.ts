@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { GET as icsHandler } from '../api/ics.js'
+import { WRONG_TURN_FROM, WRONG_TURN_HOME, WRONG_TURN_TO } from './wrongTurn.ts'
 
 /**
  * Reminders depend on the time: a spot saved during its own sweep has none left to set. Every test runs at a fixed
@@ -61,7 +62,10 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
 
   // Plan a Max Runway sweep from the simulated GPS position, then step through it. The first build explains each step.
   await page.getByRole('button', { name: 'Plan my route' }).click()
-  await expect(page.getByText('Reading every parking sign')).toBeVisible()
+  // Each step shows for a second or two once the plan is in; look for any of them, so a slow poll can't miss the one.
+  await expect(
+    page.getByText(/^(Reading every parking sign|Finding blocks nearby|Crossing off blocks in red|Ranking the rest in green|Best blocks first)$/).first(),
+  ).toBeVisible()
   await startDrive(page)
   await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
   // Drives open in 3D; the drawer's button brings the map back.
@@ -308,14 +312,14 @@ test.describe('a wrong turn never strands the driver', () => {
   const prefs = {
     state: {
       onboarded: true,
-      home: [-73.9795, 40.6748],
+      home: WRONG_TURN_HOME,
       zones: { green: 5, yellow: 9, red: 14 },
       calendarEdits: {},
       expandRed: false,
     },
     version: 2,
   }
-  /** Far from any route planned near home: up by 4th Ave and Bergen. */
+  /** Away from the route planned near home: up by 4th Ave and Bergen. */
   const elsewhere: [number, number] = [-73.9815, 40.6825]
 
   test('driving off the route plans a new one from where you are', async ({ page, context }) => {
@@ -325,12 +329,14 @@ test.describe('a wrong turn never strands the driver', () => {
     await page.getByRole('button', { name: 'Find a spot' }).click()
     await startDrive(page)
     await expect(page.getByRole('button', { name: 'Parked here' })).toBeVisible({ timeout: 15_000 })
-    // On the route where it starts, then a wrong turn: drive away from it.
+    // On the route where it starts, then a wrong turn: drive away from it. The line leaves every block of the route
+    // within 100 m (tests/wrongTurnLine.test.ts checks it against the street data).
     await page.waitForTimeout(1500)
-    const driven = drive(context, [-73.9787, 40.6752], elsewhere, 15)
-    // It notices within a few seconds, plans from here, and the new route starts where you are.
+    const driven = drive(context, WRONG_TURN_FROM, WRONG_TURN_TO, 15)
+    // It notices within a few seconds (about 4 s in, at 15 m/s), plans from here, and the new route starts where you
+    // are. The wait allows for a loaded machine.
     await expect(page.locator('.drive-notice').first()).toContainText(/Off the route|Finding a new way/, {
-      timeout: 10_000,
+      timeout: 15_000,
     })
     await driven
     await expect(page.locator('.drive-notice')).toHaveCount(0, { timeout: 15_000 })

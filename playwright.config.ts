@@ -14,6 +14,13 @@ const shared = {
 export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000,
+  // Several steps wait on real work: parsing the street tiles around a point (megabytes of JSON, on the page and again
+  // in the router worker) and planning routes. That takes a second or two alone and well over 5 s on a loaded machine
+  // (other checkouts running their suites), so assertions wait up to 15 s. One that should fail still fails, only later.
+  expect: { timeout: 15_000 },
+  // Each test is CPU-heavy (WebGL drawn in software for the 3D drive, tile parsing), so more workers than this slow
+  // every test down instead of finishing sooner. E2E_WORKERS overrides it.
+  workers: Number(process.env.E2E_WORKERS) || 3,
   projects: [
     // The end-to-end smoke run, in Chromium at iPhone size.
     { name: 'smoke', testMatch: 'smoke.spec.ts', use: { ...devices['iPhone 13'], browserName: 'chromium', ...shared } },
