@@ -13,7 +13,8 @@ import type { Dataset } from '../engine/types.ts'
 import type { ZoneLimits } from '../engine/zones.ts'
 import { BRAND, CANVAS_FONT as FONT } from './colors.ts'
 import { faceMidpoint } from './dataset.ts'
-import { REASON_LABEL } from './format.ts'
+import { REASON_LABEL, fmtWhen } from './format.ts'
+import { SEARCH_SPEED_MS } from './planner.ts'
 
 /**
  * The route being built, played out on the map itself. Planning takes well under a second, but a drive is a lot to
@@ -218,6 +219,10 @@ export function RouteReveal({
       layers: overpassLayers(route.polyline, 0, route.totalM),
       startsOn: steps[0]?.via[0] ?? null,
       stops: devEmpty ? 0 : steps.length,
+      // The whole loop at search speed: the most it takes, since the first open space ends the drive.
+      driveMin: Math.max(1, Math.round(route.totalM / SEARCH_SPEED_MS / 60)),
+      // The first stops are the best ones (bucket 1): how long they're good for.
+      bestUntil: route.stops[0] ? route.stops[0].nextTicket : undefined,
     }
   }, [route, faces, ds, zones, start, target, explain])
 
@@ -681,11 +686,20 @@ export function RouteReveal({
             </button>
           </div>
           {facts.stops ? (
-            facts.startsOn && (
-              <p className="reveal-payoff">
-                Starts on <b>{facts.startsOn}</b>
+            <>
+              {facts.startsOn && (
+                <p className="reveal-payoff">
+                  Starts on <b>{facts.startsOn}</b>
+                </p>
+              )}
+              <p className="reveal-summary">
+                Up to {facts.driveMin} min of driving.
+                {facts.bestUntil !== undefined &&
+                  (facts.bestUntil
+                    ? ` The best blocks are good until ${fmtWhen(facts.bestUntil)}.`
+                    : ' The best blocks are good for 45+ days.')}
               </p>
-            )
+            </>
           ) : (
             <p className="reveal-summary">
               No legal spots within your walk.

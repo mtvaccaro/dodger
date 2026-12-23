@@ -1,5 +1,11 @@
-import { Copy, Download, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react'
+import { CloudUpload, Copy, Download, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useParking } from '../store/parking.ts'
+import { useSession } from '../store/session.ts'
+import { AccountAsk } from './AccountAsk.tsx'
+import { accountsAvailable } from './account.ts'
+import { Callout } from './Callout.tsx'
 import { track, trackOnce } from './analytics.ts'
 import { Logo } from './Logo.tsx'
 import { browser, browserName, inAppBrowser, iosNeedsSafari, isIOS, promptInstall, skipInstall } from './platform.ts'
@@ -44,7 +50,7 @@ function firstStep(): Step {
         icon: icon(Share),
         text: (
           <>
-            Tap <b>Share</b> in Safari's toolbar. On iOS 26, tap <Ellipsis size={16} className="inline-icon" /> first.
+            Tap <b>Share</b> in Safari’s toolbar. On iOS 26, tap <Ellipsis size={16} className="inline-icon" /> first.
           </>
         ),
       }
@@ -53,7 +59,7 @@ function firstStep(): Step {
         icon: icon(Share),
         text: (
           <>
-            Tap <b>Share</b> <Share size={15} className="inline-icon" /> in Chrome's address bar.
+            Tap <b>Share</b> <Share size={15} className="inline-icon" /> in Chrome’s address bar.
           </>
         ),
       }
@@ -80,11 +86,48 @@ function firstStep(): Step {
         icon: icon(Share),
         text: (
           <>
-            Open {browserName}'s <b>Share</b> menu.
+            Open {browserName}’s <b>Share</b> menu.
           </>
         ),
       }
   }
+}
+
+/**
+ * A Home Screen app starts with empty storage on iPhone, so a spot or moves saved in the browser stay behind unless an
+ * account carries them (DODGER-219). Signed out with something saved, say so and offer sign-in before the steps; signed
+ * in, say to sign in again in the Home Screen app. Nothing saved, or no accounts on this server: nothing.
+ */
+function CarryOver() {
+  const saved = useParking((p) => !!p.car || p.history.length > 0)
+  const session = useSession((s) => s.session)
+  const signedIn = useSession((s) => s.status === 'signed-in')
+  const [available, setAvailable] = useState(false)
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    let live = true
+    void accountsAvailable().then((a) => live && setAvailable(a))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (!saved || !available) return null
+  if (signedIn)
+    return (
+      <p className="hint carry-over">
+        In the Home Screen app, sign in{session?.user.email ? <> as <b>{session.user.email}</b></> : null} and your spot
+        comes along.
+      </p>
+    )
+  return (
+    <div className="carry-over">
+      <Callout tone="warn" icon={CloudUpload} title={`Your spot stays in ${browserName}`}>
+        The Home Screen app starts empty. Sign in first and your spot and moves come along.
+        <button onClick={() => setAsking(true)}>Sign in first</button>
+      </Callout>
+      {asking && createPortal(<AccountAsk surface="install" onDone={() => setAsking(false)} />, document.body)}
+    </div>
+  )
 }
 
 /** The three taps to put Dodger on an iPhone's Home Screen, in the browser you're using. */
@@ -92,6 +135,7 @@ export function IosInstallSteps() {
   const steps = [firstStep(), ADD, OPEN_FROM_HOME]
   return (
     <>
+      <CarryOver />
       <ol className="install-steps">
         {steps.map((st, i) => (
           <li key={i}>
@@ -101,7 +145,7 @@ export function IosInstallSteps() {
         ))}
       </ol>
       {browser !== 'safari' && (
-        <p className="hint">Don't see Add to Home Screen? Open this page in Safari and do it there.</p>
+        <p className="hint">Don’t see Add to Home Screen? Open this page in Safari and do it there.</p>
       )}
     </>
   )
@@ -111,7 +155,7 @@ export function IosInstallSteps() {
  * First onboarding step on iPhone in the browser. A Home Screen web app keeps its own storage, apart from Safari, so
  * setting up here first would be lost on install; and iPhone only delivers push to Home Screen web apps.
  */
-export function InstallGate({ onSkip }: { onSkip: () => void }) {
+export function InstallGate({ onSkip, onBack }: { onSkip: () => void; onBack?: () => void }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => track('install_prompt_shown', { surface: inAppBrowser ? 'in_app_browser' : 'ios_gate' }), [])
 
@@ -124,6 +168,11 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
   return (
     <div className="app install-gate">
       <div className="install-card">
+        {onBack && (
+          <button className="ghost small install-back" onClick={onBack}>
+            Back
+          </button>
+        )}
         {inAppBrowser || iosNeedsSafari ? (
           <>
             <h1>Open Dodger in {isIOS ? 'Safari' : 'Chrome'}</h1>
@@ -143,8 +192,13 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
                 setCopied(true)
               }}
             >
-              <Copy size={18} /> {copied ? `Link copied. Paste it in ${isIOS ? 'Safari' : 'Chrome'}` : 'Copy the link'}
+              <Copy size={18} /> {copied ? 'Link copied' : 'Copy the link'}
             </button>
+            {copied && (
+              <p className="hint">
+                Open {isIOS ? 'Safari' : 'Chrome'}, tap the address bar and paste the link.
+              </p>
+            )}
           </>
         ) : (
           <>

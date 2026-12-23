@@ -25,9 +25,12 @@ if (devAuth === 'signed-in' || devAuth === 'expired') {
   if (devAuth === 'expired') markExpired()
 }
 export const devAccountAsk = devQuery?.get('first') === 'account'
-// Dev only: ?account=wall|soft|none forces what Find a spot, a drive and Save spot ask.
+// Dev only: ?account=wall|soft|none forces what Find a spot, a drive and Save spot ask. ?account=fail shows the wall
+// with sending a code failing as a 429 would, so the fallback (Not now, nothing more asked this launch) can be seen.
 const devAccount = devQuery?.get('account')
-const devGate: AccountStep | null = devAccount === 'wall' || devAccount === 'soft' || devAccount === 'none' ? devAccount : null
+const devFail = devAccount === 'fail'
+const devGate: AccountStep | null =
+  devAccount === 'wall' || devAccount === 'soft' || devAccount === 'none' ? devAccount : devFail ? 'wall' : null
 // The dev server and Vercel previews (not production): ?trial=expired starts this phone's free day 25 hours ago.
 const trialQuery =
   import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === 'preview' ? new URLSearchParams(location.search) : null
@@ -92,7 +95,7 @@ export function startTrialClock() {
 
 /** What Find a spot, a drive or Save spot asks first: nothing, the soft ask (Not now) or the wall. See accountGate.ts. */
 export async function accountStepFor(): Promise<AccountStep> {
-  if (devGate) return devGate
+  if (devGate) return relaxed ? 'none' : devGate
   if (useSession.getState().status !== 'signed-out') return 'none'
   const first = Number(localStorage.getItem(FIRST_USED))
   const step = gateFor({
@@ -178,6 +181,7 @@ export const setOnWall = (trigger: GateTrigger | null) => void (onWall = trigger
 /** Email a code. Returns the error line, or null when it's on its way. */
 export async function requestCode(email: string): Promise<string | null> {
   if (!validEmail(email)) return BAD_EMAIL
+  if (devFail) return message(new ApiError(429, { code: 'CODE_LIMIT' }), 'send')
   if (devAccountAsk || devAuth || devGate) return null
   try {
     await sendCode(email.trim().toLowerCase())

@@ -31,7 +31,7 @@ export function YouPage({ car }: { car: ParkedCar | null }) {
       {screen === 'alerts' ? (
         <AlertsPanel car={car} onBack={() => setScreen('main')} backLabel="Back" />
       ) : screen === 'account' && status !== 'signed-out' ? (
-        <AccountPanel onBack={() => setScreen('main')} />
+        <AccountPanel onBack={() => setScreen('main')} onSignIn={() => setScreen('signin')} />
       ) : screen === 'privacy' ? (
         <PrivacyNote onBack={() => setScreen('main')} backLabel="Back" />
       ) : (

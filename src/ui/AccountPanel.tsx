@@ -10,7 +10,7 @@ import { toast } from './toast.ts'
  * You → Account: who's signed in, Sign out and Delete account. Each asks first, saying what leaves this phone and
  * what stays; both end in a signed-out first run.
  */
-export function AccountPanel({ onBack }: { onBack: () => void }) {
+export function AccountPanel({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => void }) {
   const email = useSession((s) => s.session?.user.email)
   // Deleting needs the server to know who's asking; after the sign-in ends, Sign in again comes first.
   const expired = useSession((s) => s.status === 'expired')
@@ -42,7 +42,18 @@ export function AccountPanel({ onBack }: { onBack: () => void }) {
           Back
         </button>
       </div>
-      <p className="hint">Signed in as {email}</p>
+      {expired ? (
+        <>
+          <p className="hint">Your sign-in as {email} ended. Sign in again to keep this phone in step with your account.</p>
+          {confirm === null && (
+            <button className="primary big" onClick={onSignIn}>
+              Sign in again
+            </button>
+          )}
+        </>
+      ) : (
+        <p className="hint">Signed in as {email}</p>
+      )}
       {confirm === null ? (
         <div className="toggle-group">
           <button className="toggle row-link" onClick={() => setConfirm('out')}>

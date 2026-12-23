@@ -1,7 +1,7 @@
 import { Callout } from './Callout.tsx'
 import { requireAccount } from './account.ts'
 import { Camera, Check, FileQuestion, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
@@ -39,6 +39,9 @@ type Props = {
    * after a drive that never ended in Save spot. `since`: when the car stopped, saved as when you parked.
    */
   guess?: { since: Date; later: boolean }
+  /** Before a block is picked: a heading in place of "Where’s the car?", and more ways to find it (search, a note). */
+  pickTitle?: string
+  pickExtra?: ReactNode
 }
 
 /** Confirm the block the car is on, optionally attach a sign photo, and save. */
@@ -58,6 +61,8 @@ export function ParkFlow({
   onCancel,
   onDone,
   guess,
+  pickTitle,
+  pickExtra,
 }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   // Sending the sign photo to Dodger is opt-in; the answer is kept for this phone (also in You → Privacy).
@@ -78,7 +83,7 @@ export function ParkFlow({
             ? guess.later
               ? `Did you park around ${fmtPast(guess.since)}?`
               : 'Did you park?'
-            : "Where's the car?"}
+            : (pickTitle ?? 'Where’s the car?')}
         </h2>
         <p className="hint">
           {locating
@@ -89,6 +94,7 @@ export function ParkFlow({
                 ? 'Your phone was last at the pin. Tap the block your car is on.'
                 : 'Tap the block your car is on.'}
         </p>
+        {pickExtra}
         <button onClick={onCancel}>{moving ? 'Back' : cancelLabel}</button>
       </>
     )
@@ -188,12 +194,12 @@ export function ParkFlow({
       {!choices.length && face.noSweep && !preview?.deadline && <p className="hint">{NO_SWEEP_LINE}.</p>}
       {face.rules.some((r) => r.spans) && (
         <p className="hint">
-          Part of this block has{' '}
+          Some of this block has other rules:{' '}
           {face.rules
             .filter((r) => r.spans)
             .map(fmtRule)
             .join('; ')}
-          . Use Not here? to place the car exactly.
+          . Check the sign by your car.
         </p>
       )}
       <div className="park-check">

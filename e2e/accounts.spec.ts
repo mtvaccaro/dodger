@@ -90,6 +90,12 @@ async function firstSave(page: Page) {
   await tapWithFreshFix(page, /Use my location/)
   await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
   await page.getByRole('button', { name: 'Save spot' }).click()
+  // Headless Chromium has notifications blocked, so the first save offers the calendar (ReminderAsk).
+  const calendar = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
+  await expect(
+    calendar.or(page.getByRole('button', { name: 'Moved the car' })).or(page.getByRole('dialog', { name: /free account/ })).first(),
+  ).toBeVisible({ timeout: 15_000 })
+  if (await calendar.isVisible()) await calendar.getByRole('button', { name: 'Not now' }).click()
 }
 /** From Home, parked: move the car, then save where it is now. */
 async function nextSave(page: Page) {
@@ -174,7 +180,7 @@ test('after the free day: the parked card works, Find a spot and Save spot hit t
   await expect(page.locator('.code-box.filled')).toHaveCount(0)
   await code.pressSequentially('424242')
 
-  // Signed in, the save goes on (notifications are blocked in this browser, so there's no reminders ask): Home.
+  // Signed in, the save goes on (a spot saved before, so no reminders ask): Home.
   await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   // One try per full code: no double submit.
   expect(fake.tries).toEqual(['111111', '424242'])

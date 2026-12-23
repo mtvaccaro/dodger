@@ -1,7 +1,7 @@
 import { BellOff, BellRing, CircleCheck, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
-import { CalendarButtons } from './AlertsPanel.tsx'
+import { CalendarButtons, NotificationSteps } from './AlertsPanel.tsx'
 import { track } from './analytics.ts'
 import { Callout } from './Callout.tsx'
 import { fmtWhen } from './format.ts'
@@ -18,16 +18,21 @@ import { turnOnReminders, unsupportedTitle } from './reminderFlow.ts'
  * them on). Where this browser can't get push, the calendar leads instead.
  */
 export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => void }) {
-  const [canPush] = useState(() => pushStatus() !== 'unsupported')
+  const [supported] = useState(() => pushStatus() !== 'unsupported')
+  // Notifications blocked for this site, before this ask or by Don't Allow on its system prompt: the calendar instead.
+  const [blocked, setBlocked] = useState(() => pushStatus() === 'denied')
+  const canPush = supported && !blocked
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  useEffect(() => track('reminder_soft_ask_shown', { surface: 'after_save', push: canPush }), [canPush])
+  const [shownPush] = useState(canPush)
+  useEffect(() => track('reminder_soft_ask_shown', { surface: 'after_save', push: shownPush }), [shownPush])
 
   const turnOn = async () => {
     setBusy(true)
     const r = await turnOnReminders('after_save')
     setBusy(false)
     if (r === 'unavailable') setFailed(true)
+    else if (r === 'denied') setBlocked(true)
     else onDone()
   }
   const calendar = () => {
@@ -74,9 +79,11 @@ export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => voi
           <>
             <h1 id="reminder-ask-title">Add your move time to your calendar</h1>
             {failed ? (
-              <Callout tone="warn" icon={BellOff} title="Couldn't turn on reminders">
+              <Callout tone="warn" icon={BellOff} title="Couldn’t turn on reminders">
                 Couldn’t reach our server. Use your calendar instead.
               </Callout>
+            ) : blocked ? (
+              <p>Notifications are off for Dodger. Your calendar can remind you instead.</p>
             ) : (
               <p>{unsupportedTitle()}. Your calendar can remind you instead.</p>
             )}
@@ -88,7 +95,8 @@ export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => voi
                 onDone()
               }}
             />
-            {!failed && isIOS && !isStandalone() && !inAppBrowser && !iosTooOld && (
+            {blocked && !failed && <NotificationSteps lead="To get reminders from Dodger later," />}
+            {!failed && !blocked && isIOS && !isStandalone() && !inAppBrowser && !iosTooOld && (
               <details className="install-more">
                 <summary>Get reminders from Dodger instead</summary>
                 <IosInstallSteps />

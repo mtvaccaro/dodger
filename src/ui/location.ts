@@ -13,7 +13,7 @@ import { PARK_FIX, preciseEnough } from './fixQuality.ts'
 
 export type GeoPermission = 'granted' | 'prompt' | 'denied' | 'unsupported'
 /** Why the app wants your position right now; picks the words on the ask. */
-export type LocateReason = 'park' | 'route' | 'follow'
+export type LocateReason = 'park' | 'route' | 'start' | 'follow'
 
 const KEY = 'dodger.geo'
 const listeners = new Set<() => void>()
@@ -190,12 +190,12 @@ export async function locate(reason: LocateReason): Promise<LngLat | null> {
   return fix(reason)
 }
 
-// Dev only: ?ask=park|route|follow opens that sheet on load, and &geo=denied shows the blocked version, so each
+// Dev only: ?ask=park|route|start|follow opens that sheet on load, and &geo=denied shows the blocked version, so each
 // can be reviewed without changing the browser's real permission.
 if (import.meta.env.DEV && typeof location !== 'undefined') {
   const q = new URLSearchParams(location.search)
   const reason = q.get('ask')
-  if (reason === 'park' || reason === 'route' || reason === 'follow')
+  if (reason === 'park' || reason === 'route' || reason === 'start' || reason === 'follow')
     pending = { reason, denied: q.get('geo') === 'denied', resolve: () => {} }
 }
 

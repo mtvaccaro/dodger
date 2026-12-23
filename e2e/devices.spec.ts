@@ -114,7 +114,7 @@ test.describe('first run on this phone', () => {
     await expect(page.getByRole('heading', { name: 'Put Dodger on your Home Screen' })).toBeVisible()
     await expect(page.getByText('iPhone only sends reminders to Home Screen apps.')).toBeVisible()
     // Safari's own steps, with no "open this in Safari" hint.
-    await expect(page.getByText(/in Safari's toolbar/)).toBeVisible()
+    await expect(page.getByText(/in Safari’s toolbar/)).toBeVisible()
     await expect(page.getByText(/Add to Home Screen/).first()).toBeVisible()
     await expect(page.getByText('Open this page in Safari and do it there.', { exact: false })).toHaveCount(0)
     await expectNoSideScroll(page)
@@ -178,15 +178,20 @@ test.describe('reminders ask after the first save', () => {
     await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   })
 
-  test('Android: Turn on reminders, notifications blocked → reminders off, calendar offered', async ({ page }) => {
+  test('Android: Turn on reminders, notifications blocked → the ask offers the calendar', async ({ page }) => {
     test.skip(!android(), 'Android only')
     await notificationsNotAskedYet(page)
     await saveSpotFromFirstRun(page)
     const ask = page.getByRole('dialog', { name: 'Get reminded before the sweep' })
     await expect(ask).toBeVisible()
     await expect(ask.getByRole('button', { name: 'Use my calendar instead' })).toBeVisible()
-    // The system prompt answers Don't allow.
+    // The system prompt answers Don't allow: the same screen turns to the calendar and says how to allow them later.
     await ask.getByRole('button', { name: 'Turn on reminders' }).click()
+    const cal = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
+    await expect(cal).toBeVisible()
+    await expect(cal.getByText('Notifications are off for Dodger.', { exact: false })).toBeVisible()
+    await expect(cal.getByRole('button', { name: 'Add to calendar' })).toBeVisible()
+    await cal.getByRole('button', { name: 'Not now' }).click()
     await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
     await expect(page.getByRole('status')).toContainText('Reminders off')
     await page.getByRole('button', { name: /Manage reminders/ }).click()
@@ -198,6 +203,17 @@ test.describe('reminders ask after the first save', () => {
     await expect(page.getByRole('button', { name: 'Other calendar app' })).toBeVisible()
     // The answer is kept, so the next save doesn't ask again (reminderStepFor: 'none' once denied).
     expect(await page.evaluate(() => Notification.permission)).toBe('denied')
+  })
+
+  test('Android: notifications already blocked for the site → the calendar ask, once', async ({ page }) => {
+    test.skip(!android(), 'Android only')
+    // Headless Chromium starts with notifications blocked.
+    await saveSpotFromFirstRun(page)
+    const cal = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
+    await expect(cal).toBeVisible({ timeout: 15_000 })
+    await expect(cal.getByRole('button', { name: 'Turn on reminders' })).toHaveCount(0)
+    await cal.getByRole('button', { name: 'Not now' }).click()
+    await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   })
 
   test('Android: Use my calendar instead skips the system prompt and later saves don’t ask', async ({ page }) => {
@@ -333,7 +349,7 @@ test.describe('location denied', () => {
     await expect(page.getByRole('button', { name: 'Find a spot' })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('button', { name: 'Find a spot' }).click()
-    const ask = page.getByRole('dialog', { name: /Location is off for Dodger|Show where you are on the route/ })
+    const ask = page.getByRole('dialog', { name: /Location is off for Dodger|Start the route where you are/ })
     await expect(ask).toBeVisible()
     const use = ask.getByRole('button', { name: 'Use my location' })
     // Don't Allow at the system prompt still plans the route; Start from home skips the question.
@@ -348,7 +364,7 @@ test.describe('iPhone browsers other than Safari', () => {
   test.beforeEach(() => test.skip(!iphone(), 'iPhone only'))
 
   const steps: [string, string, RegExp][] = [
-    ['Chrome', UA.chromeIos, /in Chrome's address bar/],
+    ['Chrome', UA.chromeIos, /in Chrome’s address bar/],
     ['Firefox', UA.firefoxIos, /in Firefox, then/],
     ['Edge', UA.edgeIos, /at the bottom of Edge, then/],
   ]
@@ -391,7 +407,8 @@ test.describe('in-app browsers', () => {
         await expect(page.getByRole('heading', { name: `Open Dodger in ${target}` })).toBeVisible()
         await expect(page.getByText(`Open in ${target}`)).toBeVisible()
         await page.getByRole('button', { name: 'Copy the link' }).click()
-        await expect(page.getByRole('button', { name: `Link copied. Paste it in ${target}` })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible()
+        await expect(page.getByText(`Open ${target}, tap the address bar and paste the link.`)).toBeVisible()
         // Someone who stays anyway can still set up.
         await page.getByRole('button', { name: 'Continue in browser' }).click()
         await expect(page.getByRole('heading', { name: 'Where’s your car?' })).toBeVisible()

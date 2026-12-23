@@ -12,6 +12,10 @@ const COPY = {
     title: 'Show where you are on the route',
     body: 'Moves the guide along as you drive.',
   },
+  start: {
+    title: 'Start the route where you are',
+    body: 'Dodger plans the drive from here. Without it, the route starts at home.',
+  },
   follow: {
     title: 'Follow along as you drive',
     body: 'Keeps the 3D view on the street you’re driving.',
@@ -61,7 +65,9 @@ export function LocationAsk() {
   if (!ask) return null
   const copy = COPY[ask.reason]
   const skip =
-    ask.reason === 'route'
+    ask.reason === 'start'
+      ? 'Start from home'
+      : ask.reason === 'route'
       ? parked
         ? 'Start from my parked car'
         : 'Start from home'

@@ -101,7 +101,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
             </span>
             <span className="fr-opt-text">
               <b>Home</b>
-              <span>Set it once and it's the default</span>
+              <span>Saved for next time</span>
             </span>
             <ChevronRight size={18} />
           </button>
@@ -201,7 +201,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                     <>
                       {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
                       <button className="text-link" onClick={() => setAdjusting(true)}>
-                        Adjust rings
+                        Adjust the walk rings on the map
                       </button>
                     </>
                   )}
