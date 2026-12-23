@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { markNoSweepAreas } from '../src/engine/noSweep.ts'
 import { parseSign } from '../src/engine/signs.ts'
 import type { Dataset, Rule } from '../src/engine/types.ts'
-import { withHoles } from '../src/engine/tiles.ts'
 import { gridDataset } from './fixture.ts'
+import { parkSlopeData } from './parkSlopeData.ts'
 
 const cleaning = (() => {
   const r = parseSign('NO PARKING (SANITATION BROOM SYMBOL) MONDAY 9AM-10:30AM')
@@ -52,8 +51,10 @@ describe('markNoSweepAreas', () => {
   })
 
   it('leaves Park Slope, which is swept nearly everywhere, almost as it was', () => {
-    const ds = withHoles(JSON.parse(readFileSync(new URL('../public/data/parkslope.json', import.meta.url), 'utf8')))
-    const before = ds.blockFaces.filter((f: { disqualified: string | null }) => f.disqualified === 'noData').length
+    // A copy: parkSlopeData() is cached and shared with other tests, and markNoSweepAreas changes faces in place.
+    const base = parkSlopeData()
+    const ds: Dataset = { ...base, blockFaces: base.blockFaces.map((f) => ({ ...f })) }
+    const before = ds.blockFaces.filter((f) => f.disqualified === 'noData').length
     markNoSweepAreas(ds)
     const marked = ds.blockFaces.filter((f) => f.noSweep).length
     expect(marked).toBeLessThan(before * 0.2)
