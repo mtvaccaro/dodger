@@ -1,5 +1,5 @@
 import { Callout } from './Callout.tsx'
-import { Ban, CarFront, CircleAlert, CircleDollarSign, FileQuestion, Flag, MapPinned, Sparkles } from 'lucide-react'
+import { Ban, CarFront, CircleAlert, CircleCheck, CircleDollarSign, FileQuestion, Flag, MapPinned, Sparkles } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
 import { CalendarClock, House, MapPin, SlidersHorizontal } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
@@ -27,7 +27,7 @@ import { usePrefs } from '../store/prefs.ts'
 import { BRAND, MUTED } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, ensureArea, faceMidpoint, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
-import { DATA_NOTE, REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { DATA_NOTE, NO_SWEEP_LINE, REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { AlertsPanel } from './AlertsPanel.tsx'
@@ -82,6 +82,9 @@ const devParked = import.meta.env.DEV ? new URLSearchParams(location.search).get
 // Dev only: `?norules=tap` opens the nearest block side to home with no rules on file, as if tapped on the map;
 // `?norules=save` opens Save spot on it.
 const devNoRules = import.meta.env.DEV ? new URLSearchParams(location.search).get('norules') : null
+// Dev only: `?nosweep=tap|save|parked` treats that same side as in an area with no sweeping (markNoSweepAreas), then
+// opens it, opens Save spot on it, or parks there. Park Slope has none of its own. The router's copy doesn't change.
+const devNoSweep = import.meta.env.DEV ? new URLSearchParams(location.search).get('nosweep') : null
 
 /**
  * A block side with no rules on file: dashed gray, brighter than the quiet lines of blocks Dodger has read, so it
@@ -884,9 +887,11 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!ds])
 
-  // Dev only: `?norules=tap|save` (see devNoRules) opens the nearest block side to home with no rules on file.
+  // Dev only: `?norules=tap|save` (see devNoRules) opens the nearest block side to home with no rules on file, and
+  // `?nosweep=tap|save|parked` (see devNoSweep) the same side as if in an area with no sweeping.
   useEffect(() => {
-    if (!import.meta.env.DEV || !ds || !walk || (devNoRules !== 'tap' && devNoRules !== 'save')) return
+    const mode = devNoSweep ?? devNoRules
+    if (!import.meta.env.DEV || !ds || !walk || (mode !== 'tap' && mode !== 'save' && mode !== 'parked')) return
     const home = prefs.home ?? PARK_SLOPE_CENTER
     const near = ds.blockFaces
       .filter((b) => b.disqualified === 'noData')
@@ -894,11 +899,16 @@ export function Home() {
       .sort((x, y) => x.d - y.d)[0]?.b
     if (!near) return
     const at = faceMidpoint(ds, near.segment)
+    if (devNoSweep) {
+      near.noSweep = true
+      near.disqualified = null
+    }
     // After this render, once the map has the data to frame.
     const id = setTimeout(() => {
       setFocus(at)
-      if (devNoRules === 'tap') setSelected(near.id)
-      else setParking({ point: at, faceId: near.id, locating: false })
+      if (mode === 'tap') setSelected(near.id)
+      else if (mode === 'save') setParking({ point: at, faceId: near.id, locating: false })
+      else void parkCar(near, at, undefined, walk.get(near.id))
     }, 0)
     return () => clearTimeout(id)
     // Once, when the data is in.
@@ -1196,6 +1206,11 @@ export function Home() {
                 {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} side · {fmtWalk(info.minutes)}
               </p>
               {stop && <StopDetail stop={stop} face={face} />}
+              {face.noSweep && (
+                <Callout tone="good" icon={CircleCheck} title={NO_SWEEP_LINE}>
+                  No sweeping signs on file here or nearby. Park as long as the posted signs allow.
+                </Callout>
+              )}
               {face.disqualified === 'noData' ? (
                 // No timed rule matched this side: say so, and leave the judgment to the posted sign.
                 <Callout tone="warn" icon={FileQuestion} title={REASON_LABEL.noData}>

@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
-import { REASON_LABEL, fmtPast, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
+import { NO_SWEEP_LINE, REASON_LABEL, fmtPast, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
 import { deadlineFor, parkCar } from './parkActions.ts'
 import { unlockLapSound } from './lapSound.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -143,7 +143,9 @@ export function ParkFlow({
                         ? 'No parking'
                         : until
                           ? `Move by ${fmtWhen(until)}`
-                          : 'No sweeping in the next 45 days'}
+                          : f.noSweep
+                            ? NO_SWEEP_LINE
+                            : 'No sweeping in the next 45 days'}
                   </span>
                 </button>
               )
@@ -178,6 +180,7 @@ export function ParkFlow({
           </div>
         </dl>
       )}
+      {!choices.length && face.noSweep && !preview?.deadline && <p className="hint">{NO_SWEEP_LINE}.</p>}
       {face.rules.some((r) => r.spans) && (
         <p className="hint">
           Part of this block has{' '}

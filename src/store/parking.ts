@@ -37,6 +37,8 @@ export type ParkedCar = {
   sweepEnd?: Date | null
   /** Saved on a block side with no rules on file: no deadline because nothing is known, not because nothing applies. */
   noRules?: boolean
+  /** Saved on a block in an area with no sweeping (markNoSweepAreas). */
+  noSweep?: boolean
 }
 
 export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }

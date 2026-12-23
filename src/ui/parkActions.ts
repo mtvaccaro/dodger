@@ -70,6 +70,7 @@ export async function parkCar(
     hasPhoto: false,
     searchMinutes,
     ...(face.disqualified === 'noData' || face.disqualified === 'notParking' ? { noRules: true } : {}),
+    ...(face.noSweep ? { noSweep: true } : {}),
     // Outside a drive there's no "best on offer" to compare with, so runway is scored against 5 days.
     score:
       routeScore ??
@@ -96,6 +97,7 @@ export async function parkCar(
     search_minutes: searchMinutes ?? null,
     park_guess: parkedAt != null,
     no_rules: face.disqualified === 'noData',
+    no_sweep: !!face.noSweep,
   })
   await afterDeadlineChange(car)
 }

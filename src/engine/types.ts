@@ -80,6 +80,11 @@ export type BlockFace = {
   rules: Rule[]
   disqualified: DisqualifyReason | null
   signCount: number
+  /**
+   * Set on the device (markNoSweepAreas), not in the data: no rules on file, in an area with almost no sweeping, so
+   * treated as a street with no alternate side parking. `disqualified` is then null.
+   */
+  noSweep?: boolean
 }
 
 export type Dataset = {

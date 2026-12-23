@@ -92,6 +92,9 @@ export const fmtWalk = (minutes: number) => `${Math.max(1, Math.round(minutes))}
  */
 export const DATA_NOTE = 'Rules come from DOT’s sign data, which can be wrong or missing. The posted sign wins.'
 
+/** A block with no rules on file in an area with almost no sweeping (markNoSweepAreas): treated as unswept. */
+export const NO_SWEEP_LINE = 'No sweeping in this area'
+
 /** Why a block side is never offered, as a short label. */
 export const REASON_LABEL: Record<DisqualifyReason, string> = {
   noStanding: 'No standing',

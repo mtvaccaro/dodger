@@ -1,5 +1,5 @@
 import { useParking, type ParkedCar } from '../store/parking.ts'
-import { fmtWhen } from './format.ts'
+import { NO_SWEEP_LINE, fmtWhen } from './format.ts'
 import { useReminderChoice, useSyncing } from './push.ts'
 import { useAlertState } from './useAlertState.ts'
 
@@ -25,6 +25,7 @@ function Text({ car }: { car: ParkedCar }) {
     </>
   )
   if (state.summary === 'nothing' && car.noRules) return <>Spot saved{sep}No rules on file. Check the sign</>
+  if (state.summary === 'nothing' && car.noSweep) return <>Spot saved{sep}{NO_SWEEP_LINE}</>
   if (state.summary === 'nothing') return <>Spot saved{sep}No move time in the next 45 days</>
   const reminders =
     state.on && !state.pending ? (
