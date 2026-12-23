@@ -44,7 +44,7 @@ function firstStep(): Step {
         icon: icon(Share),
         text: (
           <>
-            Tap <b>Share</b> in Safari's toolbar. On iOS 26, tap <Ellipsis size={16} className="inline-icon" /> first.
+            Tap <b>Share</b> in Safari’s toolbar. On iOS 26, tap <Ellipsis size={16} className="inline-icon" /> first.
           </>
         ),
       }
@@ -53,7 +53,7 @@ function firstStep(): Step {
         icon: icon(Share),
         text: (
           <>
-            Tap <b>Share</b> <Share size={15} className="inline-icon" /> in Chrome's address bar.
+            Tap <b>Share</b> <Share size={15} className="inline-icon" /> in Chrome’s address bar.
           </>
         ),
       }
@@ -80,7 +80,7 @@ function firstStep(): Step {
         icon: icon(Share),
         text: (
           <>
-            Open {browserName}'s <b>Share</b> menu.
+            Open {browserName}’s <b>Share</b> menu.
           </>
         ),
       }
@@ -101,7 +101,7 @@ export function IosInstallSteps() {
         ))}
       </ol>
       {browser !== 'safari' && (
-        <p className="hint">Don't see Add to Home Screen? Open this page in Safari and do it there.</p>
+        <p className="hint">Don’t see Add to Home Screen? Open this page in Safari and do it there.</p>
       )}
     </>
   )
@@ -111,7 +111,7 @@ export function IosInstallSteps() {
  * First onboarding step on iPhone in the browser. A Home Screen web app keeps its own storage, apart from Safari, so
  * setting up here first would be lost on install; and iPhone only delivers push to Home Screen web apps.
  */
-export function InstallGate({ onSkip }: { onSkip: () => void }) {
+export function InstallGate({ onSkip, onBack }: { onSkip: () => void; onBack?: () => void }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => track('install_prompt_shown', { surface: inAppBrowser ? 'in_app_browser' : 'ios_gate' }), [])
 
@@ -124,6 +124,11 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
   return (
     <div className="app install-gate">
       <div className="install-card">
+        {onBack && (
+          <button className="ghost small install-back" onClick={onBack}>
+            Back
+          </button>
+        )}
         {inAppBrowser || iosNeedsSafari ? (
           <>
             <h1>Open Dodger in {isIOS ? 'Safari' : 'Chrome'}</h1>
@@ -143,8 +148,13 @@ export function InstallGate({ onSkip }: { onSkip: () => void }) {
                 setCopied(true)
               }}
             >
-              <Copy size={18} /> {copied ? `Link copied. Paste it in ${isIOS ? 'Safari' : 'Chrome'}` : 'Copy the link'}
+              <Copy size={18} /> {copied ? 'Link copied' : 'Copy the link'}
             </button>
+            {copied && (
+              <p className="hint">
+                Open {isIOS ? 'Safari' : 'Chrome'}, tap the address bar and paste the link.
+              </p>
+            )}
           </>
         ) : (
           <>

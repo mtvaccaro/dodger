@@ -179,7 +179,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
     if (p && seq === placeSeq.current) setFix(p)
   }
 
-  if (step === 'install') return <InstallGate onSkip={() => go('car')} />
+  if (step === 'install') return <InstallGate onSkip={() => go('car')} onBack={() => setStep('welcome')} />
   if (step === 'reminders' && saved) return <ReminderAsk car={saved} onDone={afterReminders} />
 
   if (step === 'welcome')

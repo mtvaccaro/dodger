@@ -78,7 +78,7 @@ export function ParkFlow({
             ? guess.later
               ? `Did you park around ${fmtPast(guess.since)}?`
               : 'Did you park?'
-            : "Where's the car?"}
+            : 'Where’s the car?'}
         </h2>
         <p className="hint">
           {locating
@@ -188,12 +188,12 @@ export function ParkFlow({
       {!choices.length && face.noSweep && !preview?.deadline && <p className="hint">{NO_SWEEP_LINE}.</p>}
       {face.rules.some((r) => r.spans) && (
         <p className="hint">
-          Part of this block has{' '}
+          Some of this block has other rules:{' '}
           {face.rules
             .filter((r) => r.spans)
             .map(fmtRule)
             .join('; ')}
-          . Use Not here? to place the car exactly.
+          . Check the sign by your car.
         </p>
       )}
       <div className="park-check">

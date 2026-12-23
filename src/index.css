@@ -1447,11 +1447,9 @@ button.on {
   min-width: 0;
 }
 .countdown-facts dt {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
 }
 .countdown-facts dd {
   margin: 0;
@@ -2417,6 +2415,10 @@ button > .spin {
   gap: 16px;
   max-width: 440px;
   width: 100%;
+}
+.install-card > .install-back {
+  align-self: flex-start;
+  margin-left: -10px;
 }
 .install-card h1 {
   font-size: 32px;
