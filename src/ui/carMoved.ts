@@ -51,7 +51,9 @@ const markSeen = () => {
 // a stale one as it opens).
 const launchedAt = Date.now()
 const atLaunch: { seen: number | null; drive: OpenDrive | null } =
-  typeof localStorage === 'undefined' ? { seen: null, drive: null } : { seen: readNumber(SEEN_KEY), drive: loadOpenDrive() }
+  typeof localStorage === 'undefined'
+    ? { seen: null, drive: null }
+    : { seen: readNumber(SEEN_KEY), drive: loadOpenDrive() }
 
 /** When the app went to the background, for a return to the front. */
 let hiddenAt = 0
@@ -185,6 +187,8 @@ export function useCarMovedAsk(car: ParkedCar): MovedReason | null {
   )
   const carId = car.id
   useEffect(() => {
+    // A new spot: an unanswered ask about the last one no longer applies, and mustn't hold this one's back.
+    if (ask && ask.carId !== carId) setAsk(null)
     const parked = () => {
       const c = useParking.getState().car
       return c?.id === carId ? c : null

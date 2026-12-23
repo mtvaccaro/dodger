@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { Place } from '../engine/places.ts'
 import { DEFAULT_ZONES, WALK_CHOICES, walkChoice, zonesForWalk, type ZoneLimits } from '../engine/zones.ts'
+import { useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { track } from './analytics.ts'
 import { ZONE_COLOR } from './colors.ts'
@@ -41,6 +42,7 @@ type Props = {
 export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, onSomewhere }: Props) {
   const prefs = usePrefs()
   const ds = useDataset()
+  const carAt = useParking((s) => s.car?.at ?? null)
   const [phase, setPhase] = useState<SetupStart>(start)
   const [home, setHome] = useState<LngLat | null>(prefs.home)
   /** What search found for home, until the pin is moved by hand. */
@@ -125,6 +127,7 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
     <div className={`app first-run fr-setup${overlay ? ' fr-overlay' : ''}`}>
       <MapView
         home={home}
+        center={carAt}
         onMap={setMap}
         frame={frame}
         bottomInset={300}

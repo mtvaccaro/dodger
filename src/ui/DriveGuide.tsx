@@ -23,7 +23,17 @@ import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import type { DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
-import { REASON_LABEL, fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
+import {
+  REASON_LABEL,
+  blockSpan,
+  fmtMeter,
+  fmtRule,
+  fmtStretchEnd,
+  fmtTime,
+  fmtWalk,
+  fmtWhen,
+  fmtWhenShort,
+} from './format.ts'
 
 type Props = {
   steps: DriveStep[]
@@ -145,7 +155,7 @@ export function DriveGuide({
                 <span className="stop-main">
                   {f.name}
                   <small>
-                    {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
+                    {[blockSpan(f), fmtWalk(s.walkMinutes)].filter(Boolean).join(' · ')}
                     {s.stops.every((x) => x.meter) && ' · metered'}
                   </small>
                 </span>
@@ -227,7 +237,13 @@ export function DriveGuide({
       {/* Left card on the left, right on the right, as the street is. Big enough to read from a dash mount. */}
       <div className={here ? 'side-cards now' : 'side-cards'}>
         {curbs.map((c) => (
-          <SideCard key={c.side} curb={c} aim={aim === c.side} now={now} />
+          <SideCard
+            key={c.side}
+            curb={c}
+            aim={aim === c.side}
+            now={now}
+            noSweep={!!(c.faceId && byId.get(c.faceId)?.noSweep)}
+          />
         ))}
       </div>
       {/* Notes about the block matter once you're on it; on the way they'd only push the map up. */}
@@ -391,18 +407,31 @@ const SPOKEN_UNIT: Record<string, string> = { hr: 'hour', hrs: 'hours', min: 'mi
  * nothing to look for. Read at a glance from a dash mount, so it's big, high contrast, and never relies on color alone:
  * the arrow and its place say which side, an icon and words say the state.
  */
-function SideCard({ curb: c, aim, now }: { curb: Curb; aim: boolean; now: Date }) {
+function SideCard({ curb: c, aim, now, noSweep }: { curb: Curb; aim: boolean; now: Date; noSweep: boolean }) {
   const side = c.side === 'left' ? 'Left' : 'Right'
   const Arrow = c.side === 'left' ? ArrowLeft : ArrowRight
   const hours = curbHours(c, now)
   const scored = c.state === 'best' || c.state === 'look' || c.state === 'worse'
-  const stay = hours != null ? stayParts(hours) : null
   const until = 'until' in c ? c.until : null
+  // No sweeping at all: no figure to show, since the city's 7-day limit still applies.
+  const stay = hours != null && !(noSweep && !until) ? stayParts(hours) : null
   // A legal side: how long it's good for, big, and until when. Anything else: why there's nothing to look for.
   const { main, hint } = stay
-    ? { main: '', hint: until ? `until ${fmtWhenShort(until, now).replace(/ (AM|PM)$/, '\u00a0$1')}` : 'no sweep for 45 days' }
+    ? {
+        main: '',
+        hint: until ? `until ${fmtWhenShort(until, now).replace(/ (AM|PM)$/, '\u00a0$1')}` : 'no sweep for 45 days',
+      }
     : scored
-      ? { main: 'Legal', hint: c.state === 'best' ? 'Look here' : c.state === 'look' ? 'Also good' : 'Backup' }
+      ? {
+          main: 'Legal',
+          hint: noSweep
+            ? 'no sweeping here'
+            : c.state === 'best'
+              ? 'Look here'
+              : c.state === 'look'
+                ? 'Also good'
+                : 'Backup',
+        }
       : curbText(c)
   const said = stay ? `good for ${stay[0]} ${SPOKEN_UNIT[stay[1]] ?? stay[1]}, ${hint}` : `${main}, ${hint}`
   return (

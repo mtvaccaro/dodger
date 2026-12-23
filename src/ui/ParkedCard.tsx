@@ -7,7 +7,7 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { BRAND, SCORE_COLOR } from './colors.ts'
-import { NO_SWEEP_LINE, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
+import { blockSpan, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -79,13 +79,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
         <p className="hint">{movedWhy(movedAsk, car.street ?? face?.name ?? null, car.deadline, new Date(now))}</p>
         <div className="row">
           <button onClick={() => answerCarMoved(false)}>It’s still there</button>
-          <button
-            className="primary"
-            onClick={() => {
-              answerCarMoved(true)
-              setAsking(true)
-            }}
-          >
+          <button className="primary" onClick={() => setAsking(true)}>
             Moved the car
           </button>
         </div>
@@ -93,13 +87,18 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       </>
     )
 
+  // Answered only once the ticket question is: Back from it goes back to "Did you move the car?".
+  const leave = (ticket: boolean) => {
+    if (movedAsk) answerCarMoved(true)
+    leaveSpot(ticket)
+  }
   if (asking)
     return (
       <>
         <h2>Did you get a ticket?</h2>
         <div className="row">
-          <button onClick={() => leaveSpot(true)}>Yes, ticketed</button>
-          <button className="primary" onClick={() => leaveSpot(false)}>
+          <button onClick={() => leave(true)}>Yes, ticketed</button>
+          <button className="primary" onClick={() => leave(false)}>
             No ticket
           </button>
         </div>
@@ -123,7 +122,9 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const next = alerts.delivered ? remindersFor(car).find((r) => r.at.getTime() > now) : undefined
 
   // A spot on a block side with no rules on file (or no signs at all): Dodger has no move time to give.
-  const noRules = !car.deadline && (!!car.noRules || face?.disqualified === 'noData' || face?.disqualified === 'notParking')
+  const noSweep = !!(face?.noSweep || car.noSweep)
+  const noRules =
+    !car.deadline && (!!car.noRules || face?.disqualified === 'noData' || face?.disqualified === 'notParking')
   const hero =
     stage === 'late' ? (
       <div className="move-hero late">
@@ -172,9 +173,9 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       </div>
     ) : (
       <div className="move-hero">
-        <span className="move-label">Good for</span>
-        <span className="move-big">45+ days</span>
-        <p>{face?.noSweep || car.noSweep ? `${NO_SWEEP_LINE}.` : 'No sweeping in the next 45 days.'}</p>
+        <span className="move-label">{noSweep ? 'Move time' : 'Good for'}</span>
+        <span className="move-big">{noSweep ? 'No sweeping' : '45+ days'}</span>
+        <p>{noSweep ? 'Park as long as the posted signs allow, up to 7 days.' : 'No sweeping in the next 45 days.'}</p>
       </div>
     )
 
@@ -210,7 +211,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             )}
           </span>
           <span>
-            {face ? `${face.from} → ${face.to}` : 'Parked'}
+            {(face && blockSpan(face)) || 'Parked'}
             {' · '}
             {sweep.next
               ? `sweeping ${fmtMoveTime(sweep.next.start, new Date(now))}–${fmtTime(sweep.next.end)}`
@@ -229,7 +230,12 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             Moved the car
           </button>
           {car.hasPhoto && (
-            <button className="ghost sign-photo-btn" aria-label="Sign photo" title="Sign photo" onClick={() => setShowPhoto(true)}>
+            <button
+              className="ghost sign-photo-btn"
+              aria-label="Sign photo"
+              title="Sign photo"
+              onClick={() => setShowPhoto(true)}
+            >
               <Camera size={18} />
             </button>
           )}
@@ -363,9 +369,15 @@ function MoveBig({ at, now }: { at: Date; now: number }) {
 /** Why Dodger thinks the car moved, in a line under the question. */
 function movedWhy(reason: MovedReason, street: string | null, deadline: Date | null, now: Date): string {
   if (reason === 'drive')
-    return street ? `You started a drive from ${street} and didn’t save a new spot.` : 'You started a drive and didn’t save a new spot.'
+    return street
+      ? `You started a drive from ${street} and didn’t save a new spot.`
+      : 'You started a drive and didn’t save a new spot.'
   if (reason === 'driving')
-    return street ? `You’re moving at driving speed, away from ${street}.` : 'You’re moving at driving speed, away from the car.'
+    return street
+      ? `You’re moving at driving speed, away from ${street}.`
+      : 'You’re moving at driving speed, away from the car.'
   const by = deadline ? ` by ${fmtMoveTime(deadline, now)}` : ''
-  return street ? `The car had to move off ${street}${by}. Dodger was closed then.` : `The car had to move${by}. Dodger was closed then.`
+  return street
+    ? `The car had to move off ${street}${by}. Dodger was closed then.`
+    : `The car had to move${by}. Dodger was closed then.`
 }

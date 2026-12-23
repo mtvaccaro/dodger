@@ -76,15 +76,17 @@ export type RouteChange = { id: string; label: string; icon: LucideIcon }
 /** `from`: Start found you already driving, away from the saved car; plan from there. */
 export type RevealChoice = { kind: 'start'; from?: LngLat } | { kind: 'cancel' } | { kind: 'change'; id: string }
 
-type Face = { id: string; pts: LngLat[]; left: boolean; d: number }
+type Face = { id: string; pts: LngLat[]; left: boolean; d: number; noSweep?: boolean }
 
 /** How long a block is good for, short enough for a tag on the map. */
-const goodFor = (h: number) =>
-  !isFinite(h)
-    ? 'Good for 45+ days'
-    : h >= 48
-      ? `Good for ${Math.floor(h / 24)}d`
-      : `Good for ${Math.max(1, Math.round(h))}h`
+const goodFor = (h: number, noSweep?: boolean) =>
+  noSweep
+    ? 'No sweeping'
+    : !isFinite(h)
+      ? 'Good for 45+ days'
+      : h >= 48
+        ? `Good for ${Math.floor(h / 24)}d`
+        : `Good for ${Math.max(1, Math.round(h))}h`
 
 const REASON: Record<LeftOut['why'], string> = {
   noParking: 'No parking',
@@ -98,8 +100,9 @@ const REASON: Record<LeftOut['why'], string> = {
 // names the blocks left out for having no rules on file.
 const devEmpty = import.meta.env.DEV && new URLSearchParams(location.search).get('norules') === 'route'
 
-/** Why a block is out, as its map tag says it: a block with no rules on file says that, not "No parking". */
-const reasonOf = (w: LeftOut) => (w.why === 'noParking' && w.rule === 'noData' ? REASON_LABEL.noData : REASON[w.why])
+/** Why a block is out, as its map tag says it: a side with no rules on file or not meant for parking says that, not "No parking". */
+const reasonOf = (w: LeftOut) =>
+  w.why === 'noParking' && (w.rule === 'noData' || w.rule === 'notParking') ? REASON_LABEL[w.rule] : REASON[w.why]
 const STEP_ICON: LucideIcon[] = [ScrollText, Radar, Ban, Trophy, RouteIcon]
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -156,7 +159,15 @@ export function RouteReveal({
       ds.blockFaces.flatMap((f) => {
         const d = haversineMeters(faceMidpoint(ds, f.segment), target)
         if (d > AREA_M) return []
-        return [{ id: f.id, pts: ds.segments[f.segment].nodes.map((n) => ds.nodes[n]), left: f.side === 'L', d }]
+        return [
+          {
+            id: f.id,
+            pts: ds.segments[f.segment].nodes.map((n) => ds.nodes[n]),
+            left: f.side === 'L',
+            d,
+            noSweep: f.noSweep,
+          },
+        ]
       }),
     [ds, target],
   )
@@ -195,11 +206,10 @@ export function RouteReveal({
     const best = explain
       ? kept
           .filter((f) => [start, target].every((q) => haversineMeters(q, f.pts[0]) > 150))
-          .map((face) => ({ face, label: goodFor(hours.get(face.id) ?? 0) }))
+          .map((face) => ({ face, label: goodFor(hours.get(face.id) ?? 0, byId.get(face.id)?.noSweep) }))
           .reduce<{ face: Face; label: string }[]>(
             (a, b) =>
-              a.length < 2 &&
-              a.every((x) => x.label !== b.label && haversineMeters(x.face.pts[0], b.face.pts[0]) > 180)
+              a.length < 2 && a.every((x) => x.label !== b.label && haversineMeters(x.face.pts[0], b.face.pts[0]) > 180)
                 ? [...a, b]
                 : a,
             [],
@@ -223,6 +233,7 @@ export function RouteReveal({
       driveMin: Math.max(1, Math.round(route.totalM / SEARCH_SPEED_MS / 60)),
       // The first stops are the best ones (bucket 1): how long they're good for.
       bestUntil: route.stops[0] ? route.stops[0].nextTicket : undefined,
+      bestNoSweep: !!route.stops[0] && !!byId.get(route.stops[0].faceId)?.noSweep,
     }
   }, [route, faces, ds, zones, start, target, explain])
 
@@ -638,10 +649,7 @@ export function RouteReveal({
   const rows: [string, string][] = explain
     ? [
         ['Reading every parking sign', `${n(signs, 0)} signs: sweeping, meters, no parking`],
-        [
-          'Finding blocks nearby',
-          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks nearby` : '',
-        ],
+        ['Finding blocks nearby', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks nearby` : ''],
         ['Crossing off blocks in red', facts ? `${out} ${out === '1' ? 'block is' : 'blocks are'} out${reasons}` : ''],
         [
           'Ranking the rest in green',
@@ -654,7 +662,10 @@ export function RouteReveal({
       ]
     : [
         ['Reading parking signs', `${n(signs, 0)} signs`],
-        ['Checking blocks in your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : ''],
+        [
+          'Checking blocks in your walk',
+          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : '',
+        ],
         [
           'Ruling out what won’t work',
           facts
@@ -697,7 +708,9 @@ export function RouteReveal({
                 {facts.bestUntil !== undefined &&
                   (facts.bestUntil
                     ? ` The best blocks are good until ${fmtWhen(facts.bestUntil)}.`
-                    : ' The best blocks are good for 45+ days.')}
+                    : facts.bestNoSweep
+                      ? ' The best blocks have no sweeping.'
+                      : ' The best blocks are good for 45+ days.')}
               </p>
             </>
           ) : (

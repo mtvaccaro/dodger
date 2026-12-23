@@ -206,6 +206,18 @@ if (import.meta.env.DEV && typeof location !== 'undefined') {
     pending = { reason, denied: q.get('geo') === 'denied', resolve: () => {} }
 }
 
+/** Where the phone is, from one quick fix, only when location is already allowed (never asks); else null. */
+export function quietFix(): Promise<LngLat | null> {
+  if (state !== 'granted') return Promise.resolve(null)
+  return new Promise((done) =>
+    navigator.geolocation.getCurrentPosition(
+      (pos) => done([pos.coords.longitude, pos.coords.latitude]),
+      () => done(null),
+      { maximumAge: 60_000, timeout: 5_000 },
+    ),
+  )
+}
+
 /** Farther than this from the car on Start, and Dodger checks you're at it: the guide follows the phone. */
 export const AT_CAR_M = 150
 

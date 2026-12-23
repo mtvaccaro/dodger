@@ -42,6 +42,7 @@ import {
   DATA_NOTE,
   NO_SWEEP_LINE,
   REASON_LABEL,
+  blockSpan,
   fmtMeter,
   fmtRule,
   fmtRunway,
@@ -1051,7 +1052,7 @@ export function Home() {
         id: 'lap-demo',
         at,
         faceId: face.id,
-        place: `${face.name}, ${face.from} → ${face.to}`,
+        place: [face.name, blockSpan(face)].filter(Boolean).join(', '),
         parkedAt: new Date(),
         deadline: stop.nextTicket,
         deadlineKind: null,
@@ -1329,7 +1330,13 @@ export function Home() {
             <>
               <h2>{face.name}</h2>
               <p className="hint">
-                {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} side · {fmtWalk(info.minutes)}
+                {[
+                  blockSpan(face),
+                  `${ds ? curbCompass(ds, face) : face.side === 'L' ? 'left' : 'right'} side`,
+                  fmtWalk(info.minutes),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
               {stop && <StopDetail stop={stop} face={face} />}
               {face.noSweep && (
@@ -1359,7 +1366,11 @@ export function Home() {
                 </button>
               </div>
               {reporting && (
-                <ReportSheet place={faceLabel(reporting)} faceId={reporting.id} onClose={() => setReporting(null)} />
+                <ReportSheet
+                  place={faceLabel(reporting, ds ? curbCompass(ds, reporting) : undefined)}
+                  faceId={reporting.id}
+                  onClose={() => setReporting(null)}
+                />
               )}
             </>
           ) : route && panel === 'options' ? (
@@ -1441,7 +1452,7 @@ export function Home() {
             <>
               <h2>{carFace?.name ?? 'Your spot'}</h2>
               <p className="hint">
-                {carFace ? `${carFace.from} → ${carFace.to}` : car.place}
+                {carFace ? blockSpan(carFace) || car.place : car.place}
                 {carSide && ` · ${carSide} side`}
               </p>
               <button onClick={() => setMapOpen(false)}>Back</button>

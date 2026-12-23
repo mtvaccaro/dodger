@@ -17,6 +17,11 @@ const DATE_TIME = new Intl.DateTimeFormat('en-US', {
 })
 const TIME = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
 
+/** "3rd Street → 4th Street", or just the one cross street when the block has only one. */
+export function blockSpan(f: { from: string; to: string }): string {
+  return f.from && f.to ? `${f.from} → ${f.to}` : f.from || f.to
+}
+
 /** "Thu 11:30 AM" within a week, otherwise "Thu, Jan 7, 11:30 AM". */
 export function fmtWhen(d: Date | null, now = new Date()): string {
   if (!d) return 'not in the next 45 days'
