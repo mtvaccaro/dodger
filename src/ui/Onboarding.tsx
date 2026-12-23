@@ -5,6 +5,7 @@ import type { Dataset } from '../engine/types.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { useParking, type ParkedCar } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
+import { accountsAvailable } from './account.ts'
 import { track } from './analytics.ts'
 import { MUTED } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, ensureSpot, streetsPending } from './dataset.ts'
@@ -61,6 +62,9 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   /** Where a GPS fix put the car, for the map to fly to; taps on the map leave the camera alone. */
   const [fix, setFix] = useState<LngLat | null>(null)
   const [saved, setSaved] = useState<ParkedCar | null>(null)
+  // Welcome mentions the free day once, where the server offers accounts (the wall comes after it; accountGate.ts).
+  const [accounts, setAccounts] = useState(false)
+  useEffect(() => void accountsAvailable().then(setAccounts), [])
 
   // The walkthrough funnel: started, each step seen and finished, then done.
   const startedAt = useRef(0)
@@ -224,6 +228,9 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
                 </li>
               </ul>
               <div className="fr-grow" />
+              {accounts && (
+                <p className="hint small fr-fine">Free for a day with no account. After that, sign in with a free account.</p>
+              )}
               <p className="hint small fr-fine">
                 Your GPS track stays on this phone.{' '}
                 <button className="text-link" onClick={() => setPrivacy(true)}>
@@ -292,7 +299,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             <ChevronRight size={18} />
           </button>
           <div className="fr-grow" />
-          <p className="hint small">Dodger finds your block on this phone. Signed in, the spot you save goes to your account.</p>
+          <p className="hint small">Dodger finds your block on this phone.</p>
           <button
             className="ghost small"
             onClick={() => {

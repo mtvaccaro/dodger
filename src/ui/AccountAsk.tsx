@@ -132,7 +132,7 @@ export function AccountAsk({
                 <h1 id="account-ask-title">Keep your spot on every phone</h1>
                 <p>
                   Sign in with your email. Your spot, moves and settings are saved to your Dodger account and come back
-                  if you clear Safari or switch phones.
+                  if you clear this browser or switch phones.
                 </p>
                 {betaNotice && (
                   <p>
@@ -232,7 +232,7 @@ export function AccountAsk({
               ? parked
                 ? 'Your parked spot, its reminders, Stats and You work without an account.'
                 : 'The map and each block’s rules work without an account.'
-              : 'Sign photos stay on this phone unless you send them.'}
+              : 'No password. Dodger emails you a code each time you sign in.'}
           </p>
         )}
       </form>
