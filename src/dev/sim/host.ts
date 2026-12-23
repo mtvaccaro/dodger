@@ -38,7 +38,7 @@ const saved: HostSaved = (() => {
       at: nyToEpoch('2027-01-05T08:00'),
       carSaved: true,
       firstBuild: false,
-      autoplay: true,
+      autoTap: false,
     },
     presets: [],
     preset: p.name,
@@ -94,12 +94,23 @@ function renderPresets() {
     a.classList.toggle('current', p.name === saved.preset)
     a.addEventListener('click', () => {
       saved.preset = p.name
-      prepare(a, p.car, p.home)
+      // A new car spot and home in the neighborhood each time: the app saves the car on the nearest block with rules.
+      const car = jitter(p.car, 0, 350)
+      prepare(a, car, jitter(car, 250, 550))
       renderSetup()
+      map?.fit([setup.car, setup.home])
     })
     box.append(a)
   }
   $<HTMLButtonElement>('delPreset').disabled = !saved.presets.some((p) => p.name === saved.preset)
+}
+/** A random point `min` to `max` m from `p`. */
+function jitter(p: LngLat, min: number, max: number): LngLat {
+  const d = min + Math.sqrt(Math.random()) * (max - min)
+  const a = Math.random() * 2 * Math.PI
+  const lat = p[1] + (Math.cos(a) * d) / 111_320
+  const lng = p[0] + (Math.sin(a) * d) / (111_320 * Math.cos((p[1] * Math.PI) / 180))
+  return [Math.round(lng * 1e6) / 1e6, Math.round(lat * 1e6) / 1e6]
 }
 $<HTMLAnchorElement>('openCustom').addEventListener('click', (e) =>
   prepare(e.currentTarget as HTMLAnchorElement, setup.car, setup.home),
@@ -138,12 +149,12 @@ function renderSetup() {
   $<HTMLInputElement>('when').value = epochToNy(setup.at)
   $<HTMLInputElement>('carSaved').checked = setup.carSaved
   $<HTMLInputElement>('firstBuild').checked = setup.firstBuild
-  $<HTMLInputElement>('autoplay').checked = setup.autoplay
+  $<HTMLInputElement>('autoTap').checked = setup.autoTap
   $<HTMLSelectElement>('speed').value = String(saved.rate ?? 5)
   map?.markers()
   persist()
 }
-for (const id of ['walk', 'mode', 'view', 'when', 'carSaved', 'firstBuild', 'autoplay'] as const)
+for (const id of ['walk', 'mode', 'view', 'when', 'carSaved', 'firstBuild', 'autoTap'] as const)
   $(id).addEventListener('change', () => {
     setup.walk = Number($<HTMLSelectElement>('walk').value) as 5 | 10 | 15
     setup.mode = $<HTMLSelectElement>('mode').value as 'max' | 'quick'
@@ -152,7 +163,7 @@ for (const id of ['walk', 'mode', 'view', 'when', 'carSaved', 'firstBuild', 'aut
     if (when) setup.at = nyToEpoch(when)
     setup.carSaved = $<HTMLInputElement>('carSaved').checked
     setup.firstBuild = $<HTMLInputElement>('firstBuild').checked
-    setup.autoplay = $<HTMLInputElement>('autoplay').checked
+    setup.autoTap = $<HTMLInputElement>('autoTap').checked
     renderSetup()
   })
 $('nowBtn').addEventListener('click', () => {

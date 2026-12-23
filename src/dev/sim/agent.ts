@@ -73,7 +73,7 @@ export async function installSimAgent() {
   const car = connect(api, setup)
   const ready = () => {
     api.markReady()
-    if (fresh && setup.autoplay) car.play()
+    car.begin(!!setup.autoTap)
   }
   if (fresh && setup.carSaved) void placeCar(api, setup, ready)
   else ready()

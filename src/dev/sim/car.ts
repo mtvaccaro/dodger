@@ -64,6 +64,8 @@ export function createCar(api: CarApi) {
     waitedS: 0,
   }
   const log = (message: string) => api.log('sim', { message })
+  /** Tap Find a spot and Start driving for the driver (off: the driver taps them, as Matt does). */
+  let autoTap = false
   let fpsSamples: number[] = []
   let routeKey = 0
   let lastRoute: Route | null = null
@@ -127,11 +129,18 @@ export function createCar(api: CarApi) {
     // Before the car moves, it sits where the app saved it.
     if (!v.playing && v.mode === 'waiting' && st.car) v.pos = st.car
     if (!v.pos) v.pos = st.car
-    const dt = v.playing ? dtReal * api.rate() : 0
+    // The driver is saving a spot (Parked here, or "Parked on…?"): the car waits; Still driving drives on.
+    const parking = !!st.home && st.home.parking !== 'none'
+    const dt = v.playing && !parking ? dtReal * api.rate() : 0
     let speed = 0
+    // The drive ended in the app (Save spot, End): the car stays where it is.
+    if (v.mode === 'route' && v.route && !appRoute && st.home && !st.home.reveal) {
+      v.mode = 'stopped'
+      v.route = null
+    }
 
     if (v.playing && v.mode === 'waiting' && !v.manual) {
-      if (st.home?.revealReady) api.start()
+      if (autoTap && st.home?.revealReady) api.start()
       if (appRoute) followRoute(appRoute)
     }
     if (v.mode === 'route' && !v.manual && appRoute && appRoute !== v.route) followRoute(appRoute)
@@ -183,10 +192,16 @@ export function createCar(api: CarApi) {
     if (v.manual) return
     if (v.mode === 'stopped' && !v.leftRoute && v.route) v.mode = 'route'
     const h = api.state().home
-    if (!h?.route && !h?.reveal) {
+    if (autoTap && !h?.route && !h?.reveal) {
       api.find()
       log('Play: Find a spot first')
     }
+  }
+
+  /** The scenario is set up: the car is ready to drive as soon as a drive starts in the app. */
+  function begin(tap: boolean) {
+    autoTap = tap
+    play()
   }
 
   async function turnOff(lengthM: number, label: string, followNew: boolean) {
@@ -343,6 +358,7 @@ export function createCar(api: CarApi) {
     tick,
     command,
     play,
+    begin,
     status() {
       const route = api.state().home?.route ?? null
       return {

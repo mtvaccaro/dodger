@@ -50,8 +50,8 @@ export type SimSetup = {
   carSaved: boolean
   /** The first route build, the long one that explains itself. */
   firstBuild: boolean
-  /** Find a spot, tap Start driving and drive the route as soon as the app is up. */
-  autoplay: boolean
+  /** Tap Find a spot and Start driving by itself; otherwise the driver taps them and the car drives once the drive starts. */
+  autoTap: boolean
 }
 
 export type SimEvent = { type: string; t: number; real: number; data?: Record<string, unknown> }
