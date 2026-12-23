@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 // E2E_PORT lets parallel checkouts run their own preview server.
 const port = Number(process.env.E2E_PORT ?? 4173)
+/** The drive simulator runs on its own build (DODGER_SIM=1, in dist-sim/), one port up. */
+const simPort = port + 1
 
 const shared = {
   baseURL: `http://localhost:${port}`,
@@ -30,11 +32,32 @@ export default defineConfig({
     { name: 'android-chrome', testMatch: 'devices.spec.ts', use: { ...devices['Pixel 7'], ...shared } },
     // Accounts with /api faked in the browser (e2e/accounts.spec.ts).
     { name: 'accounts', testMatch: 'accounts.spec.ts', use: { ...devices['Pixel 7'], ...shared } },
+    // The drive simulator (sim.html), on a laptop-sized screen, against a DODGER_SIM=1 build (e2e/sim.spec.ts).
+    {
+      name: 'sim',
+      testMatch: 'sim.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        timezoneId: 'America/New_York',
+        baseURL: `http://localhost:${simPort}`,
+        serviceWorkers: 'block',
+      },
+    },
   ],
-  webServer: {
-    command: `npm run build && npx vite preview --port ${port} --strictPort`,
-    port,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `npm run build && npx vite preview --port ${port} --strictPort`,
+      port,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    // The same app with the simulator's hooks compiled in, as a Vercel preview build has them.
+    {
+      command: `DODGER_SIM=1 npx vite build --outDir dist-sim/app --emptyOutDir && npx vite preview --outDir dist-sim/app --port ${simPort} --strictPort --bypass-lock`,
+      port: simPort,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+  ],
 })

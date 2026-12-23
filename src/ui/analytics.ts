@@ -1,4 +1,5 @@
 import { deviceId, uuid } from './device.ts'
+import { simActive, simEvent } from '../dev/sim/bus.ts'
 import { useSession } from '../store/session.ts'
 import { browser, isStandalone, platform } from './platform.ts'
 
@@ -123,6 +124,8 @@ export function firstSeen(): number {
  * addresses go in event properties. Without a token (local dev) events go to the console.
  */
 export function track(event: TrackEvent, props: Props = {}) {
+  // The drive simulator logs events instead of sending them, so simulated drives stay out of Mixpanel.
+  if (__SIM__ && simActive()) return simEvent('track', { event, ...props })
   // Analytics must never take the app down with it.
   try {
     send(event, props)
@@ -200,7 +203,19 @@ function send(event: TrackEvent, props: Props) {
   void mixpanel().then((mp) => {
     if (mp) return mp.track(event, { ...properties, time })
     // The SDK didn't load (blocked, say): post straight to the ingestion API instead.
-    const body = { event, properties: { token: TOKEN, distinct_id: accountUserId() ?? deviceId(), $device_id: deviceId(), time, $insert_id: uuid(), platform, browser, ...properties } }
+    const body = {
+      event,
+      properties: {
+        token: TOKEN,
+        distinct_id: accountUserId() ?? deviceId(),
+        $device_id: deviceId(),
+        time,
+        $insert_id: uuid(),
+        platform,
+        browser,
+        ...properties,
+      },
+    }
     return fetch('https://api-js.mixpanel.com/track', {
       method: 'POST',
       keepalive: true,

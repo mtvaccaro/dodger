@@ -12,8 +12,12 @@ import { useSession } from './store/session.ts'
 import { afterRemoteChange, syncReminders } from './ui/parkActions.ts'
 import { startTrialClock } from './ui/account.ts'
 
+// The drive simulator (sim.html) runs the app in a frame with `?sim`: it takes over GPS and the clock before anything
+// renders. Dev server and Vercel previews only; compiled out of production builds.
+const simulated = __SIM__ && new URLSearchParams(location.search).has('sim')
+if (simulated) await (await import('./dev/sim/agent.ts')).installSimAgent()
 // Under `npm run dev`, /gps.html can stand in for GPS. Not in production builds.
-if (import.meta.env.DEV) installMockGps()
+if (import.meta.env.DEV && !simulated) installMockGps()
 if (import.meta.env.DEV) seedDriveLink()
 if (import.meta.env.DEV) seedStats()
 watchForUpdates()

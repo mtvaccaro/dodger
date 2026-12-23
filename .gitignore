@@ -1,6 +1,8 @@
 node_modules/
 dist/
+dist-sim/
 dev-dist/
+dist-sim/
 data/raw/
 data/out/
 .DS_Store

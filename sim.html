@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Dodger: drive simulator</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0b1118;
+        color: #e5e7eb;
+        font:
+          14px/1.35 system-ui,
+          sans-serif;
+      }
+      body {
+        display: grid;
+        grid-template-columns: 360px 1fr auto;
+        height: 100dvh;
+      }
+      #panel {
+        overflow-y: auto;
+        padding: 12px;
+        background: #111a24;
+        border-right: 1px solid #1f2b38;
+      }
+      #mapCol {
+        position: relative;
+      }
+      #map {
+        position: absolute;
+        inset: 0;
+      }
+      #phone {
+        display: flex;
+        align-items: center;
+        padding: 12px;
+      }
+      #frame {
+        width: 390px;
+        height: min(844px, calc(100dvh - 24px));
+        border: 0;
+        border-radius: 28px;
+        background: #000;
+        box-shadow: 0 0 0 6px #1f2b38;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0;
+      }
+      details {
+        margin: 10px 0;
+        border-radius: 12px;
+        background: #0e161f;
+        padding: 8px 10px;
+      }
+      summary {
+        font-weight: 600;
+        cursor: pointer;
+        padding: 2px 0;
+      }
+      label {
+        display: block;
+        color: #9ca3af;
+        font-size: 12px;
+        margin: 8px 0 3px;
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .row > input[type='search'],
+      .row > select {
+        flex: 1;
+        min-width: 0;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        border-radius: 9px;
+        border: 1px solid #2c3a4a;
+        background: #0b1118;
+        color: #e5e7eb;
+        padding: 7px 10px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button.primary {
+        background: #f5c518;
+        border-color: #f5c518;
+        color: #111;
+        font-weight: 600;
+      }
+      button.on {
+        background: #2563eb;
+        border-color: #2563eb;
+      }
+      input[type='range'] {
+        width: 100%;
+        padding: 0;
+      }
+      input[type='checkbox'] {
+        padding: 0;
+      }
+      .check {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        color: #d1d5db;
+        font-size: 13px;
+        margin: 6px 0;
+      }
+      .muted {
+        color: #9ca3af;
+        font-size: 12px;
+      }
+      .coords {
+        color: #9ca3af;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #results {
+        margin: 4px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      #results button {
+        width: 100%;
+        text-align: left;
+        border-radius: 6px;
+        margin-top: 3px;
+        font-size: 13px;
+      }
+      #status {
+        margin: 8px 0;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: #16212d;
+        font-size: 13px;
+      }
+      #summary {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 3px 10px;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #summary dt {
+        color: #9ca3af;
+      }
+      #summary dd {
+        margin: 0;
+      }
+      #log {
+        max-height: 260px;
+        overflow-y: auto;
+        font:
+          11px/1.4 ui-monospace,
+          monospace;
+        margin-top: 8px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      #log .error {
+        color: #f87171;
+      }
+      #log .key {
+        color: #fde68a;
+      }
+      .marker {
+        font-size: 22px;
+        line-height: 1;
+        filter: drop-shadow(0 1px 2px #000);
+      }
+      .vehicle {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #38bdf8;
+        border: 3px solid #fff;
+        box-shadow: 0 0 0 2px #0008;
+      }
+      #sheetToggle,
+      #mapSlot {
+        display: none;
+      }
+      /* Phone: the app fills the screen, and the controls sit in a sheet over its top. */
+      @media (max-width: 899px) {
+        body {
+          display: block;
+        }
+        #mapCol {
+          display: none;
+        }
+        #phone {
+          position: fixed;
+          inset: 0;
+          padding: 0;
+        }
+        #frame {
+          width: 100%;
+          height: 100%;
+          border-radius: 0;
+          box-shadow: none;
+        }
+        #panel {
+          position: fixed;
+          z-index: 2;
+          left: 0;
+          right: 0;
+          top: 0;
+          max-height: 70dvh;
+          padding: calc(env(safe-area-inset-top) + 8px) 10px 10px;
+          border: 0;
+          border-bottom: 1px solid #2c3a4a;
+          box-shadow: 0 6px 24px #000a;
+        }
+        body.collapsed #panel .body {
+          display: none;
+        }
+        #sheetToggle {
+          display: inline-block;
+          margin-left: auto;
+        }
+        #mapSlot {
+          display: block;
+          position: relative;
+          height: 220px;
+          border-radius: 10px;
+          overflow: hidden;
+          margin-top: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside id="panel">
+      <div class="row">
+        <h1>Drive simulator</h1>
+        <button id="sheetToggle" type="button">Hide</button>
+      </div>
+      <div id="status">Set a car and a home, then Load in app.</div>
+      <div class="row" id="quick">
+        <button id="find" type="button">Find a spot</button>
+        <button id="play" type="button" class="primary">Play</button>
+        <select id="speed" aria-label="Speed">
+          <option value="1">1x</option>
+          <option value="2">2x</option>
+          <option value="5" selected>5x</option>
+          <option value="10">10x</option>
+        </select>
+        <button id="wrong" type="button">Wrong turn</button>
+        <button id="park" type="button">Park here</button>
+      </div>
+      <div class="body">
+        <details id="setupBox" open>
+          <summary>Setup</summary>
+          <label for="preset">Preset</label>
+          <div class="row">
+            <select id="preset"></select>
+            <button id="savePreset" type="button">Save as preset</button>
+            <button id="delPreset" type="button">Delete</button>
+          </div>
+          <div id="mapSlot"></div>
+          <label>Car</label>
+          <div class="row">
+            <input id="carSearch" type="search" placeholder="Search an address or place" />
+            <button id="carPick" type="button">Pick on map</button>
+          </div>
+          <div id="carAt" class="coords"></div>
+          <label>Home (the destination)</label>
+          <div class="row">
+            <input id="homeSearch" type="search" placeholder="Search an address or place" />
+            <button id="homePick" type="button">Pick on map</button>
+          </div>
+          <div id="homeAt" class="coords"></div>
+          <ul id="results"></ul>
+          <div class="row">
+            <div>
+              <label for="walk">Walk home</label>
+              <select id="walk">
+                <option value="5">5 min</option>
+                <option value="10">10 min</option>
+                <option value="15">15 min</option>
+              </select>
+            </div>
+            <div>
+              <label for="mode">Route</label>
+              <select id="mode">
+                <option value="max">Longest stay</option>
+                <option value="quick">At least 24 h</option>
+              </select>
+            </div>
+            <div>
+              <label for="view">Drive view</label>
+              <select id="view">
+                <option value="3d">3D</option>
+                <option value="map">Map</option>
+              </select>
+            </div>
+          </div>
+          <label for="when">Date and time (New York)</label>
+          <div class="row">
+            <input id="when" type="datetime-local" />
+            <button id="nowBtn" type="button">Now</button>
+          </div>
+          <label class="check"><input id="carSaved" type="checkbox" checked /> Save the car there first</label>
+          <label class="check"><input id="firstBuild" type="checkbox" /> First route build (the long one)</label>
+          <label class="check"
+            ><input id="autoStart" type="checkbox" checked /> Play starts the drive from the route reveal</label
+          >
+          <div class="row"><button id="load" type="button" class="primary">Load in app</button></div>
+        </details>
+        <details id="driveBox" open>
+          <summary>Drive</summary>
+          <label for="scrub">Along the route</label>
+          <input id="scrub" type="range" min="0" max="1000" value="0" />
+          <div class="row" style="margin-top: 6px">
+            <button id="start" type="button">Start</button>
+            <button id="detour" type="button">Detour</button>
+            <button id="walkAway" type="button">Walk away</button>
+            <button id="toCar" type="button">Back to the car</button>
+          </div>
+          <p class="muted">
+            Wrong turn leaves the route at the next corner and takes the app’s new route as soon as it comes. Detour
+            drives 900 m off the route first, ignoring the app. Park here stops the car: the app asks “Parked on…?”
+            after 90 s of sim time (18 s at 5x). Walk away walks off from where the car stopped.
+          </p>
+        </details>
+        <details id="logBox" open>
+          <summary>What happened</summary>
+          <dl id="summary"></dl>
+          <div class="row" style="margin-top: 8px">
+            <button id="copy" type="button">Copy log</button>
+            <button id="clear" type="button">Clear</button>
+          </div>
+          <div id="log"></div>
+        </details>
+      </div>
+    </aside>
+    <main id="mapCol"><div id="map"></div></main>
+    <section id="phone"><iframe id="frame" title="Dodger"></iframe></section>
+    <script type="module" src="/src/dev/sim/host.ts"></script>
+  </body>
+</html>

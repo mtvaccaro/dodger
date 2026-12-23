@@ -6,6 +6,7 @@ import { DEFAULT_ROUTE, type Route, type RouteParams } from '../engine/router.ts
 import type { Prefs } from '../store/prefs.ts'
 import type { PlanRequest, PlanResponse, WarmRequest } from '../worker/protocol.ts'
 import { ensureArea } from './dataset.ts'
+import { simEvent } from '../dev/sim/bus.ts'
 
 let worker: Worker | null = null
 let nextId = 1
@@ -91,13 +92,21 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
     params: routeParams(prefs, input),
   }
   // The main thread needs the same streets the worker plans on, to draw the route and name its blocks.
-  return ensureArea([home, req.params.start]).then(
+  const t0 = performance.now()
+  const planned = ensureArea([home, req.params.start]).then(
     () =>
       new Promise<Route>((resolve, reject) => {
         waiting.set(req.id, { resolve, reject })
         getWorker().postMessage(req)
       }),
   )
+  if (__SIM__)
+    planned.then(
+      (r) =>
+        simEvent('plan', { ms: Math.round(performance.now() - t0), stops: r.stops.length, m: Math.round(r.totalM) }),
+      (e) => simEvent('plan_failed', { ms: Math.round(performance.now() - t0), error: String(e?.message ?? e) }),
+    )
+  return planned
 }
 
 /** What a one-tap start uses: park near home, longest stay, driving now. */
