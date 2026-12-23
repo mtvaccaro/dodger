@@ -32,6 +32,6 @@ export async function prepareSignPhoto(photo: Blob): Promise<Blob> {
 
 /** The block's rules as the app showed them on Save spot, for checking the photo against. */
 export function rulesShown(face: BlockFace) {
-  if (face.disqualified === 'noData') return 'No sign data'
+  if (face.disqualified === 'noData') return 'No rules on file'
   return face.rules.length ? face.rules.map(fmtRule).join('; ') : 'No rules on file'
 }

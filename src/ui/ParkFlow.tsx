@@ -136,7 +136,7 @@ export function ParkFlow({
                   <b>{capitalize(label)} side</b>
                   <span>
                     {f.disqualified === 'noData'
-                      ? 'No sign data'
+                      ? REASON_LABEL.noData
                       : f.disqualified === 'notParking'
                         ? 'Not a place to park'
                       : f.disqualified
@@ -151,19 +151,19 @@ export function ParkFlow({
           </div>
         </div>
       )}
-      {face.disqualified && face.disqualified !== 'noData' && face.disqualified !== 'notParking' && (
+      {confirmed && face.disqualified && face.disqualified !== 'noData' && face.disqualified !== 'notParking' && (
         <Callout tone="alert" icon={TriangleAlert} title="Parking here may not be legal">
           Dodger has it as {REASON_LABEL[face.disqualified].toLowerCase()}. Check the signs before you leave the car.
         </Callout>
       )}
-      {face.disqualified === 'notParking' && (
+      {confirmed && face.disqualified === 'notParking' && (
         <Callout tone="alert" icon={TriangleAlert} title="Parking here may not be legal">
           No signs on file, and it may not be a parking spot. Dodger won’t set a move time or remind you.
         </Callout>
       )}
-      {face.disqualified === 'noData' && (
-        <Callout tone="warn" icon={FileQuestion} title="No sign data for this block">
-          Check the signs yourself. Dodger won't set a move time or remind you.
+      {confirmed && face.disqualified === 'noData' && (
+        <Callout tone="warn" icon={FileQuestion} title={`${REASON_LABEL.noData} for this side`}>
+          Check the sign before you leave the car. Dodger can’t set a move time here, so there are no reminders.
         </Callout>
       )}
       {preview && !face.disqualified && !choices.length && (

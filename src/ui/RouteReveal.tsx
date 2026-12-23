@@ -13,6 +13,7 @@ import type { Dataset } from '../engine/types.ts'
 import type { ZoneLimits } from '../engine/zones.ts'
 import { BRAND, CANVAS_FONT as FONT } from './colors.ts'
 import { faceMidpoint } from './dataset.ts'
+import { REASON_LABEL } from './format.ts'
 
 /**
  * The route being built, played out on the map itself. Planning takes well under a second, but a drive is a lot to
@@ -92,6 +93,12 @@ const REASON: Record<LeftOut['why'], string> = {
   painted: 'You ruled it out',
   checked: 'Checked',
 }
+// Dev only: `?norules=route` shows the route review as if no block within the walk could be offered, to see how it
+// names the blocks left out for having no rules on file.
+const devEmpty = import.meta.env.DEV && new URLSearchParams(location.search).get('norules') === 'route'
+
+/** Why a block is out, as its map tag says it: a block with no rules on file says that, not "No parking". */
+const reasonOf = (w: LeftOut) => (w.why === 'noParking' && w.rule === 'noData' ? REASON_LABEL.noData : REASON[w.why])
 const STEP_ICON: LucideIcon[] = [ScrollText, Radar, Ban, Trophy, RouteIcon]
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -163,8 +170,8 @@ export function RouteReveal({
       .filter((f) => !!f)
     const why = Object.entries(route.leftOut ?? {}).filter(([, w]) => w.why !== 'checked')
     const ruled = why
-      .map(([id, w]) => ({ face: byId.get(id), why: w.why }))
-      .filter((r): r is { face: Face; why: LeftOut['why'] } => !!r.face)
+      .map(([id, w]) => ({ face: byId.get(id), why: reasonOf(w) }))
+      .filter((r): r is { face: Face; why: string } => !!r.face)
       .sort((a, b) => a.face.d - b.face.d)
     // A few ruled-out curbs get a tag saying why.
     // Not on top of the car or home, whose markers sit above the scene; different reasons first, spread apart.
@@ -174,7 +181,9 @@ export function RouteReveal({
     for (const r of open) if (tags.length < 3 && apart(r) && !tags.some((t) => t.why === r.why)) tags.push(r)
     for (const r of open) if (tags.length < 3 && !tags.includes(r) && apart(r)) tags.push(r)
     const tally = new Map<string, number>()
-    for (const [, w] of why) tally.set(REASON[w.why], (tally.get(REASON[w.why]) ?? 0) + 1)
+    for (const [, w] of why) tally.set(reasonOf(w), (tally.get(reasonOf(w)) ?? 0) + 1)
+    // Block sides in the walk left out only because nothing is on file for them, so an empty route can say why.
+    const noRules = route.noRules ?? 0
     const reasons = [...tally]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 2)
@@ -203,11 +212,12 @@ export function RouteReveal({
       tags,
       best,
       reasons,
+      noRules,
       reachM,
       // Stretches of the drive that never cross themselves, drawn in order so later passes go over earlier ones.
       layers: overpassLayers(route.polyline, 0, route.totalM),
       startsOn: steps[0]?.via[0] ?? null,
-      stops: steps.length,
+      stops: devEmpty ? 0 : steps.length,
     }
   }, [route, faces, ds, zones, start, target, explain])
 
@@ -486,7 +496,7 @@ export function RouteReveal({
         const at = STEPS[2] + 0.13 * (pl.ruled.indexOf(rr) / n) + 0.01 * i
         const a = ph(p, at, at + 0.03) * (1 - ph(p, STEPS[3] + 0.02, STEPS[3] + 0.06))
         const mid = P(rr.face.pts[Math.floor(rr.face.pts.length / 2)] ?? rr.face.pts[0])
-        pill(mid[0], mid[1], REASON[rr.why], RED, a * out, easeOut(ph(p, at, at + 0.04)))
+        pill(mid[0], mid[1], rr.why, RED, a * out, easeOut(ph(p, at, at + 0.04)))
       })
       // First build: the best blocks say how long they're good for while they're ranked.
       pl.best.forEach((b, i) => {
@@ -677,7 +687,12 @@ export function RouteReveal({
               </p>
             )
           ) : (
-            <p className="reveal-summary">No legal spots within your walk. Try one of the changes below.</p>
+            <p className="reveal-summary">
+              No legal spots within your walk.
+              {facts.noRules > 0 &&
+                ` ${facts.noRules.toLocaleString()} ${facts.noRules === 1 ? 'block side has' : 'block sides have'} no rules on file, so Dodger leaves ${facts.noRules === 1 ? 'it' : 'them'} out.`}{' '}
+              Try one of the changes below.
+            </p>
           )}
           <div className="reveal-changes" role="group" aria-label="Change the route">
             {changes.map((c) => (

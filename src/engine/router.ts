@@ -112,6 +112,8 @@ export type Route = {
   deadheadM: number
   /** Why each curb on a driven block that isn't a stop was left out. Older saved routes lack it. */
   leftOut?: Record<string, LeftOut>
+  /** Block sides within the walk left out only because no rules are on file for them. Older saved routes lack it. */
+  noRules?: number
 }
 
 /** Why a curb isn't worth a look: no parking there, too little curb, too far, or legal only briefly. */
@@ -540,5 +542,10 @@ export function planRoute(
     totalM: Math.round(totalM),
     deadheadM: Math.round(deadheadM),
     leftOut,
+    noRules: ds.blockFaces.filter((f) => {
+      const w = walk.get(f.id)
+      const reach = !!w && w.zone !== 'out' && (w.zone !== 'red' || params.includeRed || w.paint === 'always')
+      return f.disqualified === 'noData' && reach
+    }).length,
   }
 }

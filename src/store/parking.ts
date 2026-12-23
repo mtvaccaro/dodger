@@ -35,6 +35,8 @@ export type ParkedCar = {
   street?: string
   /** When the sweep that sets the deadline ends, for "swept 9:00–10:30 AM". */
   sweepEnd?: Date | null
+  /** Saved on a block side with no rules on file: no deadline because nothing is known, not because nothing applies. */
+  noRules?: boolean
 }
 
 export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }

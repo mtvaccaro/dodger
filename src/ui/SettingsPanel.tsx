@@ -1,4 +1,5 @@
 import { ChevronRight, UserRound } from 'lucide-react'
+import { DATA_NOTE } from './format.ts'
 import { useSession } from '../store/session.ts'
 import { Callout } from './Callout.tsx'
 import { useRef, useState } from 'react'
@@ -133,6 +134,10 @@ export function SettingsPanel({
           </button>
         )}
       </div>
+      {/* What the rules rest on, said once where settings live; the block sheet on the map says it too. */}
+      <p className="hint small">
+        {DATA_NOTE} If a block looks off, tap This looks wrong under your spot or on the block.
+      </p>
       {feedback && <FeedbackSheet screen="You" onClose={() => setFeedback(false)} />}
     </>
   )

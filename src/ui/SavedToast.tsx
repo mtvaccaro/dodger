@@ -24,6 +24,7 @@ function Text({ car }: { car: ParkedCar }) {
       <span className="sep">·</span>{' '}
     </>
   )
+  if (state.summary === 'nothing' && car.noRules) return <>Spot saved{sep}No rules on file. Check the sign</>
   if (state.summary === 'nothing') return <>Spot saved{sep}No move time in the next 45 days</>
   const reminders =
     state.on && !state.pending ? (
