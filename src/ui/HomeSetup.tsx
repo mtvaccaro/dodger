@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, House, LocateFixed } from 'lucide-react'
 import type * as maplibregl from 'maplibre-gl'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { Place } from '../engine/places.ts'
 import { DEFAULT_ZONES, WALK_CHOICES, walkChoice, zonesForWalk, type ZoneLimits } from '../engine/zones.ts'
@@ -9,6 +9,7 @@ import { track } from './analytics.ts'
 import { ZONE_COLOR } from './colors.ts'
 import { MapView } from './MapView.tsx'
 import { PlaceSearch } from './PlaceSearch.tsx'
+import { ensureArea } from './dataset.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
 import { ZoneEditor } from './ZoneEditor.tsx'
 import { reachTable } from './zoneRings.ts'
@@ -49,8 +50,21 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
   const [adjusting, setAdjusting] = useState(false)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
 
+  // Home picked somewhere new: load the streets around it before drawing rings, which on half-loaded streets would come
+  // out too small.
+  const [loadedFor, setLoadedFor] = useState<LngLat | null>(null)
+  useEffect(() => {
+    if (!home) return
+    let live = true
+    const done = () => live && setLoadedFor(home)
+    ensureArea([home]).then(done, done)
+    return () => {
+      live = false
+    }
+  }, [home])
+  const homeLoading = !!home && loadedFor !== home
   // Walk times don't depend on the ring sizes, so this stays put while they change.
-  const walk = useWalkZones(ds, home, DEFAULT_ZONES)
+  const walk = useWalkZones(ds, homeLoading ? null : home, DEFAULT_ZONES)
   const table = useMemo(() => (ds && walk && home ? reachTable(ds, walk, home) : null), [ds, walk, home])
   const picked = walkChoice(zones)
   // Frame all three rings around home, so a walk answer shows how far it reaches; the editor frames its own.
@@ -181,10 +195,16 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                   ))}
                 </div>
                 <p className="hint small">
-                  {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
-                  <button className="text-link" onClick={() => setAdjusting(true)}>
-                    Adjust rings
-                  </button>
+                  {homeLoading ? (
+                    'Loading streets…'
+                  ) : (
+                    <>
+                      {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
+                      <button className="text-link" onClick={() => setAdjusting(true)}>
+                        Adjust rings
+                      </button>
+                    </>
+                  )}
                 </p>
               </div>
             ) : (

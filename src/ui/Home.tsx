@@ -3,7 +3,7 @@ import { Ban, CarFront, CircleAlert, CircleCheck, CircleDollarSign, FileQuestion
 import { MARK_AREAS } from '../engine/cells.ts'
 import { CalendarClock, House, MapPin, SlidersHorizontal } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
-import type { BlockFace } from '../engine/types.ts'
+import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
 import type * as maplibregl from 'maplibre-gl'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -25,7 +25,7 @@ import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { BRAND, MUTED } from './colors.ts'
-import { blockFaceGeoJSON, curbCompass, ensureArea, faceMidpoint, type FaceStyle } from './dataset.ts'
+import { blockFaceGeoJSON, curbCompass, ensureSpot, faceMidpoint, streetsPending, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
 import { DATA_NOTE, NO_SWEEP_LINE, REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
@@ -206,6 +206,8 @@ export function Home() {
     point: LngLat | null
     faceId: string | null
     locating: boolean
+    /** The streets where the car was tapped or found are still loading. */
+    loading?: boolean
     /** Not here? was tapped: the next tap on the map places the car. */
     moving?: boolean
     /**
@@ -254,21 +256,40 @@ export function Home() {
 
   const byId = useMemo(() => new Map(ds?.blockFaces.map((b) => [b.id, b]) ?? []), [ds])
   /** `guess`: the block to assume when there's no GPS fix (the guide's current stop). */
+  /** Counts taps and fixes, so streets that finish loading only place the car for the latest one. */
+  const placeSeq = useRef(0)
   const startParking = async (at?: LngLat, guess?: string) => {
+    const seq = ++placeSeq.current
     setParking({ point: null, faceId: null, locating: !at })
     const p = at ?? (await locate('park'))
+    if (seq !== placeSeq.current) return
     // Make sure the streets around the car are in: still loading on a fresh open, or somewhere new.
-    const data = p ? await ensureArea([p]).catch(() => ds) : ds
+    if (p && streetsPending(p)) setParking((s) => s && { ...s, locating: false, loading: true })
+    const data = p ? await ensureSpot(p).catch(() => ds) : ds
+    if (seq !== placeSeq.current) return
     const hit = p && data ? nearestFace(data, p) : null
     const g = !hit && guess && data ? data.blockFaces.find((f) => f.id === guess) : undefined
     if (g && data) setParking({ point: faceMidpoint(data, g.segment), faceId: g.id, locating: false })
     else setParking({ point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false })
   }
   // A tap on the map moves the car to that block. GPS is often a block off, so the tap always wins; a new block asks
-  // for its side again (ParkFlow), so a stray tap can't save the wrong spot unnoticed.
+  // for its side again (ParkFlow), so a stray tap can't save the wrong spot unnoticed. A tap where the streets haven't
+  // loaded yet waits for them rather than finding nothing.
   const pickForParking = (p: LngLat, faceId?: string) => {
+    const seq = ++placeSeq.current
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
-    if (id) setParking({ point: p, faceId: id, locating: false, guess: parking?.guess })
+    if (id) return setParking({ point: p, faceId: id, locating: false, guess: parking?.guess })
+    if (!streetsPending(p)) return
+    setParking((s) => s && { ...s, locating: false, loading: true })
+    const done = (data: Dataset | null) => {
+      if (seq !== placeSeq.current) return
+      const hit = data ? nearestFace(data, p) : null
+      setParking(
+        (s) =>
+          s && (hit ? { point: p, faceId: hit.face.id, locating: false, guess: s.guess } : { ...s, loading: false }),
+      )
+    }
+    ensureSpot(p).then(done, () => done(null))
   }
 
   const parkingFace = parking?.faceId ? byId.get(parking.faceId) : null
@@ -1166,6 +1187,7 @@ export function Home() {
               alongM={parkingAlongM}
               walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
               locating={parking.locating}
+              loading={!!parking.loading}
               routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
               // Search time and the lap only count a drive the phone actually followed.
               searchStartedAt={route && request && joined === route ? searchStartedAt : null}
