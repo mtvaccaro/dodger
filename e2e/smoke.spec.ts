@@ -48,7 +48,7 @@ test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ 
   await walk.getByRole('radio', { name: '10 min' }).click()
   await expect(walk.getByRole('radio', { name: '10 min' })).toHaveAttribute('aria-checked', 'true')
   // Adjust rings keeps the ring editor; each handle also takes the arrow keys.
-  await page.getByRole('button', { name: 'Adjust rings' }).click()
+  await page.getByRole('button', { name: 'Adjust the walk rings on the map' }).click()
   const green = page.getByRole('slider', { name: 'Green walk' })
   await expect(green).toHaveAttribute('aria-valuenow', '10')
   await green.focus()
