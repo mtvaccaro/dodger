@@ -189,7 +189,8 @@ async function currentCar(userId) {
 
 /**
  * Move the current car to history. Repeating it is fine. With `car`, a car the server never had is added straight
- * to history (a device uploading its past moves).
+ * to history (a device uploading its past moves). A car already in history with its ticket unknown (retired when
+ * another phone saved a newer car) takes this ticket answer.
  * @returns {Promise<'left' | 'already' | 'added' | 'missing'>}
  */
 export async function leaveCar(userId, id, leftAt, ticket, car) {
@@ -198,8 +199,13 @@ export async function leaveCar(userId, id, leftAt, ticket, car) {
     where user_id = ${userId} and id = ${id} and left_at is null
     returning id`
   if (moved.length) return 'left'
-  const [had] = await sql()`select left_at from cars where user_id = ${userId} and id = ${id}`
-  if (had) return 'already'
+  const [had] = await sql()`select left_at, ticket from cars where user_id = ${userId} and id = ${id}`
+  if (had) {
+    // Retired by the server when another phone saved a newer car, ticket unknown: take this phone's answer.
+    if (had.ticket === null && typeof ticket === 'boolean')
+      await sql()`update cars set ticket = ${ticket} where user_id = ${userId} and id = ${id} and ticket is null`
+    return 'already'
+  }
   if (!car) return 'missing'
   await sql()`
     insert into cars (user_id, id, data, parked_at, left_at, ticket)

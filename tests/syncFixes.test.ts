@@ -75,8 +75,10 @@ async function fakeFetch(url: string, init: RequestInit = {}) {
   if (url === '/api/me/car/leave') {
     const r = srv.cars.get(b.id)
     if (r && !r.leftAt) Object.assign(r, { leftAt: b.leftAt, ticket: b.ticket })
+    else if (r && r.ticket === null) r.ticket = b.ticket
     else if (!r) srv.cars.set(b.id, { id: b.id, data: b.car, parkedAt: b.car.parkedAt, leftAt: b.leftAt, ticket: b.ticket })
-    // Like the real leaveCar, a car the server already moved to history keeps the server's record ('already').
+    // Like the real leaveCar, a car the server already moved to history keeps its record ('already'), but takes a
+    // ticket answer when its ticket is unknown.
     return respond(200, { result: 'ok' })
   }
   return respond(404, {})
@@ -204,7 +206,7 @@ describe('sync fixes', () => {
     expect(a.parking.getState().car?.alertsOff).toBe(true)
   })
 
-  it.skip('a ticket answered on Moved the car survives another phone saving a newer car first', async () => {
+  it('a ticket answered on Moved the car survives another phone saving a newer car first', async () => {
     const a = await device()
     a.prefs.getState().set({ onboarded: true })
     await a.parking.getState().park(car('c1', 10))

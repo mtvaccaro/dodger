@@ -120,8 +120,16 @@ export function reconcile(local: Local, server: ServerCopy): Plan {
   const mineById = new Map(local.history.map((m) => [m.id, m]))
   const serverIds = new Set(server.history.map((m) => m.id))
   const byId = new Map<string, MoveRecord>(local.history.map((m) => [m.id, m]))
-  for (const w of server.history) byId.set(w.id, fromWire<MoveRecord>(w, mineById.get(w.id)))
   const uploadMoves = local.history.filter((m) => !serverIds.has(m.id))
+  for (const w of server.history) {
+    const m = mineById.get(w.id)
+    // The server retired the car itself (another phone saved a newer one), ticket unknown, before this phone's
+    // answer arrived: the answer wins and goes up.
+    if (w.ticket === null && m?.ticket === true) {
+      byId.set(w.id, { ...fromWire<MoveRecord>(w, m), ticket: true })
+      uploadMoves.push(m)
+    } else byId.set(w.id, fromWire<MoveRecord>(w, m))
+  }
 
   // ---- Current car
   const mine = local.car

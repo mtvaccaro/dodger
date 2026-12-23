@@ -340,6 +340,18 @@ describe('cars', () => {
     expect((await call(carApi.PUT, 'PUT', { car: { ...car('a b', 1) } })).status).toBe(400)
     expect((await call(leaveApi.POST, 'POST', { id: '1' })).status).toBe(400)
   })
+
+  it('a ticket answer for a car the server retired itself (ticket unknown) is kept; a known one isn’t overwritten', async () => {
+    await call(carApi.PUT, 'PUT', { car: car('100', 5) })
+    // Another phone saves a newer car: the server retires 100 with its ticket unknown.
+    await call(carApi.PUT, 'PUT', { car: car('200', 1) })
+    expect((await call(leaveApi.POST, 'POST', { id: '100', ticket: true, leftAt: ago(2) })).body.result).toBe('already')
+    const ticketOf = async (id: string) =>
+      (await call(me.GET, 'GET')).body.history.find((m: { id: string }) => m.id === id)?.ticket
+    expect(await ticketOf('100')).toBe(true)
+    await call(leaveApi.POST, 'POST', { id: '100', ticket: false, leftAt: ago(2) })
+    expect(await ticketOf('100')).toBe(true)
+  })
 })
 
 describe('delete account', () => {
