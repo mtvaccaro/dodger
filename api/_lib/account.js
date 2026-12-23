@@ -12,6 +12,7 @@ import {
   deleteUserDevices,
   json,
   linkDevice,
+  unlinkDevice,
   missingConfig as missingPushConfig,
   rateLimit,
 } from './push.js'
@@ -31,17 +32,35 @@ export const notConfigured = () => {
 }
 
 /**
- * A push call (subscribe, spot) from a signed-in app: list the device under its user. Does nothing, and never fails
- * the push call, when accounts aren't set up or the request has no valid session.
- * @param {Request} req @param {string} deviceId
+ * A push call (subscribe, spot) says who the device belongs to. Signed in, the device is listed under its user, so
+ * a car moved on another phone cancels its reminders. Sent with no session (signed out, or the session ended), it
+ * comes off the list of the user it was under. `unlink` (sign-out, sent with the session that's ending) takes it off
+ * too. Returns the user id to keep on the device record (`userId`), or null for none. Never fails the push call:
+ * when accounts aren't set up, or the token can't be checked, the record keeps what it had.
+ * @param {Request} req @param {string} deviceId @param {{ userId?: string | null } | null} device
+ * @param {{ unlink?: boolean }} [o]
+ * @returns {Promise<string | null>}
  */
-export async function linkIfSignedIn(req, deviceId) {
-  if (!req.headers.get('authorization') || missingConfig().length) return
+export async function linkIfSignedIn(req, deviceId, device, o = {}) {
+  const had = device?.userId ?? null
+  if (missingConfig().length) return had
   try {
+    if (!req.headers.get('authorization')) {
+      if (had) await unlinkDevice(had, deviceId)
+      return null
+    }
     const who = await sessionUser(req)
-    if (who) await linkDevice(who.id, deviceId)
+    if (!who) return had
+    if (had && had !== who.id) await unlinkDevice(had, deviceId)
+    if (o.unlink) {
+      await unlinkDevice(who.id, deviceId)
+      return null
+    }
+    await linkDevice(who.id, deviceId)
+    return who.id
   } catch (e) {
     console.warn('linkIfSignedIn', e)
+    return had
   }
 }
 
@@ -170,7 +189,8 @@ async function currentCar(userId) {
 
 /**
  * Move the current car to history. Repeating it is fine. With `car`, a car the server never had is added straight
- * to history (a device uploading its past moves).
+ * to history (a device uploading its past moves). A car already in history with its ticket unknown (retired when
+ * another phone saved a newer car) takes this ticket answer.
  * @returns {Promise<'left' | 'already' | 'added' | 'missing'>}
  */
 export async function leaveCar(userId, id, leftAt, ticket, car) {
@@ -179,8 +199,13 @@ export async function leaveCar(userId, id, leftAt, ticket, car) {
     where user_id = ${userId} and id = ${id} and left_at is null
     returning id`
   if (moved.length) return 'left'
-  const [had] = await sql()`select left_at from cars where user_id = ${userId} and id = ${id}`
-  if (had) return 'already'
+  const [had] = await sql()`select left_at, ticket from cars where user_id = ${userId} and id = ${id}`
+  if (had) {
+    // Retired by the server when another phone saved a newer car, ticket unknown: take this phone's answer.
+    if (had.ticket === null && typeof ticket === 'boolean')
+      await sql()`update cars set ticket = ${ticket} where user_id = ${userId} and id = ${id} and ticket is null`
+    return 'already'
+  }
   if (!car) return 'missing'
   await sql()`
     insert into cars (user_id, id, data, parked_at, left_at, ticket)

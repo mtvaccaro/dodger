@@ -61,7 +61,17 @@ export const useParking = create<State>()(
       history: [],
       park: async (car, photo) => {
         if (photo) await set(`photo:${car.id}`, photo)
-        setState({ car: { ...car, hasPhoto: !!photo } })
+        // Saved a new spot without Moved the car first (Find a spot, drive, Save spot): the old car left when this
+        // one was parked, ticket unknown, the way the server retires it for a signed-in phone.
+        const old = getState().car
+        const history =
+          old && old.id !== car.id
+            ? [
+                ...getState().history,
+                { ...old, leftAt: new Date(Math.max(+new Date(old.parkedAt), +new Date(car.parkedAt))), ticket: false },
+              ]
+            : getState().history
+        setState({ car: { ...car, hasPhoto: !!photo }, history })
       },
       updateCar: (patch) => {
         const car = getState().car

@@ -18,7 +18,9 @@ vi.stubGlobal('document', { visibilityState: 'visible', addEventListener() {} })
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {}, del: async () => {}, keys: async () => [] }))
 vi.mock('../src/ui/analytics.ts', () => ({ track: () => {} }))
 vi.mock('../src/ui/notify.ts', () => ({ scheduleInApp: (r: unknown[]) => void calls.push(`timers:${r.length}`) }))
-vi.mock('../src/ui/push.ts', () => ({ clearSpot: async () => void calls.push('server spot cleared') }))
+vi.mock('../src/ui/push.ts', () => ({
+  clearSpot: async (o?: { unlink?: boolean }) => void calls.push(o?.unlink ? 'device unlinked' : 'server spot cleared'),
+}))
 vi.mock('../src/store/sync.ts', () => ({
   clearAccountData: async () => void calls.push('data cleared'),
   syncNow: async () => true,
@@ -46,6 +48,12 @@ describe('leaving the account stops the old spot’s reminders', () => {
   it('sign out: data, then in-app timers, then the push server’s spot', async () => {
     expect(await signOutHere()).toBe(true)
     expect(calls).toEqual(['signed out', 'data cleared', 'timers:0', 'server spot cleared'])
+  })
+
+  it('sign out with a real session: off the account on the server first, while the session still works', async () => {
+    setSession({ token: 'real', user: { id: 'u', email: 'a@b.co' } })
+    expect(await signOutHere()).toBe(true)
+    expect(calls).toEqual(['device unlinked', 'signed out', 'data cleared', 'timers:0', 'server spot cleared'])
   })
 
   it('delete account: the same', async () => {

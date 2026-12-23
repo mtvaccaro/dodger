@@ -1,6 +1,6 @@
 import { del, keys } from 'idb-keyval'
 import { prefsToWire, reconcile, toWire, type Local } from './merge.ts'
-import { useParking } from './parking.ts'
+import { useParking, type ParkedCar } from './parking.ts'
 import { usePrefs, type Prefs } from './prefs.ts'
 import { ApiError, api, useSession } from './session.ts'
 
@@ -33,8 +33,9 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let started = false
 const remote = new Set<() => void>()
 /**
- * Run `f` after sync changes the car or history to match another phone (parked, moved). The app reschedules this
- * phone's reminders there (main.tsx); the store stays free of UI code.
+ * Run `f` after sync takes a change from another phone that affects reminders: a car parked or moved, a new move
+ * time, reminders off for the spot, other reminder kinds. The app reschedules this phone's reminders there (main.tsx);
+ * the store stays free of UI code.
  */
 export function onRemoteParking(f: () => void) {
   remote.add(f)
@@ -42,6 +43,8 @@ export function onRemoteParking(f: () => void) {
 }
 
 const signedIn = () => useSession.getState().status === 'signed-in'
+/** Signed in, or signed in until the session ended: changes are stamped for the server either way. */
+const hasSession = () => useSession.getState().status !== 'signed-out'
 const hydrated = () =>
   new Promise<void>((resolve) =>
     useParking.persist.hasHydrated() ? resolve() : useParking.persist.onFinishHydration(() => resolve()),
@@ -73,11 +76,22 @@ export function syncNow(): Promise<boolean> {
   return running
 }
 
+/** Going to the background with a change still waiting: send it now, before the phone is locked or the app closed. */
+function flush() {
+  if (timer === undefined || !signedIn()) return
+  clearTimeout(timer)
+  timer = undefined
+  void syncNow()
+}
+
 /** Sync after changes settle. */
 export function syncSoon() {
   if (!signedIn()) return
   clearTimeout(timer)
-  timer = setTimeout(() => void syncNow(), DEBOUNCE_MS)
+  timer = setTimeout(() => {
+    timer = undefined
+    void syncNow()
+  }, DEBOUNCE_MS)
 }
 
 async function syncOnce() {
@@ -96,7 +110,7 @@ async function syncOnce() {
   } finally {
     applying = false
   }
-  if (plan.parkingChanged && (plan.car?.id !== car?.id || !plan.car)) remote.forEach((f) => f())
+  if (remindersChanged(car, plan.car, plan.parkingChanged, local.prefs, plan.prefs)) remote.forEach((f) => f())
   meta.prefsUpdatedAt = plan.prefsUpdatedAt
   if (!plan.uploadCar) meta.carDirty = false
   saveMeta(meta)
@@ -126,22 +140,53 @@ async function syncOnce() {
 export function startSync() {
   if (started) return
   started = true
+  // Expired sessions stamp their changes too, so they reach the server once the same person signs in again.
   usePrefs.subscribe((p, prev) => {
-    if (applying || !signedIn() || samePrefs(p, prev)) return
+    if (applying || !hasSession() || samePrefs(p, prev)) return
     saveMeta({ ...loadMeta(), prefsUpdatedAt: new Date().toISOString() })
     syncSoon()
   })
   useParking.subscribe((s, prev) => {
-    if (applying || !signedIn() || (s.car === prev.car && s.history === prev.history)) return
+    if (applying || !hasSession() || (s.car === prev.car && s.history === prev.history)) return
     if (s.car && s.car !== prev.car) saveMeta({ ...loadMeta(), carDirty: true })
-    syncSoon()
+    // Parked or moved: other phones' reminders hang on it, so it goes now. Edits to the same car can wait.
+    if (s.car?.id !== prev.car?.id) {
+      clearTimeout(timer)
+      timer = undefined
+      void syncNow()
+    } else syncSoon()
   })
   useSession.subscribe((s, prev) => {
     if (s.status === 'signed-in' && prev.status !== 'signed-in') void syncNow()
   })
   window.addEventListener('online', () => signedIn() && void syncNow())
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && signedIn() && void syncNow())
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') flush()
+    else if (signedIn()) void syncNow()
+  })
+  window.addEventListener('pagehide', flush)
   if (signedIn()) void syncNow()
+}
+
+/**
+ * Whether what sync took from another phone changes this phone's reminders: another car (or none), the same car with
+ * a new move time or its reminders turned off or on, or different reminder kinds.
+ */
+function remindersChanged(
+  before: ParkedCar | null,
+  after: ParkedCar | null,
+  parkingChanged: boolean,
+  prefs: Prefs,
+  taken: Partial<Prefs> | null,
+) {
+  if (taken?.alerts && JSON.stringify(taken.alerts) !== JSON.stringify(prefs.alerts)) return true
+  if (!parkingChanged) return false
+  if (!before || !after || before.id !== after.id) return before !== after
+  return (
+    (before.deadline?.getTime() ?? null) !== (after.deadline?.getTime() ?? null) ||
+    !!before.alertsOff !== !!after.alertsOff ||
+    before.deadlineKind !== after.deadlineKind
+  )
 }
 
 const samePrefs = (a: Prefs, b: Prefs) => JSON.stringify(prefsToWire(a)) === JSON.stringify(prefsToWire(b))

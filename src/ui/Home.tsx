@@ -229,8 +229,15 @@ export function Home() {
     if (!(await requireAccount('drive'))) return
     const pre = await loadPrebaked()
     const current = useParking.getState().car
-    if (!pre || !current || pre.carId !== current.id)
-      return setError('No route saved for this spot. Tap Find a spot to plan one.')
+    if (!current) return setError('No route saved for this spot. Tap Find a spot to plan one.')
+    if (!pre || pre.carId !== current.id) {
+      // A car that came from another phone, or a route that couldn't be planned at Save spot: plan one now.
+      const mode = which === 'A' ? 'max' : 'quick'
+      const fresh = await plan(prefs, { start: current.at, startAt: new Date(), mode, near: prefs.home ? null : current.at }).catch(
+        () => null,
+      )
+      return fresh ? setRoute(fresh) : setError('No route saved for this spot. Tap Find a spot to plan one.')
+    }
     if (pre[which].path) return setRoute(pre[which])
     // Saved before drives had step-by-step legs: plan it again from the car, for the same time, and keep that.
     const fresh = await plan(prefs, { start: current.at, startAt: pre.startAt, mode: which === 'A' ? 'max' : 'quick' })

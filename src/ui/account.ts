@@ -217,6 +217,9 @@ export async function submitCode(email: string, code: string): Promise<string | 
 export async function signOutHere(): Promise<boolean> {
   const s = useSession.getState()
   if (s.status === 'signed-in' && s.session?.token !== DEV_FAKE_TOKEN && !(await syncNow())) return false
+  // While the session still works: off the account on the server, so its other phones' cars leave this one alone.
+  // If this doesn't get through, the next push call without a session does it (linkIfSignedIn in api/_lib/account.js).
+  if (s.status === 'signed-in' && s.session?.token !== DEV_FAKE_TOKEN) await clearSpot({ unlink: true })
   await signOut()
   await clearPhone()
   return true

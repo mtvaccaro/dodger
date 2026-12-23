@@ -12,15 +12,16 @@ export async function POST(req) {
     const full = await rateLimit('newdev', 'all', LIMITS.newDevicesPerDay, 86_400)
     if (full) return full
   }
+  const userId = await linkIfSignedIn(req, b.deviceId, prev)
   await putDevice(b.deviceId, {
     ...prev,
+    userId,
     sub: b.subscription,
     platform: String(b.platform ?? 'unknown').slice(0, 16),
     standalone: !!b.standalone,
     createdAt: prev?.createdAt ?? now,
     updatedAt: now,
   })
-  await linkIfSignedIn(req, b.deviceId)
   return json({ ok: true, spot: prev?.spot ? { version: prev.spot.version } : null })
 }
 /** Forget this device (notifications turned off). */

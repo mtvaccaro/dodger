@@ -69,15 +69,19 @@ export async function PUT(req) {
     borough === null
   )
     return json({ error: 'bad request' }, 400)
-  const d = await getDevice(b.deviceId)
-  if (!d) return json({ error: 'not subscribed' }, 404)
-  await linkIfSignedIn(req, b.deviceId)
+  const found = await getDevice(b.deviceId)
+  if (!found) return json({ error: 'not subscribed' }, 404)
+  const userId = await linkIfSignedIn(req, b.deviceId, found)
+  const d = { ...found, userId }
   const version = createHash('sha256')
     // The borough joins the hash only when sent, so spots saved before it existed keep their version.
     .update(JSON.stringify([carId, faceId, deadline, reminders, kinds, sweep, ...(borough ? [borough] : [])]))
     .digest('base64url')
     .slice(0, 16)
-  if (d.spot?.version === version) return json({ ok: true, version, unchanged: true })
+  if (d.spot?.version === version) {
+    if (found.userId !== userId) await putDevice(b.deviceId, d)
+    return json({ ok: true, version, unchanged: true })
+  }
   // Only real changes count, since each one queues QStash messages.
   const limited =
     (await rateLimit('spot', b.deviceId, LIMITS.spotsPerDevice, 86_400)) ??
@@ -100,17 +104,22 @@ export async function PUT(req) {
   await putDevice(b.deviceId, { ...d, spot })
   return json({ ok: true, version, scheduled: reminders.filter((r) => wants(spot, r.kind)).map((r) => r.at) })
 }
-/** The car moved (or reminders were turned off): cancel everything for the spot. */
+/**
+ * The car moved (or reminders were turned off): cancel everything for the spot. Sign-out sends `unlink` with the
+ * ending session, which also takes the device off the account.
+ */
 export async function DELETE(req) {
   const off = notConfigured() ?? (await ipLimit(req))
   if (off) return off
   const b = await readJson(req)
   if (!b || !validId(b.deviceId)) return json({ error: 'bad request' }, 400)
   const d = await getDevice(b.deviceId)
-  if (d?.spot) {
-    await unschedule(d.spot)
+  if (!d) return json({ ok: true })
+  const userId = await linkIfSignedIn(req, b.deviceId, d, { unlink: b.unlink === true })
+  if (d.spot) await unschedule(d.spot)
+  if (d.spot || d.userId !== userId) {
     delete d.spot
-    await putDevice(b.deviceId, d)
+    await putDevice(b.deviceId, { ...d, userId })
   }
   return json({ ok: true })
 }

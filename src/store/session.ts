@@ -66,7 +66,10 @@ async function call<T>(method: string, path: string, body?: unknown, token?: str
   if (token) headers.authorization = `Bearer ${token}`
   let res: Response
   try {
-    res = await fetch(path, { method, headers, body: payload })
+    // keepalive: a write still goes through when the app is hidden or closed right after (sync flushes on hide).
+    // Browsers cap keepalive bodies at 64 KB.
+    const keepalive = method !== 'GET' && (payload?.length ?? 0) < 60_000
+    res = await fetch(path, { method, headers, body: payload, ...(keepalive ? { keepalive } : {}) })
   } catch {
     throw new ApiError(0)
   }
