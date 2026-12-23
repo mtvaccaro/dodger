@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { compile, distToEdge, normName } from '../scripts/build-data/compile.ts'
-import type { OsmElement } from '../scripts/build-data/fetch.ts'
+import type { Area } from '../scripts/build-data/config.ts'
+import type { OsmElement, RawSign } from '../scripts/build-data/fetch.ts'
+import { lngLatToStatePlane } from '../scripts/build-data/geo.ts'
 import type { LngLat } from '../src/engine/geo.ts'
 
 describe('normName', () => {
@@ -85,5 +87,111 @@ describe('curbs with no signs', () => {
     expect(east.disqualified).toBe('notParking')
     expect(why(east.id)).toBe('noFrontage')
     for (const b of faces('Bare Street')) expect(b.disqualified).toBe('notParking')
+  })
+})
+
+describe('boroughs and missing rules', () => {
+  // Two made-up boroughs, west and east of Border Avenue (north-south along -73.98), and streets on each side.
+  const west: Area = {
+    id: 'brooklyn',
+    signs: 'Brooklyn',
+    pluto: 'BK',
+    osmTiles: 1,
+    rings: [
+      [
+        [-73.99, 40.66],
+        [-73.98, 40.66],
+        [-73.98, 40.67],
+        [-73.99, 40.67],
+      ],
+    ],
+  }
+  const east: Area = {
+    ...west,
+    id: 'queens',
+    signs: 'Queens',
+    pluto: 'QN',
+    rings: [
+      [
+        [-73.98, 40.66],
+        [-73.97, 40.66],
+        [-73.97, 40.67],
+        [-73.98, 40.67],
+      ],
+    ],
+  }
+  const node = (id: number, lon: number, lat: number): OsmElement => ({ type: 'node', id, lon, lat })
+  const way = (id: number, nodes: number[], name: string): OsmElement => ({
+    type: 'way',
+    id,
+    nodes,
+    tags: { highway: 'residential', name },
+  })
+  const osm: OsmElement[] = [
+    node(1, -73.98, 40.662),
+    node(2, -73.98, 40.664),
+    node(3, -73.985, 40.662),
+    node(4, -73.985, 40.664),
+    node(5, -73.975, 40.662),
+    node(6, -73.975, 40.664),
+    way(10, [1, 2], 'Border Avenue'),
+    way(11, [3, 4], 'West Street'),
+    way(12, [5, 6], 'East Street'),
+  ]
+  const sign = (lng: number, lat: number, street: string, side: string, text: string): RawSign => {
+    const [x, y] = lngLatToStatePlane([lng, lat])
+    return {
+      order_number: 'x',
+      record_type: 'Current',
+      on_street: street,
+      side_of_street: side,
+      sign_description: text,
+      sign_x_coord: String(x),
+      sign_y_coord: String(y),
+    }
+  }
+  const broom = 'NO PARKING (SANITATION BROOM SYMBOL) TUESDAY 11:30AM-1PM <->'
+  const signs = [
+    sign(-73.985, 40.663, 'WEST STREET', 'W', broom),
+    sign(-73.985, 40.663, 'WEST STREET', 'E', 'Description Not Available'),
+    sign(-73.975, 40.663, 'EAST STREET', 'W', 'NO STANDING ANYTIME'), // covers a few meters
+    sign(-73.975, 40.6631, 'EAST STREET', 'E', broom),
+  ]
+  // A house on every side, so the sign-less curbs read as no sign data rather than not a parking curb.
+  const lots = [-73.9853, -73.9847, -73.9803, -73.9797, -73.9753, -73.9747].map((lng) => ({
+    address: '10 SOME STREET',
+    unitsres: '2',
+    latitude: '40.663',
+    longitude: String(lng),
+    bldgclass: 'B1',
+    numfloors: '3',
+    numbldgs: '1',
+    lotdepth: '30',
+    bldgfront: '20',
+    bldgdepth: '40',
+  }))
+  const { dataset, stats } = compile(
+    { signs, hydrants: [], pluto: lots, trees: [], citibike: [], osm },
+    null,
+    [west, east],
+  )
+  const face = (name: string, side: 'L' | 'R') => dataset.blockFaces.find((b) => b.name === name && b.side === side)!
+
+  it('gives each side of a street on the line between two boroughs the borough it faces', () => {
+    // Border Avenue runs north: its left side is west.
+    expect(face('Border Avenue', 'L').borough).toBe('brooklyn')
+    expect(face('Border Avenue', 'R').borough).toBe('queens')
+    expect(face('West Street', 'R').borough).toBe('brooklyn')
+    expect(face('East Street', 'L').borough).toBe('queens')
+  })
+
+  it('says why a side has no rule on file, and never on a side with one', () => {
+    expect(face('West Street', 'L')).toMatchObject({ disqualified: null })
+    expect(face('West Street', 'L').noRules).toBeUndefined()
+    expect(face('West Street', 'R')).toMatchObject({ disqualified: 'noData', noRules: 'unreadable' })
+    expect(face('East Street', 'L')).toMatchObject({ disqualified: 'noData', noRules: 'noTimedRule' })
+    expect(face('Border Avenue', 'L')).toMatchObject({ disqualified: 'noData', noRules: 'noSigns', rules: [] })
+    expect(stats.signsNoText).toBe(1)
+    expect([...stats.unparsed.keys()]).toEqual([])
   })
 })

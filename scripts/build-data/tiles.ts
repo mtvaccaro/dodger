@@ -1,7 +1,7 @@
 // Splits a compiled dataset and its 3D scene into 1 km tiles plus a manifest (src/engine/tiles.ts has the format), so
 // the app loads only the streets around the car and home. Runs at the end of `npm run build-data`, or on its own:
 //   node scripts/build-data/tiles.ts [dataset.json] [scene.json] [out dir]
-// Defaults: data/out/brooklyn.json and data/out/brooklyn-3d.json into public/data (coverage.json, tiles/, scene/).
+// Defaults: data/out/nyc.json and data/out/nyc-3d.json into public/data (coverage.json, tiles/, scene/).
 //
 // Files are named by their content, so a rebuild rewrites only the tiles that changed: an unchanged tile keeps its
 // name and git sees no change. That relies on segment and node numbers staying put (stableIds.ts).
@@ -127,8 +127,8 @@ export function readScene(opts: { dir?: string; near?: LngLat[]; radiusM?: numbe
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const src = process.argv[2] ?? fileURLToPath(new URL('../../data/out/brooklyn.json', import.meta.url))
-  const sceneSrc = process.argv[3] ?? fileURLToPath(new URL('../../data/out/brooklyn-3d.json', import.meta.url))
+  const src = process.argv[2] ?? fileURLToPath(new URL('../../data/out/nyc.json', import.meta.url))
+  const sceneSrc = process.argv[3] ?? fileURLToPath(new URL('../../data/out/nyc-3d.json', import.meta.url))
   const out = process.argv[4] ?? PUBLIC_DATA
   writeTiles(
     withHoles(JSON.parse(readFileSync(src, 'utf8')) as Dataset),

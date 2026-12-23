@@ -1,14 +1,39 @@
 import { readFileSync } from 'node:fs'
 import type { LngLat } from '../../src/engine/geo.ts'
 
-/**
- * The covered area: Brooklyn, as the largest land ring of DCP's borough boundary, simplified to about 10 m
- * (brooklyn.json). Its edge with Queens runs along streets; EDGE_BUFFER_METERS keeps both their sides.
- */
-export const BOUNDARY: LngLat[] = JSON.parse(readFileSync(new URL('./brooklyn.json', import.meta.url), 'utf8'))
+export type BoroughId = 'manhattan' | 'bronx' | 'brooklyn' | 'queens' | 'staten-island'
 
-/** The borough as the sign and PLUTO datasets name it. */
-export const BOROUGH = { signs: 'Brooklyn', pluto: 'BK' }
+/** A borough the build covers: its id (as api/_lib/boroughs.js has it), its names in the source data, and its land. */
+export type Area = {
+  id: BoroughId
+  /** As the sign dataset names the borough. */
+  signs: string
+  /** As PLUTO codes it. */
+  pluto: string
+  /** Land rings from DCP's borough boundary, simplified to about 10 m (areas.ts writes them). */
+  rings: LngLat[][]
+  /** Overpass times out on a whole borough, so its box is fetched as osmTiles x osmTiles pieces. */
+  osmTiles: number
+}
+
+const ringsOf = (file: string): LngLat[][] => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
+
+/**
+ * Every borough the build covers. Brooklyn is its largest land ring (brooklyn.json), as built first; the others are
+ * the rings areas.ts picks, the Rockaways, Broad Channel, City Island and Marble Hill included. Staten Island has
+ * almost no street cleaning (a handful of broom signs), so most of its blocks come out with no rule on file. Borough edges that run along streets keep both their
+ * sides (EDGE_BUFFER_METERS); a block side on the line between two covered boroughs goes to the one it faces.
+ * DODGER_AREAS=bronx,queens builds only those, for a quick look; the app's tiles always come from a full build.
+ */
+export const ALL_AREAS: Area[] = [
+  { id: 'brooklyn', signs: 'Brooklyn', pluto: 'BK', rings: [ringsOf('./brooklyn.json') as unknown as LngLat[]], osmTiles: 4 },
+  { id: 'bronx', signs: 'Bronx', pluto: 'BX', rings: ringsOf('./areas/bronx.json'), osmTiles: 4 },
+  { id: 'queens', signs: 'Queens', pluto: 'QN', rings: ringsOf('./areas/queens.json'), osmTiles: 5 },
+  { id: 'manhattan', signs: 'Manhattan', pluto: 'MN', rings: ringsOf('./areas/manhattan.json'), osmTiles: 3 },
+  { id: 'staten-island', signs: 'Staten Island', pluto: 'SI', rings: ringsOf('./areas/staten-island.json'), osmTiles: 4 },
+]
+const only = process.env.DODGER_AREAS?.split(',').filter(Boolean)
+export const AREAS: Area[] = only ? ALL_AREAS.filter((a) => only.includes(a.id)) : ALL_AREAS
 
 /**
  * The first covered area, used by the build report: Park Slope and its neighbors: Prospect Heights, Gowanus, Carroll Gardens, Cobble Hill, Boerum Hill, South Slope
@@ -79,9 +104,9 @@ export const EPSG_2263 =
   '+x_0=300000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs'
 
 export const RAW_DIR = new URL('../../data/raw/', import.meta.url)
-/** Whole-borough files, for scripts and checks: too big to commit. The app reads the tiles in public/data. */
-export const OUT_FILE = new URL('../../data/out/brooklyn.json', import.meta.url)
-export const SCENE_FILE = new URL('../../data/out/brooklyn-3d.json', import.meta.url)
+/** Whole-city files, for scripts and checks: too big to commit. The app reads the tiles in public/data. */
+export const OUT_FILE = new URL('../../data/out/nyc.json', import.meta.url)
+export const SCENE_FILE = new URL('../../data/out/nyc-3d.json', import.meta.url)
 /** Where the app's tiles go: coverage.json, tiles/ and scene/. */
 export const TILES_DIR = new URL('../../public/data/', import.meta.url)
 

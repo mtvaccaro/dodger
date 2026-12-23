@@ -161,7 +161,7 @@ export function shallowCopy(ds: Dataset): Dataset {
 }
 
 /**
- * The whole-file dataset (data/out/brooklyn.json) has null where a segment or node number isn't in use; tiles just leave
+ * The whole-file dataset (data/out/nyc.json) has null where a segment or node number isn't in use; tiles just leave
  * it out. Make those slots holes again, so `forEach` and `map` skip them as they do in a dataset built from tiles.
  */
 export function withHoles(ds: Dataset): Dataset {

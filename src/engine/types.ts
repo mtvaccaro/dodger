@@ -35,7 +35,7 @@ export type Rule = {
 export type ParsedSign =
   | { status: 'rules'; rules: Rule[] }
   | { status: 'ignored' } // informational sign with no curb rule
-  | { status: 'unparsed' }
+  | { status: 'unparsed'; noText?: true } // noText: DOT has the sign but not its words ("Description Not Available")
 
 export type Side = 'L' | 'R'
 
@@ -63,6 +63,17 @@ export type DisqualifyReason =
   | 'noData'
   | 'notParking'
 
+/** The boroughs whose streets Dodger covers, with the ids the server uses (api/_lib/boroughs.js). */
+export type Borough = 'manhattan' | 'bronx' | 'brooklyn' | 'queens' | 'staten-island'
+
+/**
+ * Why a noData block side has no rule on file. noSigns: DOT has no signs for that curb at all, which in most of east
+ * Queens, the northeast Bronx and southeast Brooklyn likely means no street cleaning, though that's unconfirmed.
+ * unreadable: a sign the parser can't read. noTimedRule: signs, but none with a time-based rule (only a partial
+ * no-standing zone, say). In every case the app knows no sweeping rule for that side and must not guess one.
+ */
+export type NoRulesKind = 'noSigns' | 'unreadable' | 'noTimedRule'
+
 export type BlockFace = {
   /** `${segmentId}${side}` */
   id: string
@@ -85,6 +96,10 @@ export type BlockFace = {
    * treated as a street with no alternate side parking. `disqualified` is then null.
    */
   noSweep?: boolean
+  /** Absent in data built before boroughs: Brooklyn. */
+  borough?: Borough
+  /** Only on noData sides: why there's no rule on file. */
+  noRules?: NoRulesKind
 }
 
 export type Dataset = {

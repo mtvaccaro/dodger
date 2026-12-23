@@ -1,4 +1,5 @@
 import type { LiveSuspension } from '../engine/calendar.ts'
+import type { Borough } from '../engine/types.ts'
 import { nyDay } from '../engine/time.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -10,15 +11,17 @@ import { afterDeadlineChange, deadlineFor } from './parkActions.ts'
  * reads what the city announced, layers it over the bundled calendar (`calendarEdits.live`), and works the parked
  * car's move time out again. Offline or on an error, the last answer stays.
  *
- * 311 can suspend some boroughs only, so the app asks for the borough its streets are in. Every block in the dataset
- * is in Brooklyn today; when the data covers more, `aspBorough` reads it from the parked car's block (or home's).
+ * 311 can suspend some boroughs only, so the app asks for the borough the car is parked in: the borough of its block,
+ * saved with the spot (`car.borough`). With no car, the last car's borough; with none ever, or for a spot saved before
+ * boroughs, Brooklyn.
  */
 
-/** The borough ids the server knows (api/_lib/boroughs.js). */
-export type Borough = 'manhattan' | 'bronx' | 'brooklyn' | 'queens' | 'staten-island'
+export type { Borough }
 /** The borough whose suspensions apply to this phone. */
 export function aspBorough(): Borough {
-  return 'brooklyn'
+  const { car, history } = useParking.getState()
+  if (car) return car.borough ?? 'brooklyn'
+  return history.at(-1)?.borough ?? 'brooklyn'
 }
 
 const EVERY_MS = 10 * 60_000
