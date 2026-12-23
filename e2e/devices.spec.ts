@@ -49,10 +49,21 @@ async function toCarStep(page: Page) {
   await expect(page.getByRole('heading', { name: 'Where’s your car?' })).toBeVisible()
 }
 
+/**
+ * Save spot takes only a GPS reading made in the last few seconds (DODGER-218), and the browser's emulated position
+ * keeps the time it was set. So set it just before the tap and again once the GPS watch is open, the way a phone
+ * hands in a new reading, then tap.
+ */
+async function tapWithFreshFix(page: Page, button: string | RegExp, at = { longitude: -73.9787, latitude: 40.6752 }) {
+  await page.context().setGeolocation(at)
+  await page.getByRole('button', { name: button }).click()
+  await page.context().setGeolocation(at)
+}
+
 /** First run: save the car where location says it is (6th Ave near Union), and leave the ask at the reminders. */
 async function saveSpotFromFirstRun(page: Page) {
   await toCarStep(page)
-  await page.getByRole('button', { name: /Use my location/ }).click()
+  await tapWithFreshFix(page, /Use my location/)
   await expect(page.getByRole('button', { name: 'Save spot' })).toBeDisabled()
   await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
   await page.getByRole('button', { name: 'Save spot' }).click()

@@ -11,6 +11,17 @@ test.beforeEach(async ({ page }, info) => {
   await page.clock.install({ time: new Date(at) })
 })
 
+/**
+ * Save spot takes only a GPS reading made in the last few seconds (DODGER-218), and the browser's emulated position
+ * keeps the time it was set. So set it just before the tap and again once the GPS watch is open, the way a phone
+ * hands in a new reading, then tap.
+ */
+async function tapWithFreshFix(page: Page, button: string | RegExp, at = { longitude: -73.9787, latitude: 40.6752 }) {
+  await page.context().setGeolocation(at)
+  await page.getByRole('button', { name: button }).click()
+  await page.context().setGeolocation(at)
+}
+
 test('onboard, plan a sweep, park, export reminders, move, see stats', async ({ page }) => {
   await page.goto('/app/')
   // The first run says what Dodger does before it asks for anything.
@@ -186,7 +197,7 @@ test('first run saves where the car is, then asks about reminders', async ({ pag
   await page.getByRole('button', { name: 'Get started' }).click()
   await page.getByRole('button', { name: 'Continue in browser' }).click()
   // Location is allowed in this browser, so Use my location finds the block straight away (6th Ave near Union).
-  await page.getByRole('button', { name: /Use my location/ }).click()
+  await tapWithFreshFix(page, /Use my location/)
   await expect(page.getByRole('button', { name: 'Save spot' })).toBeDisabled()
   await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
   await page.getByRole('button', { name: 'Save spot' }).click()
@@ -206,7 +217,7 @@ test(
     await page.goto('/app/')
     await page.getByRole('button', { name: 'Get started' }).click()
     await page.getByRole('button', { name: 'Continue in browser' }).click()
-    await page.getByRole('button', { name: /Use my location/ }).click()
+    await tapWithFreshFix(page, /Use my location/)
     await page
       .getByRole('radiogroup', { name: 'Which side did you park on?' })
       .getByRole('radio', { name: /North/ })
@@ -331,7 +342,7 @@ test.describe('a wrong turn never strands the driver', () => {
     await page.goto('/app/')
     await page.getByRole('button', { name: 'Get started' }).click()
     await page.getByRole('button', { name: 'Continue in browser' }).click()
-    await page.getByRole('button', { name: /Use my location/ }).click()
+    await tapWithFreshFix(page, /Use my location/)
     await page.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()
     await page.getByRole('button', { name: 'Save spot' }).click()
     await page
@@ -393,3 +404,92 @@ async function drive(context: BrowserContext, a: [number, number], b: [number, n
     await new Promise((r) => setTimeout(r, 500))
   }
 }
+
+// DODGER-209: a block tapped while Save spot still says Finding you… stays picked when the GPS fix arrives later.
+test.describe('a tapped block wins over a late GPS fix', () => {
+  /** GPS answers 8 s late, the way a phone does on a cold fix, and well after the test's tap. */
+  const slowGps = () => {
+    const g = navigator.geolocation
+    const watch = g.watchPosition.bind(g)
+    const once = g.getCurrentPosition.bind(g)
+    g.watchPosition = (ok, err, o) => watch((p) => void setTimeout(() => ok(p), 8000), err, o)
+    g.getCurrentPosition = (ok, err, o) => once((p) => void setTimeout(() => ok(p), 8000), err, o)
+  }
+  /** Taps the map well north of the GPS position (6th Ave near Union, on President St), so it's another block. */
+  const tapNorth = async (page: Page, map: string) => {
+    const box = (await page.locator(map).first().boundingBox())!
+    await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.12)
+  }
+  const sheetBlock = (page: Page) => page.getByRole('heading', { level: 2 }).first()
+
+  test('Save where I parked', async ({ page }) => {
+    await page.addInitScript(slowGps)
+    await page.goto('/app/')
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'dodger.prefs',
+        JSON.stringify({
+          state: {
+            onboarded: true,
+            home: [-73.9795, 40.6748],
+            zones: { green: 5, yellow: 9, red: 14 },
+            calendarEdits: {},
+            expandRed: false,
+          },
+          version: 2,
+        }),
+      ),
+    )
+    await page.reload()
+    await tapWithFreshFix(page, 'Save where I parked')
+    await expect(page.getByText('Finding you…')).toBeVisible()
+    await tapNorth(page, '.map')
+    await expect(page.getByRole('radiogroup', { name: 'Which side did you park on?' })).toBeVisible()
+    const tapped = await sheetBlock(page).innerText()
+    expect(tapped).not.toMatch(/President/)
+    // Past the fix: the sheet still shows the tapped block.
+    await page.waitForTimeout(9000)
+    await expect(sheetBlock(page)).toHaveText(tapped)
+  })
+
+  test('first run, Use my location', async ({ page }) => {
+    await page.addInitScript(slowGps)
+    await page.goto('/app/')
+    await page.getByRole('button', { name: 'Get started' }).click()
+    await page.getByRole('button', { name: 'Continue in browser' }).click()
+    await tapWithFreshFix(page, /Use my location/)
+    await expect(page.getByText('Finding you…')).toBeVisible()
+    await tapNorth(page, '.map')
+    await expect(page.getByRole('radiogroup', { name: 'Which side did you park on?' })).toBeVisible()
+    const tapped = await sheetBlock(page).innerText()
+    expect(tapped).not.toMatch(/President/)
+    await page.waitForTimeout(9000)
+    await expect(sheetBlock(page)).toHaveText(tapped)
+  })
+})
+
+// DODGER-218: a rough fix (wifi indoors, say) doesn't place the car; Save spot asks for a tap instead.
+test('Save where I parked asks for a tap when GPS is too rough to pick the block', async ({ page, context }) => {
+  await context.setGeolocation({ longitude: -73.9787, latitude: 40.6752, accuracy: 400 })
+  await page.goto('/app/')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'dodger.prefs',
+      JSON.stringify({
+        state: {
+          onboarded: true,
+          home: [-73.9795, 40.6748],
+          zones: { green: 5, yellow: 9, red: 14 },
+          calendarEdits: {},
+          expandRed: false,
+        },
+        version: 2,
+      }),
+    ),
+  )
+  await page.reload()
+  await page.getByRole('button', { name: 'Save where I parked' }).click()
+  await expect(page.getByText('Finding you…')).toBeVisible()
+  await expect(page.getByText('Tap the block your car is on.')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('radiogroup', { name: 'Which side did you park on?' })).toHaveCount(0)
+})

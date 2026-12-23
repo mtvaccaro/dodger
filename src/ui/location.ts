@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import { track } from './analytics.ts'
+import { PARK_FIX, preciseEnough } from './fixQuality.ts'
 
 /**
  * Location permission, asked for in the product first and only then from the system.
@@ -68,26 +69,75 @@ export function useGeoPermission(): GeoPermission {
   )
 }
 
+function onFixAllowed() {
+  if (state !== 'granted') track('location_permission_granted', { permission_context: lastReason })
+  set('granted')
+}
+function onFixError(err: GeolocationPositionError) {
+  if (err.code !== err.PERMISSION_DENIED) return
+  if (state !== 'denied') track('location_permission_denied', { permission_context: lastReason })
+  set('denied')
+}
+
 /** One position fix. Opens the system prompt if permission hasn't been decided, so only call it after the ask. */
-function fix(timeoutMs = 8000): Promise<LngLat | null> {
+function fix(reason: LocateReason, timeoutMs = 8000): Promise<LngLat | null> {
   if (state === 'unsupported') return Promise.resolve(null)
+  if (reason === 'park') return parkFix()
   return new Promise((resolve) =>
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        if (state !== 'granted') track('location_permission_granted', { permission_context: lastReason })
-        set('granted')
+        onFixAllowed()
         resolve([p.coords.longitude, p.coords.latitude])
       },
       (err) => {
-        if (err.code === err.PERMISSION_DENIED) {
-          if (state !== 'denied') track('location_permission_denied', { permission_context: lastReason })
-          set('denied')
-        }
+        onFixError(err)
         resolve(null)
       },
       { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
     ),
   )
+}
+
+/**
+ * Where the car is, for Save spot: waits for a reading made just now and good to `PARK_FIX.maxAccuracyM`, and gives
+ * null (tap the block instead) when none comes in time. An old or rough fix would pick the wrong block (DODGER-218).
+ */
+function parkFix(): Promise<LngLat | null> {
+  return new Promise((resolve) => {
+    let done = false
+    let watch: number | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // The wait starts once location is allowed: time spent reading the system prompt doesn't count.
+    const arm = () => {
+      if (!timer && !done) timer = setTimeout(() => finish(null), PARK_FIX.timeoutMs)
+    }
+    const onGranted = () => state === 'granted' && arm()
+    const finish = (at: LngLat | null) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      listeners.delete(onGranted)
+      if (watch !== undefined) navigator.geolocation.clearWatch(watch)
+      resolve(at)
+    }
+    listeners.add(onGranted)
+    onGranted()
+    watch = navigator.geolocation.watchPosition(
+      (p) => {
+        onFixAllowed()
+        arm()
+        if (preciseEnough(p.coords.accuracy)) finish([p.coords.longitude, p.coords.latitude])
+      },
+      (err) => {
+        onFixError(err)
+        // Denied ends it now; a slow or failed reading keeps the watch going until the timeout.
+        if (err.code === err.PERMISSION_DENIED) finish(null)
+        else arm()
+      },
+      { enableHighAccuracy: true, maximumAge: PARK_FIX.maxAgeMs },
+    )
+    if (done) navigator.geolocation.clearWatch(watch)
+  })
 }
 
 type Pending = { reason: LocateReason; denied: boolean; resolve: (allow: boolean) => void }
@@ -124,7 +174,7 @@ let deniedShown = false
  */
 export async function locate(reason: LocateReason): Promise<LngLat | null> {
   if (state === 'unsupported') return null
-  if (state === 'granted') return fix()
+  if (state === 'granted') return fix(reason)
   const denied = state === 'denied'
   if (denied && deniedShown) return null
   if (denied) deniedShown = true
@@ -137,7 +187,7 @@ export async function locate(reason: LocateReason): Promise<LngLat | null> {
   if (!allow) track('location_ask_skipped', { permission_context: reason, previously_denied: denied })
   if (!allow) return null
   // After a no, the browser won't ask again, but a fix still works if they've just switched it on in Settings.
-  return fix()
+  return fix(reason)
 }
 
 // Dev only: ?ask=park|route|follow opens that sheet on load, and &geo=denied shows the blocked version, so each

@@ -168,10 +168,12 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   }
   /** "Pick it on the map": with location already allowed, open the map where the phone is rather than Park Slope. */
   const pickOnMap = async () => {
+    // Also drops a Use my location still waiting on its fix: the map is the choice now.
+    const seq = ++placeSeq.current
+    setLocating(false)
     setSpot({ point: null, faceId: null })
     go('pick', { method: 'map' })
     if (geoPermission() !== 'granted') return
-    const seq = placeSeq.current
     const p = await locate('park')
     // A tap got there first: leave the camera where the driver is looking.
     if (p && seq === placeSeq.current) setFix(p)
@@ -319,7 +321,14 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             onSide={(faceId) => setSpot((s) => ({ ...s, faceId }))}
             onMove={() => setSpot((s) => ({ ...s, moving: true }))}
             moving={!!spot.moving}
-            onCancel={() => (spot.moving ? setSpot((s) => ({ ...s, moving: false })) : setStep('car'))}
+            onCancel={() => {
+              if (spot.moving) return setSpot((s) => ({ ...s, moving: false }))
+              // Back: a fix or streets still on their way change nothing (DODGER-209).
+              placeSeq.current++
+              setLocating(false)
+              setLoading(false)
+              setStep('car')
+            }}
             onDone={() => {
               const car = useParking.getState().car
               stepsDone.current++
