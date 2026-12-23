@@ -1,13 +1,23 @@
+import { readFileSync } from 'node:fs'
 import type { LngLat } from '../../src/engine/geo.ts'
 
 /**
- * Park Slope and its neighbors: Prospect Heights, Gowanus, Carroll Gardens, Cobble Hill, Boerum Hill, South Slope
+ * The covered area: Brooklyn, as the largest land ring of DCP's borough boundary, simplified to about 10 m
+ * (brooklyn.json). Its edge with Queens runs along streets; EDGE_BUFFER_METERS keeps both their sides.
+ */
+export const BOUNDARY: LngLat[] = JSON.parse(readFileSync(new URL('./brooklyn.json', import.meta.url), 'utf8'))
+
+/** The borough as the sign and PLUTO datasets name it. */
+export const BOROUGH = { signs: 'Brooklyn', pluto: 'BK' }
+
+/**
+ * The first covered area, used by the build report: Park Slope and its neighbors: Prospect Heights, Gowanus, Carroll Gardens, Cobble Hill, Boerum Hill, South Slope
  * and Windsor Terrace. Edges: Atlantic Ave (north); Washington Ave, Eastern Pkwy, Prospect Park West and Prospect
  * Park Southwest (east); Caton Ave and McDonald Ave (south); Prospect Ave, Hamilton Ave and Hicks St (west).
  * Corners are OSM intersection nodes, so the edge streets run along the polygon edges and both their curbs count.
  * The polygon need not be convex.
  */
-export const BOUNDARY: LngLat[] = [
+export const FIRST_AREA: LngLat[] = [
   [-73.997785, 40.691196], // Atlantic Ave & Hicks St
   [-73.992368, 40.689688], // Atlantic Ave & Court St
   [-73.989168, 40.688615], // Atlantic Ave & Smith St
@@ -69,8 +79,11 @@ export const EPSG_2263 =
   '+x_0=300000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs'
 
 export const RAW_DIR = new URL('../../data/raw/', import.meta.url)
-export const OUT_FILE = new URL('../../public/data/parkslope.json', import.meta.url)
-export const SCENE_FILE = new URL('../../public/data/parkslope-3d.json', import.meta.url)
+/** Whole-borough files, for scripts and checks: too big to commit. The app reads the tiles in public/data. */
+export const OUT_FILE = new URL('../../data/out/brooklyn.json', import.meta.url)
+export const SCENE_FILE = new URL('../../data/out/brooklyn-3d.json', import.meta.url)
+/** Where the app's tiles go: coverage.json, tiles/ and scene/. */
+export const TILES_DIR = new URL('../../public/data/', import.meta.url)
 
 export const SOURCES = {
   signs: 'https://data.cityofnewyork.us/resource/nfid-uabd.json',

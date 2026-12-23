@@ -1,7 +1,8 @@
 import type { FeatureCollection, LineString } from 'geojson'
 import { TileStore } from '../data/tileStore.ts'
 import type { LngLat } from '../engine/geo.ts'
-import type { Dataset } from '../engine/types.ts'
+import type { Dataset, Scene } from '../engine/types.ts'
+import { applyMovedFaces } from './movedFaces.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 
@@ -36,8 +37,15 @@ function watchAnchors() {
  * The dataset around the car and home (all of it while coverage is small), loaded once and then grown as needed. The
  * service worker keeps the tiles for offline use.
  */
+let movedChecked = false
+
 export function loadDataset(): Promise<Dataset> {
   watchAnchors()
+  if (!movedChecked) {
+    movedChecked = true
+    // Spots saved on a block side a rebuild renumbered move to its new number.
+    void store.coverage().then(applyMovedFaces, () => (movedChecked = false))
+  }
   current ??= ensureArea([]).catch((e) => {
     current = null
     throw e
@@ -56,6 +64,11 @@ export async function ensureArea(points: LngLat[]): Promise<Dataset> {
 }
 
 /** Called with the new dataset whenever more tiles load. Returns the unsubscribe. */
+/** The 3D scene for the streets loaded so far (src/data/tileStore.ts). Call after ensureArea for the drive. */
+export function loadScene(): Promise<Scene> {
+  return store.scene()
+}
+
 export function onDatasetGrow(fn: (ds: Dataset) => void): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)

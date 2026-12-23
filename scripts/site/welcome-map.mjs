@@ -2,11 +2,10 @@
 // gray, block faces in the map's legal green and sweep red, and one yellow route through them. A static file, so the
 // first screen needs no tiles and works offline. Rerun after `npm run build-data` if the streets change:
 //   node scripts/site/welcome-map.mjs
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { readFirstArea } from '../build-data/tiles.ts'
 
-const ds = JSON.parse(readFileSync('public/data/parkslope.json', 'utf8'))
-// Unused segment numbers are null (scripts/build-data/stableIds.ts): make them holes, which forEach and map skip.
-ds.segments.forEach((s, i) => s === null && delete ds.segments[i])
+const ds = readFirstArea()
 
 /** A polyline moved sideways by d px: + to the left of travel, matching the dataset's L side. */
 function offset(p, d) {
@@ -146,7 +145,7 @@ const pts = (seg) => seg.nodes.map((i) => px(ds.nodes[i]))
 const path = (p) => 'M' + p.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')
 const visible = ds.segments.filter((s) => pts(s).some(inView))
 const streets = visible.map((s) => path(pts(s))).join('')
-const byId = new Map(ds.segments.map((s) => [s.id, s]))
+const byId = new Map(ds.segments.filter(Boolean).map((s) => [s.id, s]))
 
 // Faces along the route in green, the blocks it passes; elsewhere, red where the sweep is Monday or Tuesday.
 const onRoute = new Set(routeNodes)

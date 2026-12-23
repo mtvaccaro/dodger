@@ -1,5 +1,5 @@
 // Lists recent sign photos drivers sent from Save spot (api/sign-photo.js), newest first, each with its block from
-// public/data/parkslope.json: the rules the app showed when the spot was saved, the rules in the dataset now, and a
+// the street tiles in public/data: the rules the app showed when the spot was saved, the rules in the dataset now, and a
 // link to the photo that works for an hour. Compare the sign in the photo with both; a mismatch is a data fix, or a
 // "This looks wrong" style task in the Backlog.
 //
@@ -9,11 +9,12 @@
 //
 // Reads the private Blob store `dodger-sign-photos` with BLOB_READ_WRITE_TOKEN, which `vercel env run` passes in from
 // the project without writing it to a file. Prints no secrets.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { del, get, issueSignedToken, list, presignUrl } from '@vercel/blob'
 import { fmtRule } from '../../src/ui/format.ts'
+import { readTiles } from '../build-data/tiles.ts'
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
@@ -54,9 +55,7 @@ async function all() {
 
 const bytes = async (stream) => Buffer.concat(await Readable.fromWeb(stream).toArray())
 
-const data = JSON.parse(readFileSync(new URL('../../public/data/parkslope.json', import.meta.url), 'utf8'))
-// Unused segment numbers are null (scripts/build-data/stableIds.ts): make them holes, which forEach and map skip.
-data.segments.forEach((s, i) => s === null && delete data.segments[i])
+const data = readTiles()
 const faces = new Map(data.blockFaces.map((f) => [f.id, f]))
 const since = Date.now() - days * 86_400_000
 

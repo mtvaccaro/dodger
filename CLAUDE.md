@@ -6,7 +6,7 @@ The milestone plan lives in `docs/plan.md`.
 
 ## Layout
 
-- `scripts/build-data/` Node pipeline that downloads NYC Open Data + OSM and compiles `public/data/parkslope.json`. Run on a dev machine; commit the output.
+- `scripts/build-data/` Node pipeline that downloads NYC Open Data + OSM for Brooklyn and writes the app's 1 km tiles: `public/data/coverage.json`, `tiles/` (streets and block sides) and `scene/` (the 3D drive's buildings and trees). Run on a dev machine; commit the tiles that changed (files are named by content, so unchanged ones stay put). Whole-borough files go to `data/out/` (gitignored). Segment and node numbers carry over from the committed tiles (`stableIds.ts`), and block sides that lose theirs are listed in `coverage.moved`, which moves saved spots on the phone (`src/ui/movedFaces.ts`): never `--renumber` once anyone uses the data.
 - `data/raw/` downloaded source files (gitignored).
 - `src/engine/` pure TypeScript: rules, calendar, runway, zones, router, stats. Must not import DOM, React, or browser APIs, so it can be reused by a Capacitor or React Native app.
 - `src/worker/` Web Worker that runs the router off the main thread.

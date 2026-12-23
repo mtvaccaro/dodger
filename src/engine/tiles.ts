@@ -1,5 +1,5 @@
 import type { LngLat } from './geo.ts'
-import type { BlockFace, Dataset, Segment } from './types.ts'
+import type { BlockFace, Dataset, Scene, Segment } from './types.ts'
 
 /**
  * The dataset ships as 1 km square tiles on one fixed citywide grid, so the app loads only the streets around the car
@@ -50,6 +50,13 @@ export type Coverage = {
   tiles: TileEntry[]
   /** Every tile in one file (a Tile[]), written while the coverage is under LOAD_ALL_BYTES. */
   bundle?: string
+  /** The 3D scene in the same tiles, under data/scene/: a Scene each (splitScene). */
+  scene?: TileEntry[]
+  /**
+   * Block sides that lost their number in a rebuild (the street was redrawn), mapped to the block side along the same
+   * curb now: saved spots and history move over (src/ui/movedFaces.ts). scripts/build-data/stableIds.ts writes it.
+   */
+  moved?: Record<string, string>
 }
 
 export function tileXY(p: LngLat): [number, number] {
@@ -154,12 +161,86 @@ export function shallowCopy(ds: Dataset): Dataset {
 }
 
 /**
- * The whole-file dataset (public/data/parkslope.json) has null where a segment number isn't in use; tiles just leave
+ * The whole-file dataset (data/out/brooklyn.json) has null where a segment or node number isn't in use; tiles just leave
  * it out. Make those slots holes again, so `forEach` and `map` skip them as they do in a dataset built from tiles.
  */
 export function withHoles(ds: Dataset): Dataset {
   ds.segments.forEach((sg, i) => {
     if (sg === null) delete ds.segments[i]
   })
+  ds.nodes.forEach((p, i) => {
+    if (p === null) delete ds.nodes[i]
+  })
   return ds
 }
+
+type SceneTable = 'kinds' | 'streets' | 'treeSpecies' | 'zoneKinds'
+
+export function emptyScene(): Scene {
+  return { version: 1, lots: [], kinds: [], addresses: [], streets: [], trees: [], treeSpecies: [], hydrants: [], zones: [], zoneKinds: [] }
+}
+
+/** Index of `value` in one of a scene's lookup tables, adding it if it's new. `cache` maps a table's values to indexes. */
+function lookup<T extends SceneTable>(sc: Scene, table: T, value: Scene[T][number], cache: Map<string, number>): number {
+  const k = `${table}:${value}`
+  let i = cache.get(k)
+  if (i === undefined) {
+    i = (sc[table] as Scene[T][number][]).push(value) - 1
+    cache.set(k, i)
+  }
+  return i
+}
+
+/** Rows sort by segment, side and distance along it, so a tile's file changes only when its rows do. */
+const byPlace = (a: { r: number[] }, b: { r: number[] }) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.r[2] - b.r[2]
+
+/**
+ * Split a whole 3D scene into the dataset's tiles: each row goes with its segment, and each tile carries its own
+ * lookup tables (building kinds, street names, species, zone kinds).
+ */
+export function splitScene(ds: Dataset, scene: Scene): Map<string, Scene> {
+  const out = new Map<string, { sc: Scene; cache: Map<string, number> }>()
+  const tile = (seg: number) => {
+    const sg = ds.segments[seg]
+    if (!sg) return null
+    const key = segmentTile(ds, sg)
+    let t = out.get(key)
+    if (!t) out.set(key, (t = { sc: emptyScene(), cache: new Map() }))
+    return t
+  }
+  const lots = scene.lots.map((r, i) => ({ r, a: scene.addresses[i] })).sort(byPlace)
+  for (const { r, a } of lots) {
+    const t = tile(r[0])
+    if (!t) continue
+    t.sc.lots.push([r[0], r[1], r[2], r[3], r[4], r[5], r[6], lookup(t.sc, 'kinds', scene.kinds[r[7]], t.cache)])
+    t.sc.addresses.push([a[0], lookup(t.sc, 'streets', scene.streets[a[1]], t.cache)])
+  }
+  for (const { r } of scene.trees.map((r) => ({ r })).sort(byPlace)) {
+    const t = tile(r[0])
+    if (t) t.sc.trees.push([r[0], r[1], r[2], r[3], lookup(t.sc, 'treeSpecies', scene.treeSpecies[r[4]], t.cache)])
+  }
+  for (const { r } of scene.hydrants.map((r) => ({ r })).sort(byPlace)) tile(r[0])?.sc.hydrants.push(r)
+  for (const { r } of scene.zones.map((r) => ({ r })).sort(byPlace)) {
+    const t = tile(r[0])
+    if (t) t.sc.zones.push([r[0], r[1], r[2], r[3], lookup(t.sc, 'zoneKinds', scene.zoneKinds[r[4]], t.cache)])
+  }
+  return new Map([...out].map(([k, t]) => [k, t.sc]))
+}
+
+/** Join scene tiles into one scene, as the 3D view reads it. */
+export function mergeScenes(tiles: Scene[]): Scene {
+  const sc = emptyScene()
+  const cache = new Map<string, number>()
+  for (const t of tiles) {
+    t.lots.forEach((r, i) => {
+      sc.lots.push([r[0], r[1], r[2], r[3], r[4], r[5], r[6], lookup(sc, 'kinds', t.kinds[r[7]], cache)])
+      const a = t.addresses[i]
+      sc.addresses.push([a[0], lookup(sc, 'streets', t.streets[a[1]], cache)])
+    })
+    for (const r of t.trees) sc.trees.push([r[0], r[1], r[2], r[3], lookup(sc, 'treeSpecies', t.treeSpecies[r[4]], cache)])
+    for (const r of t.hydrants) sc.hydrants.push(r)
+    for (const r of t.zones) sc.zones.push([r[0], r[1], r[2], r[3], lookup(sc, 'zoneKinds', t.zoneKinds[r[4]], cache)])
+  }
+  return sc
+}
+

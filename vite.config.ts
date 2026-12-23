@@ -46,13 +46,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,json,png}'],
-        // Street data loads as tiles around the car and home (src/data/tileStore.ts). coverage.json and the bundle of
-        // every tile (tiles/all-*.json) are precached, so the street data works offline from the first visit, as
-        // parkslope.json did. Single tiles (named by their cell, so they start with a digit) are cached as fetched below.
-        // parkslope.json is the pipeline's whole file; the app no longer reads it.
+        // Street data and the 3D scene load as tiles around the car and home (src/data/tileStore.ts): coverage.json is
+        // precached, and each tile is cached as it's fetched (below), so the streets you've used work offline. While the
+        // coverage is small, the bundle of every tile (tiles/all-*.json) is precached instead.
         // The WebAssembly AAC encoder (src/ui/lapVideo.ts) is only fetched by browsers without their own, to add sound
         // to a Victory Lap video, so it isn't worth 1 MB on every phone.
-        globIgnores: ['data/tiles/[0-9]*', 'data/parkslope.json', 'assets/mediabunny-aac-encoder-*'],
+        globIgnores: ['data/tiles/[0-9]*', 'data/scene/**', 'assets/mediabunny-aac-encoder-*'],
         // Push and notification-click handlers (public/push-sw.js), added to the generated service worker.
         importScripts: ['push-sw.js'],
         // The API lives on the same origin; never answer it from the app shell.
@@ -70,9 +69,9 @@ export default defineConfig({
           },
           // Tile files are named by their content, so a cached one never goes stale.
           {
-            urlPattern: ({ url }) => url.pathname.includes('/data/tiles/'),
+            urlPattern: ({ url }) => url.pathname.includes('/data/tiles/') || url.pathname.includes('/data/scene/'),
             handler: 'CacheFirst',
-            options: { cacheName: 'dodger-tiles', expiration: { maxEntries: 400 } },
+            options: { cacheName: 'dodger-tiles', expiration: { maxEntries: 600 } },
           },
           // Gabarito, the brand font: keep the stylesheet fresh and the font files once fetched, so offline reloads keep it.
           {

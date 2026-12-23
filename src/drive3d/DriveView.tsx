@@ -25,7 +25,7 @@ import type { Route } from '../engine/router.ts'
 import { aimSide, driveSteps, legAt, type DriveStep } from '../engine/steps.ts'
 import type { Dataset, Scene } from '../engine/types.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { loadDataset } from '../ui/dataset.ts'
+import { ensureArea, loadScene } from '../ui/dataset.ts'
 import { plan } from '../ui/planner.ts'
 import { geoPermission, locate } from '../ui/location.ts'
 import type { CurbState } from './curbs.ts'
@@ -155,13 +155,7 @@ async function load(given: Props) {
   const from = q.get('from')?.split(',').map(Number)
   const start: LngLat =
     from?.length === 2 && from.every(isFinite) ? [from[0], from[1]] : (prefs.home ?? PARK_SLOPE_CENTER)
-  const [ds, scene] = await Promise.all([
-    loadDataset(),
-    fetch(`${import.meta.env.BASE_URL}data/parkslope-3d.json`).then((r) => {
-      if (!r.ok) throw new Error(`scene ${r.status}`)
-      return r.json() as Promise<Scene>
-    }),
-  ])
+  const ds0 = await ensureArea([start])
   const near = given.near ?? q.get('near')?.split(',').map(Number)
   const demo = q.get('demo')
   // ?home=206 Berkeley Place marks that building; ?near=lng,lat marks a destination; else the demo's or your home.
@@ -173,15 +167,19 @@ async function load(given: Props) {
       : prefs.home
         ? { kind: 'point', at: prefs.home, label: 'Home' }
         : null
-  if (given.route) return { ds, scene, route: given.route, prefs, dest }
+  // The streets and the 3D scene around the route, from tiles: both ends and home.
+  const around = async (route: Route) => {
+    const ds = await ensureArea([route.polyline[0] ?? start, route.polyline.at(-1) ?? start, ...(prefs.home ? [prefs.home] : [])])
+    return { ds, scene: await loadScene(), route, prefs, dest }
+  }
+  if (given.route) return around(given.route)
   if (demo) {
     const cal = new Calendar({ schoolHolidays: true, edits: prefs.calendarEdits })
-    const route = demoRoute(demo, ds, cal, new Date())
+    const route = demoRoute(demo, ds0, cal, new Date())
     if (!route) throw new Error(`no demo drive named "${demo}"`)
-    return { ds, scene, route, prefs, dest }
+    return around(route)
   }
-  const route = await plan({ ...prefs, home: prefs.home ?? start }, { start, startAt: new Date(), mode: 'max' })
-  return { ds, scene, route, prefs, dest }
+  return around(await plan({ ...prefs, home: prefs.home ?? start }, { start, startAt: new Date(), mode: 'max' }))
 }
 
 /** Driving mode: the car from behind in a 3D Brooklyn, with the next move and the curbs beside you. */
