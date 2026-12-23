@@ -325,7 +325,9 @@ export function Home() {
       unhydrated?.()
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [ds])
+    // Once the streets are first in, not each time more load around the car mid-drive (dataset.ts grows it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!ds])
   const [sheetH, setSheetH] = useState(0)
   // Asking whether you parked: the map shows that block (or where the phone was last seen) above the sheet, with the
   // drive and the old spot out of the way, whether the app just opened or a drive was left open.
@@ -780,7 +782,7 @@ export function Home() {
     return () => clearTimeout(id)
     // Once per link, when the map and data are ready.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planLink, map, ds])
+  }, [planLink, map, !!ds])
 
   /**
    * Find a spot, from Home (parked or not): straight into a drive near home with the usual choices; Options in the
@@ -834,7 +836,7 @@ export function Home() {
       setEndedOn(r)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ds])
+  }, [!!ds])
 
   // Dev only: `?saved=drive` plans a real drive from home, saves its fourth stop as if you'd parked there after three
   // minutes, and runs what comes after Save spot (the reminders ask, the lap, the toast); `?saved=hand` saves the same
@@ -866,7 +868,7 @@ export function Home() {
       void afterSave(fromDrive && parked ? buildLap(r, parked.at, byId, reached) : null)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ds])
+  }, [!!ds])
 
   // Dev only: `?parked=calm|due|late` (see devParked) parks at the nearest curb to home that has signs.
   useEffect(() => {
@@ -884,7 +886,7 @@ export function Home() {
     })
     // Once, when the data is in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ds, !!walk])
+  }, [!!ds, !!walk])
 
   // Dev only: `?lap` plans a real drive from home and plays the Victory Lap as if you'd parked at its fourth stop;
   // `?lap=hard` parks at the last stop after a 47-minute search with a poor score, to see the calm version.
@@ -914,7 +916,7 @@ export function Home() {
       setLap({ lap: buildLap(r, at, byId), car: fake })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ds])
+  }, [!!ds])
 
   return (
     <div
