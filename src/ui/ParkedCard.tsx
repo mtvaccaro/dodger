@@ -7,7 +7,7 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { BRAND, SCORE_COLOR } from './colors.ts'
-import { fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
+import { NO_SWEEP_LINE, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -174,7 +174,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       <div className="move-hero">
         <span className="move-label">Good for</span>
         <span className="move-big">45+ days</span>
-        <p>No sweeping in the next 45 days.</p>
+        <p>{face?.noSweep || car.noSweep ? `${NO_SWEEP_LINE}.` : 'No sweeping in the next 45 days.'}</p>
       </div>
     )
 

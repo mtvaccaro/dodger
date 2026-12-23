@@ -9,6 +9,7 @@ import {
   type Tile,
   type TileEntry,
 } from '../engine/tiles.ts'
+import { markNoSweepAreas } from '../engine/noSweep.ts'
 import type { Dataset } from '../engine/types.ts'
 
 /** Tiles within this distance of the car and home are loaded: routes planned on this disc match whole-borough ones. */
@@ -96,6 +97,8 @@ export class TileStore {
     }
     const next = this.ds ? shallowCopy(this.ds) : emptyDataset(cov)
     addTiles(next, fresh)
+    // Blocks with no rules on file in areas with no sweeping become long stays; worked out again as the area grows.
+    markNoSweepAreas(next)
     for (const t of fresh) this.loaded.add(t.key)
     this.ds = next
     return { ds: next, grew: true }
