@@ -9,7 +9,7 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
 import { usePrefs, type Prefs } from '../store/prefs.ts'
-import { savePrebaked, useParking, type ParkedCar } from '../store/parking.ts'
+import { loadPrebaked, savePrebaked, useParking, type ParkedCar } from '../store/parking.ts'
 import { endDrive, secondsSinceFirstSeen, track } from './analytics.ts'
 import { loadDataset } from './dataset.ts'
 import { downloadIcs, scheduleInApp } from './notify.ts'
@@ -110,6 +110,11 @@ export async function parkCar(
 /** Recompute everything that hangs off the deadline: reminders (push or in-app) and pre-baked routes. */
 export async function afterDeadlineChange(car: ParkedCar) {
   void syncReminders()
+  await prebake(car)
+}
+
+/** Plan both morning routes for the car's move time and keep them for the reminder links (?route=A|B). */
+async function prebake(car: ParkedCar) {
   if (!car.deadline) return
   const prefs = usePrefs.getState()
   const startAt = new Date(Math.max(Date.now(), car.deadline.getTime() - 45 * 60_000))
@@ -120,6 +125,20 @@ export async function afterDeadlineChange(car: ParkedCar) {
     plan(prefs, { start: car.at, startAt, mode: 'quick', near }),
   ])
   await savePrebaked({ carId: car.id, startAt, A, B })
+}
+
+/**
+ * Sync brought a change from another phone (main.tsx, onRemoteParking): reschedule this phone's reminders, and plan
+ * the morning routes when this phone has none for the car's move time, so tapping a reminder opens a drive.
+ */
+export async function afterRemoteChange() {
+  void syncReminders()
+  const car = useParking.getState().car
+  if (!car?.deadline) return
+  const pre = await loadPrebaked()
+  const startAt = Math.max(Date.now(), car.deadline.getTime() - 45 * 60_000)
+  if (pre?.carId === car.id && Math.abs(new Date(pre.startAt).getTime() - startAt) < 60 * 60_000) return
+  await prebake(car).catch((e) => console.warn('prebake', e))
 }
 
 /** Every reminder for the spot, whichever kinds are chosen: the push server gets these with the choices. */

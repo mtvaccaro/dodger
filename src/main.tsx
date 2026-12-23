@@ -9,7 +9,7 @@ import { seedStats } from './dev/seedStats.ts'
 import { watchForUpdates } from './ui/appUpdate.ts'
 import { onRemoteParking, startSync } from './store/sync.ts'
 import { useSession } from './store/session.ts'
-import { syncReminders } from './ui/parkActions.ts'
+import { afterRemoteChange, syncReminders } from './ui/parkActions.ts'
 import { startTrialClock } from './ui/account.ts'
 
 // Under `npm run dev`, /gps.html can stand in for GPS. Not in production builds.
@@ -21,9 +21,9 @@ watchForUpdates()
 startSync()
 // Accounts: this phone's free day (accountGate.ts).
 startTrialClock()
-// A car parked or moved on another phone: this phone's reminders follow it. Signing in sends the spot again, which
-// lists this device under the account.
-onRemoteParking(() => void syncReminders())
+// A car parked or moved on another phone, a new move time or other reminder settings: this phone's reminders and
+// morning routes follow. Signing in sends the spot again, which lists this device under the account.
+onRemoteParking(() => void afterRemoteChange())
 useSession.subscribe((s, prev) => {
   if (s.status === 'signed-in' && prev.status !== 'signed-in') void syncReminders()
 })

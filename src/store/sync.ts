@@ -1,6 +1,6 @@
 import { del, keys } from 'idb-keyval'
 import { prefsToWire, reconcile, toWire, type Local } from './merge.ts'
-import { useParking } from './parking.ts'
+import { useParking, type ParkedCar } from './parking.ts'
 import { usePrefs, type Prefs } from './prefs.ts'
 import { ApiError, api, useSession } from './session.ts'
 
@@ -33,8 +33,9 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let started = false
 const remote = new Set<() => void>()
 /**
- * Run `f` after sync changes the car or history to match another phone (parked, moved). The app reschedules this
- * phone's reminders there (main.tsx); the store stays free of UI code.
+ * Run `f` after sync takes a change from another phone that affects reminders: a car parked or moved, a new move
+ * time, reminders off for the spot, other reminder kinds. The app reschedules this phone's reminders there (main.tsx);
+ * the store stays free of UI code.
  */
 export function onRemoteParking(f: () => void) {
   remote.add(f)
@@ -96,7 +97,7 @@ async function syncOnce() {
   } finally {
     applying = false
   }
-  if (plan.parkingChanged && (plan.car?.id !== car?.id || !plan.car)) remote.forEach((f) => f())
+  if (remindersChanged(car, plan.car, plan.parkingChanged, local.prefs, plan.prefs)) remote.forEach((f) => f())
   meta.prefsUpdatedAt = plan.prefsUpdatedAt
   if (!plan.uploadCar) meta.carDirty = false
   saveMeta(meta)
@@ -142,6 +143,27 @@ export function startSync() {
   window.addEventListener('online', () => signedIn() && void syncNow())
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && signedIn() && void syncNow())
   if (signedIn()) void syncNow()
+}
+
+/**
+ * Whether what sync took from another phone changes this phone's reminders: another car (or none), the same car with
+ * a new move time or its reminders turned off or on, or different reminder kinds.
+ */
+function remindersChanged(
+  before: ParkedCar | null,
+  after: ParkedCar | null,
+  parkingChanged: boolean,
+  prefs: Prefs,
+  taken: Partial<Prefs> | null,
+) {
+  if (taken?.alerts && JSON.stringify(taken.alerts) !== JSON.stringify(prefs.alerts)) return true
+  if (!parkingChanged) return false
+  if (!before || !after || before.id !== after.id) return before !== after
+  return (
+    (before.deadline?.getTime() ?? null) !== (after.deadline?.getTime() ?? null) ||
+    !!before.alertsOff !== !!after.alertsOff ||
+    before.deadlineKind !== after.deadlineKind
+  )
 }
 
 const samePrefs = (a: Prefs, b: Prefs) => JSON.stringify(prefsToWire(a)) === JSON.stringify(prefsToWire(b))
