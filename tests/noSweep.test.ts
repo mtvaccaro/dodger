@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { markNoSweepAreas } from '../src/engine/noSweep.ts'
 import { parseSign } from '../src/engine/signs.ts'
 import type { Dataset, Rule } from '../src/engine/types.ts'
-import { withHoles } from '../src/engine/tiles.ts'
+import { addTiles, emptyDataset, tileKeysNear, type Coverage, type Tile } from '../src/engine/tiles.ts'
 import { gridDataset } from './fixture.ts'
 
 const cleaning = (() => {
@@ -52,7 +52,12 @@ describe('markNoSweepAreas', () => {
   })
 
   it('leaves Park Slope, which is swept nearly everywhere, almost as it was', () => {
-    const ds = withHoles(JSON.parse(readFileSync(new URL('../public/data/parkslope.json', import.meta.url), 'utf8')))
+    // Park Slope: the tiles within 1.5 km of 7th Ave and 9th St.
+    const read = (f: string) => JSON.parse(readFileSync(new URL(`../public/data/${f}`, import.meta.url), 'utf8'))
+    const cov: Coverage = read('coverage.json')
+    const keys = new Set(tileKeysNear([[-73.9772, 40.6728]], 1500))
+    const ds = emptyDataset(cov)
+    addTiles(ds, cov.tiles.filter((t) => keys.has(t.key)).map((t): Tile => read(`tiles/${t.file}`)))
     const before = ds.blockFaces.filter((f: { disqualified: string | null }) => f.disqualified === 'noData').length
     markNoSweepAreas(ds)
     const marked = ds.blockFaces.filter((f) => f.noSweep).length
