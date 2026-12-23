@@ -1,7 +1,8 @@
 import { Callout } from './Callout.tsx'
 import { Ban, CarFront, CircleAlert, CircleCheck, CircleDollarSign, FileQuestion, Flag, MapPinned, Sparkles } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
-import { CalendarClock, House, MapPin, SlidersHorizontal } from 'lucide-react'
+import { BellRing, CalendarClock, House, MapPin, Route as RouteIcon, SlidersHorizontal } from 'lucide-react'
+import welcomeMap from './brand/welcome-map.svg'
 import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { FeatureCollection, LineString } from 'geojson'
@@ -1165,8 +1166,28 @@ export function Home() {
             />
           ) : (
             <>
+              <div className="home-cover" aria-hidden="true">
+                <img src={welcomeMap} alt="" />
+              </div>
               <h1 className="home-title">No spot saved</h1>
-              <p className="home-sub">Save where you parked and Dodger tells you when to move.</p>
+              <ul className="home-how">
+                <li>
+                  <span className="fr-ic">
+                    <RouteIcon size={20} />
+                  </span>
+                  <span>
+                    <b>Find a spot</b> plans one drive past the blocks with the longest stay.
+                  </span>
+                </li>
+                <li>
+                  <span className="fr-ic">
+                    <BellRing size={20} />
+                  </span>
+                  <span>
+                    <b>Save where I parked</b> gives you a move time and reminders before the sweep.
+                  </span>
+                </li>
+              </ul>
               <div className="home-grow" />
               {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
               <div className="home-buttons">
