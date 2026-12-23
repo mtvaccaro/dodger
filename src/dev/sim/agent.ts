@@ -15,13 +15,14 @@ import {
   setRate,
   simNow,
 } from './clock.ts'
+import { createCar } from './car.ts'
+import { openLink, type ToApp, type ToController } from './link.ts'
 import { cruise, pathTo, wrongTurn, type Steer } from './path.ts'
 
 /**
- * The drive simulator's side inside the app (the app runs in a frame of sim.html with `?sim`). It stands in for GPS and
- * the clock, sets up the scenario sim.html asked for, logs what the app does, and lets sim.html drive. sim.html reaches
- * it as `frame.contentWindow.__dodgerSim`: same origin, so no relay and no dev server needed (it works on a Vercel
- * preview too).
+ * The drive simulator's side inside the app tab (`/app/?sim`, opened by sim.html). It stands in for GPS and the clock,
+ * sets up the scenario sim.html asked for, runs the simulated car (car.ts), logs what the app does and reports it all
+ * to sim.html over a BroadcastChannel (link.ts). Nothing of the simulator shows in the app: it looks as a driver sees it.
  */
 
 type Stored = {
@@ -51,6 +52,13 @@ export async function installSimAgent() {
   const startAt = fresh || !stored.anchor ? setup.at : stored.anchor.sim + (Date.now() - stored.anchor.real)
   installClock(startAt)
   const saveAnchor = () => {
+    // The controller loaded another scenario: leave it for the tab that will run it.
+    try {
+      const cur = JSON.parse(localStorage.getItem(SIM_KEY) ?? 'null') as Stored | null
+      if (cur?.setup?.id !== setup.id) return
+    } catch {
+      return
+    }
     stored!.fresh = false
     stored!.anchor = { sim: simNow(), real: realNow() }
     localStorage.setItem(SIM_KEY, JSON.stringify(stored))
@@ -62,8 +70,60 @@ export async function installSimAgent() {
   ;(window as unknown as { __dodgerSim: SimApi }).__dodgerSim = api
   if (fresh) await applySetup(setup)
   api.log('loaded', { fresh, at: new Date(simNow()).toISOString() })
-  if (fresh && setup.carSaved) void placeCar(api, setup)
-  else api.markReady()
+  const car = connect(api, setup)
+  const ready = () => {
+    api.markReady()
+    if (fresh && setup.autoplay) car.play()
+  }
+  if (fresh && setup.carSaved) void placeCar(api, setup, ready)
+  else ready()
+}
+
+/** The simulated car, driven from sim.html over the link, and what this tab reports back. */
+function connect(api: SimApi, setup: SimSetup) {
+  const scenario = setup.id ?? 'unknown'
+  const link = openLink<ToApp, ToController>(onMsg)
+  const say = (text: string) => {
+    api.log('note', { message: text })
+    link.send({ kind: 'note', scenario, text })
+  }
+  const car = createCar({ ...api, find: () => api.find(), say })
+  let last = realNow()
+  realSetInterval(() => {
+    const now = realNow()
+    // A tab that was asleep (a phone with the controller in front) picks up where it was, not miles on.
+    car.tick(Math.min(2, (now - last) / 1000))
+    last = now
+  }, 100)
+  realSetInterval(() => link.send({ kind: 'status', status: { scenario, ...car.status() } }), 250)
+  api.listen((event) => link.send({ kind: 'event', scenario, event }))
+  const seen = new Set<number>()
+  function onMsg(m: ToApp) {
+    if (m.kind === 'sync') {
+      link.send({ kind: 'hello', scenario })
+      link.send({ kind: 'backlog', scenario, events: api.events })
+    } else if (m.kind === 'cmd' && m.scenario === scenario) {
+      link.send({ kind: 'ack', id: m.id })
+      if (seen.has(m.id)) return
+      seen.add(m.id)
+      api.log('cmd', { cmd: m.cmd.type })
+      car.command(m.cmd)
+    }
+  }
+  link.send({ kind: 'hello', scenario })
+  // Back in front (a phone switching tabs): if the controller loaded another scenario meanwhile, start that one.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return
+    let now: Stored | null = null
+    try {
+      now = JSON.parse(localStorage.getItem(SIM_KEY) ?? 'null') as Stored | null
+    } catch {
+      now = null
+    }
+    if (now?.setup?.id && now.setup.id !== scenario) location.reload()
+    else link.send({ kind: 'hello', scenario })
+  })
+  return car
 }
 
 /** Start from nothing: no spot, no history, onboarded, with the scenario's home, walk and drive view. */
@@ -87,7 +147,7 @@ async function applySetup(setup: SimSetup) {
 }
 
 /** Save the car on the block nearest the scenario's car spot, once Home is up and those streets have loaded. */
-async function placeCar(api: SimApi, setup: SimSetup) {
+async function placeCar(api: SimApi, setup: SimSetup, ready: () => void) {
   void ensureArea([setup.car]).catch(() => {})
   const t0 = performance.now()
   while (performance.now() - t0 < 60_000) {
@@ -99,11 +159,11 @@ async function placeCar(api: SimApi, setup: SimSetup) {
     const car = useParking.getState().car
     if (car) api.setPos(car.at, 0, null)
     api.log('car_saved', { place: label, ms: Math.round(performance.now() - t0) })
-    api.markReady()
+    ready()
     return
   }
   api.log('error', { message: 'No block near the car spot loaded in 60 s; the car isn’t saved' })
-  api.markReady()
+  ready()
 }
 
 function makeApi(setup: SimSetup) {

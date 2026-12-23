@@ -35,8 +35,10 @@ export type HomeState = {
 /** Where sim.html leaves the scenario for the app to pick up (and the app keeps its clock). */
 export const SIM_KEY = 'dodger.sim'
 
-/** What sim.html asks for: written to localStorage before it loads the frame. */
+/** What sim.html asks for: written to localStorage before it opens the app tab. */
 export type SimSetup = {
+  /** Which scenario: a new one each time the controller loads one, so a stale app tab knows to reload. */
+  id: string
   car: LngLat
   home: LngLat
   walk: 5 | 10 | 15
@@ -48,6 +50,8 @@ export type SimSetup = {
   carSaved: boolean
   /** The first route build, the long one that explains itself. */
   firstBuild: boolean
+  /** Find a spot, tap Start driving and drive the route as soon as the app is up. */
+  autoplay: boolean
 }
 
 export type SimEvent = { type: string; t: number; real: number; data?: Record<string, unknown> }
@@ -69,7 +73,7 @@ export function simEvent(type: string, data?: Record<string, unknown>) {
   }
 }
 
-/** Inside the simulator's frame: analytics stay out of Mixpanel. */
+/** In the simulator's app tab: analytics stay out of Mixpanel. */
 export const simActive = () => !!g.__dodgerSimSink
 
 export function setSimSink(sink: Sink) {

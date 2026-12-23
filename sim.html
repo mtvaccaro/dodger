@@ -12,94 +12,100 @@
       html,
       body {
         margin: 0;
-        height: 100%;
         background: #0b1118;
         color: #e5e7eb;
         font:
-          14px/1.35 system-ui,
+          15px/1.4 system-ui,
           sans-serif;
       }
-      body {
-        display: grid;
-        grid-template-columns: 360px 1fr auto;
-        height: 100dvh;
-      }
-      #panel {
-        overflow-y: auto;
-        padding: 12px;
-        background: #111a24;
-        border-right: 1px solid #1f2b38;
-      }
-      #mapCol {
-        position: relative;
-      }
-      #map {
-        position: absolute;
-        inset: 0;
-      }
-      #phone {
-        display: flex;
-        align-items: center;
-        padding: 12px;
-      }
-      #frame {
-        width: 390px;
-        height: min(844px, calc(100dvh - 24px));
-        border: 0;
-        border-radius: 28px;
-        background: #000;
-        box-shadow: 0 0 0 6px #1f2b38;
+      main {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: calc(env(safe-area-inset-top) + 14px) 14px 40px;
       }
       h1 {
-        font-size: 16px;
-        margin: 0;
+        font-size: 18px;
+        margin: 0 0 4px;
       }
-      details {
-        margin: 10px 0;
+      .muted {
+        color: #9ca3af;
+        font-size: 13px;
+        margin: 6px 0;
+      }
+      #presets {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      #presets a {
+        display: block;
+        padding: 12px;
         border-radius: 12px;
-        background: #0e161f;
-        padding: 8px 10px;
+        background: #16212d;
+        border: 1px solid #22303f;
+        color: inherit;
+        text-decoration: none;
       }
-      summary {
-        font-weight: 600;
-        cursor: pointer;
-        padding: 2px 0;
+      #presets a:hover,
+      #presets a.current {
+        border-color: #f5c518;
       }
-      label {
+      #presets .borough {
         display: block;
         color: #9ca3af;
         font-size: 12px;
-        margin: 8px 0 3px;
+      }
+      #presets .place {
+        font-weight: 600;
+      }
+      #status {
+        margin: 16px 0 4px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: #16212d;
+        font-size: 14px;
+        min-height: 42px;
+      }
+      #note {
+        color: #fde68a;
+        font-size: 13px;
+        min-height: 20px;
+        margin-bottom: 6px;
       }
       .row {
         display: flex;
-        gap: 6px;
+        gap: 8px;
         flex-wrap: wrap;
         align-items: center;
       }
-      .row > input[type='search'],
-      .row > select {
+      .row > input[type='search'] {
         flex: 1;
         min-width: 0;
       }
+      #controls > * {
+        flex: 1 1 30%;
+        min-height: 44px;
+      }
       button,
       select,
-      input {
+      input,
+      .btn {
         font: inherit;
-        border-radius: 9px;
+        border-radius: 10px;
         border: 1px solid #2c3a4a;
-        background: #0b1118;
+        background: #0e161f;
         color: #e5e7eb;
-        padding: 7px 10px;
+        padding: 8px 10px;
       }
-      button {
+      button,
+      .btn {
         cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
       }
-      button:disabled {
-        opacity: 0.45;
-        cursor: default;
-      }
-      button.primary {
+      button.primary,
+      .btn.primary {
         background: #f5c518;
         border-color: #f5c518;
         color: #111;
@@ -109,24 +115,29 @@
         background: #2563eb;
         border-color: #2563eb;
       }
-      input[type='range'] {
-        width: 100%;
-        padding: 0;
+      details {
+        margin: 14px 0 0;
+        border-radius: 12px;
+        background: #0e161f;
+        padding: 10px 12px;
       }
-      input[type='checkbox'] {
-        padding: 0;
+      summary {
+        font-weight: 600;
+        cursor: pointer;
+      }
+      label {
+        display: block;
+        color: #9ca3af;
+        font-size: 12px;
+        margin: 10px 0 4px;
       }
       .check {
         display: flex;
         gap: 6px;
         align-items: center;
         color: #d1d5db;
-        font-size: 13px;
-        margin: 6px 0;
-      }
-      .muted {
-        color: #9ca3af;
-        font-size: 12px;
+        font-size: 14px;
+        margin: 8px 0;
       }
       .coords {
         color: #9ca3af;
@@ -141,23 +152,22 @@
       #results button {
         width: 100%;
         text-align: left;
-        border-radius: 6px;
-        margin-top: 3px;
+        margin-top: 4px;
         font-size: 13px;
       }
-      #status {
-        margin: 8px 0;
-        padding: 8px 10px;
+      #map {
+        height: 300px;
         border-radius: 10px;
-        background: #16212d;
-        font-size: 13px;
+        overflow: hidden;
+        margin-top: 10px;
       }
       #summary {
         display: grid;
         grid-template-columns: auto 1fr;
         gap: 3px 10px;
-        font-size: 12px;
+        font-size: 13px;
         font-variant-numeric: tabular-nums;
+        margin: 10px 0 0;
       }
       #summary dt {
         color: #9ca3af;
@@ -166,7 +176,7 @@
         margin: 0;
       }
       #log {
-        max-height: 260px;
+        max-height: 300px;
         overflow-y: auto;
         font:
           11px/1.4 ui-monospace,
@@ -194,78 +204,25 @@
         border: 3px solid #fff;
         box-shadow: 0 0 0 2px #0008;
       }
-      .pad {
-        margin-top: 6px;
-      }
       .pad button {
-        min-width: 44px;
-      }
-      button.steer {
-        background: #1d4ed8;
-        border-color: #1d4ed8;
-      }
-      #sheetToggle,
-      #mapSlot {
-        display: none;
-      }
-      /* Phone: the app fills the screen, and the controls sit in a sheet over its top. */
-      @media (max-width: 899px) {
-        body {
-          display: block;
-        }
-        #mapCol {
-          display: none;
-        }
-        #phone {
-          position: fixed;
-          inset: 0;
-          padding: 0;
-        }
-        #frame {
-          width: 100%;
-          height: 100%;
-          border-radius: 0;
-          box-shadow: none;
-        }
-        #panel {
-          position: fixed;
-          z-index: 2;
-          left: 0;
-          right: 0;
-          top: 0;
-          max-height: 70dvh;
-          padding: calc(env(safe-area-inset-top) + 8px) 10px 10px;
-          border: 0;
-          border-bottom: 1px solid #2c3a4a;
-          box-shadow: 0 6px 24px #000a;
-        }
-        body.collapsed #panel .body {
-          display: none;
-        }
-        #sheetToggle {
-          display: inline-block;
-          margin-left: auto;
-        }
-        #mapSlot {
-          display: block;
-          position: relative;
-          height: 220px;
-          border-radius: 10px;
-          overflow: hidden;
-          margin-top: 8px;
-        }
+        min-width: 48px;
+        min-height: 44px;
       }
     </style>
   </head>
   <body>
-    <aside id="panel">
-      <div class="row">
-        <h1>Drive simulator</h1>
-        <button id="sheetToggle" type="button">Hide</button>
-      </div>
-      <div id="status">Set a car and a home, then Load in app.</div>
-      <div class="row" id="quick">
-        <button id="find" type="button">Find a spot</button>
+    <main>
+      <h1>Drive simulator</h1>
+      <p class="muted">
+        Pick a neighborhood. Dodger opens in its own tab with the car parked there, finds a spot and drives the route.
+        Use the app as a driver would; this tab is the remote.
+      </p>
+
+      <nav id="presets" aria-label="Neighborhoods"></nav>
+
+      <div id="status">No drive yet.</div>
+      <div id="note" aria-live="polite"></div>
+      <div class="row" id="controls">
         <button id="play" type="button" class="primary">Play</button>
         <select id="speed" aria-label="Speed">
           <option value="1">1x</option>
@@ -273,106 +230,100 @@
           <option value="5" selected>5x</option>
           <option value="10">10x</option>
         </select>
+        <button id="showApp" type="button">Show the app</button>
         <button id="wrong" type="button">Wrong turn</button>
-        <button id="follow" type="button">Follow the route</button>
-      </div>
-      <div class="row pad" role="group" aria-label="Drive by hand">
-        <button id="left" type="button" aria-label="Turn left at the next corner">◀</button>
-        <button id="ahead" type="button" aria-label="Drive ahead">▲</button>
-        <button id="right" type="button" aria-label="Turn right at the next corner">▶</button>
-        <button id="park" type="button">Stop</button>
+        <button id="park" type="button">Park here</button>
         <button id="skip" type="button">Skip 90 s</button>
       </div>
-      <div class="body">
-        <div id="mapSlot"></div>
-        <details id="setupBox" open>
-          <summary>Setup</summary>
-          <label for="preset">Preset</label>
-          <div class="row">
-            <select id="preset"></select>
-            <button id="savePreset" type="button">Save as preset</button>
-            <button id="delPreset" type="button">Delete</button>
+      <p class="muted">
+        Park here stops the car, and Dodger asks “Parked on…?” after 90 s stopped (Skip 90 s jumps the clock). On a
+        phone, the app tab pauses while this one is in front and acts on what you tapped here when you switch back.
+      </p>
+
+      <details id="logBox">
+        <summary>What happened</summary>
+        <dl id="summary"></dl>
+        <div class="row" style="margin-top: 8px">
+          <button id="copy" type="button">Copy log</button>
+          <button id="clear" type="button">Clear</button>
+        </div>
+        <div id="log"></div>
+      </details>
+
+      <details id="advanced">
+        <summary>Advanced</summary>
+        <label>Car</label>
+        <div class="row">
+          <input id="carSearch" type="search" placeholder="Search an address or place" />
+          <button id="carPick" type="button">Pick on map</button>
+        </div>
+        <div id="carAt" class="coords"></div>
+        <label>Home (the destination)</label>
+        <div class="row">
+          <input id="homeSearch" type="search" placeholder="Search an address or place" />
+          <button id="homePick" type="button">Pick on map</button>
+        </div>
+        <div id="homeAt" class="coords"></div>
+        <ul id="results"></ul>
+        <div id="map"></div>
+        <div class="row">
+          <div>
+            <label for="walk">Walk home</label>
+            <select id="walk">
+              <option value="5">5 min</option>
+              <option value="10">10 min</option>
+              <option value="15">15 min</option>
+            </select>
           </div>
-          <label>Car</label>
-          <div class="row">
-            <input id="carSearch" type="search" placeholder="Search an address or place" />
-            <button id="carPick" type="button">Pick on map</button>
+          <div>
+            <label for="mode">Route</label>
+            <select id="mode">
+              <option value="max">Longest stay</option>
+              <option value="quick">At least 24 h</option>
+            </select>
           </div>
-          <div id="carAt" class="coords"></div>
-          <label>Home (the destination)</label>
-          <div class="row">
-            <input id="homeSearch" type="search" placeholder="Search an address or place" />
-            <button id="homePick" type="button">Pick on map</button>
+          <div>
+            <label for="view">Drive view</label>
+            <select id="view">
+              <option value="3d">3D</option>
+              <option value="map">Map</option>
+            </select>
           </div>
-          <div id="homeAt" class="coords"></div>
-          <ul id="results"></ul>
-          <div class="row">
-            <div>
-              <label for="walk">Walk home</label>
-              <select id="walk">
-                <option value="5">5 min</option>
-                <option value="10">10 min</option>
-                <option value="15">15 min</option>
-              </select>
-            </div>
-            <div>
-              <label for="mode">Route</label>
-              <select id="mode">
-                <option value="max">Longest stay</option>
-                <option value="quick">At least 24 h</option>
-              </select>
-            </div>
-            <div>
-              <label for="view">Drive view</label>
-              <select id="view">
-                <option value="3d">3D</option>
-                <option value="map">Map</option>
-              </select>
-            </div>
-          </div>
-          <label for="when">Date and time (New York)</label>
-          <div class="row">
-            <input id="when" type="datetime-local" />
-            <button id="nowBtn" type="button">Now</button>
-          </div>
-          <label class="check"><input id="carSaved" type="checkbox" checked /> Save the car there first</label>
-          <label class="check"><input id="firstBuild" type="checkbox" /> First route build (the long one)</label>
-          <label class="check"
-            ><input id="autoStart" type="checkbox" checked /> Play starts the drive from the route reveal</label
-          >
-          <div class="row"><button id="load" type="button" class="primary">Load in app</button></div>
-        </details>
-        <details id="driveBox" open>
-          <summary>Drive</summary>
-          <label for="scrub">Along the route</label>
-          <input id="scrub" type="range" min="0" max="1000" value="0" />
-          <div class="row" style="margin-top: 6px">
-            <button id="start" type="button">Start</button>
-            <button id="detour" type="button">Detour</button>
-            <button id="walkAway" type="button">Walk away</button>
-            <button id="toCar" type="button">Back to the car</button>
-          </div>
-          <p class="muted">
-            Play drives the app’s route. To drive yourself, use ◀ ▲ ▶ (or the arrow keys): ▲ drives on block by block, ◀
-            ▶ turn at the next corner. Or tap the map to drive there on the streets. Stop parks the car where it is, and
-            the app’s own park detection takes it from there: “Parked on…?” after 90 s stopped, or tap Skip 90 s. Follow
-            the route hands the car back to the app’s route. Wrong turn leaves the route at the next corner and takes
-            the new route when it comes; Detour drives 900 m off it first. Walk away walks off from the car.
-          </p>
-        </details>
-        <details id="logBox" open>
-          <summary>What happened</summary>
-          <dl id="summary"></dl>
-          <div class="row" style="margin-top: 8px">
-            <button id="copy" type="button">Copy log</button>
-            <button id="clear" type="button">Clear</button>
-          </div>
-          <div id="log"></div>
-        </details>
-      </div>
-    </aside>
-    <main id="mapCol"><div id="map"></div></main>
-    <section id="phone"><iframe id="frame" title="Dodger"></iframe></section>
+        </div>
+        <label for="when">Date and time (New York)</label>
+        <div class="row">
+          <input id="when" type="datetime-local" />
+          <button id="nowBtn" type="button">Now</button>
+        </div>
+        <label class="check"><input id="carSaved" type="checkbox" checked /> Save the car there first</label>
+        <label class="check"><input id="firstBuild" type="checkbox" /> First route build (the long one)</label>
+        <label class="check"
+          ><input id="autoplay" type="checkbox" checked /> Find a spot and start the drive by itself</label
+        >
+        <div class="row" style="margin-top: 8px">
+          <a id="openCustom" class="btn primary" href="#" target="dodger-app">Open the app with these</a>
+          <button id="savePreset" type="button">Save as preset</button>
+          <button id="delPreset" type="button">Delete preset</button>
+        </div>
+
+        <label>Drive by hand (or the arrow keys)</label>
+        <div class="row pad" role="group" aria-label="Drive by hand">
+          <button id="left" type="button" aria-label="Turn left at the next corner">◀</button>
+          <button id="ahead" type="button" aria-label="Drive ahead">▲</button>
+          <button id="right" type="button" aria-label="Turn right at the next corner">▶</button>
+          <button id="follow" type="button">Follow the route</button>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <button id="detour" type="button">Detour</button>
+          <button id="walkAway" type="button">Walk away</button>
+        </div>
+        <p class="muted">
+          ▲ drives on block by block, ◀ ▶ turn at the next corner, and a tap on the map drives there on the streets.
+          Follow the route hands the car back to the app’s route. Detour drives 900 m off the route before taking the
+          new one. Walk away walks off from where the car is.
+        </p>
+      </details>
+    </main>
     <script type="module" src="/src/dev/sim/host.ts"></script>
   </body>
 </html>
