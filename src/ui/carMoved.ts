@@ -11,6 +11,7 @@ import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { Fix, OpenDrive } from '../engine/parkGuess.ts'
 import { useParking, type ParkedCar } from '../store/parking.ts'
 import { track } from './analytics.ts'
+import { nextDeadlineAfterPassed } from './parkActions.ts'
 import { geoPermission } from './location.ts'
 import { loadOpenDrive } from './useParkGuess.ts'
 
@@ -218,4 +219,6 @@ export function answerCarMoved(moved: boolean) {
     ...pruneDismissals(loadDismissed(), a.carId),
     { carId: a.carId, reason: a.reason, at: Date.now(), deadline: a.deadline },
   ])
+  // Still there past its move time: the next sweep sets a new one, with its own reminders.
+  void nextDeadlineAfterPassed(a.carId)
 }

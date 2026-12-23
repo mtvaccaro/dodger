@@ -11,7 +11,7 @@ import type { WalkInfo } from '../engine/zones.ts'
 import { usePrefs, type Prefs } from '../store/prefs.ts'
 import { loadPrebaked, savePrebaked, useParking, type ParkedCar } from '../store/parking.ts'
 import { endDrive, secondsSinceFirstSeen, track } from './analytics.ts'
-import { loadDataset } from './dataset.ts'
+import { ensureArea, loadDataset } from './dataset.ts'
 import { downloadIcs, scheduleInApp } from './notify.ts'
 import { clearSpot, pushStatus, setSyncing, syncSpot } from './push.ts'
 import { isIOS, isStandalone } from './platform.ts'
@@ -314,6 +314,23 @@ export function markGoogleCalendar(car: ParkedCar) {
     reminders_count: 1,
     lead_time_minutes: pick ? leadMinutes(car, [pick]) : null,
   })
+}
+
+/**
+ * The car is still on its block after its move time passed ("It’s still there" on Did you move the car?): work out
+ * the next move time from now, so the next sweep gets reminders. Offline without the block's rules, it stays as it
+ * was and the parked card keeps showing the passed time.
+ */
+export async function nextDeadlineAfterPassed(carId: string) {
+  const car = useParking.getState().car
+  if (car?.id !== carId || !car.deadline || car.deadline.getTime() > Date.now()) return
+  const ds = await ensureArea([car.at]).catch(() => null)
+  const face = ds?.blockFaces.find((f) => f.id === car.faceId)
+  if (!face) return
+  const { deadline, kind, sweepEnd } = deadlineFor(face, new Date(), usePrefs.getState(), car.alongM)
+  if (useParking.getState().car?.id !== carId) return
+  useParking.getState().updateCar({ deadline, deadlineKind: kind, sweepEnd })
+  await afterDeadlineChange({ ...car, deadline, deadlineKind: kind, sweepEnd })
 }
 
 /** Drop a day marked by the old "It’s suspended" button and work the deadline out again. */

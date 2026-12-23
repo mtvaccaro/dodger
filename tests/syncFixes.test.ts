@@ -13,7 +13,11 @@ vi.mock('idb-keyval', () => ({
 
 // For parkCar: everything around the store that needs a browser.
 vi.mock('../src/ui/analytics.ts', () => ({ track: () => {}, endDrive: () => null, secondsSinceFirstSeen: () => 0 }))
-vi.mock('../src/ui/dataset.ts', () => ({ loadDataset: async () => ({ blockFaces: [] }) }))
+const faces = vi.hoisted(() => ({ current: [] as unknown[] }))
+vi.mock('../src/ui/dataset.ts', () => ({
+  loadDataset: async () => ({ blockFaces: faces.current }),
+  ensureArea: async () => ({ blockFaces: faces.current }),
+}))
 vi.mock('../src/ui/notify.ts', () => ({ scheduleInApp: () => {}, downloadIcs: () => {} }))
 vi.mock('../src/ui/push.ts', () => ({
   clearSpot: async () => {},
@@ -119,10 +123,26 @@ const car = (id: string, h: number) => ({
   hasPhoto: false,
 })
 const parkActionsPath = '../src/ui/parkActions.ts'
+const face = () => ({
+  id: '1L',
+  segment: 1,
+  side: 'L' as const,
+  name: 'Union Street',
+  from: '6th Avenue',
+  to: '7th Avenue',
+  curbM: 100,
+  usableM: 90,
+  hydrants: 1,
+  density: 10,
+  rules: [] as unknown[],
+  disqualified: null,
+  signCount: 0,
+})
 const tick = () => new Promise((r) => setTimeout(r, 5))
 
 beforeEach(() => {
   srv.prefs = null
+  faces.current = []
   srv.cars.clear()
   srv.down = false
   srv.status = 0
@@ -237,13 +257,33 @@ describe('sync fixes', () => {
     expect(reschedule).toHaveBeenCalledTimes(1)
   })
 
+  it('“It’s still there” after the move time passed works out the next one', async () => {
+    const d = await device(false)
+    const { nextDeadlineAfterPassed } = (await import(/* @vite-ignore */ parkActionsPath)) as {
+      nextDeadlineAfterPassed: (id: string) => Promise<void>
+    }
+    // Swept Mondays and Thursdays 9–10:30 AM.
+    faces.current = [{ ...face(), id: 'f1', rules: [{ kind: 'cleaning', anytime: false, days: [1, 4], start: 540, end: 630 }] }]
+    const passed = { ...car('c', 0), parkedAt: new Date(Date.now() - 50 * 3600_000), deadline: new Date(Date.now() - 2 * 3600_000) }
+    await d.parking.getState().park(passed)
+    await nextDeadlineAfterPassed('c')
+    const now = d.parking.getState().car!
+    expect(now.deadline!.getTime()).toBeGreaterThan(Date.now())
+    expect(now.deadline!.getTime()).toBeLessThan(Date.now() + 5 * 86_400_000)
+    expect(now.deadlineKind).toBe('cleaning')
+    // A move time still ahead is left alone.
+    const ahead = now.deadline
+    await nextDeadlineAfterPassed('c')
+    expect(d.parking.getState().car!.deadline).toEqual(ahead)
+  })
+
   it.skip('saving a new spot while parked files the old car in history (signed out)', async () => {
     const d = await device(false)
     // A path in a variable keeps the UI module (Vite types) out of this project's typecheck.
     const { parkCar } = (await import(/* @vite-ignore */ parkActionsPath)) as {
       parkCar: (face: unknown, at: [number, number], alongM?: number, walk?: unknown) => Promise<void>
     }
-    const face = {
+    const f = {
       id: '1L',
       segment: 1,
       side: 'L' as const,
@@ -260,7 +300,7 @@ describe('sync fixes', () => {
     }
     await d.parking.getState().park(car('old', 1))
     // Find a spot from the parked card, drive, Save spot: no Moved the car in between.
-    await parkCar(face, [-73.98, 40.67], undefined, undefined)
+    await parkCar(f, [-73.98, 40.67], undefined, undefined)
     const { car: now, history } = d.parking.getState()
     expect(now?.id).not.toBe('old')
     expect(history.map((m) => m.id)).toContain('old')
