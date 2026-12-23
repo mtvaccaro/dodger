@@ -29,7 +29,9 @@ import { cleanBorough } from './boroughs.js'
  *   sweep, so a live ASP suspension that day calls it off (api/_lib/asp.js); `calledOff` is the day it was.
  *   `borough` (api/_lib/boroughs.js) picks which borough's suspensions apply; a spot without one is in Brooklyn.
  * @typedef {{ sub: webpush.PushSubscription, platform: string, standalone: boolean, createdAt: string,
- *   updatedAt: string, spot?: Spot }} Device
+ *   updatedAt: string, spot?: Spot, userId?: string | null }} Device
+ *   `userId`: the account the device was signed in to at its last push call (null: signed out; absent: from before
+ *   it was kept).
  *   `skip` reminders ("no sweeping tomorrow", the evening before a called-off sweep) can come more than once and
  *   no choice turns them off: they go whenever push is on for the spot.
  * @typedef {{ id: string, version: string, kind: Kind | `skip-${number}`, snooze?: number }} Job
@@ -146,6 +148,10 @@ export async function linkDevice(userId, deviceId) {
   await redis().sadd(userDevicesKey(userId), deviceId)
   await redis().expire(userDevicesKey(userId), DEVICE_TTL_S)
 }
+/** Take a device off the user's list: signed out on it, or signed in to another account. */
+export async function unlinkDevice(userId, deviceId) {
+  await redis().srem(userDevicesKey(userId), deviceId)
+}
 /**
  * Delete every device linked to the user, plus `alsoIds` (the device making the request), cancelling their queued
  * reminders. Returns how many device records were removed.
@@ -174,6 +180,11 @@ export async function clearUserSpots(userId, matches, exceptId) {
   for (const id of ids) {
     if (id === exceptId) continue
     const d = await getDevice(id)
+    // Signed out since, or signed in to another account: not this user's phone any more.
+    if (d?.userId !== undefined && d.userId !== userId) {
+      await unlinkDevice(userId, id)
+      continue
+    }
     if (!d?.spot || !matches(d.spot)) continue
     await unschedule(d.spot)
     delete d.spot

@@ -226,11 +226,14 @@ export async function syncSpot(spot: SpotForServer, kinds: AlertKinds): Promise<
   }
 }
 
-/** Cancel the spot's reminders on the server (moved the car, or turned reminders off). */
-export async function clearSpot() {
+/**
+ * Cancel the spot's reminders on the server (moved the car, or turned reminders off). `unlink` (sign-out, sent while
+ * the session still works) also takes this device off the account, so another phone's car can't cancel its reminders.
+ */
+export async function clearSpot(o: { unlink?: boolean } = {}) {
   if (devPush) return
   if (!saved()) return
-  await api('/api/push/spot', 'DELETE', { deviceId: deviceId() }).catch(() => {})
+  await api('/api/push/spot', 'DELETE', { deviceId: deviceId(), ...(o.unlink ? { unlink: true } : {}) }).catch(() => {})
 }
 
 /** A push right now, to prove the pipeline works. */

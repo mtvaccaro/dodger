@@ -69,6 +69,9 @@ vi.mock('@upstash/redis', () => ({
     async sadd(k: string, m: string) {
       sets.set(k, (sets.get(k) ?? new Set()).add(m))
     }
+    async srem(k: string, m: string) {
+      sets.get(k)?.delete(m)
+    }
     async smembers(k: string) {
       return [...(sets.get(k) ?? [])]
     }
@@ -472,5 +475,46 @@ describe('push devices and the account', () => {
     await call(carApi.PUT, 'PUT', { car: car('200', 1) })
     expect(cancelled).toEqual(['old'])
     expect((await push.getDevice(PHONE))?.spot?.carId).toBe('200')
+  })
+
+  it('signing out takes the phone off the account: another phone’s new car leaves its spot alone', async () => {
+    const { POST } = await subscribeApi()
+    const spotApi = await import('../api/push/spot.js')
+    const body = { deviceId: PHONE, subscription: sub, platform: 'ios' }
+    expect((await call(POST, 'POST', body, { path: '/api/push/subscribe' })).status).toBe(200)
+    expect(await linked()).toEqual([PHONE])
+    const id = await userId()
+    expect((await push.getDevice(PHONE))?.userId).toBe(id)
+
+    // Sign out: the app clears its spot with the ending session and asks to be unlinked.
+    expect((await call(spotApi.DELETE, 'DELETE', { deviceId: PHONE, unlink: true }, { path: '/api/push/spot' })).status).toBe(200)
+    expect(await linked()).toEqual([])
+    expect((await push.getDevice(PHONE))?.userId).toBeNull()
+
+    // Signed out, the phone saves a spot of its own; the account's other phone parks a new car.
+    await push.putDevice(PHONE, { ...(await push.getDevice(PHONE))!, spot: withSpot('900', ['mine']).spot })
+    await call(carApi.PUT, 'PUT', { car: car('200', 1) })
+    expect(cancelled).toEqual([])
+    expect((await push.getDevice(PHONE))?.spot?.carId).toBe('900')
+  })
+
+  it('a push call with no session unlinks a phone whose sign-out never reached the server', async () => {
+    const { POST } = await subscribeApi()
+    const body = { deviceId: PHONE, subscription: sub, platform: 'ios' }
+    await call(POST, 'POST', body, { path: '/api/push/subscribe' })
+    expect(await linked()).toEqual([PHONE])
+    // Next launch, signed out: the subscription goes up without a session.
+    await call(POST, 'POST', body, { path: '/api/push/subscribe', token: null })
+    expect(await linked()).toEqual([])
+  })
+
+  it('a stale link to a phone now on another account is dropped, and its spot kept', async () => {
+    await call(carApi.PUT, 'PUT', { car: car('100', 3) })
+    const id = await userId()
+    await push.putDevice(PHONE, { ...withSpot('100', ['other']), userId: 'someone-else' })
+    await push.linkDevice(id, PHONE)
+    await call(leaveApi.POST, 'POST', { id: '100', ticket: false })
+    expect(cancelled).toEqual([])
+    expect(await linked()).toEqual([])
   })
 })

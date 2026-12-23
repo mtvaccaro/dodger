@@ -12,6 +12,7 @@ import {
   deleteUserDevices,
   json,
   linkDevice,
+  unlinkDevice,
   missingConfig as missingPushConfig,
   rateLimit,
 } from './push.js'
@@ -31,17 +32,35 @@ export const notConfigured = () => {
 }
 
 /**
- * A push call (subscribe, spot) from a signed-in app: list the device under its user. Does nothing, and never fails
- * the push call, when accounts aren't set up or the request has no valid session.
- * @param {Request} req @param {string} deviceId
+ * A push call (subscribe, spot) says who the device belongs to. Signed in, the device is listed under its user, so
+ * a car moved on another phone cancels its reminders. Sent with no session (signed out, or the session ended), it
+ * comes off the list of the user it was under. `unlink` (sign-out, sent with the session that's ending) takes it off
+ * too. Returns the user id to keep on the device record (`userId`), or null for none. Never fails the push call:
+ * when accounts aren't set up, or the token can't be checked, the record keeps what it had.
+ * @param {Request} req @param {string} deviceId @param {{ userId?: string | null } | null} device
+ * @param {{ unlink?: boolean }} [o]
+ * @returns {Promise<string | null>}
  */
-export async function linkIfSignedIn(req, deviceId) {
-  if (!req.headers.get('authorization') || missingConfig().length) return
+export async function linkIfSignedIn(req, deviceId, device, o = {}) {
+  const had = device?.userId ?? null
+  if (missingConfig().length) return had
   try {
+    if (!req.headers.get('authorization')) {
+      if (had) await unlinkDevice(had, deviceId)
+      return null
+    }
     const who = await sessionUser(req)
-    if (who) await linkDevice(who.id, deviceId)
+    if (!who) return had
+    if (had && had !== who.id) await unlinkDevice(had, deviceId)
+    if (o.unlink) {
+      await unlinkDevice(who.id, deviceId)
+      return null
+    }
+    await linkDevice(who.id, deviceId)
+    return who.id
   } catch (e) {
     console.warn('linkIfSignedIn', e)
+    return had
   }
 }
 
