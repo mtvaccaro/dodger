@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "format": "prettier --write .",
-    "build-data": "node scripts/build-data/index.ts",
+    "build-data": "node --max-old-space-size=8192 scripts/build-data/index.ts",
     "indexnow": "node scripts/site/indexnow.mjs",
     "db:migrate": "node scripts/db/migrate.mjs",
     "e2e": "playwright test"

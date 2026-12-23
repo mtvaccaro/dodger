@@ -48,7 +48,7 @@ const IGNORE = [
   /CODING RIDER/, // the consulate codes under a diplomat sign, which carries the rule
   /^NO TRUCKS\b/, // trucks only
   /^TRUCK OR TRAILER PARKING PROHIBITED/,
-  /^(BACK IN (ANGLE|\d+ DEG)|PARALLEL PARKING ONLY)(?!.*\d\s?(AM|PM))/, // how to park, not when
+  /^((BACK|HEAD) IN (ANGLE|\d+ DEG)|PARALLEL PARKING ONLY)(?!.*\d\s?(AM|PM))/, // how to park, not when
 ]
 
 function classify(text: string): RuleKind | 'busStop' | null {

@@ -183,6 +183,7 @@ describe('parseSign: signs the borough audit found (DODGER-146)', () => {
       'BACK IN ANGLE PARKING ONLY',
       'BACK IN 90 DEG PARKING ONLY',
       'PARALLEL PARKING ONLY',
+      'HEAD IN ANGLE PARKING ONLY <-> (REQUIRES TC&E A/C APPROVAL)',
     ])
       expect(parseSign(s), s).toEqual({ status: 'ignored' })
   })
