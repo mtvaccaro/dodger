@@ -336,7 +336,7 @@ describe('sync fixes', () => {
     expect(d.parking.getState().car!.deadline).toEqual(ahead)
   })
 
-  it.skip('saving a new spot while parked files the old car in history (signed out)', async () => {
+  it('saving a new spot while parked files the old car in history (signed out)', async () => {
     const d = await device(false)
     // A path in a variable keeps the UI module (Vite types) out of this project's typecheck.
     const { parkCar } = (await import(/* @vite-ignore */ parkActionsPath)) as {
@@ -363,5 +363,18 @@ describe('sync fixes', () => {
     const { car: now, history } = d.parking.getState()
     expect(now?.id).not.toBe('old')
     expect(history.map((m) => m.id)).toContain('old')
+    expect(history.find((m) => m.id === 'old')?.leftAt).toEqual(now!.parkedAt)
+  })
+
+  it('signed in, the old car reaches the server as a move with the same leave time', async () => {
+    const a = await device()
+    a.prefs.getState().set({ onboarded: true })
+    await a.parking.getState().park(car('old', 1))
+    await a.sync.syncNow()
+    await a.parking.getState().park(car('new', 5))
+    await a.sync.syncNow()
+    expect(srv.cars.get('old')?.leftAt).toBe(T(5).toISOString())
+    expect(srv.cars.get('new')?.leftAt).toBeNull()
+    expect(a.parking.getState().history.map((m) => m.id)).toEqual(['old'])
   })
 })
