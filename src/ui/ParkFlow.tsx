@@ -5,7 +5,7 @@ import { type ReactNode, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
-import { NO_SWEEP_LINE, REASON_LABEL, fmtPast, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
+import { NO_SWEEP_LINE, REASON_LABEL, blockSpan, fmtPast, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
 import { deadlineFor, parkCar } from './parkActions.ts'
 import { unlockLapSound } from './lapSound.ts'
 import { usePrefs } from '../store/prefs.ts'
@@ -122,7 +122,7 @@ export function ParkFlow({
         <div>
           <h2>{guess ? `${guess.later ? 'Did you park' : 'Parked'} on ${face.name}?` : face.name}</h2>
           <p className="hint">
-            {face.from} → {face.to}
+            {blockSpan(face)}
             {guess?.later ? ` · around ${fmtPast(guess.since)}` : walk ? ` · ${fmtWalk(walk.minutes)}` : ''}
           </p>
         </div>
@@ -146,17 +146,13 @@ export function ParkFlow({
                 >
                   <b>{capitalize(label)} side</b>
                   <span>
-                    {f.disqualified === 'noData'
-                      ? REASON_LABEL.noData
-                      : f.disqualified === 'notParking'
-                        ? 'Not a place to park'
-                        : f.disqualified
-                          ? 'No parking'
-                          : until
-                            ? `Move by ${fmtWhen(until)}`
-                            : f.noSweep
-                              ? NO_SWEEP_LINE
-                              : 'No sweeping in the next 45 days'}
+                    {f.disqualified
+                      ? REASON_LABEL[f.disqualified]
+                      : until
+                        ? `Move by ${fmtWhen(until)}`
+                        : f.noSweep
+                          ? NO_SWEEP_LINE
+                          : 'No sweeping in the next 45 days'}
                   </span>
                 </button>
               )

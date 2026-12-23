@@ -2426,10 +2426,6 @@ button > .spin {
   max-width: 440px;
   width: 100%;
 }
-.install-card > .install-back {
-  align-self: flex-start;
-  margin-left: -10px;
-}
 .install-card h1 {
   font-size: 32px;
   line-height: 1.05;

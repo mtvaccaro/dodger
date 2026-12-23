@@ -1,4 +1,4 @@
-import { CloudUpload, Copy, Download, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react'
+import { ChevronLeft, CloudUpload, Copy, Download, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useParking } from '../store/parking.ts'
@@ -98,12 +98,9 @@ function firstStep(): Step {
  * account carries them (DODGER-219). Signed out with something saved, say so and offer sign-in before the steps; signed
  * in, say to sign in again in the Home Screen app. Nothing saved, or no accounts on this server: nothing.
  */
-function CarryOver() {
+function useCarryOver(): boolean {
   const saved = useParking((p) => !!p.car || p.history.length > 0)
-  const session = useSession((s) => s.session)
-  const signedIn = useSession((s) => s.status === 'signed-in')
   const [available, setAvailable] = useState(false)
-  const [asking, setAsking] = useState(false)
   useEffect(() => {
     let live = true
     void accountsAvailable().then((a) => live && setAvailable(a))
@@ -111,12 +108,26 @@ function CarryOver() {
       live = false
     }
   }, [])
-  if (!saved || !available) return null
+  return saved && available
+}
+
+function CarryOver() {
+  const shown = useCarryOver()
+  const session = useSession((s) => s.session)
+  const signedIn = useSession((s) => s.status === 'signed-in')
+  const [asking, setAsking] = useState(false)
+  if (!shown) return null
   if (signedIn)
     return (
       <p className="hint carry-over">
-        In the Home Screen app, sign in{session?.user.email ? <> as <b>{session.user.email}</b></> : null} and your spot
-        comes along.
+        In the Home Screen app, sign in
+        {session?.user.email ? (
+          <>
+            {' '}
+            as <b>{session.user.email}</b>
+          </>
+        ) : null}{' '}
+        and your spot comes along.
       </p>
     )
   return (
@@ -157,6 +168,8 @@ export function IosInstallSteps() {
  */
 export function InstallGate({ onSkip, onBack }: { onSkip: () => void; onBack?: () => void }) {
   const [copied, setCopied] = useState(false)
+  // With a spot saved, the steps already say what comes along; "doesn't carry over" would contradict them.
+  const carryOver = useCarryOver()
   useEffect(() => track('install_prompt_shown', { surface: inAppBrowser ? 'in_app_browser' : 'ios_gate' }), [])
 
   const skip = () => {
@@ -169,8 +182,8 @@ export function InstallGate({ onSkip, onBack }: { onSkip: () => void; onBack?: (
     <div className="app install-gate">
       <div className="install-card">
         {onBack && (
-          <button className="ghost small install-back" onClick={onBack}>
-            Back
+          <button className="fr-back" aria-label="Back" onClick={onBack}>
+            <ChevronLeft size={20} />
           </button>
         )}
         {inAppBrowser || iosNeedsSafari ? (
@@ -180,9 +193,8 @@ export function InstallGate({ onSkip, onBack }: { onSkip: () => void; onBack?: (
               <p>On this iOS version, only Safari can add Dodger to your Home Screen.</p>
             ) : (
               <p>
-                This browser can’t add Dodger to your Home Screen. Tap{' '}
-                <Ellipsis size={16} className="inline-icon" /> or the share menu and choose{' '}
-                <b>Open in {isIOS ? 'Safari' : 'Chrome'}</b> (or Open in browser).
+                This browser can’t add Dodger to your Home Screen. Tap <Ellipsis size={16} className="inline-icon" /> or
+                the share menu and choose <b>Open in {isIOS ? 'Safari' : 'Chrome'}</b> (or Open in browser).
               </p>
             )}
             <button
@@ -195,9 +207,7 @@ export function InstallGate({ onSkip, onBack }: { onSkip: () => void; onBack?: (
               <Copy size={18} /> {copied ? 'Link copied' : 'Copy the link'}
             </button>
             {copied && (
-              <p className="hint">
-                Open {isIOS ? 'Safari' : 'Chrome'}, tap the address bar and paste the link.
-              </p>
+              <p className="hint">Open {isIOS ? 'Safari' : 'Chrome'}, tap the address bar and paste the link.</p>
             )}
           </>
         ) : (
@@ -205,15 +215,13 @@ export function InstallGate({ onSkip, onBack }: { onSkip: () => void; onBack?: (
             <h1>Put Dodger on your Home Screen</h1>
             <p>iPhone only sends reminders to Home Screen apps.</p>
             <IosInstallSteps />
-            <p className="hint">Do it first. Setup in {browserName} doesn’t carry over.</p>
+            {!carryOver && <p className="hint">Do it first. Setup in {browserName} doesn’t carry over.</p>}
           </>
         )}
         <button className="ghost small" onClick={skip}>
           Continue in browser
         </button>
-        <p className="hint small">
-          No reminders in the browser. Your calendar can remind you instead.
-        </p>
+        <p className="hint small">No reminders in the browser. Your calendar can remind you instead.</p>
       </div>
     </div>
   )

@@ -23,7 +23,17 @@ import { band, fmtScore } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import type { DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
-import { REASON_LABEL, fmtMeter, fmtRule, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen, fmtWhenShort } from './format.ts'
+import {
+  REASON_LABEL,
+  blockSpan,
+  fmtMeter,
+  fmtRule,
+  fmtStretchEnd,
+  fmtTime,
+  fmtWalk,
+  fmtWhen,
+  fmtWhenShort,
+} from './format.ts'
 
 type Props = {
   steps: DriveStep[]
@@ -145,7 +155,7 @@ export function DriveGuide({
                 <span className="stop-main">
                   {f.name}
                   <small>
-                    {f.from} → {f.to} · {fmtWalk(s.walkMinutes)}
+                    {[blockSpan(f), fmtWalk(s.walkMinutes)].filter(Boolean).join(' · ')}
                     {s.stops.every((x) => x.meter) && ' · metered'}
                   </small>
                 </span>
@@ -400,7 +410,10 @@ function SideCard({ curb: c, aim, now }: { curb: Curb; aim: boolean; now: Date }
   const until = 'until' in c ? c.until : null
   // A legal side: how long it's good for, big, and until when. Anything else: why there's nothing to look for.
   const { main, hint } = stay
-    ? { main: '', hint: until ? `until ${fmtWhenShort(until, now).replace(/ (AM|PM)$/, '\u00a0$1')}` : 'no sweep for 45 days' }
+    ? {
+        main: '',
+        hint: until ? `until ${fmtWhenShort(until, now).replace(/ (AM|PM)$/, '\u00a0$1')}` : 'no sweep for 45 days',
+      }
     : scored
       ? { main: 'Legal', hint: c.state === 'best' ? 'Look here' : c.state === 'look' ? 'Also good' : 'Backup' }
       : curbText(c)

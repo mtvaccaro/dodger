@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
 import { ensureView } from './dataset.ts'
+import { quietFix } from './location.ts'
 
 // MapLibre locates its worker with a computed URL Vite can't see; bundle it explicitly and point MapLibre at it.
 maplibregl.setWorkerUrl(maplibreWorkerUrl)
@@ -57,6 +58,8 @@ type Props = {
   follow?: { bearing: number; points: LngLat[] } | null
   /** Changes with each new route (a reroute, say): following picks up again even if a pan had paused it. */
   followKey?: number
+  /** Where the map opens when there's no home: the car, say. With neither, it opens on the phone's location when that's allowed. */
+  center?: LngLat | null
   /** Fly here whenever it changes, such as a place picked in search. */
   focus?: LngLat | null
   /** How close a focus flies in (at least): 16 by default; the first-run pick goes closer so blocks are easy to tap. */
@@ -92,6 +95,7 @@ export function MapView({
   followKey,
   focus,
   focusZoom = 16,
+  center,
   held,
   still,
   onMapClick,
@@ -99,7 +103,7 @@ export function MapView({
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
-  const initialCenter = useRef(home)
+  const initialCenter = useRef(home ?? center ?? car ?? me ?? null)
   const handlers = useRef({ onMapClick, onFaceClick })
   useEffect(() => {
     handlers.current = { onMapClick, onFaceClick }
@@ -107,6 +111,7 @@ export function MapView({
 
   useEffect(() => {
     if (!container.current) return
+    let moved = false
     const m = new maplibregl.Map({
       container: container.current,
       style: STYLE_URL,
@@ -117,6 +122,13 @@ export function MapView({
       ...(notesOn() ? { canvasContextAttributes: { preserveDrawingBuffer: true } } : {}),
     })
     if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = m
+    // Nothing to open on: go to the phone if location is already allowed, unless the map has moved by then.
+    if (!initialCenter.current) {
+      m.once('movestart', () => (moved = true))
+      quietFix().then((p) => {
+        if (p && !moved) m.jumpTo({ center: p, zoom: 15.5 })
+      })
+    }
     m.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'bottom-right')
     // Restyle street names as soon as the style is parsed, so the basemap's own never flash up first.
     m.once('styledata', () => styleStreetLabels(m))
@@ -283,7 +295,10 @@ export function MapView({
       if (hit && handlers.current.onFaceClick) handlers.current.onFaceClick(String(hit.properties.id), p)
       else handlers.current.onMapClick?.(p)
     })
-    return () => m.remove()
+    return () => {
+      moved = true
+      m.remove()
+    }
   }, [])
 
   useEffect(() => {

@@ -98,8 +98,9 @@ const REASON: Record<LeftOut['why'], string> = {
 // names the blocks left out for having no rules on file.
 const devEmpty = import.meta.env.DEV && new URLSearchParams(location.search).get('norules') === 'route'
 
-/** Why a block is out, as its map tag says it: a block with no rules on file says that, not "No parking". */
-const reasonOf = (w: LeftOut) => (w.why === 'noParking' && w.rule === 'noData' ? REASON_LABEL.noData : REASON[w.why])
+/** Why a block is out, as its map tag says it: a side with no rules on file or not meant for parking says that, not "No parking". */
+const reasonOf = (w: LeftOut) =>
+  w.why === 'noParking' && (w.rule === 'noData' || w.rule === 'notParking') ? REASON_LABEL[w.rule] : REASON[w.why]
 const STEP_ICON: LucideIcon[] = [ScrollText, Radar, Ban, Trophy, RouteIcon]
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -198,8 +199,7 @@ export function RouteReveal({
           .map((face) => ({ face, label: goodFor(hours.get(face.id) ?? 0) }))
           .reduce<{ face: Face; label: string }[]>(
             (a, b) =>
-              a.length < 2 &&
-              a.every((x) => x.label !== b.label && haversineMeters(x.face.pts[0], b.face.pts[0]) > 180)
+              a.length < 2 && a.every((x) => x.label !== b.label && haversineMeters(x.face.pts[0], b.face.pts[0]) > 180)
                 ? [...a, b]
                 : a,
             [],
@@ -638,10 +638,7 @@ export function RouteReveal({
   const rows: [string, string][] = explain
     ? [
         ['Reading every parking sign', `${n(signs, 0)} signs: sweeping, meters, no parking`],
-        [
-          'Finding blocks nearby',
-          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks nearby` : '',
-        ],
+        ['Finding blocks nearby', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks nearby` : ''],
         ['Crossing off blocks in red', facts ? `${out} ${out === '1' ? 'block is' : 'blocks are'} out${reasons}` : ''],
         [
           'Ranking the rest in green',
@@ -654,7 +651,10 @@ export function RouteReveal({
       ]
     : [
         ['Reading parking signs', `${n(signs, 0)} signs`],
-        ['Checking blocks in your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : ''],
+        [
+          'Checking blocks in your walk',
+          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : '',
+        ],
         [
           'Ruling out what won’t work',
           facts

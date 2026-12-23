@@ -11,7 +11,8 @@ import type { WalkInfo } from '../engine/zones.ts'
 import { usePrefs, type Prefs } from '../store/prefs.ts'
 import { loadPrebaked, savePrebaked, useParking, type ParkedCar } from '../store/parking.ts'
 import { endDrive, secondsSinceFirstSeen, track } from './analytics.ts'
-import { ensureArea, loadDataset } from './dataset.ts'
+import { curbCompass, ensureArea, loadDataset } from './dataset.ts'
+import { blockSpan } from './format.ts'
 import { downloadIcs, scheduleInApp } from './notify.ts'
 import { clearSpot, pushStatus, setSyncing, syncSpot } from './push.ts'
 import { isIOS, isStandalone } from './platform.ts'
@@ -19,7 +20,9 @@ import { plan } from './planner.ts'
 import { clearOpenDrive } from './useParkGuess.ts'
 import { refreshLiveAsp } from './liveAsp.ts'
 
-export const faceLabel = (f: BlockFace) => `${f.name}, ${f.from} → ${f.to} (${f.side === 'L' ? 'left' : 'right'} side)`
+/** "6th Avenue, 3rd Street → 4th Street (west side)": the compass side when the streets are loaded, else left or right. */
+export const faceLabel = (f: BlockFace, compass?: string) =>
+  [f.name, blockSpan(f)].filter(Boolean).join(', ') + ` (${compass ?? (f.side === 'L' ? 'left' : 'right')} side)`
 
 const calendarFor = (p: Prefs) => new Calendar({ schoolHolidays: true, edits: p.calendarEdits })
 
@@ -53,6 +56,7 @@ export async function parkCar(
   parkedAt?: Date,
 ) {
   const now = new Date()
+  const ds = await loadDataset().catch(() => null)
   const { deadline, kind, sweepEnd } = deadlineFor(face, now, undefined, alongM)
   const runwayHours = deadline ? (deadline.getTime() - now.getTime()) / 3600_000 : Infinity
   const car: ParkedCar = {
@@ -60,7 +64,7 @@ export async function parkCar(
     at,
     faceId: face.id,
     alongM,
-    place: faceLabel(face),
+    place: faceLabel(face, ds?.segments?.[face.segment] ? curbCompass(ds, face) : undefined),
     parkedAt: parkedAt ?? now,
     deadline,
     deadlineKind: kind,
