@@ -1,4 +1,4 @@
-import { BellRing, ChevronRight, LocateFixed, Map as MapIcon, Route, Signpost } from 'lucide-react'
+import { BellRing, ChevronRight, LocateFixed, LocateOff, Map as MapIcon, Route, Signpost, WifiOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { Dataset } from '../engine/types.ts'
@@ -7,7 +7,6 @@ import { useParking, type ParkedCar } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { accountsAvailable } from './account.ts'
 import { track } from './analytics.ts'
-import { MUTED } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, ensureSpot, streetsPending } from './dataset.ts'
 import { AndroidInstall, InstallGate } from './InstallGate.tsx'
 import { geoPermission, locate } from './location.ts'
@@ -16,7 +15,9 @@ import { Logo } from './Logo.tsx'
 import { MapView } from './MapView.tsx'
 import { ParkFlow } from './ParkFlow.tsx'
 import { canPromptInstall, inAppBrowser, installSkipped, isIOS, isStandalone } from './platform.ts'
+import { PlaceSearch } from './PlaceSearch.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
+import { Callout } from './Callout.tsx'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { SavedToastText } from './SavedToast.tsx'
@@ -41,6 +42,8 @@ const STEP_INDEX: Record<OnboardStep, number> = {
   account: 7,
 }
 const SIDE_ORDER = ['west', 'north', 'east', 'south']
+/** Block sides you can tap in the pick step: light gray, so they read against the dark map (MUTED nearly vanishes). */
+const PICKABLE = '#7B8594'
 
 /** iPhone in the browser, or any in-app browser: the install (or open-in-Safari) guide comes right after Welcome. */
 const needsGate = () => ((isIOS && !isStandalone()) || inAppBrowser) && !installSkipped()
@@ -62,6 +65,20 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
   /** Where a GPS fix put the car, for the map to fly to; taps on the map leave the camera alone. */
   const [fix, setFix] = useState<LngLat | null>(null)
   const [saved, setSaved] = useState<ParkedCar | null>(null)
+  /** Use my location got no fix (blocked, no signal indoors, or the 8 s timeout): the pick step says so. */
+  const [noFix, setNoFix] = useState(false)
+  // Offline, the basemap can't load and the map is blank: the pick step says why instead of showing a black screen.
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    addEventListener('online', on)
+    addEventListener('offline', off)
+    return () => {
+      removeEventListener('online', on)
+      removeEventListener('offline', off)
+    }
+  }, [])
   // Welcome mentions the free day once, where the server offers accounts (the wall comes after it; accountGate.ts).
   const [accounts, setAccounts] = useState(false)
   useEffect(() => void accountsAvailable().then(setAccounts), [])
@@ -126,7 +143,8 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
     () =>
       ds && step === 'pick'
         ? blockFaceGeoJSON(ds, (id) =>
-            id === spot.faceId ? { color: '#ffffff', width: 3 } : { color: MUTED, width: 1, opacity: 0.5 },
+            // The others drawn clearly enough to aim a tap at; the picked one in white.
+            id === spot.faceId ? { color: '#ffffff', width: 3 } : { color: PICKABLE, width: 1.5, opacity: 0.55 },
           )
         : undefined,
     [ds, step, spot.faceId],
@@ -157,9 +175,11 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
     go('pick', { method: 'location' })
     const seq = ++placeSeq.current
     setLocating(true)
+    setNoFix(false)
     const p = await locate('park')
     if (seq !== placeSeq.current) return
     setLocating(false)
+    setNoFix(!p)
     // The streets there may not be loaded yet (a first visit, or anywhere outside the area the map opened on).
     if (p && streetsPending(p)) setLoading(true)
     const data = p ? await ensureSpot(p).catch(() => ds) : null
@@ -176,11 +196,19 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
     const seq = ++placeSeq.current
     setLocating(false)
     setSpot({ point: null, faceId: null })
+    setNoFix(false)
     go('pick', { method: 'map' })
     if (geoPermission() !== 'granted') return
     const p = await locate('park')
     // A tap got there first: leave the camera where the driver is looking.
     if (p && seq === placeSeq.current) setFix(p)
+  }
+
+  /** A searched address or cross streets: fly there and put the car on the nearest block, for the driver to confirm. */
+  const searchPick = (p: LngLat) => {
+    setNoFix(false)
+    setFix(p)
+    pickAt(p)
   }
 
   if (step === 'install') return <InstallGate onSkip={() => go('car')} onBack={() => setStep('welcome')} />
@@ -270,6 +298,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
         faces={faces}
         car={step === 'pick' ? spot.point : null}
         focus={fix}
+        focusZoom={17}
         bottomInset={step === 'pick' ? 400 : 0}
         onFaceClick={step === 'pick' ? (id, p) => pickAt(p, id) : undefined}
         onMapClick={step === 'pick' ? (p) => pickAt(p) : undefined}
@@ -336,6 +365,23 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
               setLoading(false)
               setStep('car')
             }}
+            pickTitle="Find your car’s block"
+            pickExtra={
+              <>
+                {noFix && !locating && (
+                  <Callout tone="warn" icon={LocateOff} title="Couldn’t find your location">
+                    Search for where you parked, or tap the block on the map.
+                  </Callout>
+                )}
+                {!online && (
+                  <Callout tone="warn" icon={WifiOff} title="No connection">
+                    The map needs one to load. Search for the cross streets where you parked, or try again once
+                    you’re online.
+                  </Callout>
+                )}
+                {!locating && <PlaceSearch placeholder="Address or cross streets" onPick={(pl) => searchPick(pl.at)} />}
+              </>
+            }
             onDone={() => {
               const car = useParking.getState().car
               stepsDone.current++

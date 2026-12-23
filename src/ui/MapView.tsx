@@ -59,6 +59,8 @@ type Props = {
   followKey?: number
   /** Fly here whenever it changes, such as a place picked in search. */
   focus?: LngLat | null
+  /** How close a focus flies in (at least): 16 by default; the first-run pick goes closer so blocks are easy to tap. */
+  focusZoom?: number
   /** Something else is moving the camera (the route being built): fit, follow, frame and focus all wait. */
   held?: boolean
   /** The 3D street covers the map and moves its camera: don't follow the drive underneath. */
@@ -89,6 +91,7 @@ export function MapView({
   follow,
   followKey,
   focus,
+  focusZoom = 16,
   held,
   still,
   onMapClick,
@@ -538,7 +541,7 @@ export function MapView({
     if (!map || !focusKey || held) return
     const center = focusKey.split(',').map(Number) as LngLat
     // Shift up by half the sheet so the point lands in the middle of the map you can see.
-    map.easeTo({ center, zoom: Math.max(map.getZoom(), 16), offset: [0, -bottomInset / 2], duration: 700 })
+    map.easeTo({ center, zoom: Math.max(map.getZoom(), focusZoom), offset: [0, -bottomInset / 2], duration: 700 })
     // bottomInset changing on its own shouldn't fly the map again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, focusKey])
