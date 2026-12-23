@@ -289,6 +289,24 @@ describe('sync fixes', () => {
     expect(reschedule).toHaveBeenCalledTimes(1)
   })
 
+  it('signing in with a move and then saving a spot uploads the move once', async () => {
+    // Signed out: first spot, Moved the car, then the wall; signing in and the save after it sync back to back.
+    const a = await device(false)
+    a.sync.startSync()
+    a.prefs.getState().set({ onboarded: true })
+    await a.parking.getState().park(car('first', 1))
+    a.parking.getState().leave(false)
+    const leaves = () => (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(([u]) => u === '/api/me/car/leave').length
+    a.session.setSession({ token, user: { id: 'u1', email: 'a@b.co' } })
+    await a.parking.getState().park(car('second', 5))
+    await tick()
+    await a.sync.syncNow()
+    await a.sync.syncNow()
+    expect(leaves()).toBe(1)
+    expect(srv.cars.get('first')?.leftAt).not.toBeNull()
+    expect(srv.cars.get('second')?.leftAt).toBeNull()
+  })
+
   it('Moved the car reaches the server right away, without waiting for changes to settle', async () => {
     const a = await device()
     a.sync.startSync()

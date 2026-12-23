@@ -45,7 +45,9 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
     const body = req.postDataJSON?.() ?? {}
     if (req.method() === 'GET') {
       const car = fake.cars.find((c) => !c.leftAt) ?? null
-      return route.fulfill(json({ user: { id: 'u1' }, prefs: fake.prefs, car, history: [], nextBefore: null }))
+      // Like the real server, moves it has taken come back in history, so a later pull doesn't send them again.
+      const history = fake.cars.filter((c) => c.leftAt)
+      return route.fulfill(json({ user: { id: 'u1' }, prefs: fake.prefs, car, history, nextBefore: null }))
     }
     if (url.pathname === '/api/me/prefs') {
       fake.prefs = { data: body.data, updatedAt: body.updatedAt }
@@ -55,7 +57,12 @@ async function fakeApi(context: BrowserContext): Promise<Fake> {
       fake.cars = [...fake.cars.filter((c) => c.id !== body.car.id), body.car]
       return route.fulfill(json({ car: body.car }))
     }
-    if (url.pathname === '/api/me/car/leave') fake.moves.push(body.id)
+    if (url.pathname === '/api/me/car/leave') {
+      fake.moves.push(body.id)
+      const had = fake.cars.find((c) => c.id === body.id)
+      const left = { ...(had ?? body.car), id: body.id, leftAt: body.leftAt, ticket: body.ticket }
+      fake.cars = [...fake.cars.filter((c) => c.id !== body.id), left]
+    }
     return route.fulfill(json({ result: 'left' }))
   })
   // Push isn't part of this test.
@@ -186,10 +193,10 @@ test('after the free day: the parked card works, Find a spot and Save spot hit t
   expect(fake.tries).toEqual(['111111', '424242'])
   await expect(wall(page)).toHaveCount(0)
   // Carry-over: the spot saved after the wall, and the first spot as a move.
-  await expect.poll(() => fake.cars.length, { timeout: 15_000 }).toBe(1)
+  await expect.poll(() => fake.cars.filter((c) => !c.leftAt).length, { timeout: 15_000 }).toBe(1)
   await expect.poll(() => fake.moves.length).toBe(1)
   await expect.poll(() => fake.prefs !== null).toBe(true)
-  expect(fake.cars[0]).not.toHaveProperty('hasPhoto')
+  expect(fake.cars.find((c) => !c.leftAt)).not.toHaveProperty('hasPhoto')
   // Signed in, Find a spot plans with no ask.
   await page.getByRole('button', { name: 'Find a spot' }).click()
   await expect(wall(page)).toHaveCount(0)
