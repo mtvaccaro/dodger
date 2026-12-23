@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { LngLat } from '../engine/geo.ts'
 import type { Route } from '../engine/router.ts'
-import type { RuleKind } from '../engine/types.ts'
+import type { Borough, RuleKind } from '../engine/types.ts'
 import { idbStorage } from './idbStorage.ts'
 
 export type ParkedCar = {
@@ -39,6 +39,8 @@ export type ParkedCar = {
   noRules?: boolean
   /** Saved on a block in an area with no sweeping (markNoSweepAreas). */
   noSweep?: boolean
+  /** The borough of its block, whose 311 suspensions apply. Absent on spots saved before boroughs: Brooklyn. */
+  borough?: Borough
 }
 
 export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }

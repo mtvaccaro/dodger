@@ -44,6 +44,11 @@ const IGNORE = [
   /^(ATTENTION DRIVERS \d+ MINUTE IDLING|NO ENGINE IDLING)/, // the idling law, not a curb rule
   /LIMITED PARKING IS NOT IN EFFECT/, // a note under another sign
   /^BIKE \(SYMBOL\)/,
+  /SHARED E-SCOOTER/, // where scooters park, not cars
+  /CODING RIDER/, // the consulate codes under a diplomat sign, which carries the rule
+  /^NO TRUCKS\b/, // trucks only
+  /^TRUCK OR TRAILER PARKING PROHIBITED/,
+  /^(BACK IN (ANGLE|\d+ DEG)|PARALLEL PARKING ONLY)(?!.*\d\s?(AM|PM))/, // how to park, not when
 ]
 
 function classify(text: string): RuleKind | 'busStop' | null {
@@ -51,7 +56,7 @@ function classify(text: string): RuleKind | 'busStop' | null {
   if (/BUS STOP|BUS LAYOVER/.test(text)) return 'busStop'
   if (/COMMERCIAL|LOADING ONLY|TRUCK LOADING/.test(text)) return 'commercial'
   if (
-    /\bAVO\b|AMBULANCE|AMBULETTE|DOCTOR LICENSE PLATES|CARSHARE PARKING ONLY|ELECTRIC VEHICLE CHARGING ONLY|FIRE ZONE|HIDDEN DRIVEWAY|FARMERS MARKET|AUTHORIZED VEHICLE|\bFHV\b|FOR-HIRE VEHICLES|TAXI/.test(
+    /\bAVO\b|AMBULANCE|AMBULETTE|DOCTOR LICENSE PLATES|CARSHARE PARKING ONLY|ELECTRIC VEHICLE CHARGING ONLY|LICENSE PLATES ONLY|\bNYP\b|FIRE ZONE|HIDDEN DRIVEWAY|FARMERS MARKET|AUTHORIZED VEHICLE|\bFHV\b|FOR-HIRE VEHICLES|TAXI/.test(
       text,
     )
   )
@@ -121,6 +126,8 @@ function clean(description: string): string {
       .replace(/\(SUPERSEDES[^)]*\)/g, ' ')
       .replace(/\(USE[^)]*\)/g, ' ')
       .replace(/<->|-->|<--|->|<-/g, ' ')
+      // A stray space inside a time ("10A M-11:30AM", in a few dozen Manhattan broom signs).
+      .replace(/\b(\d{1,2}(?::\d{2})?)([AP]) M\b/g, '$1$2M')
       // Abbreviated day names ("TUES & FRI").
       .replace(/\b(MON|TUES?|WED|THU|THURS?|FRI|SAT|SUN)\b\.?/g, (d) => ABBR[d.replace('.', '')])
       .replace(/\s+/g, ' ')
@@ -159,6 +166,8 @@ function timeLimitOrPermitted(text: string): ParsedSign | null {
 export function parseSign(description: string | undefined): ParsedSign {
   if (!description) return { status: 'unparsed' }
   const text = clean(description)
+  // DOT has a sign here but not its words: whatever it says governs its stretch, so it reads as no data there.
+  if (text === 'DESCRIPTION NOT AVAILABLE') return { status: 'unparsed', noText: true }
   if (IGNORE.some((re) => re.test(text))) return { status: 'ignored' }
 
   const limited = timeLimitOrPermitted(text)

@@ -65,6 +65,7 @@ export async function parkCar(
     deadlineKind: kind,
     street: face.name,
     sweepEnd,
+    borough: face.borough ?? 'brooklyn',
     walkMinutes: walk?.minutes ?? 0,
     runwayHours,
     hasPhoto: false,
@@ -82,7 +83,10 @@ export async function parkCar(
         partialCurb: face.rules.some((r) => r.spans),
       }),
   }
+  const lastBorough = useParking.getState().car?.borough ?? useParking.getState().history.at(-1)?.borough ?? 'brooklyn'
   await useParking.getState().park(car, photo)
+  // Parked in another borough: its 311 suspensions apply now, not the last one's.
+  if (car.borough !== lastBorough) void import('./liveAsp.ts').then((m) => m.refreshLiveAsp(true))
   // Activation: the first spot saved on this device, and how long it took from the first visit.
   const first = !localStorage.getItem('dodger.activated')
   if (first) localStorage.setItem('dodger.activated', String(Date.now()))
@@ -183,6 +187,7 @@ export async function syncReminders() {
       label: car.place,
       deadline: car.deadline!,
       sweep: car.deadlineKind === 'cleaning',
+      borough: car.borough,
       reminders: [...allRemindersFor(car), ...(await skipRemindersFor(car))],
     },
     usePrefs.getState().alerts,

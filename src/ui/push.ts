@@ -1,6 +1,7 @@
 import { bearerToken } from '../store/session.ts'
 import { useSyncExternalStore } from 'react'
 import type { Reminder, SkipReminder } from '../engine/reminders.ts'
+import type { Borough } from '../engine/types.ts'
 import type { AlertKinds } from '../store/prefs.ts'
 import { deviceId } from './device.ts'
 import { isStandalone, platform, pushSupported } from './platform.ts'
@@ -187,6 +188,8 @@ export type SpotForServer = {
   deadline: Date
   /** The deadline is a street sweep, which a live ASP suspension can call off (the server then tells the driver). */
   sweep: boolean
+  /** Whose 311 suspensions apply; left out for spots saved before boroughs, which the server reads as Brooklyn. */
+  borough?: Borough
   reminders: (Reminder | SkipReminder)[]
 }
 
@@ -203,6 +206,7 @@ export async function syncSpot(spot: SpotForServer, kinds: AlertKinds): Promise<
         label: spot.label,
         deadline: spot.deadline.toISOString(),
         sweep: spot.sweep,
+        ...(spot.borough ? { borough: spot.borough } : {}),
         // Every reminder goes up with the choices; the server schedules only the chosen ones.
         kinds,
         reminders: spot.reminders.map((r) => ({

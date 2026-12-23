@@ -171,3 +171,54 @@ describe('signs from the neighborhoods around Park Slope', () => {
     expect(parseSign('PARKING PERMITTED 8AM-6PM 10AM-4PM ONLY').status).toBe('unparsed')
   })
 })
+
+describe('parseSign: signs the borough audit found (DODGER-146)', () => {
+  it('ignores e-scooter, diplomat-code, no-truck and how-to-park signs', () => {
+    for (const s of [
+      'SHARED E-SCOOTER PARKING  SIGN',
+      'SHARED E-SCOOTER PROGRAM SIGN',
+      'CONSUL / DIPLOMAT CODING RIDER (SIGN CAN CONTAIN 1 TO 4 CODES ONLY AS SPECIFIED) (SUPERSEDES SP-698G)',
+      'NO TRUCKS (SYMBOL)',
+      'TRUCK OR TRAILER PARKING PROHIBITED 9PM-5AM',
+      'BACK IN ANGLE PARKING ONLY',
+      'BACK IN 90 DEG PARKING ONLY',
+      'PARALLEL PARKING ONLY',
+    ])
+      expect(parseSign(s), s).toEqual({ status: 'ignored' })
+  })
+
+  it('reads a sign with no words on file as no data', () => {
+    expect(parseSign('Description Not Available')).toEqual({ status: 'unparsed', noText: true })
+    expect(parseSign('DESCRIPTION NOT AVAILABLE')).toEqual({ status: 'unparsed', noText: true })
+  })
+
+  it('reads diplomat and press plate signs as reserved', () => {
+    expect(
+      rules(
+        'STAR (SYMBOL) AUTHORIZED VEHICLES ONLY CONSUL-C DIPLOMAT-A & D LICENSE PLATES --> D/S DECALS ONLY (SUPERSEDES SP-231BA & SP-699G)',
+      ),
+    ).toEqual([{ kind: 'reserved', anytime: true, days: [0, 1, 2, 3, 4, 5, 6], start: 0, end: 0 }])
+    expect(rules('PRESS (SYMBOL) NYP LICENSE PLATES ONLY --> (SUPERSEDES PS-18EA)')[0]).toMatchObject({
+      kind: 'reserved',
+      anytime: true,
+    })
+    expect(rules('PRESS (SYMBOL) NYP LICENSE PLATES ONLY MONDAY-FRIDAY 7AM-7PM --> (SUPERSEDES PS-57EA)')).toEqual([
+      { kind: 'reserved', anytime: false, days: [1, 2, 3, 4, 5], start: 420, end: 1140 },
+    ])
+  })
+
+  it('reads truck loading signs as commercial', () => {
+    expect(rules('TRUCK (SYMBOL) TRUCK LOADING ONLY MONDAY-FRIDAY 7AM-7PM <-> (SUPERSEDES SP-15B)')).toEqual([
+      { kind: 'commercial', anytime: false, days: [1, 2, 3, 4, 5], start: 420, end: 1140 },
+    ])
+    expect(rules('TRUCK (SYMBOL) TRUCKS LOADING ONLY MONDAY-FRIDAY 7AM-3PM --> (SUPERSEDES SP-450BA)')[0].kind).toBe(
+      'commercial',
+    )
+  })
+
+  it('reads a broom sign with a space inside its time ("10A M")', () => {
+    expect(rules('NO PARKING (SANITATION BROOM SYMBOL) TUESDAY FRIDAY 10A M-11:30AM --> (SUPERSEDES SP-847CA)')).toEqual([
+      { kind: 'cleaning', anytime: false, days: [2, 5], start: 600, end: 690 },
+    ])
+  })
+})

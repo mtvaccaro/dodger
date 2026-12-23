@@ -6,8 +6,8 @@ import type { LngLat } from '../../src/engine/geo.ts'
 import { withHoles, type Coverage } from '../../src/engine/tiles.ts'
 import type { Dataset } from '../../src/engine/types.ts'
 import { compile, halfway } from './compile.ts'
-import { FIRST_AREA, NEIGHBORHOODS, OUT_FILE, PARK_SLOPE, SCENE_FILE, TILES_DIR } from './config.ts'
-import { pointInPolygon } from './geo.ts'
+import { AREAS, FIRST_AREA, NEIGHBORHOODS, OUT_FILE, PARK_SLOPE, SCENE_FILE, TILES_DIR } from './config.ts'
+import { areaIndex, pointInPolygon } from './geo.ts'
 import { indexPrevious, movedFaces } from './stableIds.ts'
 import { readTiles, writeTiles } from './tiles.ts'
 import { fetchAll } from './fetch.ts'
@@ -49,7 +49,9 @@ const count = (f: (b: (typeof faces)[number]) => boolean) => faces.filter(f).len
 const reasons: Record<string, number> = {}
 for (const b of faces) if (b.disqualified) reasons[b.disqualified] = (reasons[b.disqualified] ?? 0) + 1
 
-console.log(`signs in boundary ${stats.signsInside}, snapped ${stats.signsSnapped}, unparsed ${stats.signsUnparsed}`)
+console.log(
+  `signs in boundary ${stats.signsInside}, snapped ${stats.signsSnapped}, unparsed ${stats.signsUnparsed} (${stats.signsNoText} with no words on file)`,
+)
 console.log(`segments ${dataset.segments.filter(Boolean).length} (numbered to ${dataset.segments.length}), nodes ${dataset.nodes.length}`)
 console.log(
   `block-faces ${faces.length}, viable ${count((b) => !b.disqualified)}, disqualified ${JSON.stringify(reasons)}`,
@@ -59,10 +61,27 @@ for (const [text, n] of [...stats.unparsed].sort((a, b) => b[1] - a[1])) console
 console.log('signs on faces with no time-based rule (marked noData), most common:')
 for (const [text, n] of [...stats.noRuleTexts].sort((a, b) => b[1] - a[1]).slice(0, 15)) console.log(`  x${n}: ${text}`)
 
-// Per-neighborhood report: how much of each area the sign parser and snapping cover.
+// Per borough: block sides, how many can be offered, and the ones with no sweeping rule on file, which the app must
+// never fill in with a guess: noData sides by why (noRules), and offered sides whose rules include no street cleaning.
+console.log('\nborough      faces   viable  noData (noSigns / unreadable / noTimedRule)  viable, no sweeping rule')
+for (const a of AREAS) {
+  const fs = faces.filter((b) => b.borough === a.id)
+  const nd = fs.filter((b) => b.disqualified === 'noData')
+  const viable = fs.filter((b) => !b.disqualified)
+  const pct = (n: number) => `${n} (${fs.length ? Math.round((n / fs.length) * 100) : 0}%)`
+  const kinds = ['noSigns', 'unreadable', 'noTimedRule'].map((k) => nd.filter((b) => b.noRules === k).length).join(' / ')
+  console.log(
+    `${a.id.padEnd(10)} ${String(fs.length).padStart(7)} ${pct(viable.length).padStart(13)} ${pct(nd.length).padStart(12)} (${kinds})  ${viable.filter((b) => !b.rules.some((r) => r.kind === 'cleaning')).length}`,
+  )
+}
+
+// Per-neighborhood report: how much of each area the sign parser and snapping cover. Park Slope and its neighbors by
+// name, everything else by borough.
+const boroughAreas = AREAS.map((a) => ({ id: a.id, area: areaIndex(a.rings) }))
+const REST = AREAS.map((a) => `Rest of ${a.id}`)
 const hood = (p: LngLat) => {
   if (pointInPolygon(p, PARK_SLOPE)) return 'Park Slope'
-  if (!pointInPolygon(p, FIRST_AREA)) return 'Rest of Brooklyn'
+  if (!pointInPolygon(p, FIRST_AREA)) return `Rest of ${boroughAreas.find((b) => b.area.contains(p))?.id ?? 'brooklyn'}`
   const d = (q: LngLat) => Math.hypot((q[0] - p[0]) * 0.76, q[1] - p[1])
   return NEIGHBORHOODS.reduce((a, b) => (d(b.at) < d(a.at) ? b : a)).name
 }
@@ -105,7 +124,7 @@ for (const b of faces) {
   if (b.disqualified === 'notParking') r.notParking++
 }
 console.log('\nneighborhood        signs  snapped  unsnapped  unparsed  faces  viable  noData  notParking')
-for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name), 'Rest of Brooklyn']) {
+for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name), ...REST]) {
   const r = rows.get(name)
   if (!r) continue
   const pct = (n: number, d: number) => `${n} (${d ? Math.round((n / d) * 100) : 0}%)`
@@ -133,7 +152,7 @@ for (const f of stats.noSign) {
 const cols = ['noData', 'zero', 'unparsed', 'anytimeOnly', 'parkable', 'snapping', 'median', 'arterial', 'noFrontage', 'structure', 'osmNoParking', 'short']
 console.log(`\n${'no sign data'.padEnd(18)} ${cols.map((c) => c.padStart(Math.max(6, c.length))).join(' ')}`)
 const total = new Map<string, number>()
-for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name), 'Rest of Brooklyn']) {
+for (const name of ['Park Slope', ...NEIGHBORHOODS.map((n) => n.name), ...REST]) {
   const m = noSign.get(name)
   if (!m) continue
   for (const [k, v] of m) total.set(k, (total.get(k) ?? 0) + v)
