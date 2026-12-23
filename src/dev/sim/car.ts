@@ -30,6 +30,8 @@ export type CarApi = {
   log: (type: string, data?: Record<string, unknown>) => void
   /** A short message for the controller's status line. */
   say: (text: string) => void
+  /** setTimeout at real speed (the sim clock scales the app's own). */
+  realTimeout: (fn: (v?: unknown) => void, ms: number) => void
 }
 
 type Mode = 'waiting' | 'route' | 'path' | 'stopped'
@@ -189,8 +191,18 @@ export function createCar(api: CarApi) {
 
   async function turnOff(lengthM: number, label: string, followNew: boolean) {
     if (!v.route || v.mode !== 'route') return api.say('Wrong turns start from a route being driven.')
-    const path = await api.wrongTurn(v.route.polyline, v.along, lengthM)
-    if (!path || path.length < 2) return api.say('No corner ahead to turn off at.')
+    // The streets ahead may still be loading, or the next corner has no way off: try the corners after it for a while.
+    let path: LngLat[] | null = null
+    for (let i = 0; i < 8 && v.route && v.mode === 'route'; i++) {
+      path = await api.wrongTurn(v.route.polyline, v.along, lengthM)
+      if (path && path.length >= 2) break
+      path = null
+      await new Promise((r) => api.realTimeout(r, 750))
+    }
+    if (!path || !v.route || v.mode !== 'route') {
+      log(`${label}: no corner to turn off at`)
+      return api.say('No corner ahead to turn off at.')
+    }
     v.leftRoute = v.route
     v.followNew = followNew
     setPath(path, 'wrong')
