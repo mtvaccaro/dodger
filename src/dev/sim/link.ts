@@ -12,6 +12,7 @@ export type Cmd =
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'speed'; rate: number }
+  | { type: 'mph'; mph: number }
   | { type: 'wrong' }
   | { type: 'detour' }
   | { type: 'stop' }

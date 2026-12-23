@@ -24,7 +24,7 @@ const NO_FPS: SimStatus['fps'] = { avg: null, min: null }
 // --- Setup, kept between visits ------------------------------------------------------------------------------------
 
 const HOST_KEY = 'dodger.simHost'
-type HostSaved = { setup: SimSetup; presets: Preset[]; preset: string; rate?: number }
+type HostSaved = { setup: SimSetup; presets: Preset[]; preset: string; rate?: number; mph?: number }
 const saved: HostSaved = (() => {
   const p = PRESETS[0]
   const base: HostSaved = {
@@ -150,7 +150,8 @@ function renderSetup() {
   $<HTMLInputElement>('carSaved').checked = setup.carSaved
   $<HTMLInputElement>('firstBuild').checked = setup.firstBuild
   $<HTMLInputElement>('autoTap').checked = setup.autoTap
-  $<HTMLSelectElement>('speed').value = String(saved.rate ?? 5)
+  $<HTMLSelectElement>('speed').value = String(saved.rate ?? 1)
+  $<HTMLSelectElement>('mph').value = String(saved.mph ?? 25)
   map?.markers()
   persist()
 }
@@ -333,7 +334,10 @@ function onMsg(m: ToController) {
   switch (m.kind) {
     case 'hello':
       for (const [id, cmd] of pending) link.send({ kind: 'cmd', id, scenario, cmd })
-      if (!pending.size) send({ type: 'speed', rate: Number($<HTMLSelectElement>('speed').value) })
+      if (!pending.size) {
+        send({ type: 'speed', rate: Number($<HTMLSelectElement>('speed').value) })
+        send({ type: 'mph', mph: Number($<HTMLSelectElement>('mph').value) })
+      }
       return
     case 'status':
       last = m.status
@@ -368,6 +372,11 @@ $<HTMLSelectElement>('speed').addEventListener('change', (e) => {
   saved.rate = Number((e.target as HTMLSelectElement).value)
   persist()
   send({ type: 'speed', rate: saved.rate })
+})
+$<HTMLSelectElement>('mph').addEventListener('change', (e) => {
+  saved.mph = Number((e.target as HTMLSelectElement).value)
+  persist()
+  send({ type: 'mph', mph: saved.mph })
 })
 $('wrong').addEventListener('click', () => send({ type: 'wrong' }))
 $('detour').addEventListener('click', () => send({ type: 'detour' }))

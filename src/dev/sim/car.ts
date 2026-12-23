@@ -10,8 +10,9 @@ import { cumulative, headingAt, nearestAlong, pointAt, type Steer } from './path
  * streets, stops where it's told, or is driven by hand. The controller sends it commands (`Cmd`).
  */
 
-/** Speeds in m/s of sim time: about 15 mph driving, an easy walk. */
-const DRIVE_MS = 6.7
+/** Speeds in m/s of sim time: driving (25 mph until the remote picks another), an easy walk. */
+const MPH_MS = 0.44704
+let DRIVE_MS = 25 * MPH_MS
 const WALK_MS = 1.4
 
 export type CarApi = {
@@ -273,6 +274,9 @@ export function createCar(api: CarApi) {
         return
       case 'speed':
         return api.setRate(c.rate)
+      case 'mph':
+        DRIVE_MS = c.mph * MPH_MS
+        return
       case 'wrong':
         return void turnOff(500, 'Wrong turn', true)
       case 'detour':
