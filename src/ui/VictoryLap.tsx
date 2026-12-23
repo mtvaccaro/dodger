@@ -8,13 +8,13 @@ import { track } from './analytics.ts'
 import { fmtWhen, fmtWhenShort, shortStreet as short } from './format.ts'
 import { headline, lapScene, SCORE_DELAY, SCORE_MS, scoreAt, scoreEvents, type SoundEvent } from './lapScene.ts'
 import { lapAudio, lapSoundOn, scheduleLap, setLapSoundOn, unlockLapSound } from './lapSound.ts'
-import { canRecordLap, lapStill, recordLapVideo } from './lapVideo.ts'
+import { makeLapVideo } from './lapVideo.ts'
 
 /**
  * The Victory Lap: right after saving a spot from a drive, a card over the page replays the drive on a small map
  * (drawn by lapScene.ts), then the score counts up with how long the car is good for, the search time and the walk.
  *
- * While you read the card, a private video of it is recorded in the background (lapVideo.ts), so Share can hand it
+ * From the moment the car lands, a private video of it is made in the background (lapVideo.ts), so Share can hand it
  * straight to the share sheet. A search of 25 minutes or more gets no lap at all, just a plain note (ParkedNote).
  *
  * 5–8 s; a tap skips to the end, Done or a tap outside closes it; reduced motion skips straight to the end.
@@ -185,18 +185,15 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
     }
   }, [lap, ds, reduce, run, target, empty])
 
-  // Once the card has settled, record the shareable video in the background, so Share is ready when you are.
-  const recording = useRef(false)
+  // Once the car lands, make the shareable video in the background, so Share is ready by the time you've read the card.
+  // It keeps going as the card settles or replays, and stops only when the card closes.
+  const recording = useRef<AbortController | null>(null)
+  useEffect(() => () => recording.current?.abort(), [])
   useEffect(() => {
-    if (phase !== 'still' || recording.current) return
-    recording.current = true
-    if (!canRecordLap()) {
-      void lapStill(lap, ds, car).then((file) => setVideo({ k: 1, file, failed: !file }))
-      return
-    }
-    const abort = new AbortController()
+    if (phase === 'drive' || recording.current) return
+    const abort = (recording.current = new AbortController())
     let lastK = 0
-    recordLapVideo(lap, ds, car, {
+    makeLapVideo(lap, ds, car, {
       signal: abort.signal,
       onProgress: (k) => {
         if (k - lastK < 0.02) return
@@ -204,10 +201,8 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
         setVideo((v) => ({ file: null, failed: false, ...v, k }))
       },
     })
-      .then((file) => file ?? (abort.signal.aborted ? null : lapStill(lap, ds, car)))
       .then((file) => !abort.signal.aborted && setVideo({ k: 1, file, failed: !file }))
-      .catch(() => setVideo({ k: 1, file: null, failed: true }))
-    return () => abort.abort()
+      .catch(() => !abort.signal.aborted && setVideo({ k: 1, file: null, failed: true }))
   }, [phase, lap, ds, car])
 
   const done = phase !== 'drive'
