@@ -15,6 +15,6 @@ describe('sign photo before upload', () => {
       rules: [{ kind: 'cleaning', anytime: false, days: [1, 4], start: 540, end: 630 }],
     } as unknown as BlockFace
     expect(rulesShown(face)).toMatch(/Mon/)
-    expect(rulesShown({ ...face, disqualified: 'noData', rules: [] })).toBe('No sign data')
+    expect(rulesShown({ ...face, disqualified: 'noData', rules: [] })).toBe('No rules on file')
   })
 })

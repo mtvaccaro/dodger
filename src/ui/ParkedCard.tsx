@@ -122,6 +122,8 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     deadlineIsSweep || car.deadlineKind === 'cleaning' ? 'Sweeping' : otherRule ? fmtRule(otherRule) : 'The next rule'
   const next = alerts.delivered ? remindersFor(car).find((r) => r.at.getTime() > now) : undefined
 
+  // A spot on a block side with no rules on file (or no signs at all): Dodger has no move time to give.
+  const noRules = !car.deadline && (!!car.noRules || face?.disqualified === 'noData' || face?.disqualified === 'notParking')
   const hero =
     stage === 'late' ? (
       <div className="move-hero late">
@@ -157,17 +159,22 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
           )}
         </p>
       </div>
+    ) : noRules ? (
+      // Nothing on file to work a move time out from: say that, rather than a 45-day stay.
+      <div className="move-hero unknown">
+        <span className="move-label">Move time</span>
+        <span className="move-big">Unknown</span>
+        <p>
+          {face?.disqualified !== 'notParking'
+            ? 'No rules on file for this block. Check the sign. No reminders for this spot.'
+            : 'No signs on file, and it may not be a place to park. Check the sign. No reminders for this spot.'}
+        </p>
+      </div>
     ) : (
       <div className="move-hero">
         <span className="move-label">Good for</span>
         <span className="move-big">45+ days</span>
-        <p>
-          {face?.disqualified === 'noData'
-            ? 'No sign data for this block. Check the signs.'
-            : face?.disqualified === 'notParking'
-              ? 'No signs on file for this block. Check the signs.'
-              : 'No sweeping in the next 45 days.'}
-        </p>
+        <p>No sweeping in the next 45 days.</p>
       </div>
     )
 
@@ -183,7 +190,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             at={car.at}
             home={home}
             walkText={walkMinutes != null && Number.isFinite(walkMinutes) ? fmtWalk(walkMinutes) : 'Home'}
-            color={CURB_COLOR[stage]}
+            color={noRules ? BRAND.unknown : CURB_COLOR[stage]}
             dashed={stage === 'late'}
           />
         )}
@@ -194,7 +201,8 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
               {side && `, ${side} side`}
             </b>
             {/* A label, not a control: flat, small, square-cornered. */}
-            {car.score != null && (
+            {/* No move time means no stay to score. */}
+            {car.score != null && !noRules && (
               <span className="score-tag" title="Spot score">
                 <i style={{ background: SCORE_COLOR[band(car.score)] }} />
                 {fmtScore(car.score)}

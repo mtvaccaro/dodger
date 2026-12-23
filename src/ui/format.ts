@@ -86,14 +86,20 @@ export function fmtStay(hours: number): string {
 
 export const fmtWalk = (minutes: number) => `${Math.max(1, Math.round(minutes))} min walk`
 
-/** Why a curb is never offered, as a short label. */
+/**
+ * What Dodger's rules rest on, for wherever a driver judges a block: DOT's sign data can be wrong or missing, so the
+ * posted sign decides.
+ */
+export const DATA_NOTE = 'Rules come from DOT’s sign data, which can be wrong or missing. The posted sign wins.'
+
+/** Why a block side is never offered, as a short label. */
 export const REASON_LABEL: Record<DisqualifyReason, string> = {
   noStanding: 'No standing',
   noStopping: 'No stopping',
   noParking: 'No parking',
   reserved: 'Reserved',
   commercial: 'Commercial',
-  noData: 'No sign data',
+  noData: 'No rules on file',
   notParking: 'Not a place to park',
 }
 

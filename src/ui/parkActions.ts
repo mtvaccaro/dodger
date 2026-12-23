@@ -69,6 +69,7 @@ export async function parkCar(
     runwayHours,
     hasPhoto: false,
     searchMinutes,
+    ...(face.disqualified === 'noData' || face.disqualified === 'notParking' ? { noRules: true } : {}),
     // Outside a drive there's no "best on offer" to compare with, so runway is scored against 5 days.
     score:
       routeScore ??
@@ -94,6 +95,7 @@ export async function parkCar(
     runway_hours: Number.isFinite(runwayHours) ? Math.round(runwayHours) : null,
     search_minutes: searchMinutes ?? null,
     park_guess: parkedAt != null,
+    no_rules: face.disqualified === 'noData',
   })
   await afterDeadlineChange(car)
 }

@@ -365,7 +365,7 @@ function curbText(c: Curb): { main: string; hint: string } {
   }
   if (c.state !== 'out') return { main: '', hint: '' }
   const w = c.why
-  if (w.why === 'noParking' && w.rule === 'noData') return { main: REASON_LABEL.noData, hint: 'Check the signs' }
+  if (w.why === 'noParking' && w.rule === 'noData') return { main: REASON_LABEL.noData, hint: 'Check the sign' }
   if (w.why === 'noParking' && w.rule === 'notParking')
     return { main: REASON_LABEL.notParking, hint: 'No signs on file' }
   if (w.why === 'noParking') return { main: REASON_LABEL[w.rule] ?? 'No parking', hint: 'Not allowed' }

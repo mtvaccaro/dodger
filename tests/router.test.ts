@@ -60,6 +60,20 @@ describe('planRoute', () => {
     expect(route.stops.length).toBe(ds.blockFaces.length)
   })
 
+  it('leaves out block sides with no rules on file and counts them', () => {
+    const ds = gridDataset()
+    for (const id of ['4L', '4R', '9L']) {
+      const f = ds.blockFaces.find((b) => b.id === id)!
+      f.rules = []
+      f.disqualified = 'noData'
+    }
+    const walk = computeWalkZones(ds, ds.nodes[4], { green: 5, yellow: 9, red: 14 })
+    const route = planRoute(ds, walk, cal, params(ds))
+    const stops = new Set(route.stops.map((s) => s.faceId))
+    for (const id of ['4L', '4R', '9L']) expect(stops.has(id)).toBe(false)
+    expect(route.noRules).toBe(3)
+  })
+
   it('sweeps the longest-runway bucket first, Green before Yellow', () => {
     // On Monday 11 AM, a Monday-cleaning block is good for a week; a Tuesday block only until tomorrow.
     const rules: Record<string, Rule[]> = {}

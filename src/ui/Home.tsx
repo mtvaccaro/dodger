@@ -1,5 +1,5 @@
 import { Callout } from './Callout.tsx'
-import { Ban, CarFront, CircleAlert, CircleDollarSign, MapPinned, Sparkles } from 'lucide-react'
+import { Ban, CarFront, CircleAlert, CircleDollarSign, FileQuestion, Flag, MapPinned, Sparkles } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
 import { CalendarClock, House, MapPin, SlidersHorizontal } from 'lucide-react'
 import { reachTable, zoneRings } from './zoneRings.ts'
@@ -27,7 +27,7 @@ import { usePrefs } from '../store/prefs.ts'
 import { BRAND, MUTED } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, ensureArea, faceMidpoint, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
-import { REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import { DATA_NOTE, REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { AlertsPanel } from './AlertsPanel.tsx'
@@ -56,7 +56,8 @@ import { devAccountAsk, requireAccount } from './account.ts'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
-import { parkCar } from './parkActions.ts'
+import { faceLabel, parkCar } from './parkActions.ts'
+import { ReportSheet } from './ReportSheet.tsx'
 import { useLaunch } from './launch.ts'
 import { currentDrive, endDrive, startDrive, track } from './analytics.ts'
 import { WaitForCar } from './WaitForCar.tsx'
@@ -75,11 +76,18 @@ const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 // later one, whatever this browser has seen.
 const devBuild = import.meta.env.DEV ? new URLSearchParams(location.search).get('build') : null
 // Dev only: `?parked=calm|due|late` saves a spot near home and sets its move time a day out, 42 minutes out or 10
-// minutes past, to see Home in each state; add `&map` to open the spot on the full map.
+// minutes past, to see Home in each state; add `&map` to open the spot on the full map. `?parked=norules` saves it on
+// the nearest block side with no rules on file.
 const devParked = import.meta.env.DEV ? new URLSearchParams(location.search).get('parked') : null
+// Dev only: `?norules=tap` opens the nearest block side to home with no rules on file, as if tapped on the map;
+// `?norules=save` opens Save spot on it.
+const devNoRules = import.meta.env.DEV ? new URLSearchParams(location.search).get('norules') : null
 
-/** A curb with no sign data: dashed gray, about as bright as a curb that's never offered. */
-const UNKNOWN_CURB: FaceStyle = { color: BRAND.unknown, opacity: 0.22, dashed: true }
+/**
+ * A block side with no rules on file: dashed gray, brighter than the quiet lines of blocks Dodger has read, so it
+ * reads as unknown rather than as a plain street.
+ */
+const UNKNOWN_CURB: FaceStyle = { color: BRAND.unknown, opacity: 0.6, dashed: true }
 
 // three.js and the street scene load only when you first switch a drive to 3D.
 const SIDE_ORDER = ['west', 'north', 'east', 'south']
@@ -206,6 +214,8 @@ export function Home() {
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
   const auto = useAutoPark(!car && !parking && geo === 'granted')
+  /** This looks wrong, opened from a tapped block. */
+  const [reporting, setReporting] = useState<BlockFace | null>(null)
   /** Parked: the spot on the full map, opened from the spot on Home. */
   const [mapOpen, setMapOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('map'))
 
@@ -357,7 +367,11 @@ export function Home() {
       if (w.zone === 'out' || (w.zone === 'red' && !prefs.expandRed && w.paint !== 'always')) return null
       // No sign data: dashed gray, so an unknown curb doesn't look like an empty street. Medians, plazas and other
       // curbs nobody parks on get the muted no-parking line like any other curb that's never offered.
-      if (b.disqualified) return b.disqualified === 'noData' ? UNKNOWN_CURB : { color: MUTED, opacity: 0.5 }
+      if (b.disqualified) {
+        // The tapped side stands out like any picked one, dashed when nothing is on file for it.
+        if (id === selected) return { color: '#ffffff', width: 2.4, dashed: b.disqualified === 'noData' }
+        return b.disqualified === 'noData' ? UNKNOWN_CURB : { color: MUTED, opacity: 0.5 }
+      }
       if (route) {
         const s = stopById.get(id)
         // Guided drive: no curbs at all; the card's left and right boxes say what to look for.
@@ -868,18 +882,42 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ds])
 
-  // Dev only: `?parked=calm|due|late` (see devParked) parks at the nearest curb to home that has signs.
+  // Dev only: `?norules=tap|save` (see devNoRules) opens the nearest block side to home with no rules on file.
   useEffect(() => {
-    if (!import.meta.env.DEV || !ds || !walk || (devParked !== 'calm' && devParked !== 'due' && devParked !== 'late'))
-      return
+    if (!import.meta.env.DEV || !ds || !walk || (devNoRules !== 'tap' && devNoRules !== 'save')) return
     const home = prefs.home ?? PARK_SLOPE_CENTER
     const near = ds.blockFaces
-      .filter((b) => !b.disqualified && b.rules.length)
+      .filter((b) => b.disqualified === 'noData')
+      .map((b) => ({ b, d: haversineMeters(home, faceMidpoint(ds, b.segment)) }))
+      .sort((x, y) => x.d - y.d)[0]?.b
+    if (!near) return
+    const at = faceMidpoint(ds, near.segment)
+    // After this render, once the map has the data to frame.
+    const id = setTimeout(() => {
+      setFocus(at)
+      if (devNoRules === 'tap') setSelected(near.id)
+      else setParking({ point: at, faceId: near.id, locating: false })
+    }, 0)
+    return () => clearTimeout(id)
+    // Once, when the data is in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ds, !!walk])
+
+  // Dev only: `?parked=calm|due|late|norules` (see devParked) parks at the nearest block side to home that has signs,
+  // or for norules the nearest with no rules on file.
+  useEffect(() => {
+    const kinds = ['calm', 'due', 'late', 'norules']
+    if (!import.meta.env.DEV || !ds || !walk || !devParked || !kinds.includes(devParked)) return
+    const home = prefs.home ?? PARK_SLOPE_CENTER
+    const norules = devParked === 'norules'
+    const near = ds.blockFaces
+      .filter((b) => (norules ? b.disqualified === 'noData' : !b.disqualified && b.rules.length))
       .map((b) => ({ b, d: haversineMeters(home, faceMidpoint(ds, b.segment)) }))
       .sort((x, y) => x.d - y.d)[0]?.b
     if (!near) return
     void parkCar(near, faceMidpoint(ds, near.segment), undefined, walk.get(near.id)).then(() => {
-      const offset = { calm: 26 * 60, due: 42, late: -10 }[devParked]
+      if (norules) return
+      const offset = { calm: 26 * 60, due: 42, late: -10 }[devParked as 'calm' | 'due' | 'late']
       useParking.getState().updateCar({ deadline: new Date(Date.now() + offset * 60_000), deadlineKind: 'cleaning' })
     })
     // Once, when the data is in.
@@ -1156,16 +1194,30 @@ export function Home() {
                 {face.from} → {face.to} · {face.side === 'L' ? 'left' : 'right'} side · {fmtWalk(info.minutes)}
               </p>
               {stop && <StopDetail stop={stop} face={face} />}
-              {face.disqualified && (
-                <Callout tone="alert" icon={Ban} title="Dodger skips this side">
-                  {face.disqualified === 'noData'
-                    ? 'No sign data. Check the signs.'
-                    : face.disqualified === 'notParking'
+              {face.disqualified === 'noData' ? (
+                // No timed rule matched this side: say so, and leave the judgment to the posted sign.
+                <Callout tone="warn" icon={FileQuestion} title={REASON_LABEL.noData}>
+                  Nothing on file says when this side is swept. Check the sign before you park. Routes leave it out.
+                </Callout>
+              ) : (
+                face.disqualified && (
+                  <Callout tone="alert" icon={Ban} title="Dodger skips this side">
+                    {face.disqualified === 'notParking'
                       ? 'Not a place to park. No signs on file.'
                       : REASON_LABEL[face.disqualified]}
-                </Callout>
+                  </Callout>
+                )
               )}
-              <button onClick={() => setSelected(null)}>Back</button>
+              <p className="hint small">{DATA_NOTE}</p>
+              <div className="row">
+                <button onClick={() => setSelected(null)}>Back</button>
+                <button className="ghost report-link" onClick={() => setReporting(face)}>
+                  <Flag size={14} /> This looks wrong
+                </button>
+              </div>
+              {reporting && (
+                <ReportSheet place={faceLabel(reporting)} faceId={reporting.id} onClose={() => setReporting(null)} />
+              )}
             </>
           ) : route && panel === 'options' ? (
             <FindSpot

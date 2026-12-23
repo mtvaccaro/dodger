@@ -27,7 +27,7 @@ const ZONE_LABEL: Record<DisqualifyReason, string> = {
   noParking: 'No parking',
   reserved: 'Reserved',
   commercial: 'Commercial only',
-  noData: 'No sign data',
+  noData: 'No rules on file',
   notParking: 'Not a place to park',
 }
 
@@ -103,7 +103,7 @@ export function curbPieces(face: BlockFace, lengthM: number, idx: SceneIndex, no
     else if (hydrants.some((h) => Math.abs(h - m) <= HYDRANT_CLEAR_M))
       v = { state: 'no', label: 'Hydrant', detail: '15 ft clearance' }
     else if (zone) v = { state: 'no', label: ZONE_LABEL[zone.kind], detail: 'anytime' }
-    else if (face.disqualified === 'noData') v = { state: 'unknown', label: 'No sign data', detail: 'check the signs' }
+    else if (face.disqualified === 'noData') v = { state: 'unknown', label: 'No rules on file', detail: 'check the sign' }
     else if (face.disqualified === 'notParking') v = { state: 'no', label: 'Not a place to park', detail: 'no signs on file' }
     else if (face.disqualified) v = { state: 'no', label: 'Too short', detail: 'less than a car length' }
     else v = byRules(face.rules.filter((r) => !r.spans || r.spans.some(([a, b]) => a <= m && m <= b)))

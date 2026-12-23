@@ -3101,6 +3101,10 @@ button.primary.signal {
 .move-hero.late .move-big {
   color: var(--red);
 }
+/* No rules on file: no move time to count down, so the number reads as unknown, not as a stay. */
+.move-hero.unknown .move-big {
+  color: var(--text-2);
+}
 
 /* Reminders on Home: one line that says whether they'll come, and opens Reminders. */
 .home-line {
