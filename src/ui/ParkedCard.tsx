@@ -7,7 +7,7 @@ import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { BRAND, SCORE_COLOR } from './colors.ts'
-import { NO_SWEEP_LINE, blockSpan, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
+import { blockSpan, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -122,6 +122,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const next = alerts.delivered ? remindersFor(car).find((r) => r.at.getTime() > now) : undefined
 
   // A spot on a block side with no rules on file (or no signs at all): Dodger has no move time to give.
+  const noSweep = !!(face?.noSweep || car.noSweep)
   const noRules =
     !car.deadline && (!!car.noRules || face?.disqualified === 'noData' || face?.disqualified === 'notParking')
   const hero =
@@ -172,9 +173,9 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       </div>
     ) : (
       <div className="move-hero">
-        <span className="move-label">Good for</span>
-        <span className="move-big">45+ days</span>
-        <p>{face?.noSweep || car.noSweep ? `${NO_SWEEP_LINE}.` : 'No sweeping in the next 45 days.'}</p>
+        <span className="move-label">{noSweep ? 'Move time' : 'Good for'}</span>
+        <span className="move-big">{noSweep ? 'No sweeping' : '45+ days'}</span>
+        <p>{noSweep ? 'Park as long as the posted signs allow, up to 7 days.' : 'No sweeping in the next 45 days.'}</p>
       </div>
     )
 

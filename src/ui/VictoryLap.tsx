@@ -81,7 +81,7 @@ function ParkedNote({ car, onDone }: { car: ParkedCar; onDone: () => void }) {
         <dl className="lap-note-facts">
           <div>
             <dt>Good until</dt>
-            <dd>{car.deadline ? fmtWhen(car.deadline) : '45+ days'}</dd>
+            <dd>{car.deadline ? fmtWhen(car.deadline) : car.noSweep ? 'No sweeping' : '45+ days'}</dd>
           </div>
           <div>
             <dt>Walk home</dt>

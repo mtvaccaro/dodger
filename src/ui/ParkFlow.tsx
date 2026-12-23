@@ -175,7 +175,7 @@ export function ParkFlow({
           Check the sign before you leave the car. Dodger can’t set a move time here, so there are no reminders.
         </Callout>
       )}
-      {preview && !face.disqualified && !choices.length && (
+      {preview && !face.disqualified && !choices.length && !(face.noSweep && !preview.deadline) && (
         <dl className="countdown-facts flat">
           <div>
             <dt>Move in</dt>
