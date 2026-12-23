@@ -86,7 +86,7 @@ export function curbPieces(face: BlockFace, lengthM: number, idx: SceneIndex, no
         ? { state: 'no', label: RULE_LABEL[t!.rule.kind], detail: 'in force now' }
         : hours < GOOD_HOURS
           ? { state: 'soon', label: 'Legal', detail: `until ${until(t!.at, now)}` }
-          : { state: 'good', label: 'Legal', detail: t ? `until ${until(t.at, now)}` : 'no limit for 45 days' }
+          : { state: 'good', label: 'Legal', detail: t ? `until ${until(t.at, now)}` : face.noSweep ? 'no sweeping here' : 'no limit for 45 days' }
     memo.set(k, v)
     return v
   }
