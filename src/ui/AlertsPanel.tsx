@@ -148,7 +148,7 @@ function DeliveryStatus({ car }: { car: ParkedCar | null }) {
   return (
     <>
       {failed ? (
-        <Callout tone="warn" icon={BellOff} title="Couldn't turn on reminders">
+        <Callout tone="warn" icon={BellOff} title="Couldn’t turn on reminders">
           Couldn’t reach our server. Try again or use your calendar.
         </Callout>
       ) : (
@@ -305,7 +305,7 @@ export function NotificationSteps({ lead }: { lead: string }) {
     )
   return (
     <p className="hint">
-      {lead} allow notifications for this site in your browser's site settings (the icon left of the address bar).
+      {lead} allow notifications for this site in your browser’s site settings (the icon left of the address bar).
     </p>
   )
 }

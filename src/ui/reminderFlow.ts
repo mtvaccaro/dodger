@@ -17,7 +17,8 @@ import {
 /**
  * What comes after Save spot, reminder-wise:
  * - 'silent': push is on for this device; the spot's reminders are scheduled without a word.
- * - 'ask': nothing decided yet; the full-screen ask comes first (ReminderAsk).
+ * - 'ask': nothing decided yet; the full-screen ask comes first (ReminderAsk). With notifications blocked for the
+ *   site, that ask offers the calendar.
  * - 'none': nothing to ask. Either there's nothing to remind about, or this device already said no (or chose the
  *   calendar, or turned reminders off), and Dodger doesn't ask again on every park.
  */
@@ -31,7 +32,7 @@ export function reminderStepFor(car: ParkedCar): 'silent' | 'ask' | 'none' {
   const choice = reminderChoice()
   // Allowed before but the subscription went missing (cleared storage, a rotated endpoint): subscribe again quietly.
   if (status === 'off' && permissionGranted() && choice !== 'off') return 'silent'
-  if (status === 'denied') return 'none'
+  // Blocked for this site: still ask once, as the calendar version (ReminderAsk), so the first spot gets a reminder.
   return choice ? 'none' : 'ask'
 }
 
@@ -67,5 +68,5 @@ export function unsupportedTitle() {
   if (inAppBrowser) return `Open Dodger in ${isIOS ? 'Safari' : 'Chrome'} for reminders`
   if (iosTooOld) return 'Reminders need iOS 16.4 or later'
   if (isIOS) return 'iPhone only sends reminders to apps on the Home Screen'
-  return "This browser can't send reminders"
+  return 'This browser can’t send reminders'
 }

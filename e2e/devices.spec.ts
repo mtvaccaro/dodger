@@ -178,15 +178,20 @@ test.describe('reminders ask after the first save', () => {
     await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   })
 
-  test('Android: Turn on reminders, notifications blocked → reminders off, calendar offered', async ({ page }) => {
+  test('Android: Turn on reminders, notifications blocked → the ask offers the calendar', async ({ page }) => {
     test.skip(!android(), 'Android only')
     await notificationsNotAskedYet(page)
     await saveSpotFromFirstRun(page)
     const ask = page.getByRole('dialog', { name: 'Get reminded before the sweep' })
     await expect(ask).toBeVisible()
     await expect(ask.getByRole('button', { name: 'Use my calendar instead' })).toBeVisible()
-    // The system prompt answers Don't allow.
+    // The system prompt answers Don't allow: the same screen turns to the calendar and says how to allow them later.
     await ask.getByRole('button', { name: 'Turn on reminders' }).click()
+    const cal = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
+    await expect(cal).toBeVisible()
+    await expect(cal.getByText('Notifications are off for Dodger.', { exact: false })).toBeVisible()
+    await expect(cal.getByRole('button', { name: 'Add to calendar' })).toBeVisible()
+    await cal.getByRole('button', { name: 'Not now' }).click()
     await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
     await expect(page.getByRole('status')).toContainText('Reminders off')
     await page.getByRole('button', { name: /Manage reminders/ }).click()
@@ -198,6 +203,17 @@ test.describe('reminders ask after the first save', () => {
     await expect(page.getByRole('button', { name: 'Other calendar app' })).toBeVisible()
     // The answer is kept, so the next save doesn't ask again (reminderStepFor: 'none' once denied).
     expect(await page.evaluate(() => Notification.permission)).toBe('denied')
+  })
+
+  test('Android: notifications already blocked for the site → the calendar ask, once', async ({ page }) => {
+    test.skip(!android(), 'Android only')
+    // Headless Chromium starts with notifications blocked.
+    await saveSpotFromFirstRun(page)
+    const cal = page.getByRole('dialog', { name: 'Add your move time to your calendar' })
+    await expect(cal).toBeVisible()
+    await expect(cal.getByRole('button', { name: 'Turn on reminders' })).toHaveCount(0)
+    await cal.getByRole('button', { name: 'Not now' }).click()
+    await expect(page.getByRole('button', { name: 'Moved the car' })).toBeVisible()
   })
 
   test('Android: Use my calendar instead skips the system prompt and later saves don’t ask', async ({ page }) => {
