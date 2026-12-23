@@ -1,5 +1,15 @@
 import { Callout } from './Callout.tsx'
-import { Ban, CarFront, CircleAlert, CircleCheck, CircleDollarSign, FileQuestion, Flag, MapPinned, Sparkles } from 'lucide-react'
+import {
+  Ban,
+  CarFront,
+  CircleAlert,
+  CircleCheck,
+  CircleDollarSign,
+  FileQuestion,
+  Flag,
+  MapPinned,
+  Sparkles,
+} from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
 import { BellRing, CalendarClock, House, MapPin, Route as RouteIcon, SlidersHorizontal } from 'lucide-react'
 import welcomeMap from './brand/welcome-map.svg'
@@ -28,12 +38,24 @@ import { usePrefs } from '../store/prefs.ts'
 import { BRAND, MUTED } from './colors.ts'
 import { blockFaceGeoJSON, curbCompass, ensureSpot, faceMidpoint, streetsPending, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
-import { DATA_NOTE, NO_SWEEP_LINE, REASON_LABEL, fmtMeter, fmtRule, fmtRunway, fmtStretchEnd, fmtTime, fmtWalk, fmtWhen } from './format.ts'
+import {
+  DATA_NOTE,
+  NO_SWEEP_LINE,
+  REASON_LABEL,
+  fmtMeter,
+  fmtRule,
+  fmtRunway,
+  fmtStretchEnd,
+  fmtTime,
+  fmtWalk,
+  fmtWhen,
+} from './format.ts'
 import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { AlertsPanel } from './AlertsPanel.tsx'
 import { FindSpot, type FindRequest } from './FindSpot.tsx'
 import { postScene } from '../dev/mockGps.ts'
+import { setHomeHooks, simEvent } from '../dev/sim/bus.ts'
 import { ParkFlow } from './ParkFlow.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsPage } from './StatsPage.tsx'
@@ -239,9 +261,12 @@ export function Home() {
     if (!pre || pre.carId !== current.id) {
       // A car that came from another phone, or a route that couldn't be planned at Save spot: plan one now.
       const mode = which === 'A' ? 'max' : 'quick'
-      const fresh = await plan(prefs, { start: current.at, startAt: new Date(), mode, near: prefs.home ? null : current.at }).catch(
-        () => null,
-      )
+      const fresh = await plan(prefs, {
+        start: current.at,
+        startAt: new Date(),
+        mode,
+        near: prefs.home ? null : current.at,
+      }).catch(() => null)
       return fresh ? setRoute(fresh) : setError('No route saved for this spot. Tap Find a spot to plan one.')
     }
     if (pre[which].path) return setRoute(pre[which])
@@ -577,6 +602,7 @@ export function Home() {
       const last = lastReroute.current
       if (last && haversineMeters(last.at, me) < 40 && Date.now() - last.t < SAME_SPOT_RETRY_MS) return
       lastReroute.current = { at: me, t: Date.now() }
+      if (__SIM__) simEvent('reroute_start', { at: me })
       const from = route
       const wasJoined = joined === route
       setRerouting(true)
@@ -609,6 +635,9 @@ export function Home() {
     }
   })
   if (rerouteFailed && !offRoute) setRerouteFailed(false)
+  useEffect(() => {
+    if (__SIM__ && route) simEvent(offRoute ? 'off_route' : 'on_route')
+  }, [offRoute, route])
   useEffect(() => {
     if (!offRoute) failures.current = 0
   }, [offRoute])
@@ -876,6 +905,36 @@ export function Home() {
   const carSide = ds && carFace ? curbCompass(ds, carFace) : null
   const stop = selected ? stopById.get(selected) : null
   const info = selected ? walk?.get(selected) : null
+
+  // The drive simulator (sim.html, src/dev/sim/): what it can do and see. Compiled out of production builds.
+  useEffect(() => {
+    if (!__SIM__) return
+    setHomeHooks({
+      find: (mode) => void findParking({ ...DEFAULT_FIND, mode }),
+      parkNear: async (p) => {
+        if (!ds) return null
+        // The nearest side with signs, else the nearest any curb, within 250 m.
+        const near = ds.blockFaces
+          .filter((b) => b.disqualified !== 'notParking')
+          .map((b) => ({ b, d: haversineMeters(p, faceMidpoint(ds, b.segment)) + (b.rules.length ? 0 : 150) }))
+          .sort((x, y) => x.d - y.d)[0]
+        if (!near || near.d > 250) return null
+        await parkCar(near.b, faceMidpoint(ds, near.b.segment), undefined, walk?.get(near.b.id))
+        return faceLabel(near.b)
+      },
+      state: () => ({
+        route,
+        reveal: !!reveal && !reveal.leaving,
+        revealReady: !!reveal?.route && !reveal.leaving,
+        offRoute,
+        rerouting,
+        ended,
+        parking: parking ? (parking.guess ? 'guess' : 'save') : 'none',
+        busy,
+        error,
+      }),
+    })
+  })
 
   // Dev only: `?drive=3d` or `?drive=map` plans a drive from the car (or home) and opens it in that view, skipping the
   // route reveal; add `&end` to open it at the end of the route, where it offers to keep looking. src/dev/driveLink.ts

@@ -28,11 +28,18 @@ function remembered(): GeoPermission {
   }
 }
 
-/** Dev only: ?geo=granted counts location as allowed whatever the browser says, for the /gps.html pin to drive. */
-const devGranted = import.meta.env.DEV && new URLSearchParams(location.search).get('geo') === 'granted'
+/**
+ * Dev and the drive simulator only: ?geo=granted counts location as allowed whatever the browser says, for the
+ * /gps.html pin or sim.html to drive.
+ */
+const devGranted = (import.meta.env.DEV || __SIM__) && new URLSearchParams(location.search).get('geo') === 'granted'
 
 let state: GeoPermission =
-  typeof navigator !== 'undefined' && 'geolocation' in navigator ? (devGranted ? 'granted' : remembered()) : 'unsupported'
+  typeof navigator !== 'undefined' && 'geolocation' in navigator
+    ? devGranted
+      ? 'granted'
+      : remembered()
+    : 'unsupported'
 
 function set(next: GeoPermission) {
   if (next === state) return

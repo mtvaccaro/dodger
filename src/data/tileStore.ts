@@ -1,4 +1,5 @@
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
+import { simEvent } from '../dev/sim/bus.ts'
 import {
   addTiles,
   LOAD_ALL_BYTES,
@@ -39,9 +40,13 @@ export function viewTileKeys(sw: LngLat, ne: LngLat, zoom: number): string[] | n
 const base = () => `${import.meta.env.BASE_URL}data/`
 
 async function getJSON<T>(url: string): Promise<T> {
+  const t0 = performance.now()
   const r = await fetch(url)
   if (!r.ok) throw new Error(`${url} ${r.status}`)
-  return r.json() as Promise<T>
+  const out = (await r.json()) as T
+  // The simulator's log: each file and how long it took to fetch and parse (main thread only; the worker has its own).
+  if (__SIM__) simEvent('tile', { file: url.split('/data/')[1] ?? url, ms: Math.round(performance.now() - t0) })
+  return out
 }
 
 /**
