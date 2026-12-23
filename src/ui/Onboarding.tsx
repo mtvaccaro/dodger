@@ -1,14 +1,15 @@
 import { BellRing, ChevronRight, LocateFixed, Map as MapIcon, Route, Signpost } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
+import type { Dataset } from '../engine/types.ts'
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { useParking, type ParkedCar } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { track } from './analytics.ts'
 import { MUTED } from './colors.ts'
-import { blockFaceGeoJSON, curbCompass, loadDataset } from './dataset.ts'
+import { blockFaceGeoJSON, curbCompass, ensureSpot, streetsPending } from './dataset.ts'
 import { AndroidInstall, InstallGate } from './InstallGate.tsx'
-import { locate } from './location.ts'
+import { geoPermission, locate } from './location.ts'
 import welcomeMap from './brand/welcome-map.svg'
 import { Logo } from './Logo.tsx'
 import { MapView } from './MapView.tsx'
@@ -53,6 +54,10 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
     faceId: null,
   })
   const [locating, setLocating] = useState(false)
+  /** The streets where the car was tapped or found are still loading. */
+  const [loading, setLoading] = useState(false)
+  /** Counts taps and fixes, so streets that finish loading only place the car for the latest one. */
+  const placeSeq = useRef(0)
   /** Where a GPS fix put the car, for the map to fly to; taps on the map leave the camera alone. */
   const [fix, setFix] = useState<LngLat | null>(null)
   const [saved, setSaved] = useState<ParkedCar | null>(null)
@@ -122,23 +127,54 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
         : undefined,
     [ds, step, spot.faceId],
   )
-  // Once a block is picked, only Not here? lets a tap move it: a stray tap can't send the car blocks away.
+  // Once a block is picked, only Not here? lets a tap move it: a stray tap can't send the car blocks away. A tap where
+  // the streets haven't loaded yet waits for them rather than finding nothing.
   const pickAt = (p: LngLat, faceId?: string) => {
     if (spot.faceId && !spot.moving) return
+    const seq = ++placeSeq.current
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
-    if (id) setSpot({ point: p, faceId: id })
+    if (id) {
+      setLoading(false)
+      setLocating(false)
+      return setSpot({ point: p, faceId: id })
+    }
+    if (!streetsPending(p)) return
+    setLoading(true)
+    const done = (data: Dataset | null) => {
+      if (seq !== placeSeq.current) return
+      setLoading(false)
+      const hit = data ? nearestFace(data, p) : null
+      if (hit) setSpot({ point: p, faceId: hit.face.id })
+    }
+    ensureSpot(p).then(done, () => done(null))
   }
   /** "Use my location": the in-product ask, then the system prompt; no fix means pick it on the map instead. */
   const useLocation = async () => {
     go('pick', { method: 'location' })
+    const seq = ++placeSeq.current
     setLocating(true)
     const p = await locate('park')
-    // The map data may still be loading on a first visit; wait for it rather than drop the fix.
-    const data = p ? (ds ?? (await loadDataset().catch(() => null))) : null
+    if (seq !== placeSeq.current) return
+    setLocating(false)
+    // The streets there may not be loaded yet (a first visit, or anywhere outside the area the map opened on).
+    if (p && streetsPending(p)) setLoading(true)
+    const data = p ? await ensureSpot(p).catch(() => ds) : null
+    if (seq !== placeSeq.current) return
+    setLoading(false)
     const hit = p && data ? nearestFace(data, p) : null
     setSpot({ point: hit ? p : null, faceId: hit?.face.id ?? null })
-    if (hit) setFix(p)
-    setLocating(false)
+    // Fly there even with no block found, so the map opens on the right streets to tap.
+    if (p) setFix(p)
+  }
+  /** "Pick it on the map": with location already allowed, open the map where the phone is rather than Park Slope. */
+  const pickOnMap = async () => {
+    setSpot({ point: null, faceId: null })
+    go('pick', { method: 'map' })
+    if (geoPermission() !== 'granted') return
+    const seq = placeSeq.current
+    const p = await locate('park')
+    // A tap got there first: leave the camera where the driver is looking.
+    if (p && seq === placeSeq.current) setFix(p)
   }
 
   if (step === 'install') return <InstallGate onSkip={() => go('car')} />
@@ -244,13 +280,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             </span>
             <ChevronRight size={18} />
           </button>
-          <button
-            className="fr-opt"
-            onClick={() => {
-              setSpot({ point: null, faceId: null })
-              go('pick', { method: 'map' })
-            }}
-          >
+          <button className="fr-opt" onClick={() => void pickOnMap()}>
             <span className="fr-ic">
               <MapIcon size={20} />
             </span>
@@ -284,6 +314,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             alongM={alongM}
             walk={undefined}
             locating={locating}
+            loading={loading}
             sides={sides}
             onSide={(faceId) => setSpot((s) => ({ ...s, faceId }))}
             onMove={() => setSpot((s) => ({ ...s, moving: true }))}

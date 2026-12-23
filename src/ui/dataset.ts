@@ -1,6 +1,7 @@
 import type { FeatureCollection, LineString } from 'geojson'
-import { TileStore } from '../data/tileStore.ts'
+import { SPOT_M, TileStore, viewTileKeys } from '../data/tileStore.ts'
 import type { LngLat } from '../engine/geo.ts'
+import { tileKeysNear } from '../engine/tiles.ts'
 import type { Dataset, Scene } from '../engine/types.ts'
 import { applyMovedFaces } from './movedFaces.ts'
 import { useParking } from '../store/parking.ts'
@@ -53,14 +54,37 @@ export function loadDataset(): Promise<Dataset> {
   return current
 }
 
-/** Make sure the streets around these points (and the car and home) are loaded; resolves to the dataset. */
-export async function ensureArea(points: LngLat[]): Promise<Dataset> {
-  const { ds, grew } = await store.ensure([...anchors(), ...points])
+async function grow(extra: LngLat[], keys: string[] = []): Promise<Dataset> {
+  const { ds, grew } = await store.ensure([...anchors(), ...extra], keys)
   if (grew) {
     current = Promise.resolve(ds)
     for (const l of listeners) l(ds)
   }
   return ds
+}
+
+/** Make sure the streets around these points (and the car and home) are loaded, enough to plan a route; resolves to the dataset. */
+export function ensureArea(points: LngLat[]): Promise<Dataset> {
+  return grow(points)
+}
+
+/**
+ * Make sure the blocks right around a point the user acted on are loaded: a map tap, a GPS fix, a searched place. Quicker
+ * than ensureArea, since it fetches a few tiles rather than a route's worth.
+ */
+export function ensureSpot(p: LngLat): Promise<Dataset> {
+  return grow([], tileKeysNear([p], SPOT_M))
+}
+
+/** Whether blocks near this point are still on their way: show "loading" rather than "no block here" while true. */
+export function streetsPending(p: LngLat): boolean {
+  return store.needsTiles(p)
+}
+
+/** Load the streets in the map's view, if it's zoomed in enough to show blocks (viewTileKeys). */
+export function ensureView(sw: LngLat, ne: LngLat, zoom: number): Promise<Dataset> | null {
+  const keys = viewTileKeys(sw, ne, zoom)
+  return keys ? grow([], keys) : null
 }
 
 /** Called with the new dataset whenever more tiles load. Returns the unsubscribe. */

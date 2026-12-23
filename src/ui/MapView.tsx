@@ -9,6 +9,7 @@ import * as maplibregl from 'maplibre-gl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
+import { ensureView } from './dataset.ts'
 
 // MapLibre locates its worker with a computed URL Vite can't see; bundle it explicitly and point MapLibre at it.
 maplibregl.setWorkerUrl(maplibreWorkerUrl)
@@ -257,6 +258,14 @@ export function MapView({
       if (m.getLayer(STREET_LABELS)) m.moveLayer(STREET_LABELS)
       setMap(m)
     })
+    // Streets load as tiles: fetch the ones in view wherever the map is moved, so blocks show up to be tapped anywhere
+    // Dodger covers, not just around the car and home (src/ui/dataset.ts).
+    const loadView = () => {
+      const b = m.getBounds()
+      void ensureView([b.getWest(), b.getSouth()], [b.getEast(), b.getNorth()], m.getZoom())?.catch(() => {})
+    }
+    m.on('load', loadView)
+    m.on('moveend', loadView)
     m.on('click', (e) => {
       const hit = m.getLayer('faces')
         ? m.queryRenderedFeatures(

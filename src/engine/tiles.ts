@@ -85,6 +85,16 @@ export function tileKeysNear(points: LngLat[], radiusM: number): string[] {
   return [...keys].sort()
 }
 
+/** Keys of every tile that overlaps the box from `sw` to `ne`, whether or not it exists. */
+export function tileKeysInBox(sw: LngLat, ne: LngLat): string[] {
+  const [x0, y0] = tileXY(sw)
+  const [x1, y1] = tileXY(ne)
+  const keys: string[] = []
+  for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
+    for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) keys.push(tileKey(x, y))
+  return keys.sort()
+}
+
 /** The tile a segment belongs to: where the midpoint between its two ends falls. */
 function segmentTile(ds: Dataset, sg: Segment): string {
   const a = ds.nodes[sg.nodes[0]]

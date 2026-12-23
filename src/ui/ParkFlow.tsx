@@ -18,6 +18,8 @@ type Props = {
   alongM: number | undefined
   walk: WalkInfo | undefined
   locating: boolean
+  /** The streets where the car was tapped or found are still loading (src/ui/dataset.ts). */
+  loading?: boolean
   /** The spot's score from the drive, if this block was a stop on it. */
   routeScore?: number
   /** When the drive that found this spot started (ms), to time the search. */
@@ -46,6 +48,7 @@ export function ParkFlow({
   alongM,
   walk,
   locating,
+  loading,
   routeScore,
   searchStartedAt,
   sides = [],
@@ -80,9 +83,11 @@ export function ParkFlow({
         <p className="hint">
           {locating
             ? 'Finding you…'
-            : guess && !moving
-              ? 'Your phone was last at the pin. Tap the block your car is on.'
-              : 'Tap the block your car is on.'}
+            : loading
+              ? 'Loading streets…'
+              : guess && !moving
+                ? 'Your phone was last at the pin. Tap the block your car is on.'
+                : 'Tap the block your car is on.'}
         </p>
         <button onClick={onCancel}>{moving ? 'Back' : cancelLabel}</button>
       </>
@@ -139,13 +144,13 @@ export function ParkFlow({
                       ? REASON_LABEL.noData
                       : f.disqualified === 'notParking'
                         ? 'Not a place to park'
-                      : f.disqualified
-                        ? 'No parking'
-                        : until
-                          ? `Move by ${fmtWhen(until)}`
-                          : f.noSweep
-                            ? NO_SWEEP_LINE
-                            : 'No sweeping in the next 45 days'}
+                        : f.disqualified
+                          ? 'No parking'
+                          : until
+                            ? `Move by ${fmtWhen(until)}`
+                            : f.noSweep
+                              ? NO_SWEEP_LINE
+                              : 'No sweeping in the next 45 days'}
                   </span>
                 </button>
               )
