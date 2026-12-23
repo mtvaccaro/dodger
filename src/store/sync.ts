@@ -43,6 +43,8 @@ export function onRemoteParking(f: () => void) {
 }
 
 const signedIn = () => useSession.getState().status === 'signed-in'
+/** Signed in, or signed in until the session ended: changes are stamped for the server either way. */
+const hasSession = () => useSession.getState().status !== 'signed-out'
 const hydrated = () =>
   new Promise<void>((resolve) =>
     useParking.persist.hasHydrated() ? resolve() : useParking.persist.onFinishHydration(() => resolve()),
@@ -138,13 +140,14 @@ async function syncOnce() {
 export function startSync() {
   if (started) return
   started = true
+  // Expired sessions stamp their changes too, so they reach the server once the same person signs in again.
   usePrefs.subscribe((p, prev) => {
-    if (applying || !signedIn() || samePrefs(p, prev)) return
+    if (applying || !hasSession() || samePrefs(p, prev)) return
     saveMeta({ ...loadMeta(), prefsUpdatedAt: new Date().toISOString() })
     syncSoon()
   })
   useParking.subscribe((s, prev) => {
-    if (applying || !signedIn() || (s.car === prev.car && s.history === prev.history)) return
+    if (applying || !hasSession() || (s.car === prev.car && s.history === prev.history)) return
     if (s.car && s.car !== prev.car) saveMeta({ ...loadMeta(), carDirty: true })
     // Parked or moved: other phones' reminders hang on it, so it goes now. Edits to the same car can wait.
     if (s.car?.id !== prev.car?.id) {

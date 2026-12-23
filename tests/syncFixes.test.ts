@@ -160,7 +160,7 @@ beforeEach(() => {
 })
 
 describe('sync fixes', () => {
-  it.skip('prefs changed while the session was expired reach the server after signing in again', async () => {
+  it('prefs changed while the session was expired reach the server after signing in again', async () => {
     const a = await device()
     a.sync.startSync()
     a.prefs.getState().set({ onboarded: true, home: [-73.97, 40.66] })
@@ -182,6 +182,26 @@ describe('sync fixes', () => {
     await a.sync.syncNow()
     expect(srv.prefs?.data).toMatchObject({ home: [-73.99, 40.68] })
     expect(a.prefs.getState().home).toEqual([-73.99, 40.68])
+  })
+
+  it('a car edited while the session was expired reaches the server after signing in again', async () => {
+    const a = await device()
+    a.sync.startSync()
+    a.prefs.getState().set({ onboarded: true })
+    await a.parking.getState().park(car('c', 10))
+    await tick()
+    await a.sync.syncNow()
+    srv.status = 401
+    await a.sync.syncNow()
+    expect(a.session.useSession.getState().status).toBe('expired')
+    srv.status = 0
+    // Reminders off for this spot, while expired.
+    a.parking.getState().updateCar({ alertsOff: true })
+    await tick()
+    a.session.setSession({ token, user: { id: 'u1', email: 'a@b.co' } })
+    await a.sync.syncNow()
+    expect(srv.cars.get('c')?.data.alertsOff).toBe(true)
+    expect(a.parking.getState().car?.alertsOff).toBe(true)
   })
 
   it.skip('a ticket answered on Moved the car survives another phone saving a newer car first', async () => {
