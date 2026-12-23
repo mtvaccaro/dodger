@@ -81,7 +81,7 @@ function play(a: BaseAudioContext, out: AudioNode, e: SoundEvent, t: number) {
  * Schedule `events` (ms from the scene's start) so that scene time `from` plays now. Events before `from` are dropped.
  * Plays to the speakers unless `dest` is given. Returns a function that silences whatever hasn't played.
  */
-export function scheduleLap(events: SoundEvent[], from: number, a: AudioContext, dest?: AudioNode): () => void {
+export function scheduleLap(events: SoundEvent[], from: number, a: BaseAudioContext, dest?: AudioNode): () => void {
   const master = a.createGain()
   master.connect(dest ?? a.destination)
   const t0 = a.currentTime + 0.03 - from / 1000

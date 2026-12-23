@@ -2,7 +2,7 @@ import type { Lap } from '../engine/lap.ts'
 import type { Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { fmtWhenShort } from './format.ts'
-import { easeBack, FONT, headline, lapScene, scoreAt, scoreEvents, YELLOW } from './lapScene.ts'
+import { easeBack, FONT, headline, lapScene, scoreAt, scoreEvents, YELLOW, type SoundEvent } from './lapScene.ts'
 import { lapAudio, scheduleLap } from './lapSound.ts'
 
 /**
@@ -13,8 +13,11 @@ import { lapAudio, scheduleLap } from './lapSound.ts'
  * It's the private version: the route's shape on a dot grid, turned to a standard orientation, with no street
  * names, neighborhood or walk home, so a clip of where you parked doesn't show where you parked or live.
  *
- * Recorded in real time from a canvas with MediaRecorder (MP4 on iPhone and recent Chrome, WebM elsewhere), with the
- * sounds sent to the recording rather than the speakers. About 10–12 s to make.
+ * Made faster than real time where the browser has WebCodecs (iPhone on iOS 16.4+, Chrome): each frame is drawn and
+ * handed to the H.264 encoder as fast as it takes it, the sounds are rendered offline and encoded as AAC, and
+ * Mediabunny (loaded only then) writes an MP4 that Photos and Messages play. About 1–3 s for a 10 s clip.
+ * Elsewhere it's recorded in real time from a canvas with MediaRecorder (MP4 on iPhone and recent Chrome, WebM
+ * elsewhere), with the sounds sent to the recording rather than the speakers, which takes as long as the clip.
  */
 
 const OUT_W = 1080
@@ -26,16 +29,127 @@ const MAP_H = 560
 const S = 960 / CARD_W
 const HOLD_MS = 3200
 
+const FPS = 30
+const VIDEO_BPS = 6_000_000
+const NAME = 'dodger-victory-lap'
+
 const MIMES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
 
-export const canRecordLap = () =>
+const canRecordRealtime = () =>
   typeof MediaRecorder !== 'undefined' &&
   typeof HTMLCanvasElement.prototype.captureStream === 'function' &&
   MIMES.some((m) => MediaRecorder.isTypeSupported(m))
 
 type Opts = { signal?: AbortSignal; onProgress?: (k: number) => void }
 
-export async function recordLapVideo(lap: Lap, ds: Dataset | null, car: ParkedCar, opts: Opts): Promise<File | null> {
+/**
+ * The lap as a video to share: encoded fast where WebCodecs can, else recorded in real time, else the finished card
+ * as a still. Null only if all of those fail (or it was aborted).
+ */
+export async function makeLapVideo(lap: Lap, ds: Dataset | null, car: ParkedCar, opts: Opts): Promise<File | null> {
+  if (lap.line.length >= 2) {
+    const fast = await encodeLapVideo(lap, ds, car, opts).catch(() => null)
+    if (fast || opts.signal?.aborted) return fast
+    if (canRecordRealtime()) {
+      const slow = await recordLapVideo(lap, ds, car, opts).catch(() => null)
+      if (slow || opts.signal?.aborted) return slow
+    }
+  }
+  return opts.signal?.aborted ? null : lapStill(lap, ds, car)
+}
+
+/** The lap scene and its soundtrack for the video, with how long it runs (ms). */
+function videoScene(lap: Lap, ds: Dataset | null, car: ParkedCar) {
+  const scene = lapScene(lap, ds, CARD_W, MAP_H, MAP_H * 0.46, { delay: 500, private: true })
+  const total = scene.landAt + HOLD_MS + 1200
+  const score = car.score ?? null
+  const scoreTicks = score ? scoreEvents(score).map((at) => scene.landAt + at) : []
+  const events: SoundEvent[] = [
+    ...scene.events,
+    ...scoreTicks.map((at, i) => ({ at, kind: 'score' as const, v: i / scoreTicks.length })),
+  ]
+  return { scene, total, score, events }
+}
+
+/** Gives the page a turn, so the card's own animation and taps keep going while frames are encoded. */
+const breathe = () => new Promise<void>((r) => setTimeout(r, 0))
+
+const AAC = { numberOfChannels: 2, sampleRate: 48000 }
+
+/**
+ * Whether AAC can be encoded, natively or, where the browser has no AAC encoder (Safari before WebCodecs audio),
+ * with Mediabunny's WebAssembly one (about 1 MB, fetched only then and left out of the offline cache).
+ */
+async function canEncodeAac(mb: typeof import('mediabunny')): Promise<boolean> {
+  if (await mb.canEncodeAudio('aac', AAC)) return true
+  try {
+    const { registerAacEncoder } = await import('@mediabunny/aac-encoder')
+    registerAacEncoder()
+    return await mb.canEncodeAudio('aac', AAC)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Draws every frame and encodes it with WebCodecs (H.264 and AAC in an MP4), without waiting for the clock. Null
+ * where the browser can't encode H.264 at this size.
+ */
+async function encodeLapVideo(lap: Lap, ds: Dataset | null, car: ParkedCar, opts: Opts): Promise<File | null> {
+  if (typeof VideoEncoder === 'undefined') return null
+  const mb = await import('mediabunny')
+  const video = { codec: 'avc' as const, bitrate: VIDEO_BPS, keyFrameInterval: 2, latencyMode: 'quality' as const }
+  if (!(await mb.canEncodeVideo('avc', { width: OUT_W, height: OUT_H, bitrate: VIDEO_BPS, frameRate: FPS })))
+    return null
+  const { scene, total, score, events } = videoScene(lap, ds, car)
+
+  const c = document.createElement('canvas')
+  c.width = OUT_W
+  c.height = OUT_H
+  const g = c.getContext('2d')!
+  const target = new mb.BufferTarget()
+  const out = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target })
+  const frames = new mb.CanvasSource(c, video)
+  out.addVideoTrack(frames, { frameRate: FPS })
+  // The soundtrack, rendered offline from the same schedule the app plays. A video with no sound beats no video.
+  const sound = typeof OfflineAudioContext !== 'undefined' && (await canEncodeAac(mb))
+  const audio = sound ? new mb.AudioBufferSource({ codec: 'aac', bitrate: 128_000 }) : null
+  if (audio) out.addAudioTrack(audio)
+  await out.start()
+  try {
+    if (audio) {
+      const off = new OfflineAudioContext(2, Math.ceil((48000 * total) / 1000), 48000)
+      scheduleLap(events, 0, off)
+      await audio.add(await off.startRendering())
+      audio.close()
+    }
+    const n = Math.ceil((total / 1000) * FPS)
+    let slice = performance.now()
+    for (let i = 0; i < n; i++) {
+      if (opts.signal?.aborted) {
+        await out.cancel()
+        return null
+      }
+      drawFrame(g, scene, car, lap, (i * 1000) / FPS, score)
+      await frames.add(i / FPS, 1 / FPS)
+      opts.onProgress?.((i + 1) / n)
+      if (performance.now() - slice > 12) {
+        await breathe()
+        slice = performance.now()
+      }
+    }
+    frames.close()
+    await out.finalize()
+  } catch (e) {
+    await out.cancel().catch(() => {})
+    throw e
+  }
+  if (!target.buffer) return null
+  return new File([target.buffer], `${NAME}.mp4`, { type: 'video/mp4' })
+}
+
+/** Records the lap in real time from a canvas with MediaRecorder: as slow as the clip is long. */
+async function recordLapVideo(lap: Lap, ds: Dataset | null, car: ParkedCar, opts: Opts): Promise<File | null> {
   const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m))
   if (!mime || lap.line.length < 2) return null
   const c = document.createElement('canvas')
@@ -45,22 +159,14 @@ export async function recordLapVideo(lap: Lap, ds: Dataset | null, car: ParkedCa
   c.style.cssText = 'position:fixed;left:-99999px;top:0;width:10px;height:10px;pointer-events:none'
   document.body.append(c)
   const g = c.getContext('2d')!
-  const scene = lapScene(lap, ds, CARD_W, MAP_H, MAP_H * 0.46, { delay: 500, private: true })
-  const total = scene.landAt + HOLD_MS + 1200
-  const score = car.score ?? null
-  const scoreTicks = score ? scoreEvents(score).map((at) => scene.landAt + at) : []
+  const { scene, total, score, events } = videoScene(lap, ds, car)
 
   const stream = c.captureStream(30)
   const audio = lapAudio()
   let stopSound = () => {}
   if (audio) {
     const dest = audio.createMediaStreamDestination()
-    stopSound = scheduleLap(
-      [...scene.events, ...scoreTicks.map((at, i) => ({ at, kind: 'score' as const, v: i / scoreTicks.length }))],
-      0,
-      audio,
-      dest,
-    )
+    stopSound = scheduleLap(events, 0, audio, dest)
     for (const tr of dest.stream.getAudioTracks()) stream.addTrack(tr)
   }
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 })
@@ -87,7 +193,7 @@ export async function recordLapVideo(lap: Lap, ds: Dataset | null, car: ParkedCa
   c.remove()
   if (opts.signal?.aborted || !chunks.length) return null
   const type = mime.split(';')[0]
-  return new File(chunks, `dodger-victory-lap.${type === 'video/mp4' ? 'mp4' : 'webm'}`, { type })
+  return new File(chunks, `${NAME}.${type === 'video/mp4' ? 'mp4' : 'webm'}`, { type })
 }
 
 type Scene = ReturnType<typeof lapScene>
@@ -288,5 +394,5 @@ export async function lapStill(lap: Lap, ds: Dataset | null, car: ParkedCar): Pr
   const scene = lapScene(lap, ds, CARD_W, MAP_H, MAP_H * 0.46, { delay: 0, private: true })
   drawFrame(c.getContext('2d')!, scene, car, lap, scene.landAt + HOLD_MS, car.score ?? null)
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'))
-  return blob && new File([blob], 'dodger-victory-lap.png', { type: 'image/png' })
+  return blob && new File([blob], `${NAME}.png`, { type: 'image/png' })
 }

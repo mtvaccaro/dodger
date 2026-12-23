@@ -50,7 +50,9 @@ export default defineConfig({
         // every tile (tiles/all-*.json) are precached, so the street data works offline from the first visit, as
         // parkslope.json did. Single tiles (named by their cell, so they start with a digit) are cached as fetched below.
         // parkslope.json is the pipeline's whole file; the app no longer reads it.
-        globIgnores: ['data/tiles/[0-9]*', 'data/parkslope.json'],
+        // The WebAssembly AAC encoder (src/ui/lapVideo.ts) is only fetched by browsers without their own, to add sound
+        // to a Victory Lap video, so it isn't worth 1 MB on every phone.
+        globIgnores: ['data/tiles/[0-9]*', 'data/parkslope.json', 'assets/mediabunny-aac-encoder-*'],
         // Push and notification-click handlers (public/push-sw.js), added to the generated service worker.
         importScripts: ['push-sw.js'],
         // The API lives on the same origin; never answer it from the app shell.
