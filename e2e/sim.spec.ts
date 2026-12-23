@@ -32,8 +32,13 @@ for (const [borough, place, byHand] of [
 
     // The car is saved, then the driver plans the route and starts the drive; the car drives it by itself.
     await expect(status(page)).toContainText('Parked:', { timeout: 60_000 })
+    // The route preview needs the map's style loaded; tapped before that, Find a spot goes straight to the drive
+    // (Home.tsx, findParking). Let the map load first, and take either path if it's still slow.
+    await app.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
     await app.getByRole('button', { name: 'Find a spot' }).click()
-    await app.getByRole('button', { name: 'Start driving' }).click({ timeout: 60_000 })
+    const start = app.getByRole('button', { name: 'Start driving' })
+    await expect(start.or(app.getByRole('button', { name: 'Parked here' }))).toBeVisible({ timeout: 60_000 })
+    if (await start.isVisible()) await start.click()
     await expect(row(page, 'First route')).toContainText('blocks', { timeout: 90_000 })
     await expect(status(page)).toHaveText(/Driving · car on the route · [1-9]\d{2,} of/, { timeout: 60_000 })
 
