@@ -3719,3 +3719,14 @@ button.primary.danger {
 .code-input:disabled + .code-row {
   opacity: 0.6;
 }
+
+/* iPhone install steps with a spot saved in the browser, signed out: Sign in first sits in the note (DODGER-219). */
+.carry-over {
+  margin-bottom: 10px;
+}
+.carry-over .callout-text button {
+  display: flex;
+  margin-top: 10px;
+  min-height: 40px;
+  font-size: 15px;
+}

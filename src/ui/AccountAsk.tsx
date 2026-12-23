@@ -24,7 +24,7 @@ export function AccountAsk({
   onDone,
 }: {
   car?: ParkedCar | null
-  surface: 'after_save' | 'you' | 'gate'
+  surface: 'after_save' | 'you' | 'gate' | 'install'
   /** The wall (accountGate.ts): free-account copy, no Not now; Back cancels what was tapped. */
   required?: boolean
   /** What was tapped when the account was asked for (Find a spot, a drive, Save spot). */

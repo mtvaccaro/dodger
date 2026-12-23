@@ -1,5 +1,11 @@
-import { Copy, Download, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react'
+import { CloudUpload, Copy, Download, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useParking } from '../store/parking.ts'
+import { useSession } from '../store/session.ts'
+import { AccountAsk } from './AccountAsk.tsx'
+import { accountsAvailable } from './account.ts'
+import { Callout } from './Callout.tsx'
 import { track, trackOnce } from './analytics.ts'
 import { Logo } from './Logo.tsx'
 import { browser, browserName, inAppBrowser, iosNeedsSafari, isIOS, promptInstall, skipInstall } from './platform.ts'
@@ -87,11 +93,49 @@ function firstStep(): Step {
   }
 }
 
+/**
+ * A Home Screen app starts with empty storage on iPhone, so a spot or moves saved in the browser stay behind unless an
+ * account carries them (DODGER-219). Signed out with something saved, say so and offer sign-in before the steps; signed
+ * in, say to sign in again in the Home Screen app. Nothing saved, or no accounts on this server: nothing.
+ */
+function CarryOver() {
+  const saved = useParking((p) => !!p.car || p.history.length > 0)
+  const session = useSession((s) => s.session)
+  const signedIn = useSession((s) => s.status === 'signed-in')
+  const [available, setAvailable] = useState(false)
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    let live = true
+    void accountsAvailable().then((a) => live && setAvailable(a))
+    return () => {
+      live = false
+    }
+  }, [])
+  if (!saved || !available) return null
+  if (signedIn)
+    return (
+      <p className="hint carry-over">
+        In the Home Screen app, sign in{session?.user.email ? <> as <b>{session.user.email}</b></> : null} and your spot
+        comes along.
+      </p>
+    )
+  return (
+    <div className="carry-over">
+      <Callout tone="warn" icon={CloudUpload} title={`Your spot stays in ${browserName}`}>
+        The Home Screen app starts empty. Sign in first and your spot and moves come along.
+        <button onClick={() => setAsking(true)}>Sign in first</button>
+      </Callout>
+      {asking && createPortal(<AccountAsk surface="install" onDone={() => setAsking(false)} />, document.body)}
+    </div>
+  )
+}
+
 /** The three taps to put Dodger on an iPhone's Home Screen, in the browser you're using. */
 export function IosInstallSteps() {
   const steps = [firstStep(), ADD, OPEN_FROM_HOME]
   return (
     <>
+      <CarryOver />
       <ol className="install-steps">
         {steps.map((st, i) => (
           <li key={i}>
