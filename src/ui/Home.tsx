@@ -676,7 +676,8 @@ export function Home() {
       // Mid-drive, once you're in the car, the phone is the car: a new plan (Route options, Try again) starts there.
       const inCarAt = !again && !later ? phoneStart : null
       const ask = !again && !later && !inCarAt && (!car || geoPermission() === 'prompt')
-      const here = ask ? await locate('route') : null
+      // Not parked, location only picks where the drive starts: the ask says so (a parked drive starts at the car).
+      const here = ask ? await locate(car ? 'route' : 'start') : null
       let start = again?.start ?? inCarAt ?? car?.at ?? here ?? home!
       // Plan straight away, but let the route-building moment play out, then hold the route for a look. A change
       // offered there plans again from the same start, with a shorter build.

@@ -2027,6 +2027,8 @@ button > .spin {
   right: 24px;
   bottom: calc(env(safe-area-inset-bottom) + 24px);
 }
+/* One scrolling row; the right edge fades so a chip cut off there reads as "more this way". The spacer
+   (::after) lets the last chip scroll clear of the fade. */
 .reveal-changes {
   display: flex;
   flex: none;
@@ -2037,6 +2039,14 @@ button > .spin {
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+.reveal-changes::after {
+  /* WebKit drops a scroll container's end padding; a spacer does the same job. */
+  content: '';
+  flex: none;
+  width: 28px;
 }
 .reveal-changes::-webkit-scrollbar {
   display: none;
