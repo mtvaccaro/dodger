@@ -10,8 +10,14 @@ const status = (page: Page) => page.locator('#status')
 const summary = (page: Page) => page.locator('#summary')
 const row = (page: Page, name: string) => summary(page).locator(`dt:text-is("${name}") + dd`)
 
-for (const preset of ['Queens: Astoria', 'Manhattan: Upper West Side']) {
-  test(`simulated drive in ${preset}: route, wrong turn, reroute, Parked on, Save spot`, async ({ page }) => {
+// Astoria parks by waiting out the app's 90 s; the Upper West Side is driven by hand from the reroute on, and skips the wait.
+for (const [preset, byHand] of [
+  ['Queens: Astoria', false],
+  ['Manhattan: Upper West Side', true],
+] as const) {
+  test(`simulated drive in ${preset}: route, wrong turn, reroute, ${byHand ? 'by hand, ' : ''}Parked on, Save spot`, async ({
+    page,
+  }) => {
     test.setTimeout(240_000)
     await page.goto('/app/sim.html')
     await page.locator('#preset').selectOption(preset)
@@ -32,8 +38,19 @@ for (const preset of ['Queens: Astoria', 'Manhattan: Upper West Side']) {
     await expect(row(page, 'Reroutes')).toHaveText(/^[1-9]/, { timeout: 60_000 })
     await expect(status(page)).toContainText('car on the route', { timeout: 30_000 })
 
-    // Park: after 90 s of sim time stopped (9 s at 10x), the app asks.
-    await page.getByRole('button', { name: 'Park here' }).click()
+    if (byHand) {
+      // Take over: drive on a block, turn at the next corner, then stop and skip the 90 s wait.
+      await page.getByRole('button', { name: 'Drive ahead' }).click()
+      await expect(status(page)).toContainText('car driven by hand')
+      await page.getByRole('button', { name: 'Turn right at the next corner' }).click()
+      await page.waitForTimeout(3000)
+      await page.getByRole('button', { name: 'Stop' }).click()
+      await expect(status(page)).toContainText('car stopped')
+      await page.getByRole('button', { name: 'Skip 90 s' }).click()
+    } else {
+      // Park: after 90 s of sim time stopped (9 s at 10x), the app asks.
+      await page.getByRole('button', { name: 'Stop' }).click()
+    }
     await expect(app.getByRole('heading', { name: /^Parked on / })).toBeVisible({ timeout: 60_000 })
     await expect(status(page)).toContainText('Parked on…?')
     await app.getByRole('radiogroup', { name: 'Which side did you park on?' }).getByRole('radio').first().click()

@@ -194,6 +194,16 @@
         border: 3px solid #fff;
         box-shadow: 0 0 0 2px #0008;
       }
+      .pad {
+        margin-top: 6px;
+      }
+      .pad button {
+        min-width: 44px;
+      }
+      button.steer {
+        background: #1d4ed8;
+        border-color: #1d4ed8;
+      }
       #sheetToggle,
       #mapSlot {
         display: none;
@@ -264,9 +274,17 @@
           <option value="10">10x</option>
         </select>
         <button id="wrong" type="button">Wrong turn</button>
-        <button id="park" type="button">Park here</button>
+        <button id="follow" type="button">Follow the route</button>
+      </div>
+      <div class="row pad" role="group" aria-label="Drive by hand">
+        <button id="left" type="button" aria-label="Turn left at the next corner">◀</button>
+        <button id="ahead" type="button" aria-label="Drive ahead">▲</button>
+        <button id="right" type="button" aria-label="Turn right at the next corner">▶</button>
+        <button id="park" type="button">Stop</button>
+        <button id="skip" type="button">Skip 90 s</button>
       </div>
       <div class="body">
+        <div id="mapSlot"></div>
         <details id="setupBox" open>
           <summary>Setup</summary>
           <label for="preset">Preset</label>
@@ -275,7 +293,6 @@
             <button id="savePreset" type="button">Save as preset</button>
             <button id="delPreset" type="button">Delete</button>
           </div>
-          <div id="mapSlot"></div>
           <label>Car</label>
           <div class="row">
             <input id="carSearch" type="search" placeholder="Search an address or place" />
@@ -336,9 +353,11 @@
             <button id="toCar" type="button">Back to the car</button>
           </div>
           <p class="muted">
-            Wrong turn leaves the route at the next corner and takes the app’s new route as soon as it comes. Detour
-            drives 900 m off the route first, ignoring the app. Park here stops the car: the app asks “Parked on…?”
-            after 90 s of sim time (18 s at 5x). Walk away walks off from where the car stopped.
+            Play drives the app’s route. To drive yourself, use ◀ ▲ ▶ (or the arrow keys): ▲ drives on block by block, ◀
+            ▶ turn at the next corner. Or tap the map to drive there on the streets. Stop parks the car where it is, and
+            the app’s own park detection takes it from there: “Parked on…?” after 90 s stopped, or tap Skip 90 s. Follow
+            the route hands the car back to the app’s route. Wrong turn leaves the route at the next corner and takes
+            the new route when it comes; Detour drives 900 m off it first. Walk away walks off from the car.
           </p>
         </details>
         <details id="logBox" open>

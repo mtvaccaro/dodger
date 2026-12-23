@@ -5,8 +5,17 @@ import { useParking } from '../../store/parking.ts'
 import { usePrefs } from '../../store/prefs.ts'
 import { ensureArea, loadDataset } from '../../ui/dataset.ts'
 import { homeHooks, setSimSink, SIM_KEY, type HomeState, type SimEvent, type SimSetup } from './bus.ts'
-import { clockRate, installClock, realNow, realSetInterval, realSetTimeout, setRate, simNow } from './clock.ts'
-import { wrongTurn } from './path.ts'
+import {
+  clockRate,
+  installClock,
+  realNow,
+  realSetInterval,
+  realSetTimeout,
+  setClock,
+  setRate,
+  simNow,
+} from './clock.ts'
+import { cruise, pathTo, wrongTurn, type Steer } from './path.ts'
 
 /**
  * The drive simulator's side inside the app (the app runs in a frame of sim.html with `?sim`). It stands in for GPS and
@@ -227,6 +236,24 @@ function makeApi(setup: SimSetup) {
       b.click()
       log('start')
       return true
+    },
+    /**
+     * Skip ahead: the clock jumps `ms` and the next GPS fix comes at once. Stopped, that's sitting there that long, so
+     * the app's own park detection decides (90 s stopped asks "Parked on…?").
+     */
+    skipWait(ms: number) {
+      setClock(simNow() + ms)
+      log('skip', { seconds: Math.round(ms / 1000) })
+      emit()
+    },
+    /** Driving by hand: the rest of this street and the next block, steered at the corner. */
+    async cruise(p: LngLat, heading: number | null, steer: Steer) {
+      return cruise(await loadDataset(), p, heading, steer)
+    },
+    /** The shortest drive on the streets from `from` to `to`. */
+    async pathTo(from: LngLat, to: LngLat) {
+      const ds = await ensureArea([to]).catch(() => loadDataset())
+      return pathTo(ds, from, to)
     },
     /** A wrong turn off `line` from `along` on the streets the app has loaded, about `lengthM` long. */
     async wrongTurn(line: LngLat[], along: number, lengthM: number): Promise<LngLat[] | null> {

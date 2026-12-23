@@ -6,7 +6,7 @@ import type { Route } from '../../engine/router.ts'
 import { searchOnline } from '../../ui/geocode.ts'
 import type { SimApi } from './agent.ts'
 import { SIM_KEY, type SimEvent, type SimSetup } from './bus.ts'
-import { cumulative, headingAt, nearestAlong, pointAt } from './path.ts'
+import { cumulative, headingAt, nearestAlong, pointAt, type Steer } from './path.ts'
 import { PRESETS, type Preset } from './presets.ts'
 
 /**
@@ -191,7 +191,8 @@ const vehicleEl = document.createElement('div')
 vehicleEl.className = 'vehicle'
 const vehicleMarker = new maplibregl.Marker({ element: vehicleEl })
 map.on('click', (e) => {
-  if (!picking) return
+  // Not picking a spot: drive there.
+  if (!picking) return void driveTo([e.lngLat.lng, e.lngLat.lat])
   setup[picking] = [e.lngLat.lng, e.lngLat.lat]
   setPicking(null)
   renderSetup()
@@ -297,6 +298,8 @@ frame.addEventListener('load', () => {
 // --- The simulated car ---------------------------------------------------------------------------------------------
 
 type Mode = 'waiting' | 'route' | 'path' | 'stopped'
+/** wrong: a wrong turn or detour; join: over to the route; walk: on foot; manual: driven by hand. */
+type PathKind = 'wrong' | 'join' | 'walk' | 'manual'
 const vehicle: {
   pos: LngLat | null
   heading: number | null
@@ -310,9 +313,13 @@ const vehicle: {
   path: LngLat[] | null
   pathCum: number[]
   pathAlong: number
-  pathKind: 'wrong' | 'join' | 'walk' | null
+  pathKind: PathKind | null
   /** The route when a wrong turn began: at its end, wait for the app to plan a new one. */
   leftRoute: Route | null
+  /** Driven by hand (◀ ▲ ▶, a map tap): the app's route is left alone until Follow the route. */
+  manual: boolean
+  /** Driving by hand, block after block, until Stop; false for a drive to a tapped point. */
+  cruising: boolean
   /** Take the app's new route as soon as it comes (Wrong turn), or drive the whole detour first (Detour). */
   followNew: boolean
   waitedS: number
@@ -329,6 +336,8 @@ const vehicle: {
   pathAlong: 0,
   pathKind: null,
   leftRoute: null,
+  manual: false,
+  cruising: false,
   followNew: true,
   waitedS: 0,
 }
@@ -342,17 +351,20 @@ function resetVehicle() {
     path: null,
     pathKind: null,
     leftRoute: null,
+    manual: false,
+    cruising: false,
   })
+  renderSteer(null)
   drawLine('detour', null)
   renderPlay()
 }
-function setPath(path: LngLat[], kind: 'wrong' | 'join' | 'walk') {
+function setPath(path: LngLat[], kind: PathKind) {
   vehicle.path = path
   vehicle.pathCum = cumulative(path)
   vehicle.pathAlong = 0
   vehicle.pathKind = kind
   vehicle.mode = 'path'
-  drawLine('detour', kind === 'join' ? null : path)
+  drawLine('detour', kind === 'join' || (kind === 'manual' && vehicle.cruising) ? null : path)
 }
 
 let lastTick = performance.now()
@@ -371,11 +383,11 @@ function tick() {
   const dt = vehicle.playing ? dtReal * app.rate() : 0
   let speed = 0
 
-  if (vehicle.playing && vehicle.mode === 'waiting') {
+  if (vehicle.playing && vehicle.mode === 'waiting' && !vehicle.manual) {
     if (st.home?.revealReady && $<HTMLInputElement>('autoStart').checked) app.start()
     if (appRoute) followRoute(appRoute)
   }
-  if (vehicle.mode === 'route' && appRoute && appRoute !== vehicle.route) followRoute(appRoute)
+  if (vehicle.mode === 'route' && !vehicle.manual && appRoute && appRoute !== vehicle.route) followRoute(appRoute)
   if (vehicle.mode === 'route' && vehicle.route && dt > 0) {
     const line = vehicle.route.polyline
     const total = vehicle.cum.at(-1) ?? 0
@@ -460,6 +472,12 @@ function pathDone(appRoute: Route | null) {
     vehicle.mode = 'route'
     return
   }
+  if (kind === 'manual') {
+    vehicle.mode = 'stopped'
+    if (vehicle.cruising) void steer(pendingSteer)
+    else log('Reached the tapped spot: the car stops')
+    return
+  }
   // A wrong turn: keep going on the new route if the app planned one, else wait for it.
   if (appRoute && appRoute !== vehicle.leftRoute) {
     vehicle.leftRoute = null
@@ -482,6 +500,7 @@ $('start').addEventListener('click', () => {
 $('play').addEventListener('click', () => {
   if (!app) return
   vehicle.playing = !vehicle.playing
+  if (vehicle.manual) return renderPlay()
   if (vehicle.playing && vehicle.mode === 'stopped' && !vehicle.leftRoute && vehicle.route) vehicle.mode = 'route'
   if (vehicle.playing && !app.state().home?.route && !app.state().home?.reveal) {
     app.find()
@@ -517,11 +536,102 @@ const turnOff = async (lengthM: number, label: string, followNew: boolean) => {
 $('wrong').addEventListener('click', () => void turnOff(500, 'Wrong turn', true))
 $('detour').addEventListener('click', () => void turnOff(900, 'Detour', false))
 $('park').addEventListener('click', () => {
+  // Stopped for good: the app's park detection decides from here (or Skip 90 s).
   vehicle.mode = 'stopped'
+  vehicle.path = null
+  vehicle.pathKind = null
   vehicle.leftRoute = null
+  vehicle.manual = true
+  vehicle.cruising = false
   vehicle.playing = true
   renderPlay()
-  log('Park here: the car stops')
+  renderSteer(null)
+  log('Stop: the car stops here')
+})
+$('skip').addEventListener('click', () => {
+  if (!app) return
+  if (vehicle.mode !== 'stopped') say('Skipping 90 s while moving: the car jumps ahead with the clock.')
+  app.skipWait(90_000)
+})
+
+// Driving by hand.
+let pendingSteer: Steer = 'straight'
+let steering = 0
+function renderSteer(s: Steer | null) {
+  $('left').classList.toggle('steer', s === 'left')
+  $('right').classList.toggle('steer', s === 'right')
+  $('ahead').classList.toggle('steer', s === 'straight' && vehicle.cruising)
+}
+/** Drive on from here: the rest of this street, then the next block, turning at the corner as asked. */
+/** Park detection only runs during a drive: say so when driving by hand without one. */
+function warnNoDrive() {
+  if (app && !app.state().home?.route)
+    say('No drive in the app, so it won’t notice parking: Find a spot and Start first.')
+}
+async function steer(s: Steer) {
+  if (!app || !vehicle.pos) return
+  if (!vehicle.manual) warnNoDrive()
+  const n = ++steering
+  vehicle.manual = true
+  vehicle.cruising = true
+  vehicle.playing = true
+  renderPlay()
+  const leg = await app.cruise(vehicle.pos, vehicle.heading, s)
+  if (n !== steering || !vehicle.cruising) return
+  if (!leg || leg.path.length < 2) {
+    vehicle.mode = 'stopped'
+    vehicle.cruising = false
+    renderSteer(null)
+    return say('No street to drive on from here.')
+  }
+  if (s !== 'straight' && !leg.turned) say(`No ${s} turn at the next corner: going straight.`)
+  // A turn is used up at its corner; until then the next leg keeps it.
+  pendingSteer = 'straight'
+  setPath(leg.path, 'manual')
+  renderSteer(s === 'straight' ? 'straight' : null)
+}
+async function driveTo(to: LngLat) {
+  if (!app || !vehicle.pos) return
+  warnNoDrive()
+  const n = ++steering
+  vehicle.manual = true
+  vehicle.cruising = false
+  const path = await app.pathTo(vehicle.pos, to)
+  if (n !== steering) return
+  if (!path) return say('No way to drive there on the streets loaded.')
+  vehicle.playing = true
+  renderPlay()
+  renderSteer(null)
+  setPath(path, 'manual')
+  log(`Driving to the tapped spot, ${Math.round(cumulative(path).at(-1)!)} m`)
+}
+$('ahead').addEventListener('click', () => void steer('straight'))
+$('left').addEventListener('click', () => void steer('left'))
+$('right').addEventListener('click', () => void steer('right'))
+$('follow').addEventListener('click', () => {
+  const route = app?.state().home?.route
+  vehicle.manual = false
+  vehicle.cruising = false
+  steering++
+  renderSteer(null)
+  if (!route) return say('No route in the app: Find a spot or Play.')
+  vehicle.playing = true
+  renderPlay()
+  followRoute(route)
+})
+addEventListener('keydown', (e) => {
+  if ((e.target as HTMLElement).closest('input, select, textarea')) return
+  const keys: Record<string, () => void> = {
+    ArrowUp: () => void steer('straight'),
+    ArrowLeft: () => void steer('left'),
+    ArrowRight: () => void steer('right'),
+    ArrowDown: () => $('park').click(),
+    ' ': () => $('play').click(),
+  }
+  const k = keys[e.key]
+  if (!k) return
+  e.preventDefault()
+  k()
 })
 $('walkAway').addEventListener('click', () => {
   if (!vehicle.pos) return
@@ -566,7 +676,12 @@ function renderStatus(st: ReturnType<SimApi['state']>) {
   else parts.push(st.place ? `Parked: ${st.place}` : 'Ready: Find a spot or Play')
   const mode =
     vehicle.mode === 'path'
-      ? { wrong: 'off the route', join: 'joining the route', walk: 'walking' }[vehicle.pathKind ?? 'wrong']
+      ? {
+          wrong: 'off the route',
+          join: 'joining the route',
+          walk: 'walking',
+          manual: vehicle.cruising ? 'driven by hand' : 'driving to the tapped spot',
+        }[vehicle.pathKind ?? 'wrong']
       : vehicle.mode === 'stopped'
         ? vehicle.leftRoute
           ? 'waiting for a new route'
