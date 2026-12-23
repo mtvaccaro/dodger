@@ -12,6 +12,7 @@ const RINGS: Record<string, { name: string; at: LngLat[] }> = {
   bronx: { name: 'Bronx', at: [[-73.89, 40.85], [-73.786, 40.847]] }, // the mainland, City Island
   queens: { name: 'Queens', at: [[-73.83, 40.73], [-73.84, 40.58], [-73.818, 40.608]] }, // the mainland, the Rockaways, Broad Channel
   manhattan: { name: 'Manhattan', at: [[-73.97, 40.78], [-73.91, 40.876]] }, // the island, Marble Hill
+  'staten-island': { name: 'Staten Island', at: [[-74.15, 40.58]] }, // the island
 }
 const TOLERANCE_M = 10
 

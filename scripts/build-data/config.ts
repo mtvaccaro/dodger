@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { LngLat } from '../../src/engine/geo.ts'
 
-export type BoroughId = 'manhattan' | 'bronx' | 'brooklyn' | 'queens'
+export type BoroughId = 'manhattan' | 'bronx' | 'brooklyn' | 'queens' | 'staten-island'
 
 /** A borough the build covers: its id (as api/_lib/boroughs.js has it), its names in the source data, and its land. */
 export type Area = {
@@ -21,7 +21,7 @@ const ringsOf = (file: string): LngLat[][] => JSON.parse(readFileSync(new URL(fi
 /**
  * Every borough the build covers. Brooklyn is its largest land ring (brooklyn.json), as built first; the others are
  * the rings areas.ts picks, the Rockaways, Broad Channel, City Island and Marble Hill included. Staten Island has
- * almost no street cleaning (5 broom signs) and stays out. Borough edges that run along streets keep both their
+ * almost no street cleaning (a handful of broom signs), so most of its blocks come out with no rule on file. Borough edges that run along streets keep both their
  * sides (EDGE_BUFFER_METERS); a block side on the line between two covered boroughs goes to the one it faces.
  * DODGER_AREAS=bronx,queens builds only those, for a quick look; the app's tiles always come from a full build.
  */
@@ -30,6 +30,7 @@ export const ALL_AREAS: Area[] = [
   { id: 'bronx', signs: 'Bronx', pluto: 'BX', rings: ringsOf('./areas/bronx.json'), osmTiles: 4 },
   { id: 'queens', signs: 'Queens', pluto: 'QN', rings: ringsOf('./areas/queens.json'), osmTiles: 5 },
   { id: 'manhattan', signs: 'Manhattan', pluto: 'MN', rings: ringsOf('./areas/manhattan.json'), osmTiles: 3 },
+  { id: 'staten-island', signs: 'Staten Island', pluto: 'SI', rings: ringsOf('./areas/staten-island.json'), osmTiles: 4 },
 ]
 const only = process.env.DODGER_AREAS?.split(',').filter(Boolean)
 export const AREAS: Area[] = only ? ALL_AREAS.filter((a) => only.includes(a.id)) : ALL_AREAS
