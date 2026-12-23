@@ -28,7 +28,7 @@ export type SpotLayout = {
 /** Meters per pixel at the closest: about three Park Slope blocks across a phone-wide card. */
 const MIN_M = 1.2
 /** Closest zoom of all, for a very short block. */
-const CLOSEST_M = 0.5
+const CLOSEST_M = 0.3
 /** Past this, side-street names no longer fit, so a far home is pinned to the edge instead of fitted. */
 const MAX_M = 6
 /** Pixels the car's block should span when the map is on the car alone, so its side shows past the marker. */

@@ -17,6 +17,7 @@ import { clearSpot, pushStatus, setSyncing, syncSpot } from './push.ts'
 import { isIOS, isStandalone } from './platform.ts'
 import { plan } from './planner.ts'
 import { clearOpenDrive } from './useParkGuess.ts'
+import { refreshLiveAsp } from './liveAsp.ts'
 
 export const faceLabel = (f: BlockFace) => `${f.name}, ${f.from} → ${f.to} (${f.side === 'L' ? 'left' : 'right'} side)`
 
@@ -86,7 +87,7 @@ export async function parkCar(
   const lastBorough = useParking.getState().car?.borough ?? useParking.getState().history.at(-1)?.borough ?? 'brooklyn'
   await useParking.getState().park(car, photo)
   // Parked in another borough: its 311 suspensions apply now, not the last one's.
-  if (car.borough !== lastBorough) void import('./liveAsp.ts').then((m) => m.refreshLiveAsp(true))
+  if (car.borough !== lastBorough) void refreshLiveAsp(true)
   // Activation: the first spot saved on this device, and how long it took from the first visit.
   const first = !localStorage.getItem('dodger.activated')
   if (first) localStorage.setItem('dodger.activated', String(Date.now()))
