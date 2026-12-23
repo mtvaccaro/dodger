@@ -50,6 +50,19 @@ describe('stable segment numbers', () => {
     expect(next[0].nodes).toEqual([2, 1])
   })
 
+  it('keeps the number of a block whose ends moved a little, never a neighbor\'s', () => {
+    // Union Street's middle block (1 to 2, about 140 m) after an edit moved its far corner 11 m along the street.
+    const moved: LngLat[] = [...nodes, [-73.97792, 40.67207]]
+    const next = [seg(0, 1, 4, 'Union Street', 1), seg(1, 4, 3, 'Union Street')]
+    const r = assignIds(next, moved, indexPrevious(prev))
+    // The moved block keeps 1; the next one keeps 2 by its own ends, though one of them moved too.
+    expect(r.ids).toEqual([1, 2])
+    expect(r.near).toBe(2)
+    // A different street with the same ends doesn't match.
+    const other = assignIds([seg(0, 1, 4, 'Garfield Place', 1)], moved, indexPrevious(prev))
+    expect(other.ids).toEqual([3])
+  })
+
   it('renumbers faces and scene rows, and leaves gaps that survive JSON', () => {
     const ds: Dataset = {
       ...prev,

@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import type { LngLat } from '../../src/engine/geo.ts'
-import { withHoles } from '../../src/engine/tiles.ts'
+import { withHoles, type Coverage } from '../../src/engine/tiles.ts'
 import type { Dataset } from '../../src/engine/types.ts'
 import { compile, halfway } from './compile.ts'
 import { FIRST_AREA, NEIGHBORHOODS, OUT_FILE, PARK_SLOPE, SCENE_FILE, TILES_DIR } from './config.ts'
 import { pointInPolygon } from './geo.ts'
-import { indexPrevious } from './stableIds.ts'
+import { indexPrevious, movedFaces } from './stableIds.ts'
 import { readTiles, writeTiles } from './tiles.ts'
 import { fetchAll } from './fetch.ts'
 
@@ -22,17 +22,22 @@ console.log(
 // replaces, or DODGER_PREVIOUS (a whole-dataset file, or a folder holding coverage.json and tiles/).
 // --renumber starts over from 0, which moves every spot and route saved on a phone; don't, once anyone uses the data.
 const previousFrom = process.env.DODGER_PREVIOUS ?? fileURLToPath(TILES_DIR)
-const previous = process.argv.includes('--renumber')
+const previousDs = process.argv.includes('--renumber')
   ? null
   : previousFrom.endsWith('.json')
-    ? indexPrevious(withHoles(JSON.parse(readFileSync(previousFrom, 'utf8')) as Dataset))
+    ? withHoles(JSON.parse(readFileSync(previousFrom, 'utf8')) as Dataset)
     : existsSync(join(previousFrom, 'coverage.json'))
-      ? indexPrevious(readTiles({ dir: previousFrom }))
+      ? readTiles({ dir: previousFrom })
       : null
+const previous = previousDs && indexPrevious(previousDs)
+const earlierMoved: Record<string, string> =
+  previousDs && !previousFrom.endsWith('.json')
+    ? ((JSON.parse(readFileSync(join(previousFrom, 'coverage.json'), 'utf8')) as Coverage).moved ?? {})
+    : {}
 const { dataset, scene, stats, numbering } = compile(raw, previous)
 console.log(
   previous
-    ? `segment numbers from ${previousFrom}: ${numbering.kept} kept (${numbering.turned} turned to their old direction), ${numbering.added} new, ${numbering.dropped} gone`
+    ? `segment numbers from ${previousFrom}: ${numbering.kept} kept (${numbering.near} by a near match, ${numbering.turned} turned to their old direction), ${numbering.added} new, ${numbering.dropped} gone`
     : 'segment numbers: new (no previous build)',
 )
 const json = JSON.stringify(dataset)
@@ -146,5 +151,7 @@ console.log(
   `wrote ${SCENE_FILE.pathname}: ${scene.lots.length} buildings, ${scene.hydrants.length} hydrants, ${scene.trees.length} trees, ${scene.zones.length} zones, ${(gzipSync(sceneJson).length / 1024).toFixed(0)} KB gzipped`,
 )
 
-const cov = writeTiles(dataset, fileURLToPath(TILES_DIR), scene)
+const moved = previousDs ? movedFaces(previousDs, dataset, earlierMoved) : {}
+console.log(`block sides moved to a new number: ${Object.keys(moved).length - Object.keys(earlierMoved).length} new, ${Object.keys(moved).length} in all`)
+const cov = writeTiles(dataset, fileURLToPath(TILES_DIR), scene, moved)
 console.log(`coverage: ${cov.tiles.length} tiles, ${cov.segmentCount} segment numbers, ${cov.nodeCount} node numbers`)

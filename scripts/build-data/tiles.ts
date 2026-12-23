@@ -56,7 +56,7 @@ function writeAll<T>(items: [string, T][], dir: string, label: string): { entrie
   return { entries, values }
 }
 
-export function writeTiles(ds: Dataset, outDir: string, scene?: Scene): Coverage {
+export function writeTiles(ds: Dataset, outDir: string, scene?: Scene, moved?: Record<string, string>): Coverage {
   const tileDir = join(outDir, 'tiles')
   const { entries, values } = writeAll([...splitIntoTiles(ds)], tileDir, 'street')
   const cov: Coverage = {
@@ -73,6 +73,7 @@ export function writeTiles(ds: Dataset, outDir: string, scene?: Scene): Coverage
     cov.bundle = `all-${createHash('sha256').update(json).digest('hex').slice(0, 8)}.json`
     writeFileSync(join(tileDir, cov.bundle), json)
   }
+  if (moved && Object.keys(moved).length) cov.moved = moved
   if (scene) cov.scene = writeAll([...splitScene(ds, scene)], join(outDir, 'scene'), 'scene').entries
   writeFileSync(join(outDir, 'coverage.json'), JSON.stringify(cov))
   return cov

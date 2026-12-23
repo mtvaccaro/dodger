@@ -52,6 +52,11 @@ export type Coverage = {
   bundle?: string
   /** The 3D scene in the same tiles, under data/scene/: a Scene each (splitScene). */
   scene?: TileEntry[]
+  /**
+   * Block sides that lost their number in a rebuild (the street was redrawn), mapped to the block side along the same
+   * curb now: saved spots and history move over (src/ui/movedFaces.ts). scripts/build-data/stableIds.ts writes it.
+   */
+  moved?: Record<string, string>
 }
 
 export function tileXY(p: LngLat): [number, number] {
