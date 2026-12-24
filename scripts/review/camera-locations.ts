@@ -8,7 +8,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { streetScore, streetTokens } from '../../src/engine/places.ts'
 import { addTiles, emptyDataset, type Coverage, type Tile } from '../../src/engine/tiles.ts'
-import type { Borough, LngLat } from '../../src/engine/types.ts'
+import type { LngLat } from '../../src/engine/geo.ts'
+import type { Borough } from '../../src/engine/types.ts'
 
 const DATASET = process.argv[2] ?? 'pvqr-7yc4'
 const OUT = 'data/raw/cameras'
