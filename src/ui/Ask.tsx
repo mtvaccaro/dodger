@@ -1,5 +1,6 @@
 import { CircleCheck, type LucideIcon } from 'lucide-react'
 import type { FormEventHandler, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import welcomeMap from './brand/welcome-map.svg'
 import { Callout } from './Callout.tsx'
 import { BackButton } from './ScreenHeader.tsx'
@@ -82,7 +83,8 @@ export function AskScreen({
 
 /**
  * The same ask as a card over what you were doing, for a question that shouldn't take you away from it: location,
- * This looks wrong, Parked on…?. Tapping outside closes it when onClose is given.
+ * This looks wrong, Parked on…?. Tapping outside closes it when onClose is given. It renders on document.body, so a
+ * page's stacking (the tab bar over Home) and its heading styles can't reach it.
  */
 export function AskDialog({
   icon,
@@ -97,7 +99,7 @@ export function AskDialog({
   backdropClassName,
   onClose,
 }: AskProps & { onClose?: () => void; backdropClassName?: string }) {
-  return (
+  return createPortal(
     <div
       className={`ask-backdrop${backdropClassName ? ` ${backdropClassName}` : ''}`}
       role="dialog"
@@ -113,7 +115,8 @@ export function AskDialog({
         <div className="ask-actions">{actions}</div>
         {foot && <p className="hint small ask-foot">{foot}</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

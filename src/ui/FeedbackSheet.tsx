@@ -1,6 +1,5 @@
 import { ImagePlus, MessageSquare, WifiOff } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useParking } from '../store/parking.ts'
 import { track } from './analytics.ts'
 import { AskDialog } from './Ask.tsx'
@@ -45,8 +44,7 @@ export function FeedbackSheet({ screen, onClose }: { screen: string; onClose: ()
     onClose()
   }
 
-  // On document.body: the You page it opens from is its own stacking context and would cover it.
-  return createPortal(
+  return (
     <AskDialog
       icon={MessageSquare}
       tone="off"
@@ -104,7 +102,6 @@ export function FeedbackSheet({ screen, onClose }: { screen: string; onClose: ()
         </Button>
       )}
       {failed && <Callout tone="alert" icon={WifiOff} title={ERRORS[failed]} />}
-    </AskDialog>,
-    document.body,
+    </AskDialog>
   )
 }

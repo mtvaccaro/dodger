@@ -187,18 +187,24 @@ function SpotPushStatus({ car, syncing }: { car: ParkedCar; syncing: boolean }) 
     return (
       <Callout tone="good" icon={BellRing} title="Reminders on">
         {upcoming.length
-          ? `Next: ${upcoming.map((r) => fmtWhen(r.at)).join(', ')}.`
+          ? `Next: ${upcoming.map((r) => fmtWhen(r.at)).join('; ')}.`
           : 'All of them have gone out for this spot.'}
       </Callout>
     )
   if (syncing) return <p className="hint">Setting your reminders…</p>
   // Subscribed, but the server hasn't confirmed this spot (offline, or it failed): say so and retry.
   return (
-    <Callout tone="warn" icon={RefreshCw} title="Couldn't set your reminders">
-      Check your connection.{' '}
-      <Button variant="link" onClick={() => void syncReminders()}>
-        Try again
-      </Button>
+    <Callout
+      tone="warn"
+      icon={RefreshCw}
+      title="Couldn't set your reminders"
+      action={
+        <Button variant="secondary" onClick={() => void syncReminders()}>
+          Try again
+        </Button>
+      }
+    >
+      Check your connection.
     </Callout>
   )
 }

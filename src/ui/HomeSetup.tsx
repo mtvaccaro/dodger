@@ -177,18 +177,18 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                     </button>
                   ))}
                 </div>
-                <p className="hint small">
-                  {homeLoading ? (
-                    'Loading streets…'
-                  ) : (
-                    <>
-                      {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
-                      <Button variant="link" onClick={() => setAdjusting(true)}>
-                        Adjust the walk rings on the map
-                      </Button>
-                    </>
-                  )}
-                </p>
+                {(homeLoading || picked == null) && (
+                  <p className="hint small">
+                    {homeLoading
+                      ? 'Loading streets…'
+                      : `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min.`}
+                  </p>
+                )}
+                {!homeLoading && (
+                  <Button variant="quiet" onClick={() => setAdjusting(true)}>
+                    Adjust the walk rings on the map
+                  </Button>
+                )}
               </div>
             ) : (
               <p className="hint small">Or tap the map.</p>

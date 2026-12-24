@@ -78,7 +78,7 @@ export function WaitForCar({
         {arrived ? '' : minutes == null ? 'Finding you…' : `About ${minutes} min away`}
       </p>
       {!arrived && (
-        <Button variant="secondary" size="lg" className="wait-car-cancel" onClick={onCancel}>
+        <Button variant="quiet" size="lg" className="wait-car-cancel" onClick={onCancel}>
           Cancel
         </Button>
       )}

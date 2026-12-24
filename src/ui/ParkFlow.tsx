@@ -107,7 +107,7 @@ export function ParkFlow({
                 : (pickHint ?? 'Tap the block your car is on.')}
         </p>
         {pickHint == null && pickExtra}
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="quiet" onClick={onCancel}>
           {moving ? 'Back' : cancelLabel}
         </Button>
       </>
@@ -244,12 +244,12 @@ export function ParkFlow({
           />
         </List>
       )}
-      <div className="row">
-        <Button variant="secondary" onClick={onCancel}>
-          {cancelLabel}
-        </Button>
-        <Button variant="primary" disabled={saving || !confirmed} onClick={save}>
+      <div className="ask-actions">
+        <Button variant="primary" size="lg" disabled={saving || !confirmed} onClick={save}>
           {saving ? 'Saving…' : 'Save spot'}
+        </Button>
+        <Button variant="quiet" onClick={onCancel}>
+          {cancelLabel}
         </Button>
       </div>
     </>
