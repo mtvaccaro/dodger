@@ -312,6 +312,15 @@ describe('sync fixes', () => {
     await b.sync.syncNow()
     expect(b.prefs.getState().alerts.nightBefore).toBe(false)
     expect(reschedule).toHaveBeenCalledTimes(1)
+
+    // A trip set on another phone changes the trip reminder here (DODGER-260).
+    srv.prefs = {
+      data: { ...(srv.prefs!.data as object), trip: { from: '2099-01-02', until: '2099-01-05' } },
+      updatedAt: new Date(Date.now() + 3000).toISOString(),
+    }
+    await b.sync.syncNow()
+    expect(b.prefs.getState().trip?.from).toBe('2099-01-02')
+    expect(reschedule).toHaveBeenCalledTimes(2)
   })
 
   it('Moved the car reaches the server right away, without waiting for changes to settle', async () => {

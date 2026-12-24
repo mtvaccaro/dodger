@@ -16,13 +16,13 @@ import {
   validId,
   wants,
 } from '../_lib/push.js'
-const KINDS = new Set(['nightBefore', 'soon', 'now', 'skip', 'trip'])
+const KINDS = new Set(['nightBefore', 'soon', 'now', 'skip', 'trip', 'best'])
 /** "No sweeping tomorrow" pushes per spot: one per called-off sweep before the deadline. */
 const MAX_SKIPS = 3
 const DAY = 86_400_000
 const str = (v, max) => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null)
 function cleanReminders(v) {
-  if (!Array.isArray(v) || v.length > 4 + MAX_SKIPS) return null
+  if (!Array.isArray(v) || v.length > 5 + MAX_SKIPS) return null
   const out = []
   for (const r of v) {
     const at = str(r.at, 40)

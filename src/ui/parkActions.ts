@@ -20,7 +20,7 @@ import { isIOS, isStandalone } from './platform.ts'
 import { plan } from './planner.ts'
 import { clearOpenDrive } from './useParkGuess.ts'
 import { refreshLiveAsp } from './liveAsp.ts'
-import { bestMoveOf, currentTrip, refreshBestMove } from './moveWindow.ts'
+import { bestMoveKey, bestMoveOf, currentTrip, refreshBestMove } from './moveWindow.ts'
 
 /** "6th Avenue, 3rd Street → 4th Street (west side)": the compass side when the streets are loaded, else left or right. */
 export const faceLabel = (f: BlockFace, compass?: string) =>
@@ -247,21 +247,24 @@ async function skipRemindersFor(car: ParkedCar): Promise<SkipReminder[]> {
 /** The reminders that will go out for the spot: the kinds chosen in Reminders. */
 export function remindersFor(car: ParkedCar) {
   const kinds = usePrefs.getState().alerts
-  // The trip reminder has no choice of its own: it goes whenever reminders do.
-  return allRemindersFor(car).filter((r) => r.kind === 'trip' || kinds[r.kind])
+  // The trip reminder has no choice of its own: it goes whenever reminders do. The best time to move goes with the
+  // night-before choice.
+  return allRemindersFor(car).filter((r) => r.kind === 'trip' || kinds[r.kind === 'best' ? 'nightBefore' : r.kind])
 }
 
 /**
  * Identifies a set of reminders, so a push confirmation for an older deadline or older settings doesn't count. The
  * trailing `s2` marks a spot sent with its "no sweeping tomorrow" pushes and whether its deadline is a sweep: spots
- * confirmed before those existed are sent again on the next launch. `b` is the best time to move behind the evening
- * reminder and `t` the trip (`s3`).
+ * confirmed before those existed are sent again on the next launch. `b` is the best time to move and `t` the trip,
+ * only when there is one, so a spot with neither keeps the key it had before them. Both come from what's saved, not
+ * the clock: the key mustn't change when the window or the trip ends, or the reminders already scheduled would stop
+ * counting until the next sync.
  */
 export function reminderKey(car: ParkedCar) {
-  const { alerts: kinds } = usePrefs.getState()
-  const trip = currentTrip()
-  const extras = `b${bestMoveOf(car)?.start.toISOString() ?? ''}|t${trip ? `${trip.from}~${trip.until}` : ''}`
-  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}|${extras}|s3`
+  const { alerts: kinds, trip } = usePrefs.getState()
+  const best = car.bestMove?.for === bestMoveKey(car) ? car.bestMove.start : undefined
+  const extras = `${best ? `|b${best}` : ''}${trip ? `|t${trip.from}~${trip.until}` : ''}`
+  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}${extras}|s2`
 }
 
 /**

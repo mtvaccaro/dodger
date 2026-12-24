@@ -23,7 +23,7 @@ import { ScreenHeader } from './ScreenHeader.tsx'
 import { useAlertState } from './useAlertState.ts'
 
 const KINDS: { key: keyof AlertKinds; label: string; detail: string }[] = [
-  { key: 'nightBefore', label: 'The night before', detail: 'At 8 PM, or at the best time to move' },
+  { key: 'nightBefore', label: 'The night before', detail: 'At 8 PM, and at the best time to move' },
   { key: 'soon', label: '45 minutes before', detail: 'With your next drive ready' },
   { key: 'now', label: '10 minutes before', detail: 'Time to walk to the car' },
 ]

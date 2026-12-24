@@ -14,7 +14,7 @@ import * as webpush from 'web-push'
 import { createHash } from 'node:crypto'
 import { cleanBorough } from './boroughs.js'
 /**
- * @typedef {'nightBefore' | 'soon' | 'now' | 'skip' | 'trip' | 'test' | 'cleanup'} Kind
+ * @typedef {'nightBefore' | 'soon' | 'now' | 'skip' | 'trip' | 'best' | 'test' | 'cleanup'} Kind
  * @typedef {{ kind: Kind, at: string, title: string, body: string, path: string }} Reminder
  *   `at` is ISO; `path` is where in the app a tap opens, e.g. /app/?route=A.
  * @typedef {{ nightBefore: boolean, soon: boolean, now: boolean }} Kinds
@@ -195,7 +195,11 @@ export async function clearUserSpots(userId, matches, exceptId) {
   return n
 }
 /** Whether the device chose to get this kind of reminder for the spot. Skip, cleanup and test always go. */
-export const wants = (spot, kind) => !(kind in KIND_DEFAULTS) || spot.kinds?.[kind] !== false
+export const wants = (spot, kind) => {
+  // The best time to move (DODGER-259) goes with the night-before choice.
+  const k = kind === 'best' ? 'nightBefore' : kind
+  return !(k in KIND_DEFAULTS) || spot.kinds?.[k] !== false
+}
 const KIND_DEFAULTS = { nightBefore: true, soon: true, now: true }
 /** The choices from a request: three booleans, anything missing counts as on; null if malformed. */
 export function cleanKinds(v) {
@@ -325,7 +329,7 @@ export async function deliver(job) {
     url: r.path,
     kind: r.kind,
     // A skip has nothing to snooze and no move to confirm, and mustn't replace a move reminder on screen.
-    tag: `${r.kind === 'skip' ? 'skip' : 'move'}-${d.spot.carId}`,
+    tag: `${r.kind === 'skip' || r.kind === 'trip' ? r.kind : 'move'}-${d.spot.carId}`,
     version: job.version,
     actions: r.kind !== 'skip' && d.platform !== 'ios',
   })

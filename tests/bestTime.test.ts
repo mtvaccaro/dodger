@@ -111,20 +111,30 @@ describe('reminderSchedule with a best time to move', () => {
   const spot = { street: 'Union Street', kind: 'cleaning' as const, sweepEnd: ny(2027, 3, 3, 10, 30) }
   const now = ny(2027, 3, 1, 12)
 
-  it('moves the evening reminder to the start of the window and keeps the deadline ones', () => {
+  it('adds a reminder at the start of the window and keeps the night-before and deadline ones', () => {
     const b = best(tuesday)!
     const r = reminderSchedule(deadline, spot, 'https://x/app/?route=A', now, b)
-    expect(r.map((x) => x.kind)).toEqual(['nightBefore', 'soon', 'now'])
+    expect(r.map((x) => x.kind)).toEqual(['best', 'nightBefore', 'soon', 'now'])
     expect(r[0].at.toISOString()).toBe(b.start.toISOString())
     expect(r[0].title).toBe('Best time to move is now')
     expect(r[0].body).toBe(
       'Blocks near home just got swept and are good until Tue, Mar 9, 1:00 PM. Your car has to move by Wed 9:00 AM.',
     )
+    expect(r[1].at.toISOString()).toBe(ny(2027, 3, 2, 20).toISOString())
+    expect(r[1].title).toBe('Move your car by 9:00 AM tomorrow')
   })
 
-  it('keeps 8 PM the night before without one', () => {
-    const r = reminderSchedule(deadline, spot, 'https://x/app/?route=A', now, null)
-    expect(r[0].at.toISOString()).toBe(ny(2027, 3, 2, 20).toISOString())
-    expect(r[0].title).toBe('Move your car by 9:00 AM tomorrow')
+  it('without a window, sends exactly the three deadline reminders (same push version as before)', () => {
+    const none = reminderSchedule(deadline, spot, 'https://x/app/?route=A', now, null)
+    expect(JSON.stringify(none)).toBe(JSON.stringify(reminderSchedule(deadline, spot, 'https://x/app/?route=A', now)))
+    expect(none.map((x) => x.kind)).toEqual(['nightBefore', 'soon', 'now'])
+    expect(none[0].at.toISOString()).toBe(ny(2027, 3, 2, 20).toISOString())
+    expect(none[0].title).toBe('Move your car by 9:00 AM tomorrow')
+  })
+
+  it('drops the window reminder once it has started', () => {
+    const b = best(tuesday)!
+    const r = reminderSchedule(deadline, spot, 'https://x/app/?route=A', new Date(b.start.getTime() + 60_000), b)
+    expect(r.map((x) => x.kind)).toEqual(['nightBefore', 'soon', 'now'])
   })
 })

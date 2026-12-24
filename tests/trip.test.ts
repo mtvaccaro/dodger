@@ -107,7 +107,7 @@ describe('tripReminder', () => {
     expect(r?.at.toISOString()).toBe(ny(2027, 3, 2, 19).toISOString())
     expect(r?.title).toBe('Your spot runs out while you’re away')
     expect(r?.body).toBe(
-      'Union Street is ticketable Sat 9:00 AM. Find a spot that lasts until Mon, Mar 8 before you go.',
+      'Union Street is ticketable from Sat 9:00 AM. Find a spot that lasts through Mon, Mar 8 before you go.',
     )
   })
 

@@ -170,8 +170,9 @@ export function startSync() {
 
 /**
  * Whether what sync took from another phone changes this phone's reminders: another car (or none), the same car with
- * a new move time, on another block (corrected with My car is somewhere else) or its reminders turned off or on, or
- * different reminder kinds.
+ * a new move time, on another block (corrected with My car is somewhere else) or its reminders turned off or on,
+ * different reminder kinds, or a trip (its reminder). A home or walk that moves the best time to move is picked up
+ * by the parked card, which works the window out again and resends.
  */
 function remindersChanged(
   before: ParkedCar | null,
@@ -180,7 +181,11 @@ function remindersChanged(
   prefs: Prefs,
   taken: Partial<Prefs> | null,
 ) {
-  if (taken?.alerts && JSON.stringify(taken.alerts) !== JSON.stringify(prefs.alerts)) return true
+  if (taken) {
+    const differs = (k: 'alerts' | 'trip') =>
+      k in taken && JSON.stringify(taken[k] ?? null) !== JSON.stringify(prefs[k] ?? null)
+    if (differs('alerts') || differs('trip')) return true
+  }
   if (!parkingChanged) return false
   if (!before || !after || before.id !== after.id) return before !== after
   return (

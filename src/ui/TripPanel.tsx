@@ -64,9 +64,9 @@ export function TripPanel({ car, ds, walk, onBack, onFind, from }: Props) {
       find: andFind,
     })
     if (!andFind || !outlook) return onBack()
-    // Moving the car now, or a route for later when you'd park closer to the trip.
-    const later = outlook.parkAt.getTime() - Date.now() > 30 * 60_000
-    onFind({ mode: 'trip', target: outlook.back, startAt: later ? outlook.parkAt : null, near: null })
+    // A live drive from now to a block that's legal from now until you're back: parked there today, the car lasts the
+    // trip. (A route planned for the evening before would only be a preview: no voice, rerouting or park guess.)
+    onFind({ mode: 'trip', target: outlook.back, startAt: null, near: null })
   }
   const clear = () => {
     prefs.set({ trip: null })
@@ -76,7 +76,7 @@ export function TripPanel({ car, ds, walk, onBack, onFind, from }: Props) {
   }
 
   let result = null
-  if (leave > back) result = <p className="hint">Pick a day back that’s after the day you leave.</p>
+  if (leave > back) result = <p className="hint">The day you’re back can’t be before the day you leave.</p>
   else if (!valid) result = <p className="hint">Pick days that haven’t passed.</p>
   else if (!prefs.home) result = <p className="hint">Set home in You to check the blocks near it.</p>
   else if (!outlook) result = <p className="hint">Checking blocks near home…</p>

@@ -127,7 +127,10 @@ export function currentTrip(prefs: Pick<Prefs, 'trip'> = usePrefs.getState(), no
   return tripValid(prefs.trip, now) ? prefs.trip : null
 }
 
-/** Which blocks in the walk last the whole trip, from the streets loaded now. */
+/**
+ * Which blocks in the walk last the whole trip, from the streets loaded now. Counted from now, as Find a spot for the
+ * trip plans a drive now: parked on one today, the car lasts the trip.
+ */
 export function tripOutlookFor(
   ds: Dataset,
   walk: Map<string, WalkInfo>,
@@ -142,7 +145,7 @@ export function tripOutlookFor(
       faces: ds.blockFaces,
       walk,
       cal: calendarFor(prefs),
-      parkAt: span.parkAt,
+      parkAt: now,
       back: span.back,
       carCurbM: CAR_CURB_M.sedan,
       includeRed: prefs.expandRed,
