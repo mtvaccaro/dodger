@@ -66,11 +66,34 @@ export function fmtWhenShort(d: Date | null, now = new Date()): string {
   return d.getTime() - now.getTime() < 6.5 * 86400_000 ? DAY_TIME.format(d) : SHORT_DATE.format(d)
 }
 
-export function fmtRunway(hours: number): string {
-  if (!isFinite(hours)) return '45+ days'
-  if (hours < 48) return `${Math.round(hours)} h`
-  return `${Math.floor(hours / 24)} d ${Math.round(hours % 24)} h`
+/**
+ * How long, in one format everywhere (the glossary's "Good for 5d 11h"): "40 min", "5h", "2d 6h", "6d", and "45+ days"
+ * for no limit. Under two days it counts hours. `down` for a running clock, which never shows time it hasn't had.
+ */
+export function durationParts(hours: number, round: 'nearest' | 'down' = 'nearest'): [number, 'min' | 'h' | 'd'][] {
+  const r = round === 'down' ? Math.floor : Math.round
+  const h = Math.max(0, hours)
+  if (h < 1) return [[Math.max(round === 'down' ? 0 : 1, r(h * 60)), 'min']]
+  if (h < 48) return [[r(h), 'h']]
+  const whole = r(h)
+  const d = Math.floor(whole / 24)
+  const rest = whole % 24
+  return rest
+    ? [
+        [d, 'd'],
+        [rest, 'h'],
+      ]
+    : [[d, 'd']]
 }
+export function fmtDuration(hours: number, round: 'nearest' | 'down' = 'nearest'): string {
+  if (!isFinite(hours)) return '45+ days'
+  return durationParts(hours, round)
+    .map(([n, u]) => (u === 'min' ? `${n} min` : `${n}${u}`))
+    .join(' ')
+}
+
+/** How long a block stays legal: "5d 11h". */
+export const fmtRunway = (hours: number) => fmtDuration(hours)
 
 /** "Carroll Street" → "Carroll St", to keep a street on one line. */
 export const shortStreet = (s: string) =>
@@ -80,14 +103,8 @@ export const shortStreet = (s: string) =>
     .replace(/\bPlace\b/g, 'Pl')
     .replace(/\bRoad\b/g, 'Rd')
 
-/** A stay, rounded down so a running clock never shows time it hasn't had: "40 min", "5 h", "2 d 6 h", "6 d". */
-export function fmtStay(hours: number): string {
-  if (!isFinite(hours)) return '45+ days'
-  if (hours < 1) return `${Math.floor(hours * 60)} min`
-  if (hours < 48) return `${Math.floor(hours)} h`
-  const h = Math.floor(hours % 24)
-  return `${Math.floor(hours / 24)} d${h ? ` ${h} h` : ''}`
-}
+/** A stay, rounded down so a running clock never shows time it hasn't had: "40 min", "5h", "2d 6h", "6d". */
+export const fmtStay = (hours: number) => fmtDuration(hours, 'down')
 
 export const fmtWalk = (minutes: number) => `${Math.max(1, Math.round(minutes))} min walk`
 
@@ -191,11 +208,5 @@ function dayRanges(days: number[]): string {
     .join(', ')
 }
 
-/** "35 min", "5 h", "2 d 3 h" */
-export function fmtAgo(ms: number): string {
-  const min = Math.max(0, Math.round(ms / 60_000))
-  if (min < 60) return `${min} min`
-  const h = Math.floor(min / 60)
-  if (h < 48) return `${h} h`
-  return `${Math.floor(h / 24)} d ${h % 24} h`
-}
+/** How long ago: "35 min", "5h", "2d 3h". */
+export const fmtAgo = (ms: number) => fmtDuration(ms / 3600_000, 'down')

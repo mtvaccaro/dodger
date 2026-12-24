@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BRAND, MUTED, SCORE_COLOR, ZONE_COLOR } from '../src/ui/colors.ts'
+import { BRAND, INK, MUTED, SCORE_COLOR, ZONE_COLOR } from '../src/ui/colors.ts'
 
 const root = join(import.meta.dirname, '..')
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
@@ -225,6 +225,8 @@ describe('colors.ts mirrors tokens.css', () => {
     ['ZONE_COLOR.yellow', ZONE_COLOR.yellow, 'zone-mid'],
     ['MUTED', MUTED, 'surface-3'],
     ['SCORE_COLOR[9]', SCORE_COLOR[9], 'legal-text'],
+    ['INK.bg', INK.bg, 'bg'],
+    ['INK.line2', INK.line2, 'line-2'],
   ]
   it.each(same)('%s is --%s', (_, js, token) => {
     expect(js.toLowerCase()).toBe(tokens(token).toLowerCase())

@@ -20,6 +20,7 @@ import { canPromptInstall, inAppBrowser, installSkipped, isIOS, isStandalone } f
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
 import { Callout } from './Callout.tsx'
+import { INK } from './colors.ts'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { SavedToastText } from './SavedToast.tsx'
@@ -146,7 +147,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
       ds && step === 'pick'
         ? blockFaceGeoJSON(ds, (id) =>
             // The others drawn clearly enough to aim a tap at; the picked one in white.
-            id === spot.faceId ? { color: '#ffffff', width: 3 } : { color: PICKABLE, width: 1.5, opacity: 0.55 },
+            id === spot.faceId ? { color: INK.white, width: 3 } : { color: PICKABLE, width: 1.5, opacity: 0.55 },
           )
         : undefined,
     [ds, step, spot.faceId],

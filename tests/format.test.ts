@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtMoveTime, fmtMoveTimeParts } from '../src/ui/format.ts'
+import { fmtAgo, fmtDuration, fmtMoveTime, fmtMoveTimeParts, fmtStay } from '../src/ui/format.ts'
 
 describe('fmtMoveTime', () => {
   const now = new Date('2026-12-20T15:00:00Z')
@@ -18,5 +18,21 @@ describe('fmtMoveTimeParts', () => {
   })
   it('splits a far one into date and time', () => {
     expect(fmtMoveTimeParts(new Date('2026-12-28T16:30:00Z'), now)).toEqual(['Dec 28', '11:30 AM'])
+  })
+})
+
+describe('fmtDuration: one format for every duration (DODGER-244)', () => {
+  it('counts minutes, then hours, then days and hours', () => {
+    expect(fmtDuration(0.5)).toBe('30 min')
+    expect(fmtDuration(5.4)).toBe('5h')
+    expect(fmtDuration(26)).toBe('26h')
+    expect(fmtDuration(24 * 5 + 11)).toBe('5d 11h')
+    expect(fmtDuration(24 * 6)).toBe('6d')
+    expect(fmtDuration(Infinity)).toBe('45+ days')
+  })
+  it('rounds down for a running clock', () => {
+    expect(fmtStay(5.9)).toBe('5h')
+    expect(fmtStay(24 * 2 + 6.9)).toBe('2d 6h')
+    expect(fmtAgo(35 * 60_000)).toBe('35 min')
   })
 })

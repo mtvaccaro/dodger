@@ -1,7 +1,7 @@
 import { notesOn } from './noteTool.ts'
 import { Car, House, MapPin, Smartphone } from 'lucide-react'
 import { createRoot, type Root } from 'react-dom/client'
-import { PAINT_COLOR } from './colors.ts'
+import { BRAND, INK, PAINT_COLOR, alpha } from './colors.ts'
 import { zoneGlow, type ZoneRing } from './zoneRings.ts'
 import { STREET_LABELS, styleStreetLabels } from './streetLabels.ts'
 import type { FeatureCollection, LineString, Polygon } from 'geojson'
@@ -195,7 +195,7 @@ export function MapView({
         source: 'approach',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#ffd60a',
+          'line-color': BRAND.yellow,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 17, 4],
           'line-dasharray': [0.1, 2],
         },
@@ -207,7 +207,7 @@ export function MapView({
         filter: isLeg,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#000',
+          'line-color': INK.black,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 6, 17, 11],
           'line-offset': routeOffset,
         },
@@ -219,7 +219,7 @@ export function MapView({
         filter: ['!=', ['get', 'kind'], 'next'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'kind'], 'done', '#484e55', '#ffd60a'],
+          'line-color': ['match', ['get', 'kind'], 'done', INK.line2, BRAND.yellow],
           'line-width': [
             'interpolate',
             ['linear'],
@@ -247,9 +247,9 @@ export function MapView({
             ['linear'],
             ['line-progress'],
             0,
-            'rgba(252,204,10,0.7)',
+            alpha(BRAND.yellow, 0.7),
             1,
-            'rgba(252,204,10,0)',
+            alpha(BRAND.yellow, 0),
           ],
           'line-offset': routeOffset,
         },
@@ -372,7 +372,7 @@ export function MapView({
       PAINT_COLOR.always,
       'never',
       PAINT_COLOR.never,
-      '#ffffff',
+      INK.white,
     ]
     map.addLayer(
       {
@@ -428,7 +428,7 @@ export function MapView({
         filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#000',
+          'line-color': INK.black,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 17, 13],
           'line-offset': offset,
         },
@@ -639,9 +639,9 @@ const SEEN_ICON = <Smartphone size={17} strokeWidth={2.4} />
 /** A car seen from above, nose up, so turning the marker points it where you're driving. */
 const ME_ICON = (
   <svg width="18" height="26" viewBox="0 0 18 26" aria-hidden>
-    <rect x="1" y="1" width="16" height="24" rx="6" fill="#000" />
-    <path d="M4 8.5 Q9 5.5 14 8.5 L13 11 Q9 9.6 5 11 Z" fill="#ffd60a" />
-    <path d="M5 19 Q9 20.2 13 19 L13.5 21.5 Q9 23 4.5 21.5 Z" fill="#ffd60a" opacity="0.7" />
+    <rect x="1" y="1" width="16" height="24" rx="6" fill={INK.black} />
+    <path d="M4 8.5 Q9 5.5 14 8.5 L13 11 Q9 9.6 5 11 Z" fill={BRAND.yellow} />
+    <path d="M5 19 Q9 20.2 13 19 L13.5 21.5 Q9 23 4.5 21.5 Z" fill={BRAND.yellow} opacity="0.7" />
   </svg>
 )
 
@@ -692,7 +692,7 @@ function chevron(): ImageData {
   const c = document.createElement('canvas')
   c.width = c.height = size
   const g = c.getContext('2d')!
-  g.strokeStyle = '#000000'
+  g.strokeStyle = INK.black
   g.lineWidth = 3.5
   g.lineCap = 'round'
   g.lineJoin = 'round'

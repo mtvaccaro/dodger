@@ -3229,12 +3229,12 @@ body:has(.tabbar) .toast.leaving {
   color: var(--text-2);
   font-size: var(--text-base);
 }
+/* A duration with its units: "1d 2h", the units in the same size. */
+.duration > span + span {
+  margin-left: 0.3em;
+}
 .move-hero p small {
   font-size: inherit;
-  margin-right: 0.25em;
-}
-.move-hero p small:last-of-type {
-  margin-right: 0;
 }
 .move-why {
   color: var(--green);

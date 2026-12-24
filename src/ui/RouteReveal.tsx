@@ -13,7 +13,7 @@ import { overpassLayers, sliceLine } from '../engine/line.ts'
 import { driveSteps } from '../engine/steps.ts'
 import type { Dataset } from '../engine/types.ts'
 import type { ZoneLimits } from '../engine/zones.ts'
-import { BRAND, CANVAS_FONT as FONT } from './colors.ts'
+import { BRAND, CANVAS_FONT as FONT, INK, SCORE_COLOR, ZONE_COLOR, alpha } from './colors.ts'
 import { faceMidpoint } from './dataset.ts'
 import { REASON_LABEL, fmtWhen } from './format.ts'
 import { SEARCH_SPEED_MS } from './planner.ts'
@@ -36,9 +36,9 @@ const EXPLAIN_MS = 10_000
 const YELLOW = BRAND.yellow
 /** Blocks that work, ranked: legal green, with the best ones' time tags in its lightest step. */
 const RANK = BRAND.legal
-const RANK_TAG = '#7CE0A8'
+const RANK_TAG = SCORE_COLOR[9]
 /** The search radius sweeping out from home: the periwinkle secondary, so yellow stays the route's. */
-const REACH = '183,196,255'
+const REACH = ZONE_COLOR.yellow
 /** Sweep red, always drawn dashed (brand rule: green and red differ by pattern, not just hue). */
 const RED = BRAND.sweep
 /** Where each step starts on the timeline (0–1). */
@@ -401,8 +401,8 @@ export function RouteReveal({
       taken.push(box)
       g.globalAlpha = a
       const py = top - (1 - rise) * 8
-      g.fillStyle = '#080d12e6'
-      g.strokeStyle = '#ffffff2e'
+      g.fillStyle = alpha(INK.bg, 0.9)
+      g.strokeStyle = alpha(INK.white, 0.18)
       g.lineWidth = 1
       g.beginPath()
       g.roundRect(px, py, w, h, 13)
@@ -412,7 +412,7 @@ export function RouteReveal({
       g.beginPath()
       g.arc(px + 13, py + h / 2, 3.5, 0, Math.PI * 2)
       g.fill()
-      g.fillStyle = '#fff'
+      g.fillStyle = INK.white
       g.textBaseline = 'middle'
       g.fillText(text, px + 22, py + h / 2 + 0.5)
       g.restore()
@@ -424,7 +424,7 @@ export function RouteReveal({
       g.lineCap = 'round'
       g.lineJoin = 'round'
       // The map dims so the work reads over it, and comes back for the drive.
-      g.fillStyle = `rgba(0,0,0,${0.5 * easeOut(ph(p, 0, 0.06)) * out})`
+      g.fillStyle = alpha(INK.black, 0.5 * easeOut(ph(p, 0, 0.06)) * out)
       g.fillRect(0, 0, W, H)
       g.globalAlpha = out
 
@@ -435,7 +435,7 @@ export function RouteReveal({
         const at = 0.01 + 0.14 * (f.d / AREA_M)
         if (p < at - 0.05) continue
         const flash = reduce ? 0 : bump(p, at, 0.05)
-        g.strokeStyle = '#fff'
+        g.strokeStyle = INK.white
         g.globalAlpha = out * Math.max(flash * 0.9, p > at ? 0.14 * quiet : 0)
         g.lineWidth = 1.5 + flash
         curb(f, 4)
@@ -463,13 +463,13 @@ export function RouteReveal({
       if (p > STEPS[1] && p < STEPS[2] + 0.05) {
         const fade = 1 - ph(p, STEPS[2] - 0.03, STEPS[2] + 0.05)
         const grad = g.createRadialGradient(tc[0], tc[1], r * 0.6, tc[0], tc[1], Math.max(1, r))
-        grad.addColorStop(0, `rgba(${REACH},0)`)
-        grad.addColorStop(1, `rgba(${REACH},${0.16 * fade})`)
+        grad.addColorStop(0, alpha(REACH, 0))
+        grad.addColorStop(1, alpha(REACH, 0.16 * fade))
         g.fillStyle = grad
         g.beginPath()
         g.arc(tc[0], tc[1], Math.max(1, r), 0, Math.PI * 2)
         g.fill()
-        g.strokeStyle = `rgb(${REACH})`
+        g.strokeStyle = REACH
         g.globalAlpha = out * 0.8 * fade
         g.lineWidth = 2
         g.stroke()
@@ -485,7 +485,7 @@ export function RouteReveal({
         const at = STEPS[2] + 0.13 * (i / n)
         const red = p >= at ? bump(p, at + 0.02, 0.04) : 0
         const gone = ph(p, at, at + 0.05)
-        g.strokeStyle = red > 0.05 ? RED : '#fff'
+        g.strokeStyle = red > 0.05 ? RED : INK.white
         g.globalAlpha = out * (red > 0.05 ? red : 0.85 - 0.75 * gone) * quiet
         g.lineWidth = 2.5 + red * 1.5 - gone
         if (red > 0.05) g.setLineDash([6, 4])
@@ -502,7 +502,7 @@ export function RouteReveal({
         const at = STEPS[3] + 0.14 * (i / m)
         const on = ph(p, at, at + 0.025)
         const pop = bump(p, at + 0.02, 0.03)
-        g.strokeStyle = on > 0 ? RANK : '#fff'
+        g.strokeStyle = on > 0 ? RANK : INK.white
         g.globalAlpha = out * (on > 0 ? 1 : 0.85) * (on > 0 ? 1 - 0.55 * ph(p, STEPS[4] + 0.02, HANDOFF) : 1)
         g.lineWidth = 2.5 + on * (i === 0 ? 2.5 : 1) + pop * 2.5
         curb(f, 4)
@@ -572,12 +572,12 @@ export function RouteReveal({
           pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])))
           g.stroke()
         }
-        g.strokeStyle = 'rgba(252,204,10,0.2)'
+        g.strokeStyle = alpha(YELLOW, 0.2)
         g.lineWidth = 16
         for (const l of drawn) stroke(l.pts)
         for (const l of drawn) {
           const t = n > 1 ? l.level / (n - 1) : 0
-          g.strokeStyle = '#000'
+          g.strokeStyle = INK.black
           g.lineWidth = 11
           stroke(l.pts)
           g.strokeStyle = `hsl(48 97% ${51 + 22 * t}%)`
@@ -591,13 +591,13 @@ export function RouteReveal({
       // The head of the line, with a soft glow, gone once the line is done (its end is nothing in particular).
       if (draw >= 1) return
       const glow = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 22)
-      glow.addColorStop(0, 'rgba(252,204,10,0.55)')
-      glow.addColorStop(1, 'rgba(255,214,10,0)')
+      glow.addColorStop(0, alpha(YELLOW, 0.55))
+      glow.addColorStop(1, alpha(YELLOW, 0))
       g.fillStyle = glow
       g.beginPath()
       g.arc(head[0], head[1], 22, 0, Math.PI * 2)
       g.fill()
-      g.fillStyle = '#fff'
+      g.fillStyle = INK.white
       g.beginPath()
       g.arc(head[0], head[1], 4, 0, Math.PI * 2)
       g.fill()
@@ -608,7 +608,7 @@ export function RouteReveal({
       const gap = 64
       let next = gap / 2
       let walked = 0
-      g.strokeStyle = '#000'
+      g.strokeStyle = INK.black
       g.lineWidth = 2
       g.lineCap = 'round'
       g.lineJoin = 'round'

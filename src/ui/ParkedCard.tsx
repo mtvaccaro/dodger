@@ -9,7 +9,7 @@ import { BRAND } from './colors.ts'
 import { Button } from './Button.tsx'
 import { ScoreBadge } from './ScoreBadge.tsx'
 import { ScreenHeader } from './ScreenHeader.tsx'
-import { blockSpan, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
+import { blockSpan, durationParts, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -337,28 +337,15 @@ function skippedWhy(skipped: { start: Date; reason: string }[]) {
 
 /** "5d 11h" with the units set small, so the numbers carry the line. */
 function Runway({ hours }: { hours: number }) {
-  const h = Math.max(0, hours)
-  const d = Math.floor(h / 24)
-  const r = Math.round(h % 24)
-  if (h < 1)
-    return (
-      <>
-        {Math.max(1, Math.round(h * 60))}
-        <small>min</small>
-      </>
-    )
-  return d > 0 ? (
-    <>
-      {d}
-      <small>d</small>
-      {r}
-      <small>h</small>
-    </>
-  ) : (
-    <>
-      {Math.round(h)}
-      <small>h</small>
-    </>
+  return (
+    <span className="duration">
+      {durationParts(hours).map(([n, u]) => (
+        <span key={u}>
+          {n}
+          <small>{u}</small>
+        </span>
+      ))}
+    </span>
   )
 }
 
