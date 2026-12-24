@@ -42,6 +42,10 @@ type Props = {
   /** Before a block is picked: a heading in place of "Where’s the car?", and more ways to find it (search, a note). */
   pickTitle?: string
   pickExtra?: ReactNode
+  /** Show `pickExtra` above the "Tap the block" line, with this line in its place (My car is somewhere else). */
+  pickHint?: string
+  /** The Cancel button's label, when it means something else (Back to the route review). */
+  cancelLabel?: string
 }
 
 /** Confirm the block the car is on, optionally attach a sign photo, and save. */
@@ -63,6 +67,8 @@ export function ParkFlow({
   guess,
   pickTitle,
   pickExtra,
+  pickHint,
+  cancelLabel: cancelAs,
 }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   // Sending the sign photo to Dodger is opt-in; the answer is kept for this phone (also in You → Privacy).
@@ -74,7 +80,7 @@ export function ParkFlow({
   const [openedAt] = useState(() => Date.now())
   const preview = face ? deadlineFor(face, new Date(openedAt), undefined, alongM) : null
 
-  const cancelLabel = guess ? (guess.later ? 'Not parked' : 'Still driving') : 'Cancel'
+  const cancelLabel = guess ? (guess.later ? 'Not parked' : 'Still driving') : (cancelAs ?? 'Cancel')
   if (!face || !point || moving)
     return (
       <>
@@ -85,6 +91,7 @@ export function ParkFlow({
               : 'Did you park?'
             : (pickTitle ?? 'Where’s the car?')}
         </h2>
+        {pickHint != null && pickExtra}
         <p className="hint">
           {locating
             ? 'Finding you…'
@@ -92,9 +99,9 @@ export function ParkFlow({
               ? 'Loading streets…'
               : guess && !moving
                 ? 'Your phone was last at the pin. Tap the block your car is on.'
-                : 'Tap the block your car is on.'}
+                : (pickHint ?? 'Tap the block your car is on.')}
         </p>
-        {pickExtra}
+        {pickHint == null && pickExtra}
         <button onClick={onCancel}>{moving ? 'Back' : cancelLabel}</button>
       </>
     )

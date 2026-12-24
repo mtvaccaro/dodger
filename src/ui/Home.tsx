@@ -7,11 +7,20 @@ import {
   CircleDollarSign,
   FileQuestion,
   Flag,
+  LocateOff,
   MapPinned,
   Sparkles,
 } from 'lucide-react'
 import { MARK_AREAS } from '../engine/cells.ts'
-import { BellRing, CalendarClock, House, MapPin, Route as RouteIcon, SlidersHorizontal } from 'lucide-react'
+import {
+  BellRing,
+  CalendarClock,
+  House,
+  LocateFixed,
+  MapPin,
+  Route as RouteIcon,
+  SlidersHorizontal,
+} from 'lucide-react'
 import welcomeMap from './brand/welcome-map.svg'
 import { reachTable, zoneRings } from './zoneRings.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
@@ -58,6 +67,7 @@ import { FindSpot, type FindRequest } from './FindSpot.tsx'
 import { postScene } from '../dev/mockGps.ts'
 import { setHomeHooks, simEvent } from '../dev/sim/bus.ts'
 import { ParkFlow } from './ParkFlow.tsx'
+import { PlaceSearch } from './PlaceSearch.tsx'
 import { Sheet } from './Sheet.tsx'
 import { StatsPage } from './StatsPage.tsx'
 import { TabBar } from './TabBar.tsx'
@@ -105,6 +115,8 @@ const devBuild = import.meta.env.DEV ? new URLSearchParams(location.search).get(
 const devParked = import.meta.env.DEV ? new URLSearchParams(location.search).get('parked') : null
 // Dev only: `?norules=tap` opens the nearest block side to home with no rules on file, as if tapped on the map;
 // `?norules=save` opens Save spot on it.
+// Dev only: `?carpick` (with `?parked=calm`) plans the route from the car and taps My car is somewhere else on its review.
+const devCarPick = import.meta.env.DEV && new URLSearchParams(location.search).has('carpick')
 const devNoRules = import.meta.env.DEV ? new URLSearchParams(location.search).get('norules') : null
 // Dev only: `?nosweep=tap|save|parked` treats that same side as in an area with no sweeping (markNoSweepAreas), then
 // opens it, opens Save spot on it, or parks there. Park Slope has none of its own. The router's copy doesn't change.
@@ -244,7 +256,16 @@ export function Home() {
      * a new Save spot drops it, so a fix that arrives late never replaces a block picked by hand (DODGER-209).
      */
     fillId?: number
+    /**
+     * My car is somewhere else, from the route review: the sheet asks where the car is (here, search or a tap), and
+     * saving it plans the route again from there (`relocateDone`). Back returns to the route review as it was.
+     */
+    relocate?: boolean
+    /** Where I am now got no fix (blocked, or no signal): the sheet says so. */
+    noFix?: boolean
   } | null>(null)
+  /** Hands the route review the car's new spot after My car is somewhere else, or null for Back. */
+  const relocateDone = useRef<(at: LngLat | null) => void>(() => {})
   const geo = useGeoPermission()
   // Auto-park only watches GPS once location is allowed; it never opens the system prompt on its own.
   const auto = useAutoPark(!car && !parking && geo === 'granted')
@@ -301,7 +322,8 @@ export function Home() {
   const nearFill = useRef(0)
   const startParking = async (at?: LngLat, guess?: string) => {
     const seq = ++placeSeq.current
-    setParking({ point: null, faceId: null, locating: !at, fillId: seq })
+    // Where I am now or a search from My car is somewhere else keeps that sheet's mode.
+    setParking((s) => ({ point: null, faceId: null, locating: !at, fillId: seq, relocate: s?.relocate }))
     const p = at ?? (await locate('park'))
     if (seq !== placeSeq.current) return
     // Make sure the streets around the car are in: still loading on a fresh open, or somewhere new.
@@ -315,7 +337,7 @@ export function Home() {
         ? { point: faceMidpoint(data, g.segment), faceId: g.id, locating: false }
         : { point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false }
     // Only while nothing was picked by hand in the meantime and the sheet is still this one (not cancelled).
-    setParking((prev) => (prev?.fillId === seq ? next : prev))
+    setParking((prev) => (prev?.fillId === seq ? { ...next, relocate: prev.relocate, noFix: !p } : prev))
   }
   // A tap on the map moves the car to that block. GPS is often a block off, so the tap always wins; a new block asks
   // for its side again (ParkFlow), so a stray tap can't save the wrong spot unnoticed. A tap where the streets haven't
@@ -323,7 +345,8 @@ export function Home() {
   const pickForParking = (p: LngLat, faceId?: string) => {
     const seq = ++placeSeq.current
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
-    if (id) return setParking({ point: p, faceId: id, locating: false, guess: parking?.guess })
+    if (id)
+      return setParking((s) => ({ point: p, faceId: id, locating: false, guess: s?.guess, relocate: s?.relocate }))
     if (!streetsPending(p)) return
     setParking((s) => s && { ...s, locating: false, loading: true })
     const done = (data: Dataset | null) => {
@@ -331,7 +354,10 @@ export function Home() {
       const hit = data ? nearestFace(data, p) : null
       setParking(
         (s) =>
-          s && (hit ? { point: p, faceId: hit.face.id, locating: false, guess: s.guess } : { ...s, loading: false }),
+          s &&
+          (hit
+            ? { point: p, faceId: hit.face.id, locating: false, guess: s.guess, relocate: s.relocate }
+            : { ...s, loading: false }),
       )
     }
     ensureSpot(p).then(done, () => done(null))
@@ -714,12 +740,15 @@ export function Home() {
       let req = first
       let planned: Route
       let then: 'drive' | 'options' | 'elsewhere' = 'drive'
+      /** Back from My car is somewhere else: show this route again, already drawn. */
+      let keep: Route | null = null
       let routeId = ''
       /** Where the phone was when Head to your car saw it driving. */
       let drivingFrom: LngLat | undefined
       for (let revising = false; ; revising = true) {
         const target = req.near ?? home!
-        const reuse = !revising && again ? again.route : null
+        const reuse = keep ?? (!revising && again ? again.route : null)
+        keep = null
         const explain = !revising && !reuse && (devBuild ? devBuild === 'first' : isFirstRoute(car, moves))
         setReveal({
           id: ++revealId.current,
@@ -776,10 +805,18 @@ export function Home() {
           setReveal(null)
           return
         }
-        // The saved spot is wrong: plan again from where the phone is, which is usually at the car.
+        // The saved spot is wrong: ask where the car is (here, a search or a tap on the map), save it there, and plan
+        // again from it. Back shows this route again as it was.
         if (c.id === 'carmoved') {
-          const at = await locate('route')
+          const shown = planned
+          const at = await new Promise<LngLat | null>((go) => {
+            relocateDone.current = go
+            setReveal(null)
+            if (car) setFocus(car.at)
+            setParking({ point: null, faceId: null, locating: false, relocate: true })
+          })
           if (at) start = at
+          else keep = shown
           continue
         }
         const next = changeRequest(c.id, req)
@@ -860,6 +897,23 @@ export function Home() {
       { id: 'options', label: 'Route options', icon: SlidersHorizontal },
     ]
   }
+
+  // Dev only: ?carpick (see devCarPick): Find a spot from the car, then My car is somewhere else once the route shows.
+  const carPicked = useRef(false)
+  useEffect(() => {
+    if (!devCarPick || carPicked.current || !map || !ds || !car) return
+    carPicked.current = true
+    const id = setTimeout(() => void findParking(DEFAULT_FIND), 500)
+    return () => clearTimeout(id)
+    // Once, when the map, data and car are in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!map, !!ds, !!car])
+  const carPickTapped = useRef(false)
+  useEffect(() => {
+    if (!devCarPick || carPickTapped.current || !reveal?.route || reveal.leaving) return
+    carPickTapped.current = true
+    revealChoice.current({ kind: 'change', id: 'carmoved' })
+  }, [reveal])
 
   // Dev only: ?plan=<lat>,<lng> (see App.tsx) opens the route view from home once the map is up, with no location ask.
   const [planLink] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('plan'))
@@ -1293,16 +1347,51 @@ export function Home() {
               walk={parking.faceId ? walk?.get(parking.faceId) : undefined}
               locating={parking.locating}
               loading={!!parking.loading}
-              routeScore={parking.faceId ? scoreByFace.get(parking.faceId) : undefined}
+              routeScore={parking.faceId && !parking.relocate ? scoreByFace.get(parking.faceId) : undefined}
               // Search time and the lap only count a drive the phone actually followed.
-              searchStartedAt={route && request && joined === route ? searchStartedAt : null}
+              searchStartedAt={route && request && joined === route && !parking.relocate ? searchStartedAt : null}
               sides={parkingSides}
               onSide={(faceId) => setParking((p) => p && { ...p, faceId })}
               onMove={() => setParking((p) => p && { ...p, moving: true })}
               moving={!!parking.moving}
               guess={parking.guess && { since: new Date(parking.guess.since), later: parking.guess.later }}
+              pickTitle={parking.relocate ? 'Where’s your car?' : undefined}
+              pickExtra={
+                parking.relocate ? (
+                  <>
+                    {parking.noFix && !parking.locating && (
+                      <Callout tone="warn" icon={LocateOff} title="Couldn’t find your location">
+                        Search for where you parked, or tap the block on the map.
+                      </Callout>
+                    )}
+                    {/* While it's finding you, a search or a tap still wins over the fix (DODGER-209). */}
+                    {!parking.locating && (
+                      <button onClick={() => void startParking()}>
+                        <LocateFixed size={18} aria-hidden />
+                        Where I am now
+                      </button>
+                    )}
+                    <PlaceSearch
+                      placeholder="Address or cross streets"
+                      onPick={(pl) => {
+                        setFocus(pl.at)
+                        void startParking(pl.at)
+                      }}
+                    />
+                  </>
+                ) : undefined
+              }
+              pickHint={parking.relocate ? 'Or tap the block your car is on.' : undefined}
+              cancelLabel={parking.relocate ? 'Back' : undefined}
               onCancel={() => {
                 if (parking.moving) return setParking({ ...parking, moving: false })
+                // My car is somewhere else: back to the route review, as it was. A fix or streets still on their way
+                // change nothing.
+                if (parking.relocate) {
+                  placeSeq.current++
+                  setParking(null)
+                  return relocateDone.current(null)
+                }
                 // Still driving: forget this spot but keep the drive. Not parked, after the fact: forget the drive too,
                 // unless it's still open on screen.
                 if (parking.guess) {
@@ -1314,6 +1403,11 @@ export function Home() {
               }}
               onDone={() => {
                 const parked = useParking.getState().car
+                // My car is somewhere else: the route plans again from the spot just saved; the reminders are set.
+                if (parking.relocate) {
+                  setParking(null)
+                  return relocateDone.current(parked?.at ?? null)
+                }
                 // Saved from a drive the phone followed: the lap replays it up to the stretch the guide was on. Saved by
                 // hand, or with a route open but never driven (no GPS on it): no lap.
                 const lap =
