@@ -10,6 +10,7 @@ import { fmtWhen, fmtWhenShort, shortStreet as short } from './format.ts'
 import { headline, lapScene, SCORE_DELAY, SCORE_MS, scoreAt, scoreEvents, type SoundEvent } from './lapScene.ts'
 import { lapAudio, lapSoundOn, scheduleLap, setLapSoundOn, unlockLapSound } from './lapSound.ts'
 import { makeLapVideo } from './lapVideo.ts'
+import { webOrigin } from '../native.ts'
 
 /**
  * The Victory Lap: right after saving a spot from a drive, a card over the page replays the drive on a small map
@@ -225,7 +226,7 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
     if (!file) return setWantShare(true)
     const when = car.deadline ? ` Good until ${fmtWhen(car.deadline)}.` : ''
     const took = car.searchMinutes ? ` in ${car.searchMinutes} min` : ''
-    const text = `Parked${took} with Dodger.${when} ${location.origin}/`
+    const text = `Parked${took} with Dodger.${when} ${webOrigin()}/`
     track('lap_shared', { format: file.type.startsWith('video') ? 'video' : 'still' })
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text }).catch(() => {})
     else {

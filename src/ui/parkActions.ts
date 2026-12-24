@@ -19,6 +19,7 @@ import { isIOS, isStandalone } from './platform.ts'
 import { plan } from './planner.ts'
 import { clearOpenDrive } from './useParkGuess.ts'
 import { refreshLiveAsp } from './liveAsp.ts'
+import { webAppUrl, webOrigin } from '../native.ts'
 
 /** "6th Avenue, 3rd Street → 4th Street (west side)": the compass side when the streets are loaded, else left or right. */
 export const faceLabel = (f: BlockFace, compass?: string) =>
@@ -27,7 +28,7 @@ export const faceLabel = (f: BlockFace, compass?: string) =>
 const calendarFor = (p: Prefs) => new Calendar({ schoolHolidays: true, edits: p.calendarEdits })
 
 export function routeUrl(which: 'A' | 'B') {
-  return `${location.origin}${import.meta.env.BASE_URL}?route=${which}`
+  return `${webAppUrl()}?route=${which}`
 }
 
 /** Work out the deadline for a car on a face from now; `alongM` limits partial-block rules to the car's position. */
@@ -355,7 +356,7 @@ export function exportIcs(car: ParkedCar) {
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=+$/, '')
-    const url = `${location.origin}/api/ics?d=${b64}`
+    const url = `${webOrigin()}/api/ics?d=${b64}`
     if (isStandalone()) window.open(url, '_blank')
     else location.assign(url)
   } else downloadIcs(remindersToIcs(reminders, uid, new Date(), calendarDetails(car)), 'dodger-move-reminders.ics')

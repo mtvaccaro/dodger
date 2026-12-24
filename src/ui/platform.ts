@@ -35,6 +35,8 @@ export const inAppBrowser =
 
 export function isStandalone(): boolean {
   if (typeof window === 'undefined') return false
+  // The iOS app is installed by definition: no install guide, no Home Screen steps.
+  if (__NATIVE__) return true
   return (
     window.matchMedia?.('(display-mode: standalone)').matches ||
     window.matchMedia?.('(display-mode: fullscreen)').matches ||
@@ -67,6 +69,8 @@ export const browserName =
 /** Web Push works here: on iPhone only once Dodger is on the Home Screen (iOS 16.4+). */
 export function pushSupported(): boolean {
   if (typeof window === 'undefined') return false
+  // WKWebView has no Web Push; the iOS app needs native push (APNs), docs/native-ios.md.
+  if (__NATIVE__) return false
   const apis = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
   if (!apis) return false
   return isIOS ? isStandalone() : !inAppBrowser

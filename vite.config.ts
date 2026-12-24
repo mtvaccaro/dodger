@@ -20,23 +20,30 @@ export default defineConfig(({ command }) => {
    * The drive simulator (sim.html, src/dev/sim/): on the dev server, Vercel preview builds and `DODGER_SIM=1` builds
    * (the e2e sim run). Never in a production build: there `__SIM__` is false and its hooks compile away.
    */
-  const sim = command === 'serve' || process.env.DODGER_SIM === '1' || process.env.VERCEL_ENV === 'preview'
+  /**
+   * The iOS app (Capacitor, `npm run build:ios`, docs/native-ios.md): served from the app's own files at the root, with
+   * no service worker, into dist-native/. Never set for the web build or on Vercel.
+   */
+  const native = process.env.DODGER_NATIVE === '1'
+  const sim = !native && (command === 'serve' || process.env.DODGER_SIM === '1' || process.env.VERCEL_ENV === 'preview')
   return {
     // The app lives at /app/; the landing page (site/) is copied to the site root by `npm run build`.
-    base: '/app/',
+    base: native ? '/' : '/app/',
     define: {
       __BUILD__: JSON.stringify(`${gitSha} ${new Date().toISOString().slice(0, 16)}Z`),
       __SIM__: JSON.stringify(sim),
+      __NATIVE__: JSON.stringify(native),
     },
     build: {
-      outDir: 'dist/app',
+      outDir: native ? 'dist-native' : 'dist/app',
       ...(sim && command === 'build' ? { rollupOptions: { input: { main: 'index.html', sim: 'sim.html' } } } : {}),
     },
     plugins: [
       react(),
       mockGps(),
       aspPage(),
-      VitePWA({
+      // WKWebView runs no service worker for the app's own files, so the native build goes without one.
+      !native && VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'badge-96.png'],
         manifest: {
