@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Design system check (docs/design-system.md), run by `npm run lint`.
-// Fails on raw colors, font sizes, font weights and radii in the app's CSS and components: those come from
-// src/ui/tokens.css. A line that must keep a raw value says why with a `ds-allow: <reason>` comment on the same line.
+// Fails on raw colors, font sizes, font weights, radii, durations and easings in the app's CSS and components: those
+// come from src/ui/tokens.css. A line that must keep a raw value says why with a `ds-allow: <reason>` comment on the
+// same line.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -14,15 +15,19 @@ const SKIP = new Set([
   'src/ui/noteTool.ts',
   'src/ui/lapScene.ts',
   'src/ui/lapVideo.ts',
-  'src/ui/ZoneEditor.tsx',
 ])
+// Rules in these files whose selector starts this way are dev tools, kept raw (docs/design-system.md).
+const DEV_SELECTORS = { 'src/drive3d/drive3d.css': /^\.(tune|d3-btn|d3-debug)/ }
 
 const COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/
 const CSS_RULES = [
   [COLOR, 'raw color: use a token from tokens.css'],
-  [/font-size:\s*[0-9.]+(?:px|rem|em)/, 'raw font-size: use --text-*'],
+  // Only a token: no px, em or vw, and no min(), max(), clamp() or calc() around a token.
+  [/font-size:(?!\s*(?:var\(--text-[\w-]+\)\s*(?:;|$)|inherit\b))/, 'font-size off the type scale: use var(--text-*) alone'],
   [/font-weight:\s*[0-9]{3}/, 'raw font-weight: use --weight-*'],
   [/border-radius:\s*[0-9.]+px/, 'raw border-radius: use --radius-*'],
+  [/cubic-bezier\(/, 'raw easing: use --ease-*'],
+  [/(?:transition|animation)(?:-duration|-delay)?\s*:[^;]*?(?<![\w-])[0-9]*\.?[0-9]+m?s\b/, 'raw duration: use --dur-* or --stagger'],
 ]
 const TSX_RULES = [
   [/['"`]#[0-9a-fA-F]{3,8}['"`]|['"`](?:rgba?|hsla?)\(/, 'raw color in a component: use a token or colors.ts'],
@@ -38,7 +43,7 @@ function* walk(dir) {
   }
 }
 
-const files = [join(root, 'src/index.css'), ...walk(join(root, 'src/ui'))]
+const files = [join(root, 'src/index.css'), join(root, 'src/drive3d/drive3d.css'), ...walk(join(root, 'src/ui'))]
 const problems = []
 for (const f of files) {
   const rel = relative(root, f)
@@ -46,9 +51,20 @@ for (const f of files) {
   const rules = f.endsWith('.css') ? CSS_RULES : /\.tsx?$/.test(f) ? TSX_RULES : null
   if (!rules) continue
   const lines = readFileSync(f, 'utf8').split('\n')
+  const dev = DEV_SELECTORS[rel]
+  let selector = ''
+  let motion = false // inside a transition or animation that runs over several lines
   lines.forEach((line, i) => {
+    if (/\{\s*$/.test(line) && !line.trim().startsWith('@')) selector = line.trim()
+    else if (/^[.#\w:[].*,\s*$/.test(line) && !line.startsWith(' ')) selector = line.trim()
+    if (dev && dev.test(selector)) return
     if (line.includes('ds-allow:')) return
     const code = line.replace(/\/\/.*$|\/\*.*?\*\//g, '')
+    const wasMotion = motion
+    if (/(?:transition|animation)\s*:\s*$/.test(code)) motion = true
+    else if (code.includes(';')) motion = false
+    if (wasMotion && /(?<![\w-])[0-9]*\.?[0-9]+m?s\b/.test(code))
+      problems.push(`${rel}:${i + 1}  raw duration: use --dur-* or --stagger\n    ${line.trim()}`)
     for (const [re, msg] of rules) if (re.test(code)) problems.push(`${rel}:${i + 1}  ${msg}\n    ${line.trim()}`)
   })
 }

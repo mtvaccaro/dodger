@@ -325,8 +325,7 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
           </div>
           <div className="lap-actions">
             <Button
-              variant="secondary"
-              className="btn-square"
+              variant="square"
               onClick={() => {
                 track('lap_replayed', { surface: 'lap' })
                 setRun((n) => n + 1)
@@ -335,8 +334,9 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
             >
               <RotateCcw size={18} />
             </Button>
-            <button
-              className={`lap-share ${wantShare ? 'wide' : ''} ${wantShare && ready ? 'ready' : ''} ${making ? 'making' : ''}`}
+            <Button
+              variant={wantShare ? 'secondary' : 'square'}
+              className={`lap-share${making ? ' making' : ''}`}
               onClick={share}
               aria-label="Share"
               style={making ? ({ '--k': `${Math.round((video?.k ?? 0) * 100)}%` } as CSSProperties) : undefined}
@@ -347,7 +347,7 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
                 <span>{video?.file?.type.startsWith('video') ? 'Share video' : 'Share image'}</span>
               )}
               {wantShare && video?.failed && <span>Couldn't make it</span>}
-            </button>
+            </Button>
             <Button variant="primary" className="lap-done" onClick={onDone}>
               Done
             </Button>

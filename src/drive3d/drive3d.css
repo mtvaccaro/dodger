@@ -18,7 +18,7 @@
 /* Crossfades with the map at street level, once the street is built and the map has zoomed in to meet it. */
 .d3.in-app {
   opacity: 0;
-  transition: opacity 0.35s ease-out;
+  transition: opacity var(--dur-slow) ease-out;
 }
 .d3.in-app.ready {
   opacity: 1;
@@ -29,11 +29,11 @@
 .d3.in-app.leaving {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease-out;
+  transition: opacity var(--dur-base) ease-out;
 }
 .d3.in-app.leaving .d3-top {
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--dur-fast);
 }
 .d3-canvas {
   position: absolute;
@@ -66,7 +66,7 @@
   background: var(--bg);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.55);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
 }
 .d3-main {
@@ -188,7 +188,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #000;
+  color: var(--black);
 }
 .d3-bullet.no,
 .d3-bullet.unknown {
@@ -254,7 +254,7 @@
   background: var(--bg);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.55);
+  box-shadow: var(--shadow-float);
 }
 .d3:has(.d3-scrub) .d3-bottom {
   bottom: calc(env(safe-area-inset-bottom) + 40px);

@@ -7,14 +7,6 @@ const DAY_TIME = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: '2-digit',
 })
-const DATE_TIME = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZ,
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-})
 const TIME = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
 
 /** "3rd Street → 4th Street", or just the one cross street when the block has only one. */
@@ -22,10 +14,12 @@ export function blockSpan(f: { from: string; to: string }): string {
   return f.from && f.to ? `${f.from} → ${f.to}` : f.from || f.to
 }
 
-/** "Thu 11:30 AM" within a week, otherwise "Thu, Jan 7, 11:30 AM". */
+/**
+ * A move time in a sentence: fmtMoveTime, with "not in the next 45 days" for none. One format for move times
+ * everywhere (docs/design-system.md).
+ */
 export function fmtWhen(d: Date | null, now = new Date()): string {
-  if (!d) return 'not in the next 45 days'
-  return d.getTime() - now.getTime() < 6.5 * 86400_000 ? DAY_TIME.format(d) : DATE_TIME.format(d)
+  return d ? fmtMoveTime(d, now) : 'not in the next 45 days'
 }
 
 export const fmtTime = (d: Date) => TIME.format(d)

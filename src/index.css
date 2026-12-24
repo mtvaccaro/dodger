@@ -311,6 +311,22 @@ button:disabled {
   width: var(--tap-lg);
   height: var(--tap-lg);
 }
+/* Square: one icon on secondary's fill and outline, beside other buttons in a row. */
+.btn-square {
+  flex: none;
+  width: var(--tap);
+  padding: 0;
+  background: var(--surface-2);
+  border-color: var(--line-2);
+}
+.btn-square.btn-lg {
+  width: var(--tap-lg);
+}
+.btn-square[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--selected);
+  color: var(--selected-ink);
+}
 .btn-icon {
   border-color: transparent;
   background: transparent;
@@ -556,13 +572,14 @@ button.on {
   color: var(--text-2);
 }
 .field input {
+  min-height: var(--tap);
   font: inherit;
   font-size: var(--text-base); /* under 16px, iPhone zooms the page on focus and an installed app stays zoomed */
   color: inherit;
   background: var(--surface-2);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
-  padding: var(--space-3);
+  padding: 0 var(--space-3);
 }
 .legend {
   display: flex;
@@ -1125,19 +1142,13 @@ button.on {
   margin-left: 0;
 }
 /* Left and right sides of the block to check, placed as they are on the street, sized to read from a dash mount in
-   under a second (DODGER-193). Sizes are in em off the body text style, so they follow the iOS text size setting where
-   the browser exposes it; the key figure is capped so two cards still fit side by side. */
+   under a second (DODGER-193): the key figure at --text-3xl, the rest at --text-lg and --text-base. Two cards fit
+   side by side down to a 320 px screen. */
 .side-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
   font-size: var(--text-base);
-}
-@supports (font: -apple-system-body) {
-  .side-cards {
-    font: -apple-system-body;
-    font-family: var(--font);
-  }
 }
 .side-card {
   min-width: 0;
@@ -1168,25 +1179,25 @@ button.on {
 }
 .side-card-arrow {
   flex: none;
-  width: min(1.4em, 7vw);
-  height: min(1.4em, 7vw);
+  width: var(--icon-md);
+  height: var(--icon-md);
 }
 .side-card-stay {
-  font-size: min(1.15em, 6.4vw);
+  font-size: var(--text-lg);
   font-weight: var(--weight-strong);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* The key figure: 34px bold at the default text size, never under 28px. */
+/* The key figure. */
 .side-card-stay b {
-  font-size: max(28px, min(1.75em, 12vw));
+  font-size: var(--text-3xl);
   font-weight: var(--weight-headline);
   letter-spacing: -0.03em;
   line-height: 1;
 }
 .side-card-until {
   max-width: 100%;
-  font-size: min(1em, 6.4vw);
+  font-size: var(--text-base);
   font-weight: var(--weight-strong);
   overflow-wrap: anywhere;
 }
@@ -1195,7 +1206,7 @@ button.on {
   align-items: center;
   gap: 0.25em;
   min-width: 0;
-  font-size: min(1.05em, 5.4vw);
+  font-size: var(--text-lg);
   font-weight: var(--weight-headline);
   line-height: 1.15;
 }
@@ -1221,7 +1232,7 @@ button.on {
   border-radius: var(--radius-pill);
   background: var(--signal);
   color: var(--signal-ink);
-  font-size: max(var(--text-sm), min(0.9em, 5.6vw));
+  font-size: var(--text-sm);
   font-weight: var(--weight-headline);
 }
 .side-card-aim svg {
@@ -1267,16 +1278,6 @@ button.on {
 }
 .drive-buttons .btn-primary {
   flex: 1;
-}
-.drive-buttons > .view-btn {
-  flex: none;
-  width: var(--tap-lg);
-  padding: 0;
-}
-.drive-buttons > .view-btn.on {
-  background: var(--selected);
-  color: var(--selected-ink);
-  border-color: var(--selected);
 }
 .drive-notice {
   display: flex;
@@ -1421,7 +1422,7 @@ button.on {
   border-radius: 50%;
   pointer-events: none;
   z-index: 5;
-  animation: paint-pop 0.45s ease-out forwards;
+  animation: paint-pop var(--dur-slow) ease-out forwards;
 }
 @keyframes paint-pop {
   to {
@@ -1683,7 +1684,10 @@ button.on {
   background: none;
   border: 0;
   outline: none;
-  padding: var(--space-3) 0;
+  align-self: stretch;
+  /* The whole field's height inside its border, so the box you see is the box you tap. */
+  min-height: calc(var(--tap) - 2px);
+  padding: 0;
 }
 .search-field input::placeholder {
   color: var(--text-2);
@@ -1698,7 +1702,7 @@ button.on {
   margin-right: var(--space-2);
 }
 .spin {
-  animation: spin 0.8s linear infinite;
+  animation: spin var(--dur-spin) linear infinite;
 }
 button > .spin {
   vertical-align: -3px;
@@ -1848,8 +1852,8 @@ button > .spin {
   -webkit-backdrop-filter: blur(16px);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow: var(--shadow-sheet);
-  animation: reveal-up 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-  transition: transform var(--dur-slow) cubic-bezier(0.5, 0, 0.75, 0);
+  animation: reveal-up var(--dur-slow) var(--ease-out) both;
+  transition: transform var(--dur-slow) var(--ease-in);
 }
 .reveal.leaving .reveal-card {
   transform: translateY(calc(100% + 40px));
@@ -1889,7 +1893,7 @@ button > .spin {
   align-items: center;
   gap: var(--space-3);
   min-height: var(--tap);
-  animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: reveal-step var(--dur-slow) var(--ease-out) both;
 }
 @keyframes reveal-step {
   from {
@@ -1976,7 +1980,7 @@ button > .spin {
   padding: var(--space-6) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-6));
   text-align: center;
   background: var(--bg);
-  animation: lap-fade 0.2s ease-out;
+  animation: lap-fade var(--dur-base) ease-out;
 }
 .wait-car h2 {
   margin: var(--space-6) 0 0;
@@ -2015,10 +2019,10 @@ button > .spin {
   inset: var(--space-10);
   border-radius: 50%;
   border: 2px solid var(--signal);
-  animation: wait-car-ping 2.4s ease-out infinite;
+  animation: wait-car-ping calc(var(--dur-pulse) * 2) ease-out infinite;
 }
 .wait-car-radar i + i {
-  animation-delay: 1.2s;
+  animation-delay: var(--dur-pulse);
 }
 .wait-car-radar.arrived span {
   background: var(--green);
@@ -2087,19 +2091,19 @@ button > .spin {
   font-size: var(--text-md);
   font-weight: var(--weight-strong);
   letter-spacing: 0;
-  animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: reveal-step var(--dur-slow) var(--ease-out) both;
 }
 .reveal-change:nth-child(2) {
-  animation-delay: 0.04s;
+  animation-delay: calc(var(--stagger) * 1);
 }
 .reveal-change:nth-child(3) {
-  animation-delay: 0.08s;
+  animation-delay: calc(var(--stagger) * 2);
 }
 .reveal-change:nth-child(4) {
-  animation-delay: 0.12s;
+  animation-delay: calc(var(--stagger) * 3);
 }
 .reveal-change:nth-child(5) {
-  animation-delay: 0.16s;
+  animation-delay: calc(var(--stagger) * 4);
 }
 .reveal-change svg {
   color: var(--link);
@@ -2206,7 +2210,7 @@ button > .spin {
   background: var(--shade-60);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  animation: lap-fade 0.25s ease-out;
+  animation: lap-fade var(--dur-base) ease-out;
 }
 .lap {
   width: 100%;
@@ -2217,7 +2221,7 @@ button > .spin {
   background: var(--surface);
   border: 1px solid var(--line-2);
   box-shadow: 0 24px 60px var(--shade-75);
-  animation: lap-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.1);
+  animation: lap-pop var(--dur-slow) var(--ease-spring);
 }
 @keyframes lap-fade {
   from {
@@ -2240,7 +2244,7 @@ button > .spin {
   flex: 1;
 }
 .lap.landed {
-  animation: lap-thump 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: lap-thump var(--dur-slow) var(--ease-spring);
 }
 @keyframes lap-thump {
   30% {
@@ -2268,7 +2272,7 @@ button > .spin {
 }
 .lap-count b {
   display: inline-block;
-  animation: lap-bump 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.4);
+  animation: lap-bump var(--dur-base) var(--ease-spring);
 }
 @keyframes lap-bump {
   from {
@@ -2291,16 +2295,16 @@ button > .spin {
   visibility: visible;
 }
 .lap-body.in > * {
-  animation: lap-rise 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  animation: lap-rise var(--dur-slow) var(--ease-spring) both;
 }
 .lap-body.in > :nth-child(2) {
-  animation-delay: 0.12s;
+  animation-delay: calc(var(--stagger) * 3);
 }
 .lap-body.in > :nth-child(3) {
-  animation-delay: 0.24s;
+  animation-delay: calc(var(--stagger) * 6);
 }
 .lap-body.in > :nth-child(4) {
-  animation-delay: 0.36s;
+  animation-delay: calc(var(--stagger) * 9);
 }
 @keyframes lap-rise {
   from {
@@ -2386,32 +2390,17 @@ button > .spin {
   display: flex;
   gap: var(--space-2);
 }
-/* A square-proportioned button holding one icon beside a primary: Replay, Share. */
-.btn-square,
-.lap-share {
-  width: var(--tap);
-  padding: 0;
-  flex: none;
-}
 .lap-actions .lap-done {
   flex: 1;
 }
-.lap-actions .lap-share.wide {
-  width: auto;
+.lap-actions .lap-share.btn-secondary {
   flex: 0 1 auto;
-  padding: 0 var(--space-3);
   gap: var(--space-2);
   white-space: nowrap;
 }
+/* While the video is made, the button fills left to right. */
 .lap-actions .lap-share.making {
-  background: linear-gradient(90deg, var(--signal-halo) var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
-}
-.lap-actions .lap-share.ready {
-  background: var(--signal);
-  border-color: var(--signal);
-  color: var(--black);
-  font-weight: var(--weight-strong);
-  animation: lap-bump 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.4);
+  background: linear-gradient(90deg, var(--line-2) var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
 }
 
 /* Dev-only ?film: the 3D drive full screen, for the landing page's clips. */
@@ -2426,7 +2415,7 @@ button > .spin {
   z-index: 65;
   overflow-y: auto;
   background: var(--bg);
-  animation: lap-fade 0.2s ease-out;
+  animation: lap-fade var(--dur-base) ease-out;
 }
 .ask-screen-card {
   display: flex;
@@ -2621,7 +2610,7 @@ button > .spin {
   justify-items: center;
   padding: var(--space-4) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-3));
   background: var(--shade-60);
-  animation: lap-fade 0.2s ease-out;
+  animation: lap-fade var(--dur-base) ease-out;
 }
 .ask-card {
   width: 100%;
@@ -2633,7 +2622,7 @@ button > .spin {
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--line-2);
-  box-shadow: 0 24px 60px var(--shade-75);
+  box-shadow: var(--shadow-dialog);
 }
 .ask-card h2 {
   margin: var(--space-1) 0 0;
@@ -2698,10 +2687,10 @@ button > .spin {
   font-weight: var(--weight-strong);
   line-height: 1.3;
   text-align: left;
-  animation: toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: toast-in var(--dur-base) var(--ease-out);
 }
 .toast.leaving {
-  animation: toast-out 0.22s ease-in forwards;
+  animation: toast-out var(--dur-base) var(--ease-in) forwards;
 }
 .toast-text {
   flex: 1;
@@ -2763,7 +2752,7 @@ body:has(.tabbar) .toast.leaving {
 @media (prefers-reduced-motion: reduce) {
   .toast,
   .toast.leaving {
-    animation-duration: 0.01s;
+    animation-duration: 0.01s; /* ds-allow: reduced motion, all but instant */
   }
 }
 .sr-only {
@@ -2877,7 +2866,7 @@ body:has(.tabbar) .toast.leaving {
   padding: var(--space-3) 0 var(--space-4) var(--space-12);
   list-style: none;
   border-top: 1px solid var(--line);
-  animation: privacy-open 0.25s ease;
+  animation: privacy-open var(--dur-base) ease;
 }
 .privacy-details li {
   display: flex;
@@ -3410,7 +3399,7 @@ body:has(.tabbar) .toast.leaving {
   border-radius: 50%;
   border: 2px solid var(--line-2);
   border-top-color: var(--signal);
-  animation: note-spin 0.8s linear infinite;
+  animation: note-spin var(--dur-spin) linear infinite;
 }
 @keyframes note-spin {
   to {
@@ -3449,7 +3438,7 @@ body:has(.tabbar) .toast.leaving {
 .note-icon.live {
   background: var(--red);
   color: var(--black);
-  animation: note-pulse 1.2s ease-in-out infinite;
+  animation: note-pulse var(--dur-pulse) ease-in-out infinite;
 }
 @keyframes note-pulse {
   50% {
@@ -3526,10 +3515,10 @@ body:has(.tabbar) .toast.leaving {
 
 /* The feedback sheet opens over the You page's own sheet: only the dimming fades in, so the card is never see-through. */
 .ask-backdrop.feedback-backdrop {
-  animation: feedback-dim 0.2s ease-out;
+  animation: feedback-dim var(--dur-base) ease-out;
 }
 .feedback-backdrop .ask-card {
-  animation: feedback-up 0.22s ease-out;
+  animation: feedback-up var(--dur-base) ease-out;
 }
 @keyframes feedback-dim {
   from {
@@ -3654,7 +3643,7 @@ body:has(.tabbar) .toast.leaving {
   width: 2px;
   height: 28px;
   background: var(--focus);
-  animation: code-caret 1s steps(1) infinite;
+  animation: code-caret var(--dur-pulse) steps(1) infinite;
 }
 @keyframes code-caret {
   50% {

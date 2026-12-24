@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtAgo, fmtDuration, fmtMoveTime, fmtMoveTimeParts, fmtStay } from '../src/ui/format.ts'
+import { fmtAgo, fmtDuration, fmtMoveTime, fmtMoveTimeParts, fmtStay, fmtWhen } from '../src/ui/format.ts'
 
 describe('fmtMoveTime', () => {
   const now = new Date('2026-12-20T15:00:00Z')
@@ -8,6 +8,18 @@ describe('fmtMoveTime', () => {
   })
   it('keeps the time on a move more than 6.5 days out', () => {
     expect(fmtMoveTime(new Date('2026-12-28T16:30:00Z'), now)).toBe('Dec 28, 11:30 AM')
+  })
+})
+
+describe('fmtWhen: the same move time format as the parked card (DODGER-255)', () => {
+  const now = new Date('2026-12-21T17:00:00Z')
+  it('reads like fmtMoveTime, in and past the week', () => {
+    for (const iso of ['2026-12-22T16:30:00Z', '2026-12-28T16:30:00Z', '2027-01-07T16:30:00Z'])
+      expect(fmtWhen(new Date(iso), now)).toBe(fmtMoveTime(new Date(iso), now))
+    expect(fmtWhen(new Date('2027-01-07T16:30:00Z'), now)).toBe('Jan 7, 11:30 AM')
+  })
+  it('says there is none in a sentence', () => {
+    expect(fmtWhen(null, now)).toBe('not in the next 45 days')
   })
 })
 

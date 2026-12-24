@@ -9,11 +9,13 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
  * - quiet: a lesser action as text: Not now, Cancel, Moved the car. Still 48 px tall.
  *   tone="danger" reads red (Turn off reminders).
  * - link: underlined text inside a sentence. Only inside running text.
- * - icon: a round 48 px button holding one icon; needs aria-label.
+ * - icon: a round 48 px button holding one icon, no fill; needs aria-label.
+ * - square: one icon on secondary's fill and outline, as wide as it is tall, beside other buttons in a row
+ *   (Replay, the drive's view switches). aria-pressed="true" shows it as on. Needs aria-label.
  *
  * All are pill shaped, at least 48 px tall (56 with size="lg"), and dim in place when disabled.
  */
-export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'link' | 'icon'
+export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'link' | 'icon' | 'square'
 export type ButtonTone = 'default' | 'signal' | 'danger'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

@@ -291,9 +291,8 @@ export function DriveGuide({
         )}
         {fullRoute && !in3d && (
           <Button
-            variant="secondary"
+            variant="square"
             size="lg"
-            className={`view-btn${fullRoute.on ? ' on' : ''}`}
             onClick={fullRoute.onToggle}
             aria-pressed={fullRoute.on}
             aria-label="Full route"
@@ -303,9 +302,8 @@ export function DriveGuide({
         )}
         {view && (
           <Button
-            variant="secondary"
+            variant="square"
             size="lg"
-            className="view-btn"
             onClick={() => view.onChange(in3d ? 'map' : '3d')}
             aria-label={in3d ? 'Switch to map' : 'Switch to 3D'}
           >

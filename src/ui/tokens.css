@@ -123,14 +123,20 @@
   --shadow-1: 0 2px 8px var(--shade-60); /* markers, small floating chips */
   --shadow-2: 0 8px 24px var(--shade-60); /* toasts, popovers */
   --shadow-sheet: 0 -16px 48px var(--black); /* sheets over the map */
+  --shadow-float: 0 12px 40px var(--shade-60); /* cards over the 3D drive */
+  --shadow-dialog: 0 24px 60px var(--shade-75); /* an ask over what you were doing */
   --shadow-marker: drop-shadow(0 2px 6px var(--black));
 
   /* Motion */
   --dur-fast: 0.12s; /* presses, color changes */
   --dur-base: 0.24s; /* sheets, toggles, cards */
-  --dur-slow: 0.4s; /* screen changes */
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --dur-slow: 0.4s; /* screen changes, things arriving */
+  --dur-spin: 0.8s; /* one turn of a spinner */
+  --dur-pulse: 1.2s; /* one beat of something waiting: a ping, a blinking caret */
+  --stagger: 0.04s; /* between items that arrive one after another: calc(var(--stagger) * n) */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* arriving */
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0); /* leaving */
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1); /* arriving with a bounce: the Victory Lap */
   --press-scale: 0.97;
 
   /* Touch */
