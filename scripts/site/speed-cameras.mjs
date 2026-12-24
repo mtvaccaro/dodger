@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { readTiles } from '../build-data/tiles.ts'
 import { ALL_AREAS } from '../build-data/config.ts'
+import { cornerIndex, findCamera, parseLocation, readCorrections } from '../build-data/cameras.ts'
 
 const DATA = new URL('../../public/data/', import.meta.url)
 const OUT = new URL('../../site/curb/speed-cameras/', import.meta.url)
@@ -177,6 +178,105 @@ log(`  Manhattan's densest: ${manTop.inside.length} at ${manTop.s.p[1].toFixed(4
 for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) log(`  clusters ${i + 1} and ${j + 1}: ${(dist(hot[i].s.p, hot[j].s.p) / MI).toFixed(1)} mi apart`)
 const circle = cityAvg * Math.PI * (R / MI) ** 2
 log(`  citywide average: ${cityAvg.toFixed(1)} per sq mi, ${circle.toFixed(1)} per half-mile circle; cluster 1 is ${(hot[0].inside.length / circle).toFixed(1)} times that`)
+
+// Tickets per site: the build's cached ticket counts (data/raw/cameras/tickets-<dataset>.json, written by
+// `npm run build-cameras`), each location matched to its block again the way the build does, and summed per site.
+// Several spellings of one location ("N CONDUIT AVE", "N.CONDUIT AVE") land on the same site.
+const tixFile = new URL(`../../data/raw/cameras/tickets-${cov.camerasFrom?.tickets}.json`, import.meta.url)
+const siteKey = (seg, dir) => `${seg}|${dir}`
+// `speed` is in the tiles' order, so the tiles' own dir indexes it.
+const siteByKey = new Map()
+all.filter((s) => s.kind === 'speed').forEach((s, i) => { if (speed[i].borough) siteByKey.set(siteKey(s.seg, s.dir), speed[i]) })
+// Neighborhood names from NYC DCP's 2020 Neighborhood Tabulation Areas (NYC Open Data 9nt8-h7nd), if downloaded to
+// data/raw/cameras/nta2020-9nt8-h7nd.json (https://data.cityofnewyork.us/resource/9nt8-h7nd.geojson?$limit=500).
+let ntas = []
+try { ntas = JSON.parse(readFileSync(new URL('../../data/raw/cameras/nta2020-9nt8-h7nd.json', import.meta.url), 'utf8')).features } catch { /* names left out */ }
+const ntaAt = (p) => ntas.find((f) => f.geometry.coordinates.some((poly) => inRing(p, poly[0]) && !poly.slice(1).some((h) => inRing(p, h))))?.properties.ntaname ?? '?'
+let tix = null
+try { tix = JSON.parse(readFileSync(tixFile, 'utf8')).rows.filter((r) => r.kind === 'speed' && r.tickets >= 10) } catch { log(`\nno cached tickets at ${tixFile.pathname}: run npm run build-cameras first; tickets per site skipped`) }
+if (tix) {
+  const crossings = cornerIndex(ds)
+  const fixes = readCorrections().locations
+  let matchedTix = 0, unmatchedTix = 0, offMap = 0
+  for (const row of tix) {
+    const fix = fixes[`${row.borough}|${row.text}`]
+    if (fix === null) { unmatchedTix += row.tickets; continue }
+    const m = row.borough ? findCamera(ds, crossings, row.borough, parseLocation(fix ?? row.text)) : null
+    const s = m && siteByKey.get(siteKey(m.seg, m.dir))
+    if (!m) { unmatchedTix += row.tickets; continue }
+    if (!s) { offMap += row.tickets; continue }
+    s.tickets = (s.tickets ?? 0) + row.tickets
+    ;(s.texts ??= []).push(`${row.text} (${row.tickets})`)
+    matchedTix += row.tickets
+  }
+  const allTix = tix.reduce((a, r) => a + r.tickets, 0)
+  const withTix = sites.filter((s) => s.tickets)
+  log(`\ntickets per site (code 36, locations with 10+ tickets): ${allTix} tickets at ${tix.length} locations; ${matchedTix} matched to the ${withTix.length} mapped sites, ${unmatchedTix} at locations that didn't match a block, ${offMap} outside the five boroughs`)
+  let allCode36 = 0
+  // Every code 36 ticket in the window, small locations included, straight from NYC Open Data (skipped offline).
+  try {
+    const q = new URLSearchParams({ $select: 'count(*) as n,min(issue_date) as a,max(issue_date) as b', $where: "violation_code='36' and issuing_agency='V'" })
+    const [r] = await (await fetch(`https://data.cityofnewyork.us/resource/${cov.camerasFrom?.tickets}.json?${q}`, { headers: { 'User-Agent': 'dodger-build-data' } })).json()
+    allCode36 = Number(r.n)
+    log(`  all code 36 tickets in the dataset now: ${r.n}, issued ${r.a.slice(0, 10)} to ${r.b.slice(0, 10)}, ${(r.n / 172).toFixed(0)} a day`)
+  } catch (e) { log(`  all code 36 tickets: not fetched (${e})`) }
+  const byT = withTix.slice().sort((a, b) => b.tickets - a.tickets)
+  // June 7 to November 25, 2026, both days counted: the method box's window.
+  const DAYS = 172
+  log(`  window: ${DAYS} days (June 7 to November 25, 2026)`)
+  byT.slice(0, 12).forEach((s, i) => log(`  ${i + 1}. ${s.tickets} tickets, ${(s.tickets / DAYS).toFixed(0)} a day (one every ${((DAYS * 24 * 60) / s.tickets).toFixed(1)} minutes), ${ntaAt(s.p)}: ${s.name} ${s.heading}, ${s.borough}, at ${s.p[1].toFixed(4)},${s.p[0].toFixed(4)}; ${s.texts.join('; ')}`))
+  const share = (n) => byT.slice(0, n).reduce((a, s) => a + s.tickets, 0) / matchedTix
+  const top1 = Math.round(withTix.length / 100)
+  log(`  top 1% (${top1} sites): ${(share(top1) * 100).toFixed(1)}% of matched tickets; top 50: ${(share(50) * 100).toFixed(1)}%; top 10: ${(share(10) * 100).toFixed(1)}%; top 10%: ${(share(Math.round(withTix.length / 10)) * 100).toFixed(1)}%`)
+  const sum = (n) => byT.slice(0, n).reduce((a, s) => a + s.tickets, 0)
+  if (allCode36) log(`  of all ${allCode36} code 36 tickets: top ${top1} sites ${sum(top1)} (${((sum(top1) / allCode36) * 100).toFixed(1)}%), top 10% (${Math.round(withTix.length / 10)} sites) ${((sum(Math.round(withTix.length / 10)) / allCode36) * 100).toFixed(1)}%, mapped sites ${((matchedTix / allCode36) * 100).toFixed(1)}%`)
+  const sorted = withTix.map((s) => s.tickets).sort((a, b) => a - b)
+  log(`  median site: ${sorted[Math.floor(sorted.length / 2)]} tickets, ${(sorted[Math.floor(sorted.length / 2)] / DAYS).toFixed(1)} a day; half of all matched tickets come from the top ${(() => { let t = 0, k = 0; for (const s of byT) { t += s.tickets; k++; if (t >= matchedTix / 2) return k } })()} sites`)
+  const conduit = withTix.filter((s) => /Conduit/.test(s.name) && s.borough === 'queens')
+  log(`  Queens sites on a street named Conduit: ${conduit.length}, ${conduit.reduce((a, s) => a + s.tickets, 0)} tickets (${((conduit.reduce((a, s) => a + s.tickets, 0) / matchedTix) * 100).toFixed(1)}%)`)
+  hot.slice(0, 5).forEach((h, i) => { const t = h.inside.reduce((a, s) => a + (s.tickets ?? 0), 0); log(`  cluster ${i + 1}: ${t} tickets at its ${h.inside.length} sites, ${((t / byT[0].tickets) * 100).toFixed(0)}% of the busiest site's`) })
+  const byBoroT = {}
+  for (const s of withTix) byBoroT[s.borough] = (byBoroT[s.borough] ?? 0) + s.tickets
+  log(`  tickets by borough: ${Object.entries(byBoroT).sort((a, b) => b[1] - a[1]).map(([b, n]) => `${b} ${n} (${((n / matchedTix) * 100).toFixed(1)}%, ${(n / byBorough[b]).toFixed(0)} per site)`).join(', ')}`)
+}
+
+// Schools: open public and charter schools from NYC DOE's 2019-2020 School Locations (NYC Open Data wg9x-4ke6,
+// the newest year with points; fetched to data/raw/cameras/schools-wg9x-4ke6.json). Private schools aren't in it.
+// Counted by building (primary_building_code), since several schools often share one.
+const schoolFile = new URL('../../data/raw/cameras/schools-wg9x-4ke6.json', import.meta.url)
+let schools = null
+try { schools = JSON.parse(readFileSync(schoolFile, 'utf8')) } catch {
+  log(`\nno school file: curl 'https://data.cityofnewyork.us/resource/wg9x-4ke6.json?$select=location_code,location_name,managed_by_name,status_descriptions,primary_building_code,latitude,longitude,location_category_description&$limit=5000' > ${schoolFile.pathname}`)
+}
+if (schools) {
+  const open = schools.filter((r) => r.status_descriptions === 'Open' && r.latitude && r.longitude).map((r) => ({ ...r, p: [Number(r.longitude), Number(r.latitude)] })).filter((r) => r.p.every(Number.isFinite) && r.p[1] > 40.4)
+  const bldg = new Map()
+  for (const r of open) if (!bldg.has(r.primary_building_code)) bldg.set(r.primary_building_code, r)
+  const B = [...bldg.values()]
+  const Q = MI / 4
+  log(`\nschools: ${open.length} open public and charter schools in ${B.length} buildings (2019-2020)`)
+  const perCircle = (B.length / cityMi) * Math.PI * 0.25
+  log(`  citywide: ${(B.length / cityMi).toFixed(1)} school buildings per sq mi, ${perCircle.toFixed(1)} per half-mile circle; ${(open.length / cityMi * Math.PI * 0.25).toFixed(1)} schools`)
+  hot.slice(0, 5).forEach((h, i) => {
+    const nb = B.filter((b) => dist(b.p, h.s.p) <= R), ns = open.filter((b) => dist(b.p, h.s.p) <= R)
+    log(`  cluster ${i + 1}: ${nb.length} school buildings (${(nb.length / perCircle).toFixed(1)}x the city rate), ${ns.length} schools within half a mile: ${nb.map((b) => b.location_name).join('; ')}`)
+  })
+  // Every site should be near a school; how near, by the nearest open school building.
+  const near = sites.map((s) => Math.min(...B.map((b) => dist(b.p, s.p))))
+  const within = (m) => near.filter((d) => d <= m).length
+  log(`  sites with a listed school building within a quarter mile: ${within(Q)} of ${sites.length} (${((within(Q) / sites.length) * 100).toFixed(0)}%); within half a mile: ${within(R)}`)
+  // Schools against sites across the city: the share of school buildings with a suspected site within a quarter mile.
+  log(`  school buildings with a suspected site within a quarter mile: ${B.filter((b) => sites.some((s) => dist(b.p, s.p) <= Q)).length} of ${B.length}`)
+  // Densest school areas: half-mile circles ranked by school buildings, and the sites inside.
+  const sch = B.map((b) => ({ b, n: B.filter((c) => dist(b.p, c.p) <= R).length })).sort((a, c) => c.n - a.n)
+  const top = []
+  for (const x of sch) if (top.every((t) => dist(t.b.p, x.b.p) > 2 * R)) top.push(x)
+  top.slice(0, 5).forEach((t) => log(`  school-dense circle: ${t.n} buildings around ${t.b.location_name}, ${ntaAt(t.b.p)} (${t.b.p[1].toFixed(4)},${t.b.p[0].toFixed(4)}), ${sites.filter((s) => dist(s.p, t.b.p) <= R).length} suspected sites`))
+  // Borough by borough: school buildings per sq mi next to sites per sq mi.
+  const bb = {}
+  for (const b of B) { const k = boroughAt(b.p); bb[k] = (bb[k] ?? 0) + 1 }
+  log(`  school buildings per sq mi by borough: ${Object.entries(areaMi).map(([k, a]) => `${k} ${(bb[k] ?? 0)} (${((bb[k] ?? 0) / a).toFixed(1)}), sites per building ${(byBorough[k] / (bb[k] ?? 1)).toFixed(2)}`).join('; ')}`)
+}
 
 // Manhattan's south, measured on the street grid (tilted about 29 degrees east of north), not by latitude: a site's
 // place along the avenues, against the line of 59th Street and of 14th Street, fitted through their nodes.

@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Draft: kept out of the sitemap and search until Matt publishes it. Not linked from The Curb or the landing page. -->
 <meta name="robots" content="noindex">
-<title>NYC speed camera map: 2,169 suspected sites from the city's tickets · The Curb</title>
-<meta name="description" content="A map of 2,169 suspected school zone speed camera sites, from NYC's own tickets. Brooklyn has the most per square mile, and the thickest cluster is around Kings Highway and Utica Avenue in Flatlands.">
+<title>New York's busiest suspected speed camera writes a ticket every 8 minutes · The Curb</title>
+<meta name="description" content="A map of 2,169 suspected school zone speed camera sites, traced from 1.67 million NYC tickets. One on North Conduit Avenue in Queens wrote about 175 a day, and a tenth of the sites wrote half the tickets.">
 <link rel="canonical" href="https://dodger.nyc/curb/speed-cameras/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Dodger">
 <meta property="og:url" content="https://dodger.nyc/curb/speed-cameras/">
-<meta property="og:title" content="NYC speed camera map: 2,169 suspected sites from the city's tickets · The Curb">
-<meta property="og:description" content="A map of 2,169 suspected school zone speed camera sites, from NYC's own tickets. Brooklyn has the most per square mile, and the thickest cluster is around Kings Highway and Utica Avenue in Flatlands.">
+<meta property="og:title" content="New York's busiest suspected speed camera writes a ticket every 8 minutes · The Curb">
+<meta property="og:description" content="A map of 2,169 suspected school zone speed camera sites, traced from 1.67 million NYC tickets. One on North Conduit Avenue in Queens wrote about 175 a day, and a tenth of the sites wrote half the tickets.">
 <meta property="og:image" content="https://dodger.nyc/curb/speed-cameras/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A map of New York City glowing where suspected speed camera sites cluster, with the five densest clusters ringed in yellow, four of them in Brooklyn.">
+<meta property="og:image:alt" content="A ticket every 8 minutes: a map of New York City glowing where suspected speed camera sites cluster, with the five densest clusters ringed in yellow, four of them in Brooklyn.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://dodger.nyc/curb/speed-cameras/og.png">
 <meta property="article:published_time" content="2026-12-24">
@@ -24,8 +24,8 @@
 {
  "@context": "https://schema.org",
  "@type": "Article",
- "headline": "2,169 suspected speed camera sites, mapped from the city's own tickets",
- "description": "A map of 2,169 suspected school zone speed camera sites, from NYC's own tickets. Brooklyn has the most per square mile, and the thickest cluster is around Kings Highway and Utica Avenue in Flatlands.",
+ "headline": "New York's busiest suspected speed camera writes a ticket every 8 minutes",
+ "description": "A map of 2,169 suspected school zone speed camera sites, traced from 1.67 million NYC tickets. One on North Conduit Avenue in Queens wrote about 175 a day, and a tenth of the sites wrote half the tickets.",
  "url": "https://dodger.nyc/curb/speed-cameras/",
  "mainEntityOfPage": "https://dodger.nyc/curb/speed-cameras/",
  "image": "https://dodger.nyc/curb/speed-cameras/og.png",
@@ -64,6 +64,8 @@
    clusters ringed. Picking a cluster or a street zooms to it. Sizes on screen stay put at any zoom: the script sets
    --dot (dot width in px) and works ring and label sizes out from the map's scale. */
 :root{--hot:#ffd60a}
+/* A news-length headline: smaller than The Curb's default so it sets in three or four lines. */
+.story-head h1{font-size:clamp(40px,6.2vw,88px);line-height:.96}
 .cam-card{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
 .find{position:relative;display:flex;align-items:center;margin-bottom:10px}
 .find input{flex:1;width:100%;min-height:44px;padding:0 44px 0 14px;border-radius:999px;border:1px solid var(--border-medium);background:var(--bg-base);color:var(--text-primary);font:16px var(--font-sans)}
@@ -152,15 +154,16 @@ html:not(.js) .hots button{pointer-events:none}
 </div></nav>
 
 <header class="story-head">
-  <h1>2,169 suspected speed camera sites, mapped from the city's own tickets</h1>
-  <p class="dek">New York doesn't publish where its school zone speed cameras are, but every ticket names a block. Followed back to the street, the tickets lead to southeast Brooklyn, where 24 suspected sites sit within half a mile of Kings Highway and Utica Avenue, about four times the city average.</p>
-  <div class="byline"><span>December 2026</span><span class="srcs"><a class="chip" href="https://data.cityofnewyork.us/d/pvqr-7yc4">NYC DOF camera violations ↗</a><a class="chip" href="https://data.cityofnewyork.us/d/gthc-hcne">NYC DCP borough boundaries ↗</a><a class="chip" href="https://www.nyc.gov/html/dot/downloads/pdf/speed-camera-faq.pdf">NYC DOT speed camera FAQ ↗</a><a class="chip" href="https://www.openstreetmap.org/copyright">OpenStreetMap streets ↗</a></span></div>
+  <h1>New York's busiest suspected speed camera writes a ticket every 8 minutes</h1>
+  <p class="dek">The city doesn't say where its school zone speed cameras are. We traced 1.67 million tickets back to the street and mapped 2,169 suspected sites. A tenth of them wrote half the tickets.</p>
+  <div class="byline"><span>December 2026</span><span class="srcs"><a class="chip" href="https://data.cityofnewyork.us/d/pvqr-7yc4">NYC DOF camera violations ↗</a><a class="chip" href="https://data.cityofnewyork.us/d/wg9x-4ke6">NYC DOE school locations ↗</a><a class="chip" href="https://data.cityofnewyork.us/d/gthc-hcne">NYC DCP borough boundaries ↗</a><a class="chip" href="https://www.nyc.gov/html/dot/downloads/pdf/speed-camera-faq.pdf">NYC DOT speed camera FAQ ↗</a><a class="chip" href="https://www.openstreetmap.org/copyright">OpenStreetMap streets ↗</a></span></div>
 </header>
 
 <article class="prose">
-  <p>The thickest cluster of suspected speed camera sites in New York is in Flatlands, Brooklyn: <strong>24 within half a mile of Kings Highway and Utica Avenue</strong>, about four times the citywide average for an area that size.</p>
-  <p>The city doesn't publish where its school zone speed cameras stand. It does publish the tickets they write, and each ticket names a street, a cross street and a direction of travel. We matched every ticket location to the block it describes and found <strong>2,169 suspected speed camera sites</strong> across the five boroughs.</p>
-  <p>A site is a block and a direction of travel where tickets were written. The city hasn't confirmed any of them, so we call them suspected.</p>
+  <p>Drive west on North Conduit Avenue past 143rd Road in Springfield Gardens, Queens, and you pass the busiest suspected speed camera in New York. From June 7 to November 25, it wrote <strong>30,131 tickets</strong> for speeding in a school zone. That's about 175 a day, or one every eight minutes on average, day and night.</p>
+  <p>Three more of the city's six busiest sites are on the same westbound side of North Conduit Avenue, at Dumont Avenue in Ozone Park, 88th Street in Lindenwood and 127th Street in South Ozone Park. The avenue's eight suspected sites wrote 106,855 tickets in that time.</p>
+  <p>New York doesn't publish where its speed cameras stand. It does publish the tickets, and each one names a street, a cross street and a direction of travel. We matched those locations to the blocks they describe and found <strong>2,169 suspected speed camera sites</strong> across the five boroughs. A site is one block and one direction of travel. The city hasn't confirmed any of them, so we call them suspected.</p>
+  <p>Most sites are quiet. The typical one wrote 259 tickets over the same 172 days, about one and a half a day. The busiest tenth, 217 sites, wrote just over half of all 1.67 million school zone speed camera tickets the city issued in that time.</p>
 </article>
 
 <figure class="fig" id="map">
@@ -197,9 +200,10 @@ html:not(.js) .hots button{pointer-events:none}
 </figure>
 
 <article class="prose">
-  <h2>Four of the five densest clusters are in Brooklyn</h2>
-  <p>After Flatlands comes <span class="hl">Remsen Avenue in East Flatbush</span>, with 22 suspected sites around Ditmas Avenue, between Ralph Avenue and Rockaway Parkway. Linden Boulevard runs along its northern edge, and 6 of its sites are across the line in Canarsie. Three clusters tie at 19: Atlantic and Nostrand Avenues in Bedford-Stuyvesant, Remsen Avenue at Avenue K in Canarsie, and Boston Road and Baychester Avenue in the northeast Bronx.</p>
-  <p>The Flatlands cluster takes its name from the corner, but only 6 of its 24 sites are on Kings Highway itself. Most of the rest are on Utica, Flatbush and Flatlands Avenues and the lettered avenues between them. It sits within 1.7 miles of both Remsen Avenue clusters, so one stretch of southeast Brooklyn holds three of the city's five densest. Four of the five densest clusters are in Brooklyn, and so are eight of the eleven with 18 or more.</p>
+  <h2>Southeast Brooklyn has the thickest clusters</h2>
+  <p>Counted by sites instead of tickets, the map shifts to Brooklyn. The thickest cluster is in Flatlands, where <span class="hl">24 suspected sites sit within half a mile of Kings Highway and Utica Avenue</span>, about four times the citywide average for a circle that size. Only 6 are on Kings Highway itself. Most of the rest are on Utica, Flatbush and Flatlands Avenues and the lettered avenues between them.</p>
+  <p>Next is Remsen Avenue in East Flatbush, with 22 around Ditmas Avenue, between Ralph Avenue and Rockaway Parkway. Linden Boulevard runs along its northern edge, and 6 of its sites are across the line in Canarsie. A second Remsen Avenue cluster, at Avenue K in Canarsie, has 19. Both are within 1.7 miles of the Flatlands cluster, so one stretch of southeast Brooklyn holds three of the city's five densest.</p>
+  <p>The other two also have 19 each: Atlantic and Nostrand Avenues in Bedford-Stuyvesant, and Boston Road and Baychester Avenue in the northeast Bronx. Of the eleven clusters with 18 or more, eight are in Brooklyn.</p>
 </article>
 
 <div class="callout"><div><b>10.4</b><span>suspected speed camera sites per square mile of land in Brooklyn, the most of any borough. The city as a whole has 7.2.</span></div></div>
@@ -219,13 +223,25 @@ html:not(.js) .hots button{pointer-events:none}
 </figure>
 
 <article class="prose">
+  <h2>The clusters don't follow the schools</h2>
+  <p>Every ticket behind this map is coded as speeding in a school zone, and the city can only put these cameras within a quarter mile of a school. The natural guess is that the clusters sit where schools are thickest. The school counts don't bear that out.</p>
+  <p>We counted open public and charter school buildings in the city's newest school location file, from the 2019-20 school year. Citywide, a half-mile circle holds about 3.5 of them. The Flatlands circle holds 2. The other four densest clusters hold between 4 and 7. Meanwhile the circle with the most school buildings in the city, 25 of them in East Harlem, has 6 suspected sites, and the next two, in Melrose and Longwood in the Bronx, have 7 and 6.</p>
+  <p>The boroughs split the same way. Queens has 2.2 suspected sites for every school building on the list. Manhattan, with more than three times as many school buildings per square mile, has 0.8.</p>
+  <p>A school makes a block eligible. When siting a camera, <a href="https://www.nyc.gov/html/dot/downloads/pdf/speed-camera-faq.pdf">NYC DOT says</a> it considers the zone's speed data, its roadway geometry and its crash history, and <a href="https://www.nysenate.gov/legislation/laws/VAT/1180-B">state law</a> asks it to prioritize by speed data or crash history. In Flatlands, that reads as a cluster strung along a few major avenues more than around a few schools.</p>
+  <p>The school list covers public and charter schools only and is several years old. Of the 2,169 sites, 1,696, or 78 percent, are within a quarter mile of a school building on it.</p>
+
+  <h2>One site can outwrite a whole cluster</h2>
+  <p>A dense cluster doesn't mean a busy one. All 24 suspected sites in the Flatlands cluster together wrote 19,379 tickets, about two-thirds of what the one site on North Conduit Avenue wrote alone.</p>
+  <p>Seven of the ten busiest sites are in Queens. After North Conduit Avenue come Cross Bay Boulevard southbound at Shad Creek Road in Broad Channel, with 26,544, and Ditmars Boulevard southbound at 27th Avenue in East Elmhurst, with 16,608. The Bronx's busiest is Bruckner Boulevard eastbound at White Plains Road in Soundview, with 14,469. Queens has fewer sites per square mile than Brooklyn, Manhattan or the Bronx, but its sites wrote 40 percent of the tickets we could place on the map, an average of 880 each. Manhattan's averaged 438.</p>
+
   <h2>Midtown and downtown have few</h2>
   <p>Manhattan has 180 suspected sites, fewer than Staten Island's 234, though it ranks second per square mile, at 7.9. Most are uptown. Measured along the street grid, 68 are south of 59th Street and 24 are south of 14th Street, with 2 more on East 14th Street itself.</p>
   <p>Manhattan's densest cluster is centered on West 59th Street between 10th and 11th Avenues, where Hell's Kitchen meets Lincoln Square. It has 18.</p>
 
-  <h2>The long roads add up</h2>
-  <p>Hylan Boulevard on Staten Island has 27 suspected sites, the most on one street within one borough. It's also about 14 miles long, so that works out to about 2 per mile. Northern Boulevard and Francis Lewis Boulevard in Queens have 25 each, over about 11 miles apiece. Queens Boulevard fits 23 into about 8 miles, close to 3 per mile, the most of any street on this list.</p>
-  <p>Counted by name across borough lines, Atlantic Avenue has the most: 19 suspected sites in Brooklyn and 17 in Queens, 36 in all. The busiest one-mile stretch of any street is at its Queens end. Between 84th Street and 107th Street, in Woodhaven and Richmond Hill on the Ozone Park line, 7 suspected sites sit within a mile.</p>
+  <h2>Queens Boulevard has the most per mile</h2>
+  <p>Hylan Boulevard on Staten Island has 27 suspected sites, the most on one street within one borough, spread over about 14 miles, or about 2 per mile. Northern Boulevard and Francis Lewis Boulevard in Queens have 25 each, over about 11 miles apiece. Queens Boulevard fits 23 into about 8 miles, close to 3 per mile, the most of any street on this list.</p>
+  <p>Counted by name across borough lines, Atlantic Avenue has the most: 19 suspected sites in Brooklyn and 17 in Queens, 36 in all. Its busiest stretch is at the Queens end, between 84th Street and 107th Street in Woodhaven and Richmond Hill on the Ozone Park line, where 7 suspected sites sit within a mile.</p>
+  <p>Away from the big roads, the sites thin out without disappearing. In all, 816 streets have at least one, counting each borough's part separately, and 420 of those have exactly one. Only 9 of the 2,169 sites have no other site within half a mile.</p>
 </article>
 
 <figure class="fig narrow" id="corridors">
@@ -245,12 +261,10 @@ html:not(.js) .hots button{pointer-events:none}
 </figure>
 
 <article class="prose">
-  <h2>They reach far past the big roads</h2>
-  <p>The suspected sites also spread wide. In all, 816 streets have at least one, counting each borough's part separately, and 420 of those have exactly one. Only 9 of the 2,169 sites have no other site within half a mile.</p>
-
-  <h2>Every site is a school zone</h2>
-  <p>Every ticket behind this map is coded as speeding in a school zone. <a href="https://ny1.com/nyc/all-boroughs/traffic_and_transit/2025/06/30/speed-cameras-to-stay-on-for-another-five-years-in-new-york-city">NY1 put the program at about 2,200 cameras in 750 school zones</a>, close to the 2,169 sites the tickets point to, and <a href="https://nyc.streetsblog.org/2025/06/30/hochul-signs-speed-camera-reauthorization-enforcement-continues-through-2030">state law keeps it running through July 1, 2030</a>.</p>
-  <p>The city places these cameras within a quarter mile of schools; <a href="https://www.nyc.gov/html/dot/downloads/pdf/speed-camera-faq.pdf">NYC DOT notes</a> that a pedestrian struck at 30 mph is twice as likely to be killed as one struck at 25 mph.</p>
+  <h2>The cameras never switch off, and the goal is fewer tickets</h2>
+  <p>Since August 1, 2022, under state law, New York's speed cameras have run <a href="https://www.nyc.gov/html/dot/downloads/pdf/speed-camera-faq.pdf">24 hours a day, seven days a week</a>. They ticket drivers going more than 10 mph over the limit, and the fine is $50. <a href="https://ny1.com/nyc/all-boroughs/traffic_and_transit/2025/06/30/speed-cameras-to-stay-on-for-another-five-years-in-new-york-city">NY1 put the program at about 2,200 cameras in 750 school zones</a>, close to the 2,169 sites the tickets point to, and <a href="https://nyc.streetsblog.org/2025/06/30/hochul-signs-speed-camera-reauthorization-enforcement-continues-through-2030">state law keeps it running through July 1, 2030</a>.</p>
+  <p>DOT notes that a pedestrian struck at 30 mph is twice as likely to be killed as one struck at 25 mph. The department also <a href="https://www.nyc.gov/html/dot/html/pr2025/nyc-dot-speed-cameras.shtml">measures the program by its own tickets</a>: in its 2024 report, it said the average number of daily violations each camera issues had dropped 94 percent.</p>
+  <p>By that yardstick, a camera is working when its count goes down. On North Conduit Avenue at 143rd Road, the count is still about 175 a day.</p>
 </article>
 
 <aside class="aside" aria-label="About Dodger">
@@ -259,9 +273,10 @@ html:not(.js) .hots button{pointer-events:none}
 
 <section class="method" aria-labelledby="method-h">
   <h3 id="method-h">How we made this</h3>
-  <p>We used the NYC Department of Finance's parking and camera violations for fiscal year 2027 (tickets issued June 7 to November 25, 2026), published on NYC Open Data, as of December 23, 2026. We kept school zone speed camera tickets (violation code 36) at locations with at least 10 tickets, read each location's street, cross street and direction, and matched it to the block a car drives on that way toward that corner, using OpenStreetMap streets. A site is one block and one direction of travel, so a camera that tickets both directions counts as two sites; 39 blocks have two. Three locations that matched same-named streets just outside the city were left out. The same tickets point to 814 suspected red light camera sites, not counted here.</p>
-  <p>NYC DOT also uses mobile speed cameras, and a site can reflect one that has since moved. A newly placed camera can be missing until its tickets reach the file, and a camera that wrote fewer than 10 tickets doesn't show up.</p>
-  <p>Land areas are from NYC Department of City Planning borough boundaries, shoreline clipped. Clusters are circles with a half-mile radius centered on a site, ranked by the sites inside, with no two overlapping. Street lengths come from OpenStreetMap, counting a divided road once. Manhattan's 59th and 14th Street lines follow its street grid, which runs about 29 degrees east of north. Dodger is not affiliated with the City of New York.</p>
+  <p>We used the NYC Department of Finance's parking and camera violations for fiscal year 2027 (tickets issued June 7 to November 25, 2026, 172 days), published on NYC Open Data, as of December 23, 2026. Of its 1,673,292 school zone speed camera tickets (violation code 36), we kept those at locations with at least 10 tickets, read each location's street, cross street and direction, and matched it to the block a car drives on that way toward that corner, using OpenStreetMap streets. A site is one block and one direction of travel, so a camera that tickets both directions counts as two sites; 39 blocks have two. Three locations that matched same-named streets just outside the city were left out. The same tickets point to 814 suspected red light camera sites, not counted here.</p>
+  <p>Ticket counts per site add up every spelling of a location that matched the same block. Of all code 36 tickets, 92 percent landed on a mapped site; the rest were at locations we couldn't match to a block, or with fewer than 10 tickets. Tickets per day divide by all 172 days.</p>
+  <p>NYC DOT also uses mobile speed cameras, and a site can reflect one that has since moved, or more than one camera on the same block. A newly placed camera can be missing until its tickets reach the file, and a camera that wrote fewer than 10 tickets doesn't show up.</p>
+  <p>Schools are open public and charter schools in the NYC Department of Education's 2019-2020 school locations, the newest year with coordinates, counted once per building. Neighborhood names follow NYC Department of City Planning's 2020 neighborhood tabulation areas. Land areas are from DCP borough boundaries, shoreline clipped. Clusters are circles with a half-mile radius centered on a site, ranked by the sites inside, with no two overlapping. Street lengths come from OpenStreetMap, counting a divided road once. Manhattan's 59th and 14th Street lines follow its street grid, which runs about 29 degrees east of north. Dodger is not affiliated with the City of New York.</p>
 </section>
 
 <div class="end">
