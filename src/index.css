@@ -1,68 +1,15 @@
-/*
- * Dodger: monochrome and confident on black, with hairlines and round "bullets" for scores, stops and turns in line
- * colors. Brand v0.1: Gabarito, soft corners, Dodger yellow only as the signal (the car, "look here"), never as text on
- * a light ground.
- */
+/* Dodger's app styles. Tokens (every color, size, space, radius, shadow and timing) live in ui/tokens.css; what each
+   shared piece is for is in docs/design-system.md. */
+@import './ui/tokens.css';
+
 :root {
-  color-scheme: dark;
-  /* Brand v0.1 tokens (the brief's tokens.css). The app keeps its dark grounds; these set the signal, type and radii. */
-  --dodger-yellow: #ffd60a;
-  --curb-black: #111111;
-  --sidewalk: #f4f1ea;
-  --meter-ochre: #7a5c00;
-  --font-brand: 'Gabarito', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-  --weight-body: 450;
-  --weight-strong: 700;
-  --weight-headline: 800;
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-pill: 999px;
-  --font: var(--font-brand);
-  /* Color system A, "Signal on slate" (docs/spikes/color-system.md). Slate grounds; periwinkle for links, focus and
-     selection; Dodger yellow only for the car, the route and one call to action; amber for warnings. */
-  --bg: #080d12;
-  --surface: #0f1319;
-  --surface-2: #161b21;
-  --surface-3: #20242b;
-  --line: #31363d;
-  --line-2: #484e55;
-  --text: #f4f7fc;
-  --text-2: #c1c8d0;
-  --text-3: #a8afb7;
-  --go: #f4f7fc; /* the one action that matters */
-  --go-ink: #080d12;
-  --signal: var(--dodger-yellow); /* the brand, the car, the route, "look here" */
-  --signal-ink: #080d12;
-  --link: #b7c4ff;
-  --info: #b7c4ff;
-  --focus: #b7c4ff;
-  --selected: #b7c4ff;
-  --selected-ink: #080d12;
-  --selected-tint: #191d4f;
-  --warning: #eb9a00;
-  --warning-fill: #ffb756; /* a card filled with the warning, with dark text on it */
-  --zone-mid: #b7c4ff; /* the middle walk ring; the rings' class names keep the old green/yellow/red */
-  --green: #50c88b; /* legal */
-  --yellow: var(--dodger-yellow);
-  --orange: var(--warning);
-  --red: #ec6359; /* sweep */
-  --purple: #c198f0; /* metered */
-  /* Parking colors as text: lighter steps that pass contrast on the surfaces. */
-  --legal-text: #7ce0a8;
-  --sweep-text: #ffb0a6;
-  --warning-text: #ffb756;
-  --metered-text: #d7b6ff;
-  --radius: var(--radius-md);
-  --radius-lg: 24px;
   font-family: var(--font);
   font-weight: var(--weight-body);
-  font-size: 16px;
+  font-size: var(--text-base);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   background: var(--bg);
   color: var(--text);
-  --panel: var(--surface);
-  --accent: var(--go);
 }
 html,
 body,
@@ -98,13 +45,13 @@ svg.lucide {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 18px;
-  background: linear-gradient(#000e 0%, #0008 55%, #0000);
+  padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--space-4) var(--space-4);
+  background: linear-gradient(var(--shade-90) 0%, var(--shade-60) 55%, var(--shade-0));
 }
 /* Over the Home, Stats and You pages: a solid strip, so text scrolling up fades out under it instead of meeting the
    wordmark. */
 .topbar.on-page {
-  padding-bottom: 12px;
+  padding-bottom: var(--space-3);
   background: var(--bg);
 }
 .topbar.on-page::after {
@@ -114,7 +61,7 @@ svg.lucide {
   right: 0;
   top: 100%;
   height: 16px;
-  background: linear-gradient(var(--bg), #0000);
+  background: linear-gradient(var(--bg), var(--shade-0));
   pointer-events: none;
 }
 .topbar[hidden] {
@@ -123,10 +70,10 @@ svg.lucide {
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-display);
 }
 .wordmark svg {
   display: block;
@@ -141,21 +88,21 @@ svg.lucide {
   right: 0;
   bottom: 0;
   z-index: 2;
-  padding: 4px 20px calc(env(safe-area-inset-bottom) + 18px);
+  padding: var(--space-1) var(--space-5) calc(env(safe-area-inset-bottom) + var(--space-4));
   background: var(--surface);
   border-top: 1px solid var(--line-2);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: 0 -16px 48px #000;
+  box-shadow: var(--shadow-sheet);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  gap: var(--space-3);
+  transition: transform var(--dur-base) var(--ease-out);
   max-height: 85dvh;
   overflow-y: auto;
   touch-action: pan-y;
 }
 .sheet:not(:has(> .grabber)) {
-  padding-top: 24px;
+  padding-top: var(--space-6);
 }
 .sheet.down {
   overflow: hidden;
@@ -164,7 +111,7 @@ svg.lucide {
   min-height: 0;
   align-self: stretch;
   height: 22px;
-  margin: 0 -20px -4px;
+  margin: 0 calc(var(--space-5) * -1) calc(var(--space-1) * -1);
   padding: 0;
   border: 0;
   background: transparent;
@@ -176,21 +123,21 @@ svg.lucide {
 .grabber span {
   width: 36px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--line-2);
 }
 .sheet h2,
 .tab-page h2 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-title);
   line-height: 1.12;
 }
 .sheet h3 {
-  margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 700;
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--text-2);
@@ -203,20 +150,20 @@ svg.lucide {
 .sheet .label,
 .tab-page .label,
 .eyebrow {
-  margin: 10px 0 -4px;
-  font-size: 15px;
-  font-weight: 600;
+  margin: var(--space-2) 0 calc(var(--space-1) * -1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--text);
 }
 .hint {
   margin: 0;
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .row > * {
   flex: 1;
@@ -225,29 +172,29 @@ svg.lucide {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .divider {
   border-top: 1px solid var(--line);
-  margin: 6px 0 2px;
+  margin: var(--space-1) 0 var(--space-0-5);
 }
 .step-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 /* Buttons: white for the thing to do, quiet gray for the rest. (a.button: a link that looks like one.) */
 a.button,
 button {
   font: inherit;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
   color: inherit;
-  min-height: 48px;
-  padding: 0 18px;
-  font-size: 16px;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
   border-radius: var(--radius);
   border: 1px solid var(--line-2);
   background: var(--surface-2);
@@ -255,11 +202,11 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   transition:
-    transform 0.08s ease,
-    background 0.15s ease,
-    border-color 0.15s ease;
+    transform var(--dur-fast) ease,
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
 }
 a.button {
   text-decoration: none;
@@ -277,19 +224,19 @@ button.primary {
   color: var(--go-ink);
 }
 button.primary.big {
-  min-height: 56px;
-  font-size: 17px;
-  border-radius: 999px;
+  min-height: var(--tap-lg);
+  font-size: var(--text-base);
+  border-radius: var(--radius-pill);
 }
 button.ghost {
-  min-height: 40px;
+  min-height: var(--tap);
   border: none;
   background: transparent;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
 }
 button.ghost.small {
-  min-height: 36px;
-  font-size: 14px;
+  min-height: var(--tap);
+  font-size: var(--text-md);
   color: var(--text-2);
 }
 button.ghost.small:hover {
@@ -303,16 +250,16 @@ button.on {
 /* Segmented control: a periwinkle pill on a dark track. */
 .segmented {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
 .segmented button {
   flex: 1;
-  min-height: 38px;
-  font-size: 15px;
+  min-height: var(--tap);
+  font-size: var(--text-md);
   border: none;
   background: transparent;
   color: var(--text-2);
@@ -326,22 +273,22 @@ button.on {
 
 .choices {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .choice {
   text-align: left;
   display: grid;
   justify-content: stretch;
-  gap: 2px;
-  padding: 10px 14px;
-  font-size: 15px;
+  gap: var(--space-0-5);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-md);
   min-height: 0;
   border-radius: var(--radius-md);
 }
 .choice small {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--text-2);
-  font-weight: 400;
+  font-weight: var(--weight-body);
   letter-spacing: 0;
 }
 .choice.on {
@@ -355,10 +302,10 @@ button.on {
   display: flex;
   /* A scrolling row in a flex column can otherwise shrink to nothing when the sheet runs out of room. */
   flex: none;
-  gap: 6px;
+  gap: var(--space-1);
   overflow-x: auto;
-  margin: 0 -20px;
-  padding: 0 20px;
+  margin: 0 calc(var(--space-5) * -1);
+  padding: 0 var(--space-5);
   scrollbar-width: none;
 }
 .chips::-webkit-scrollbar {
@@ -366,10 +313,10 @@ button.on {
 }
 .day {
   flex: none;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  font-size: 14px;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-md);
 }
 .day.on {
   color: var(--selected-ink);
@@ -387,11 +334,11 @@ button.on {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 56px;
-  padding: 10px 14px 10px 16px;
-  font-size: 15px;
-  font-weight: 600;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -406,7 +353,7 @@ button.on {
 .toggle-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .toggle-text b,
@@ -416,12 +363,12 @@ button.on {
   text-overflow: ellipsis;
 }
 .toggle-text b {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .toggle-text small {
   color: var(--text-2);
-  font-size: 13px;
-  font-weight: 400;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
 }
 /* Checkboxes render as switches: a dark track that fills with the brand yellow, the knob turning black on it. */
 .toggle input {
@@ -433,12 +380,12 @@ button.on {
   width: 46px;
   height: 28px;
   margin: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-3);
   box-shadow: inset 0 0 0 1px var(--line-2);
   transition:
-    background 0.2s,
-    box-shadow 0.2s;
+    background var(--dur-base),
+    box-shadow var(--dur-base);
   cursor: inherit;
 }
 .toggle input::after {
@@ -451,9 +398,9 @@ button.on {
   border-radius: 50%;
   background: var(--text-2);
   transition:
-    transform 0.26s cubic-bezier(0.3, 1.4, 0.5, 1),
-    background 0.2s,
-    width 0.15s;
+    transform var(--dur-base) var(--ease-spring),
+    background var(--dur-base),
+    width var(--dur-fast);
 }
 .toggle input:active::after {
   width: 24px;
@@ -476,30 +423,30 @@ button.on {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
+  gap: var(--space-1);
+  font-size: var(--text-md);
   color: var(--text-2);
 }
 .field input {
   font: inherit;
-  font-size: 16px; /* under 16px, iPhone zooms the page on focus and an installed app stays zoomed */
+  font-size: var(--text-base); /* under 16px, iPhone zooms the page on focus and an installed app stays zoomed */
   color: inherit;
   background: var(--surface-2);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
-  padding: 12px;
+  padding: var(--space-3);
 }
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: 13px;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
   color: var(--text-2);
 }
 .legend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .legend i {
   width: 10px;
@@ -516,10 +463,10 @@ button.on {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.03em;
-  color: #000;
+  font-weight: var(--weight-strong);
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-title);
+  color: var(--black);
   font-variant-numeric: tabular-nums;
 }
 .grade {
@@ -529,7 +476,7 @@ button.on {
 .grade.big {
   width: 46px;
   height: 46px;
-  font-size: 18px;
+  font-size: var(--text-base);
   border-radius: 50%;
   padding: 0;
 }
@@ -539,19 +486,19 @@ button.on {
   height: 26px;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid #000;
-  color: #000;
-  font-size: 12px;
-  font-weight: 700;
+  border: 2px solid var(--black);
+  color: var(--black);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
   display: grid;
   place-items: center;
-  box-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
+  box-shadow: 0 1px 6px var(--shade-60);
 }
 
 /* Map markers. */
 .marker {
   line-height: 0;
-  filter: drop-shadow(0 2px 6px #000);
+  filter: var(--shadow-marker);
 }
 .marker-home,
 .marker-car,
@@ -561,14 +508,14 @@ button.on {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #000;
-  color: #fff;
-  border: 2.5px solid #fff;
+  background: var(--black);
+  color: var(--white);
+  border: 2.5px solid var(--white);
 }
 .marker-car {
   background: var(--signal);
-  color: #000;
-  border-color: #000;
+  color: var(--black);
+  border-color: var(--black);
 }
 .marker-dest {
   background: var(--red);
@@ -584,15 +531,15 @@ button.on {
   background: var(--selected);
   color: var(--selected-ink);
   border: 2.5px dashed var(--selected-ink);
-  box-shadow: 0 0 0 10px rgb(183 196 255 / 0.25);
+  box-shadow: 0 0 0 10px var(--selected-halo);
 }
 .marker-car.active {
   /* No transform here: MapLibre positions markers with it. */
   width: 44px;
   height: 44px;
   box-shadow:
-    0 0 0 3px #fff,
-    0 0 0 10px rgb(252 204 10 / 0.3);
+    0 0 0 3px var(--white),
+    0 0 0 10px var(--signal-halo);
 }
 .marker-me {
   width: 40px;
@@ -601,14 +548,14 @@ button.on {
   place-items: center;
   border-radius: 50%;
   background: var(--signal);
-  border: 2.5px solid #000;
+  border: 2.5px solid var(--black);
   box-shadow:
-    0 0 0 2.5px #fff,
-    0 4px 14px #000a;
+    0 0 0 2.5px var(--white),
+    0 4px 14px var(--shade-60);
 }
 .maplibregl-popup-content {
-  color: #000;
-  font-size: 13px;
+  color: var(--black);
+  font-size: var(--text-sm);
 }
 .maplibregl-ctrl-attrib {
   opacity: 0.5;
@@ -673,34 +620,34 @@ button.on {
 }
 
 .big-line {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
 }
 .big-line small {
-  font-weight: 400;
+  font-weight: var(--weight-body);
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 /* The parked card. */
 .card-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .card-head > div:first-child {
   flex: 1;
   min-width: 0;
 }
 .card-head h2 {
-  margin-bottom: 2px;
+  margin-bottom: var(--space-0-5);
 }
 .card-head .hint {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .icon-btn {
   position: relative;
   width: 42px;
-  height: 42px;
+  height: var(--tap);
   min-height: 0;
   padding: 0;
   border-radius: 50%;
@@ -719,7 +666,7 @@ button.on {
 }
 .facts {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-md);
   display: grid;
   gap: 0;
   border-top: 1px solid var(--line);
@@ -727,8 +674,8 @@ button.on {
 .facts > div {
   display: grid;
   grid-template-columns: 9em 1fr;
-  gap: 8px;
-  padding: 9px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
 }
 .facts dt {
@@ -736,21 +683,21 @@ button.on {
 }
 .facts dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
 }
 .facts small {
-  font-weight: 400;
+  font-weight: var(--weight-body);
   color: var(--text-2);
 }
 .fastest {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 6px;
+  gap: var(--space-1);
+  margin-left: var(--space-1);
   color: var(--signal);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
 }
 /*
  * Stats. Cards are flat fills with a full hairline outline. The stay meter fills with time already parked; the month
@@ -760,10 +707,10 @@ button.on {
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  padding: 16px;
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .stat-card.quiet {
   background: var(--surface);
@@ -775,38 +722,38 @@ button.on {
   margin: 0;
 }
 .stat-street {
-  font-size: 20px;
+  font-size: var(--text-lg);
   font-weight: var(--weight-strong);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-title);
 }
 .stat-big {
-  font-size: 40px;
+  font-size: var(--text-display);
   font-weight: var(--weight-headline);
-  letter-spacing: -0.045em;
+  letter-spacing: var(--tracking-display);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .stat-mid {
-  font-size: 28px;
+  font-size: var(--text-2xl);
   font-weight: var(--weight-strong);
-  letter-spacing: -0.04em;
+  letter-spacing: var(--tracking-display);
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 .stat-pair {
   display: flex;
-  gap: 28px;
+  gap: var(--space-6);
 }
 .stat-meter {
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--surface-3);
   overflow: hidden;
 }
 .stat-meter b {
   display: block;
   height: 100%;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--green);
 }
 .stat-meter.over b {
@@ -815,40 +762,40 @@ button.on {
 .stat-meter-labels {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 .stat-meter-labels .over {
   color: var(--warning-text);
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
 .stat-facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: var(--space-2);
   margin: 0;
 }
 .stat-facts div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .stat-facts dt {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .stat-facts dd {
   margin: 0;
-  font-weight: 700;
-  font-size: 17px;
+  font-weight: var(--weight-strong);
+  font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
 }
 .stat-strip,
 .stat-strip-axis {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 .stat-strip {
   height: 42px;
@@ -858,7 +805,7 @@ button.on {
   position: relative;
   display: block;
   height: 34px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .stat-strip i.parked,
 .stat-strip i.moved {
@@ -878,12 +825,12 @@ button.on {
   width: 2px;
   height: 6px;
   margin-left: -1px;
-  border-radius: 1px;
+  border-radius: var(--radius-xs);
   background: var(--text);
 }
 .stat-strip-axis {
-  margin-top: 4px;
-  font-size: 12px;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -893,20 +840,20 @@ button.on {
 .stat-key {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  font-size: 13px;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
   color: var(--text-2);
 }
 .stat-key span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .stat-key i {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 .stat-key i.parked {
   background: var(--green);
@@ -917,7 +864,7 @@ button.on {
 .stat-key i.notch {
   width: 2px;
   height: 10px;
-  border-radius: 1px;
+  border-radius: var(--radius-xs);
   background: var(--text);
 }
 .stat-rows {
@@ -930,9 +877,9 @@ button.on {
 .stat-rows li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 10px 0;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
 }
 .stat-rows li:first-child {
@@ -950,33 +897,33 @@ button.on {
   gap: 1px;
 }
 .stat-rows span {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .stat-rows small {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .stat-rows b {
-  font-size: 17px;
+  font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 /* A step in the stop list (not driving). */
 .step-count {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
   color: var(--text-2);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
 .sheet h2.step-street {
-  font-size: 28px;
+  font-size: var(--text-2xl);
 }
 .step-block {
-  margin-top: -8px !important;
+  margin-top: calc(var(--space-2) * -1) !important;
   color: var(--text-2);
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 .look {
   font-size: 17px;
@@ -992,13 +939,13 @@ button.on {
   margin: 0 auto;
   width: fit-content;
   z-index: 5;
-  border-radius: 999px;
-  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-4);
   min-height: 42px;
-  background: #fff;
-  color: #000;
+  background: var(--white);
+  color: var(--black);
   border: none;
-  box-shadow: 0 4px 18px #000a;
+  box-shadow: 0 4px 18px var(--shade-60);
 }
 
 /* Driving: a compact card, so the map keeps most of the screen. */
@@ -1006,7 +953,7 @@ button.on {
 .driving {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .driving > p {
   margin: 0 !important;
@@ -1089,8 +1036,8 @@ button.on {
   padding: 0;
   border: none;
   background: none;
-  font-size: 13px;
-  font-weight: 400;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
   letter-spacing: 0;
   color: var(--text-3);
 }
@@ -1099,7 +1046,7 @@ button.on {
 }
 .icon-btn.sm {
   width: 40px;
-  height: 40px;
+  height: var(--tap);
   border: none;
   background: transparent;
   color: var(--text-3);
@@ -1350,7 +1297,7 @@ button.on {
   fill: transparent;
 }
 .zone-handle .dot {
-  stroke: #000;
+  stroke: var(--black);
   stroke-width: 3;
 }
 .zone-handle.green .dot {
@@ -1364,15 +1311,15 @@ button.on {
 }
 .zone-handle.on .dot,
 .zone-handle:focus-visible .dot {
-  stroke: #fff;
+  stroke: var(--white);
 }
 .zone-handle text {
-  fill: #fff;
+  fill: var(--white);
   font-family: var(--font);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   paint-order: stroke;
-  stroke: #000;
+  stroke: var(--black);
   stroke-width: 4px;
   pointer-events: none;
 }
@@ -1384,14 +1331,14 @@ button.on {
 }
 .brushes button {
   white-space: nowrap;
-  padding-inline: 8px;
+  padding-inline: var(--space-2);
 }
 .paint-count {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 16px;
-  row-gap: 4px;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
 }
 .paint-count > :first-child {
   flex-basis: 100%;
@@ -1404,7 +1351,7 @@ button.on {
   position: absolute;
   width: 18px;
   height: 18px;
-  margin: -9px 0 0 -9px;
+  margin: calc(var(--space-2) * -1) 0 0 calc(var(--space-2) * -1);
   border: 3px solid;
   border-radius: 50%;
   pointer-events: none;
@@ -1419,7 +1366,7 @@ button.on {
 }
 
 .sheet.fixed {
-  padding-top: 18px;
+  padding-top: var(--space-4);
 }
 /* Parked: the countdown is the headline. */
 .countdown {
@@ -1432,60 +1379,60 @@ button.on {
 .countdown-big {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 52px;
-  font-weight: 700;
-  letter-spacing: -0.05em;
+  gap: var(--space-1);
+  font-size: var(--text-display-lg);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-display);
   line-height: 1;
-  margin-top: 6px;
+  margin-top: var(--space-1);
   font-variant-numeric: tabular-nums;
 }
 .countdown-big small {
-  font-size: 22px;
-  letter-spacing: -0.02em;
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-title);
   color: var(--text-2);
-  margin-right: 8px;
+  margin-right: var(--space-2);
 }
 .countdown-facts {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
-  gap: 12px 16px;
-  margin: 16px 0 0;
-  padding-top: 14px;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
   border-top: 1px solid var(--line-2);
 }
 .countdown-facts > div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .countdown-facts dt {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
   color: var(--text-2);
 }
 .countdown-facts dd {
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   line-height: 1.3;
 }
 .countdown.late .countdown-big,
 .countdown.late .eyebrow {
-  color: #ff6b63;
+  color: var(--danger);
 }
 /* Scores are read, never tapped: a small flat tag beside the name, unlike the round buttons. */
 .score-tag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-left: 10px;
-  padding: 3px 7px;
-  border-radius: 6px;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--surface-3);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   letter-spacing: 0;
   vertical-align: 4px;
   font-variant-numeric: tabular-nums;
@@ -1498,48 +1445,48 @@ button.on {
 
 .sheet .step-title h2,
 .tab-page .step-title h2 {
-  font-size: 22px;
+  font-size: var(--text-xl);
 }
 .hint.small {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .countdown-facts.flat {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 /* Saving a spot: which side of the street, as two big buttons. Each side has its own rules, so it's asked, not guessed. */
 .side-pick {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .side-ask {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
 }
 .side-pick-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .side-pick-row button {
   min-width: 0;
   min-height: 76px;
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 4px;
+  gap: var(--space-1);
   border-radius: var(--radius-md);
   text-align: left;
   white-space: normal;
 }
 .side-pick-row button b {
-  font-size: 18px;
+  font-size: var(--text-base);
 }
 .side-pick-row button span {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
   line-height: 1.3;
   color: var(--text-2);
 }
@@ -1556,12 +1503,12 @@ button.on {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: var(--space-2);
+  min-height: var(--tap);
   border: 1px dashed var(--line-2);
   border-radius: var(--radius-md);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--text-2);
   cursor: pointer;
 }
@@ -1569,11 +1516,11 @@ button.on {
   display: none;
 }
 .row > button {
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.2;
   white-space: nowrap;
-  padding: 0 12px;
-  gap: 6px;
+  padding: 0 var(--space-3);
+  gap: var(--space-1);
 }
 
 .drive-meta > span:has(svg) {
@@ -1583,15 +1530,15 @@ button.on {
 .callout {
   --tone: var(--text-2);
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   align-items: flex-start;
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--tone) 12%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
 }
 .callout.info {
-  --tone: #3d8bff;
+  --tone: var(--info);
 }
 .callout.good {
   --tone: var(--green);
@@ -1608,7 +1555,7 @@ button.on {
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--tone) 22%, transparent);
   color: var(--tone);
 }
@@ -1617,27 +1564,27 @@ button.on {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-top: 3px;
+  gap: var(--space-0-5);
+  padding-top: var(--space-0-5);
 }
 .callout-title {
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   line-height: 1.3;
 }
 .callout-text {
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--text-2);
 }
 .callout-text a {
   color: var(--text);
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
 .callout-text button.ghost.small {
   min-height: 0;
-  padding: 6px 0 0;
+  padding: var(--space-1) 0 0;
   color: var(--text);
   text-decoration: underline;
 }
@@ -1646,14 +1593,14 @@ button.on {
 .place-search {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .search-field {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 0 6px 0 14px;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-1) 0 var(--space-3);
   background: var(--surface-2);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-md);
@@ -1666,12 +1613,12 @@ button.on {
   flex: 1;
   min-width: 0;
   font: inherit;
-  font-size: 16px; /* 16px keeps iOS from zooming in on focus */
+  font-size: var(--text-base); /* 16px keeps iOS from zooming in on focus */
   color: var(--text);
   background: none;
   border: 0;
   outline: none;
-  padding: 12px 0;
+  padding: var(--space-3) 0;
 }
 .search-field input::placeholder {
   color: var(--text-2);
@@ -1687,14 +1634,14 @@ button.on {
   border: 0;
 }
 .search-field .spin {
-  margin-right: 8px;
+  margin-right: var(--space-2);
 }
 .spin {
   animation: spin 0.8s linear infinite;
 }
 button > .spin {
   vertical-align: -3px;
-  margin-right: 8px;
+  margin-right: var(--space-2);
 }
 @keyframes spin {
   to {
@@ -1704,7 +1651,7 @@ button > .spin {
 .search-results {
   list-style: none;
   margin: 0;
-  padding: 4px;
+  padding: var(--space-1);
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -1713,10 +1660,10 @@ button > .spin {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  min-height: 52px;
-  padding: 8px 10px;
+  min-height: var(--tap-lg);
+  padding: var(--space-2) var(--space-2);
   text-align: left;
   background: none;
   border: 0;
@@ -1734,30 +1681,30 @@ button > .spin {
 }
 .search-results b {
   color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .search-results small {
-  font-size: 13px;
+  font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .search-empty {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
-  padding: 12px 10px;
-  font-size: 14px;
+  padding: var(--space-3) var(--space-2);
+  font-size: var(--text-md);
   line-height: 1.4;
   color: var(--text-2);
 }
 .search-empty svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 .search-field.has-value input::placeholder {
   color: var(--text);
@@ -1765,8 +1712,8 @@ button > .spin {
 .near-hint {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
 }
 
 /* Where the route begins, until you're on it: a black ring with a yellow core, under the car. */
@@ -1775,7 +1722,7 @@ button > .spin {
   height: 18px;
   border-radius: 50%;
   background: var(--signal);
-  border: 4px solid #000;
+  border: 4px solid var(--black);
   box-shadow: 0 0 0 2px var(--signal);
   z-index: 0;
 }
@@ -1810,7 +1757,7 @@ button > .spin {
 }
 .topbar,
 .maplibregl-ctrl-bottom-right {
-  transition: opacity 0.3s;
+  transition: opacity var(--dur-base);
 }
 /* Back to a route already built: what's under the review goes at once, and the review is simply there. */
 .app.reveal-instant .sheet,
@@ -1833,15 +1780,15 @@ button > .spin {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 18px 20px calc(env(safe-area-inset-bottom) + 22px);
-  background: #0b0b0bf2;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) calc(env(safe-area-inset-bottom) + var(--space-5));
+  background: var(--shade-90);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: 0 -16px 48px #000;
+  box-shadow: var(--shadow-sheet);
   animation: reveal-up 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-  transition: transform 0.45s cubic-bezier(0.5, 0, 0.75, 0);
+  transition: transform var(--dur-slow) cubic-bezier(0.5, 0, 0.75, 0);
 }
 .reveal.leaving .reveal-card {
   transform: translateY(calc(100% + 40px));
@@ -1854,33 +1801,33 @@ button > .spin {
 .reveal-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .reveal-head b {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
 }
 .reveal-head span,
 .reveal-close {
   margin-left: auto;
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .reveal-bar {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  gap: var(--space-1);
 }
 .reveal-bar i {
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: linear-gradient(90deg, var(--selected) calc(var(--k) * 100%), var(--surface-3) 0);
 }
 .reveal-step {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   min-height: 48px;
   animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
@@ -1903,20 +1850,20 @@ button > .spin {
 .reveal-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .reveal-text b {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-title);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .reveal-text span {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -1939,21 +1886,21 @@ button > .spin {
 }
 .reveal.review .reveal-card {
   pointer-events: auto;
-  gap: 14px;
+  gap: var(--space-3);
 }
 .reveal-payoff {
-  margin: -4px 0 0;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  margin: calc(var(--space-1) * -1) 0 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
 }
 .reveal-payoff + .reveal-summary {
-  margin-top: -8px;
+  margin-top: calc(var(--space-2) * -1);
 }
 .reveal-summary {
-  margin: -4px 0 0;
+  margin: calc(var(--space-1) * -1) 0 0;
   color: var(--text-2);
-  font-size: 15px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
 /* A row that scrolls freely sideways and runs off both edges of the card. */
@@ -1965,20 +1912,20 @@ button > .spin {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 24px 24px calc(env(safe-area-inset-bottom) + 24px);
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-6));
   text-align: center;
   background: var(--bg);
   animation: lap-fade 0.2s ease-out;
 }
 .wait-car h2 {
-  margin: 28px 0 0;
-  font-size: 28px;
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-2xl);
   font-weight: var(--weight-headline);
 }
 .wait-car p {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--text-base);
   color: var(--text-2);
 }
 .wait-car .wait-car-away {
@@ -2001,11 +1948,11 @@ button > .spin {
   height: 76px;
   border-radius: 50%;
   background: var(--signal);
-  color: #000;
+  color: var(--black);
 }
 .wait-car-radar i {
   position: absolute;
-  inset: 42px;
+  inset: var(--space-10);
   border-radius: 50%;
   border: 2px solid var(--signal);
   animation: wait-car-ping 2.4s ease-out infinite;
@@ -2046,15 +1993,15 @@ button > .spin {
 .reveal-changes {
   display: flex;
   flex: none;
-  gap: 8px;
-  margin: 0 -20px;
-  padding: 0 20px;
+  gap: var(--space-2);
+  margin: 0 calc(var(--space-5) * -1);
+  padding: 0 var(--space-5);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  -webkit-mask-image: linear-gradient(to right, var(--black) calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, var(--black) calc(100% - 56px), transparent);
 }
 .reveal-changes::after {
   /* WebKit drops a scroll container's end padding; a spacer does the same job. */
@@ -2071,14 +2018,14 @@ button > .spin {
   min-height: 36px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 13px 0 11px;
-  border-radius: 999px;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) 0 var(--space-3);
+  border-radius: var(--radius-pill);
   border: 1px solid var(--line-2);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   letter-spacing: 0;
   animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
@@ -2105,10 +2052,10 @@ button > .spin {
 .view-switch {
   display: flex;
   flex: none;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 999px;
-  background: #141414e6;
+  padding: var(--space-0-5);
+  gap: var(--space-0-5);
+  border-radius: var(--radius-pill);
+  background: var(--shade-90);
   border: 1px solid var(--line-2);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -2116,23 +2063,23 @@ button > .spin {
 .view-switch button {
   min-width: 46px;
   min-height: 30px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--text-2);
   font: 700 13px var(--font);
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
 .view-switch button[aria-checked='true'] {
   background: var(--selected);
   color: var(--selected-ink);
 }
 .view-switch.compact {
-  margin-right: 4px;
-  padding: 2px;
+  margin-right: var(--space-1);
+  padding: var(--space-0-5);
   background: var(--surface-2);
   border: 0;
   backdrop-filter: none;
@@ -2141,19 +2088,19 @@ button > .spin {
 .view-switch.compact button {
   min-width: 40px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-2);
 }
 
 /* Victory Lap: the drive replayed after saving a spot (src/ui/VictoryLap.tsx), in a card over the page. */
 .lap-note {
   max-width: 340px;
-  padding: 24px 20px 20px;
+  padding: var(--space-6) var(--space-5) var(--space-5);
   text-align: center;
 }
 .lap-note-check {
   width: 48px;
   height: 48px;
-  margin: 0 auto 14px;
+  margin: 0 auto var(--space-3);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -2162,32 +2109,32 @@ button > .spin {
 }
 .lap-note h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--text-xl);
 }
 .lap-note .hint {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
 }
 .lap-note-facts {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 8px;
-  margin: 18px 0 16px;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-4);
   text-align: left;
 }
 .lap-note-facts div {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 .lap-note-facts dt {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .lap-note-facts dd {
-  margin: 2px 0 0;
+  margin: var(--space-0-5) 0 0;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .lap-note .primary {
   width: 100%;
@@ -2198,8 +2145,8 @@ button > .spin {
   z-index: 60;
   display: grid;
   place-items: center;
-  padding: calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 16px);
-  background: #000000a6;
+  padding: calc(env(safe-area-inset-top) + var(--space-4)) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-4));
+  background: var(--shade-60);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   animation: lap-fade 0.25s ease-out;
@@ -2212,7 +2159,7 @@ button > .spin {
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--line-2);
-  box-shadow: 0 24px 60px #000c;
+  box-shadow: 0 24px 60px var(--shade-75);
   animation: lap-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.1);
 }
 @keyframes lap-fade {
@@ -2229,8 +2176,8 @@ button > .spin {
 .lap-top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 18px 14px 0 20px;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) 0 var(--space-5);
 }
 .lap-top .lap-title {
   flex: 1;
@@ -2255,17 +2202,17 @@ button > .spin {
   }
 }
 .lap-title {
-  font-size: 20px;
-  font-weight: 800;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-headline);
   color: var(--text);
 }
 .lap-count {
   color: var(--text-2);
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 .lap-count b {
   color: var(--legal-text);
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
 }
 .lap-canvas {
@@ -2290,8 +2237,8 @@ button > .spin {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 64px 20px 20px;
-  background: linear-gradient(#0b0b0b00, var(--surface) 52px);
+  padding: var(--space-12) var(--space-5) var(--space-5);
+  background: linear-gradient(var(--shade-0), var(--surface) 52px);
   visibility: hidden;
 }
 .lap-body.in {
@@ -2318,14 +2265,14 @@ button > .spin {
 .lap-hero {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
 }
 .lap-hero h2 {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--text-xl);
 }
 .lap-hero .hint {
-  margin: 2px 0 0;
+  margin: var(--space-0-5) 0 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2359,7 +2306,7 @@ button > .spin {
   stroke-linecap: round;
 }
 .lap-score b {
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
 }
 .lap-facts {
@@ -2367,31 +2314,31 @@ button > .spin {
   grid-auto-flow: column;
   grid-template-columns: 1.45fr;
   grid-auto-columns: 1fr;
-  gap: 8px;
-  margin: 16px 0 12px;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
 }
 .lap-facts div {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
+  gap: var(--space-0-5);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 .lap-facts b {
-  font-size: 15px;
+  font-size: var(--text-md);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .lap-facts span {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .lap-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .lap-actions button {
   display: inline-flex;
@@ -2406,18 +2353,18 @@ button > .spin {
 .lap-actions .lap-share.wide {
   width: auto;
   flex: 0 1 auto;
-  padding: 0 14px;
-  gap: 8px;
+  padding: 0 var(--space-3);
+  gap: var(--space-2);
   white-space: nowrap;
 }
 .lap-actions .lap-share.making {
-  background: linear-gradient(90deg, #ffd60a33 var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
+  background: linear-gradient(90deg, var(--signal-halo) var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
 }
 .lap-actions .lap-share.ready {
   background: var(--signal);
   border-color: var(--signal);
-  color: #000;
-  font-weight: 700;
+  color: var(--black);
+  font-weight: var(--weight-strong);
   animation: lap-bump 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.4);
 }
 
@@ -2430,20 +2377,20 @@ button > .spin {
 .install-gate {
   display: grid;
   place-items: end center;
-  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  padding: var(--space-6) var(--space-5) calc(var(--space-6) + env(safe-area-inset-bottom));
   background: var(--bg);
 }
 .install-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
   max-width: 440px;
   width: 100%;
 }
 .install-card h1 {
-  font-size: 32px;
+  font-size: var(--text-3xl);
   line-height: 1.05;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-title);
   margin: 0;
 }
 .install-card p {
@@ -2460,13 +2407,13 @@ button > .spin {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .install-steps li {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
   border-radius: var(--radius);
   background: var(--surface-2);
   line-height: 1.35;
@@ -2496,7 +2443,7 @@ button > .spin {
 .channels {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .channels h3 {
   margin: 0;
@@ -2507,17 +2454,17 @@ button > .spin {
 .install-more summary {
   cursor: pointer;
   color: var(--text-2);
-  font-size: 14px;
-  font-weight: 700;
-  padding: 6px 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  padding: var(--space-1) 0;
 }
 .install-more[open] summary {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 .saved-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .saved-head h2 {
   margin: 0;
@@ -2533,26 +2480,26 @@ button.ghost.small.lap-teaser {
 .report-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   color: var(--text-2);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   text-decoration: none;
-  min-height: 36px;
+  min-height: var(--tap);
 }
 .calendar-buttons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .calendar-pick a,
 .calendar-pick button {
   flex: 1;
   display: grid;
   place-items: center;
-  min-height: 44px;
-  font-size: 15px;
-  font-weight: 600;
+  min-height: var(--tap);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   text-decoration: none;
   border: none;
   border-radius: var(--radius-sm);
@@ -2561,8 +2508,8 @@ button.ghost.small.lap-teaser {
 }
 .calendar-pick a:active,
 .calendar-pick button:active {
-  background: #fff;
-  color: #000;
+  background: var(--white);
+  color: var(--black);
 }
 
 /* Location ask: the in-product moment before the system prompt. */
@@ -2573,8 +2520,8 @@ button.ghost.small.lap-teaser {
   display: grid;
   align-items: end;
   justify-items: center;
-  padding: 16px 12px calc(env(safe-area-inset-bottom) + 12px);
-  background: #0009;
+  padding: var(--space-4) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-3));
+  background: var(--shade-60);
   animation: lap-fade 0.2s ease-out;
 }
 .ask-card {
@@ -2582,16 +2529,16 @@ button.ghost.small.lap-teaser {
   max-width: 420px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 22px 20px 12px;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-5) var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--line-2);
-  box-shadow: 0 24px 60px #000c;
+  box-shadow: 0 24px 60px var(--shade-75);
 }
 .ask-card h2 {
-  margin: 4px 0 0;
-  font-size: 22px;
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xl);
 }
 .ask-card p {
   margin: 0;
@@ -2628,19 +2575,19 @@ button.ghost.small.lap-teaser {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   max-width: 420px;
   width: 100%;
   min-height: 52px;
-  padding: 12px 14px 12px 16px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
   border-radius: var(--radius);
   background: var(--surface-3);
   border: 1px solid var(--line-2);
-  box-shadow: 0 16px 40px #000c;
+  box-shadow: 0 16px 40px var(--shade-75);
   color: var(--text);
   font: inherit;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   line-height: 1.3;
   text-align: left;
   animation: toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -2654,7 +2601,7 @@ button.ghost.small.lap-teaser {
 }
 .toast-text .sep {
   color: var(--text-3);
-  margin: 0 2px;
+  margin: 0 var(--space-0-5);
 }
 .toast-text .good {
   color: var(--green);
@@ -2722,14 +2669,14 @@ body:has(.tabbar) .toast.leaving {
 
 /* Reminders panel. Section titles are sentence case, at reading size (no small uppercase labels). */
 .section-title {
-  margin: 4px 0 -6px;
-  font-size: 15px;
-  font-weight: 700;
+  margin: var(--space-1) 0 calc(var(--space-1) * -1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--text);
 }
 button.ghost.small.danger {
   align-self: center;
-  color: #ff8a84;
+  color: var(--sweep-text);
 }
 
 /* The reminders ask after Save spot: full screen, like the install moment. */
@@ -2745,14 +2692,14 @@ button.ghost.small.danger {
 }
 .reminder-ask .install-card > .hint.small {
   text-align: center;
-  margin-top: -8px;
+  margin-top: calc(var(--space-2) * -1);
 }
 .install-card .ask-saved {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--text);
 }
 .ask-saved svg {
@@ -2776,13 +2723,13 @@ button.ghost.small.danger {
 .privacy-cards {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .privacy-card {
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  transition: border-color 0.2s ease;
+  transition: border-color var(--dur-base) ease;
 }
 .privacy-card.open {
   border-color: var(--line-2);
@@ -2790,10 +2737,10 @@ button.ghost.small.danger {
 .privacy-card-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 72px;
-  padding: 14px 14px 14px 14px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -2820,22 +2767,22 @@ button.ghost.small.danger {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-0-5);
 }
 .privacy-card-text b {
-  font-size: 16px;
+  font-size: var(--text-base);
   font-weight: var(--weight-strong);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-tight);
 }
 .privacy-card-text small {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.35;
 }
 .privacy-chevron {
   flex: none;
   color: var(--text-2);
-  transition: transform 0.25s ease;
+  transition: transform var(--dur-base) ease;
 }
 .privacy-card.open .privacy-chevron {
   transform: rotate(180deg);
@@ -2843,9 +2790,9 @@ button.ghost.small.danger {
 .privacy-details {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin: 0 14px;
-  padding: 14px 0 16px 54px;
+  gap: var(--space-3);
+  margin: 0 var(--space-3);
+  padding: var(--space-3) 0 var(--space-4) var(--space-12);
   list-style: none;
   border-top: 1px solid var(--line);
   animation: privacy-open 0.25s ease;
@@ -2853,14 +2800,14 @@ button.ghost.small.danger {
 .privacy-details li {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 14px;
+  gap: var(--space-0-5);
+  font-size: var(--text-md);
   line-height: 1.45;
   color: var(--text-2);
 }
 .privacy-details b {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: var(--weight-strong);
 }
 @keyframes privacy-open {
@@ -2880,8 +2827,8 @@ button.ghost.small.danger {
 .privacy-id {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   border: 1px dashed var(--line-2);
 }
@@ -2889,21 +2836,21 @@ button.ghost.small.danger {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .privacy-id-text {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 .privacy-id-text b {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: var(--weight-strong);
 }
 .privacy-id code {
-  font-size: 11px;
-  letter-spacing: -0.02em;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-title);
   color: var(--text-2);
   word-break: break-all;
 }
@@ -2911,11 +2858,11 @@ button.ghost.small.danger {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .privacy-id p {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 .privacy-id a {
@@ -2924,7 +2871,7 @@ button.ghost.small.danger {
 .sheet .privacy-updated,
 .tab-page .privacy-updated {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 /* A button that reads as a link inside a line of text. */
 button.text-link {
@@ -2947,8 +2894,8 @@ button.text-link {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 68px) 20px calc(var(--tabbar-h, env(safe-area-inset-bottom)) + 12px);
+  gap: var(--space-3);
+  padding: calc(env(safe-area-inset-top) + var(--space-12)) var(--space-5) calc(var(--tabbar-h, env(safe-area-inset-bottom)) + var(--space-3));
   background: var(--bg);
   overflow-y: auto;
 }
@@ -2966,23 +2913,23 @@ button.text-link {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: calc(env(safe-area-inset-top) + 68px) 20px calc(var(--tabbar-h, env(safe-area-inset-bottom)) + 20px);
+  gap: var(--space-3);
+  padding: calc(env(safe-area-inset-top) + var(--space-12)) var(--space-5) calc(var(--tabbar-h, env(safe-area-inset-bottom)) + var(--space-5));
   background: var(--bg);
   overflow-y: auto;
 }
 .page-title {
-  margin: 12px 0 4px;
-  font-size: 34px;
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-3xl);
   font-weight: var(--weight-headline);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--tracking-title);
   line-height: 1.05;
 }
 .tab-page h3 {
-  margin: 10px 0 0;
-  font-size: 18px;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-base);
   font-weight: var(--weight-strong);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--tracking-tight);
 }
 
 /*
@@ -3000,7 +2947,7 @@ button.text-link {
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  padding: 4px 12px max(env(safe-area-inset-bottom), 6px);
+  padding: var(--space-1) var(--space-3) max(env(safe-area-inset-bottom), var(--space-1));
   background: var(--bg);
 }
 .tabbar::before {
@@ -3010,21 +2957,21 @@ button.text-link {
   right: 0;
   bottom: 100%;
   height: 24px;
-  background: linear-gradient(#0000, var(--bg));
+  background: linear-gradient(var(--shade-0), var(--bg));
   pointer-events: none;
 }
 .tabbar button {
-  min-height: 56px;
+  min-height: var(--tap-lg);
   padding: 0;
   border: 0;
   background: none;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--text-3);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
   letter-spacing: 0;
-  transition: color 0.15s ease;
+  transition: color var(--dur-fast) ease;
 }
 .tabbar button[aria-current='page'] {
   color: var(--link);
@@ -3034,24 +2981,24 @@ button.text-link {
   outline-offset: -4px;
 }
 .home-page h2 {
-  margin: 12px 0 0;
-  font-size: 28px;
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-2xl);
   font-weight: var(--weight-headline);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--tracking-title);
   line-height: 1.1;
 }
 .home-title {
-  margin: 16px 0 0;
-  font-size: 34px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-3xl);
   font-weight: var(--weight-headline);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--tracking-title);
   line-height: 1.05;
 }
 /* Not parked: the Welcome map fades into the page, so Home isn't a blank screen, and two lines say what each button does. */
 .home-cover {
   position: relative;
   height: 150px;
-  margin: calc(-12px - 8px) -20px -40px;
+  margin: calc(calc(var(--space-3) * -1) - var(--space-2)) calc(var(--space-5) * -1) calc(var(--space-10) * -1);
   overflow: hidden;
 }
 .home-cover img {
@@ -3065,26 +3012,26 @@ button.text-link {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0) 20%, var(--bg) 100%);
+  background: linear-gradient(to bottom, var(--shade-0) 20%, var(--bg) 100%);
 }
 .home-cover + .home-title {
   position: relative;
 }
 .home-how {
   list-style: none;
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
 }
 .home-how li {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--space-3);
   align-items: center;
   color: var(--text-2);
-  font-size: 16px;
+  font-size: var(--text-base);
   line-height: 1.35;
 }
 .home-how b {
@@ -3093,12 +3040,12 @@ button.text-link {
 .home-how .fr-ic {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 .home-sub {
   margin: 0;
   color: var(--text-2);
-  font-size: 17px;
+  font-size: var(--text-base);
   line-height: 1.45;
 }
 .home-grow {
@@ -3108,28 +3055,28 @@ button.text-link {
 .home-buttons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .home-buttons button.big {
-  min-height: 56px;
-  font-size: 17px;
+  min-height: var(--tap-lg);
+  font-size: var(--text-base);
   border-radius: var(--radius-pill);
 }
 .home-buttons button.ghost {
-  min-height: 48px;
+  min-height: var(--tap);
   color: var(--link);
 }
 button.primary.signal {
   background: var(--signal);
   border-color: var(--signal);
-  color: #000;
+  color: var(--black);
 }
 .home-foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-top: -4px;
+  gap: var(--space-2);
+  margin-top: calc(var(--space-1) * -1);
 }
 .home-foot .lap-teaser {
   align-self: auto;
@@ -3139,35 +3086,35 @@ button.primary.signal {
 .move-hero {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 20px;
+  gap: var(--space-1);
+  padding: var(--space-5);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
 }
 .move-label {
-  font-size: 18px;
+  font-size: var(--text-base);
   font-weight: var(--weight-strong);
   color: var(--text-2);
 }
 .move-big {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--space-1);
   white-space: nowrap;
-  font-size: 44px;
+  font-size: var(--text-display);
   font-weight: var(--weight-headline);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--tracking-title);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .move-big small {
-  font-size: 22px;
+  font-size: var(--text-xl);
   color: var(--text-2);
 }
 .move-hero p {
-  margin: 2px 0 0;
+  margin: var(--space-0-5) 0 0;
   color: var(--text-2);
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 .move-hero p small {
   font-size: inherit;
@@ -3187,10 +3134,10 @@ button.primary.signal {
 .move-hero.due .move-label,
 .move-hero.due p,
 .move-hero.due .move-big small {
-  color: #000b;
+  color: var(--shade-75);
 }
 .move-hero.late {
-  background: #2a0b0a;
+  background: var(--danger-tint);
 }
 .move-hero.late .move-big {
   color: var(--red);
@@ -3203,10 +3150,10 @@ button.primary.signal {
 /* Reminders on Home: one line that says whether they'll come, and opens Reminders. */
 .home-line {
   justify-content: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   min-height: 64px;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   text-align: left;
   border-color: var(--line);
 }
@@ -3224,10 +3171,10 @@ button.primary.signal {
   gap: 1px;
 }
 .home-line-text b {
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 .home-line-text span {
-  font-size: 14px;
+  font-size: var(--text-md);
   font-weight: var(--weight-body);
   color: var(--text-2);
 }
@@ -3236,11 +3183,11 @@ button.primary.signal {
 }
 .home-line-pill {
   flex: none;
-  padding: 6px 12px;
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--go);
   color: var(--go-ink);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 /* The car: a small map of the block, the street and the next sweep (tap for the full map), then what to do about it. */
@@ -3266,12 +3213,12 @@ button.primary.signal {
 .spot-card-actions {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 4px 12px 8px;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) var(--space-2);
 }
 .spot-card-actions button.big {
-  min-height: 56px;
-  font-size: 17px;
+  min-height: var(--tap-lg);
+  font-size: var(--text-base);
   border-radius: var(--radius-pill);
 }
 .spot-card-more {
@@ -3282,7 +3229,7 @@ button.primary.signal {
 }
 .spot-card-more button.ghost {
   color: var(--text-2);
-  padding: 0 8px;
+  padding: 0 var(--space-2);
 }
 .spot-map {
   grid-column: 1 / -1;
@@ -3300,9 +3247,9 @@ button.primary.signal {
 .spot-card-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 0 14px 16px;
-  font-size: 14px;
+  gap: var(--space-0-5);
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  font-size: var(--text-md);
   font-weight: var(--weight-body);
   color: var(--text-2);
 }
@@ -3313,14 +3260,14 @@ button.primary.signal {
   color: var(--text);
 }
 .spot-card-title b {
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 .spot-card-title .score-tag {
-  margin-left: 8px;
+  margin-left: var(--space-2);
   vertical-align: 0;
 }
 .spot-card-main > svg.lucide {
-  margin-right: 16px;
+  margin-right: var(--space-4);
   color: var(--text-3);
 }
 
@@ -3328,15 +3275,15 @@ button.primary.signal {
 .report-reasons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .report-reason {
   min-height: 48px;
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   justify-content: flex-start;
   text-align: left;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
   color: var(--text);
   background: transparent;
   border: 1px solid var(--line-2);
@@ -3349,9 +3296,9 @@ button.primary.signal {
 }
 .report-note {
   width: 100%;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-3);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-base);
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line-2);
@@ -3361,7 +3308,7 @@ button.primary.signal {
 .report-error {
   color: var(--red);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 
 /* Matt's Note tool (NoteTool.tsx): his phone only. Small, and never covers the screen being noted. */
@@ -3383,7 +3330,7 @@ button.primary.signal {
   place-items: center;
   width: 34px;
   min-height: 0;
-  height: 42px;
+  height: var(--tap);
   padding: 0;
   border: none;
   background: transparent;
@@ -3397,20 +3344,20 @@ button.primary.signal {
   left: 8px;
   right: 8px;
   z-index: 90;
-  margin-bottom: calc(env(safe-area-inset-bottom) + 8px);
+  margin-bottom: calc(env(safe-area-inset-bottom) + var(--space-2));
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
+  gap: var(--space-2);
+  padding: var(--space-2);
   border-radius: var(--radius-md);
   border: 1px solid var(--signal);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
-  box-shadow: 0 12px 40px #000c;
+  box-shadow: 0 12px 40px var(--shade-75);
 }
 .note-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .note-row.actions {
   justify-content: space-between;
@@ -3421,7 +3368,7 @@ button.primary.signal {
   place-items: center;
   width: 30px;
   height: 52px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--line-2);
   overflow: hidden;
   background: var(--surface-2);
@@ -3448,9 +3395,9 @@ button.primary.signal {
   flex: 1;
   min-width: 0;
   max-height: 96px;
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--text-base);
   line-height: 1.3;
   field-sizing: content;
   color: var(--text);
@@ -3475,7 +3422,7 @@ button.primary.signal {
 }
 .note-icon.live {
   background: var(--red);
-  color: #000;
+  color: var(--black);
   animation: note-pulse 1.2s ease-in-out infinite;
 }
 @keyframes note-pulse {
@@ -3489,25 +3436,25 @@ button.primary.signal {
   right: -2px;
   min-width: 16px;
   height: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-style: normal;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
   line-height: 16px;
   background: var(--signal);
-  color: #000;
+  color: var(--black);
 }
 .note-cancel,
 .note-send {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: none;
   border-radius: var(--radius-pill);
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .note-cancel {
   background: transparent;
@@ -3522,7 +3469,7 @@ button.primary.signal {
 }
 .note-failed {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--red);
 }
 
@@ -3531,7 +3478,7 @@ button.primary.signal {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .park-check .hint {
   margin: 0;
@@ -3539,12 +3486,12 @@ button.primary.signal {
 
 /* Send feedback (FeedbackSheet.tsx): the screenshot picked from Photos, shown small before sending. */
 .feedback-add {
-  gap: 6px;
+  gap: var(--space-1);
 }
 .feedback-shot {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .feedback-shot img {
   width: 56px;
@@ -3584,17 +3531,17 @@ button.primary.signal {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 0.92);
-  padding: calc(env(safe-area-inset-top) + 56px) 12px calc(env(safe-area-inset-bottom) + 16px);
+  background: var(--shade-90);
+  padding: calc(env(safe-area-inset-top) + var(--space-12)) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-4));
 }
 .sign-photo img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .sign-photo .hint {
-  color: #fff;
+  color: var(--white);
 }
 .sign-photo-close {
   position: absolute;
@@ -3603,8 +3550,8 @@ button.primary.signal {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.15);
-  color: #fff;
+  background: var(--white-wash);
+  color: var(--white);
   display: grid;
   place-items: center;
 }
@@ -3613,7 +3560,7 @@ button.primary.signal {
 }
 .spot-card-more .sign-photo-btn {
   min-width: 44px;
-  min-height: 44px;
+  min-height: var(--tap);
 }
 .spot-card-more button.ghost svg {
   vertical-align: -2px;
@@ -3623,14 +3570,14 @@ button.primary.signal {
 .account-confirm {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--space-3);
+  padding: var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 .account-confirm h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--text-base);
 }
 .account-confirm p {
   margin: 0;
@@ -3640,17 +3587,17 @@ button.primary.signal {
   align-self: center;
 }
 button.primary.danger {
-  background: #e5484d;
-  border-color: #e5484d;
-  color: #fff;
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--white);
 }
 
 /* Sign-in code: one real input stretched over six drawn boxes (CodeBoxes.tsx). */
 .code-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 15px;
+  gap: var(--space-2);
+  font-size: var(--text-md);
   color: var(--text-2);
 }
 .code-boxes {
@@ -3668,7 +3615,7 @@ button.primary.danger {
   background: transparent;
   color: transparent;
   caret-color: transparent;
-  font-size: 16px; /* under 16px, iPhone zooms the page on focus */
+  font-size: var(--text-base); /* under 16px, iPhone zooms the page on focus */
   outline: none;
   z-index: 1;
   -webkit-text-fill-color: transparent;
@@ -3678,7 +3625,7 @@ button.primary.danger {
 }
 .code-row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .code-box {
   flex: 1 1 0;
@@ -3687,13 +3634,13 @@ button.primary.danger {
   height: 60px;
   display: grid;
   place-items: center;
-  font-size: 28px;
-  font-weight: 650;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
   color: var(--text);
   background: var(--surface-2);
   /* 3:1 or more against the card, so empty boxes read as fields. */
-  border: 1.5px solid #767d85;
+  border: 1.5px solid var(--text-3);
   border-radius: var(--radius-sm);
 }
 .code-box.filled {
@@ -3732,11 +3679,11 @@ button.primary.danger {
 
 /* iPhone install steps with a spot saved in the browser, signed out: Sign in first sits in the note (DODGER-219). */
 .carry-over {
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
 }
 .carry-over .callout-text button {
   display: flex;
-  margin-top: 10px;
-  min-height: 40px;
-  font-size: 15px;
+  margin-top: var(--space-2);
+  min-height: var(--tap);
+  font-size: var(--text-md);
 }
