@@ -1,5 +1,7 @@
 import { MapPin, MapPinOff } from 'lucide-react'
 import { useParking } from '../store/parking.ts'
+import { AskDialog } from './Ask.tsx'
+import { Button } from './Button.tsx'
 import { answerLocationAsk, useLocationAsk } from './location.ts'
 import { browser, browserName, isAndroid, isIOS, isStandalone } from './platform.ts'
 
@@ -74,23 +76,25 @@ export function LocationAsk() {
       : ask.reason === 'follow'
         ? 'Not now'
         : 'I’ll pick it on the map'
-  const Icon = ask.denied ? MapPinOff : MapPin
   return (
-    <div className="ask-backdrop" role="dialog" aria-modal="true" aria-labelledby="location-ask-title">
-      <div className="ask-card">
-        <span className={`ask-icon${ask.denied ? ' off' : ''}`} aria-hidden>
-          <Icon size={22} strokeWidth={2.2} />
-        </span>
-        <h2 id="location-ask-title">{ask.denied ? 'Location is off for Dodger' : copy.title}</h2>
-        {ask.denied ? <TurnBackOn /> : <p>{copy.body}</p>}
-        {!ask.denied && <p className="hint">Used only while Dodger is open. Not stored on our servers.</p>}
-        <button className="primary big" onClick={() => answerLocationAsk(true)}>
-          {ask.denied ? 'Try again' : 'Use my location'}
-        </button>
-        <button className="ghost small" onClick={() => answerLocationAsk(false)}>
-          {skip}
-        </button>
-      </div>
-    </div>
+    <AskDialog
+      icon={ask.denied ? MapPinOff : MapPin}
+      tone={ask.denied ? 'off' : 'go'}
+      title={ask.denied ? 'Location is off for Dodger' : copy.title}
+      titleId="location-ask-title"
+      actions={
+        <>
+          <Button variant="primary" size="lg" onClick={() => answerLocationAsk(true)}>
+            {ask.denied ? 'Try again' : 'Use my location'}
+          </Button>
+          <Button variant="quiet" onClick={() => answerLocationAsk(false)}>
+            {skip}
+          </Button>
+        </>
+      }
+    >
+      {ask.denied ? <TurnBackOn /> : <p>{copy.body}</p>}
+      {!ask.denied && <p className="hint">Used only while Dodger is open. Not stored on our servers.</p>}
+    </AskDialog>
   )
 }

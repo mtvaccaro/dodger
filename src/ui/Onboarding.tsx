@@ -1,4 +1,4 @@
-import { BellRing, ChevronRight, LocateFixed, LocateOff, Map as MapIcon, Route, Signpost, WifiOff } from 'lucide-react'
+import { BellRing, LocateFixed, LocateOff, Map as MapIcon, Route, Signpost, WifiOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
 import type { Dataset } from '../engine/types.ts'
@@ -7,6 +7,8 @@ import { useParking, type ParkedCar } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { accountsAvailable } from './account.ts'
 import { track } from './analytics.ts'
+import { Button } from './Button.tsx'
+import { OptionRow } from './List.tsx'
 import { blockFaceGeoJSON, curbCompass, ensureSpot, streetsPending } from './dataset.ts'
 import { AndroidInstall, InstallGate } from './InstallGate.tsx'
 import { geoPermission, locate } from './location.ts'
@@ -18,6 +20,7 @@ import { canPromptInstall, inAppBrowser, installSkipped, isIOS, isStandalone } f
 import { PlaceSearch } from './PlaceSearch.tsx'
 import { PrivacyNote } from './PrivacyNote.tsx'
 import { Callout } from './Callout.tsx'
+import { INK } from './colors.ts'
 import { ReminderAsk } from './ReminderAsk.tsx'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
 import { SavedToastText } from './SavedToast.tsx'
@@ -144,7 +147,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
       ds && step === 'pick'
         ? blockFaceGeoJSON(ds, (id) =>
             // The others drawn clearly enough to aim a tap at; the picked one in white.
-            id === spot.faceId ? { color: '#ffffff', width: 3 } : { color: PICKABLE, width: 1.5, opacity: 0.55 },
+            id === spot.faceId ? { color: INK.white, width: 3 } : { color: PICKABLE, width: 1.5, opacity: 0.55 },
           )
         : undefined,
     [ds, step, spot.faceId],
@@ -220,7 +223,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
         <div className={`fr-page ${privacy ? '' : 'fr-welcome'}`}>
           {privacy ? (
             <div className="fr-privacy">
-              <PrivacyNote onBack={() => setPrivacy(false)} backLabel="Back" />
+              <PrivacyNote onBack={() => setPrivacy(false)} />
             </div>
           ) : (
             <>
@@ -261,13 +264,13 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
               )}
               <p className="hint small fr-fine">
                 Your GPS track stays on this phone.{' '}
-                <button className="text-link" onClick={() => setPrivacy(true)}>
+                <Button variant="link" onClick={() => setPrivacy(true)}>
                   What Dodger stores
-                </button>
+                </Button>
               </p>
-              <button className="primary big" onClick={() => go(needsGate() ? 'install' : 'car')}>
+              <Button variant="primary" size="lg" onClick={() => go(needsGate() ? 'install' : 'car')}>
                 Get started
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -285,9 +288,9 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
           </div>
           <div className="fr-grow" />
           <AndroidInstall surface="onboarding" onDone={() => finish()} />
-          <button className="ghost small" onClick={() => finish('skipped')}>
+          <Button variant="quiet" onClick={() => finish('skipped')}>
             Not now
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -309,28 +312,12 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             <h1>Where’s your car?</h1>
             <p>Dodger reads that block’s signs and tells you when to move.</p>
           </div>
-          <button className="fr-opt" onClick={useLocation}>
-            <span className="fr-ic">
-              <LocateFixed size={20} />
-            </span>
-            <span className="fr-opt-text">
-              <b>Use my location</b>
-            </span>
-            <ChevronRight size={18} />
-          </button>
-          <button className="fr-opt" onClick={() => void pickOnMap()}>
-            <span className="fr-ic">
-              <MapIcon size={20} />
-            </span>
-            <span className="fr-opt-text">
-              <b>Pick it on the map</b>
-            </span>
-            <ChevronRight size={18} />
-          </button>
+          <OptionRow icon={LocateFixed} title="Use my location" onClick={useLocation} />
+          <OptionRow icon={MapIcon} title="Pick it on the map" onClick={() => void pickOnMap()} />
           <div className="fr-grow" />
           <p className="hint small">Dodger finds your block on this phone.</p>
-          <button
-            className="ghost small"
+          <Button
+            variant="quiet"
             onClick={() => {
               stepsDone.current++
               track('walkthrough_step_completed', {
@@ -342,7 +329,7 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
             }}
           >
             I’m not parked right now
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="sheet">

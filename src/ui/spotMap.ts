@@ -48,7 +48,7 @@ const EDGE = 28
 const M_PER_LNG = 84_300
 const M_PER_LAT = 110_540
 
-export const LABEL_SIZE = 11
+export const LABEL_SIZE = 12 // --text-xs, the smallest text Dodger draws
 export const HOME_LABEL_SIZE = 12
 /** Gabarito runs a little over half its size per character. */
 const CHAR_W = 0.56

@@ -1,13 +1,15 @@
 import { Callout } from './Callout.tsx'
 import { Bell, BellOff, Camera, ChevronRight, CircleAlert, Flag, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { band, fmtScore } from '../engine/grade.ts'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
 import { rulesAt } from '../engine/stretch.ts'
 import type { BlockFace, Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
-import { BRAND, SCORE_COLOR } from './colors.ts'
-import { blockSpan, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
+import { BRAND } from './colors.ts'
+import { Button } from './Button.tsx'
+import { ScoreBadge } from './ScoreBadge.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
+import { blockSpan, durationParts, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -72,16 +74,33 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     if (pushStatus() !== 'on') scheduleInApp(remindersFor(car))
   }, [car])
 
+  // The car stays in view while Dodger asks about it.
+  const carMap =
+    ds && face ? (
+      <div className="spot-card">
+        <SpotMap
+          ds={ds}
+          face={face}
+          at={car.at}
+          home={home}
+          walkText={walkMinutes != null && Number.isFinite(walkMinutes) ? fmtWalk(walkMinutes) : 'Home'}
+          color={BRAND.unknown}
+          dashed={false}
+        />
+      </div>
+    ) : null
+
   if (movedAsk && !asking)
     return (
       <>
         <h2>Did you move the car?</h2>
         <p className="hint">{movedWhy(movedAsk, car.street ?? face?.name ?? null, car.deadline, new Date(now))}</p>
-        <div className="row">
-          <button onClick={() => answerCarMoved(false)}>It’s still there</button>
-          <button className="primary" onClick={() => setAsking(true)}>
+        {carMap}
+        <div className="stack">
+          <Button variant="primary" size="lg" onClick={() => setAsking(true)}>
             Moved the car
-          </button>
+          </Button>
+          <Button onClick={() => answerCarMoved(false)}>It’s still there</Button>
         </div>
         <p className="hint small">Moved the car stops this spot’s reminders.</p>
       </>
@@ -95,16 +114,14 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   if (asking)
     return (
       <>
-        <h2>Did you get a ticket?</h2>
-        <div className="row">
-          <button onClick={() => leave(true)}>Yes, ticketed</button>
-          <button className="primary" onClick={() => leave(false)}>
+        <ScreenHeader title="Did you get a ticket?" onBack={() => setAsking(false)} />
+        {carMap}
+        <div className="stack">
+          <Button variant="primary" size="lg" onClick={() => leave(false)}>
             No ticket
-          </button>
+          </Button>
+          <Button onClick={() => leave(true)}>Yes, ticketed</Button>
         </div>
-        <button className="ghost small" onClick={() => setAsking(false)}>
-          Back
-        </button>
       </>
     )
 
@@ -203,12 +220,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             </b>
             {/* A label, not a control: flat, small, square-cornered. */}
             {/* No move time means no stay to score. */}
-            {car.score != null && !noRules && (
-              <span className="score-tag" title="Spot score">
-                <i style={{ background: SCORE_COLOR[band(car.score)] }} />
-                {fmtScore(car.score)}
-              </span>
-            )}
+            {car.score != null && !noRules && <ScoreBadge score={car.score} />}
           </span>
           <span>
             {(face && blockSpan(face)) || 'Parked'}
@@ -222,26 +234,21 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       </button>
       <div className="spot-card-actions">
         {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
-        <button className={urgent ? 'primary big signal' : 'primary big'} onClick={onFind} disabled={busy}>
+        <Button variant="primary" tone={urgent ? 'signal' : 'default'} size="lg" onClick={onFind} disabled={busy}>
           {busy ? 'Planning…' : 'Find a spot'}
-        </button>
+        </Button>
         <div className="spot-card-more">
-          <button className="ghost" onClick={() => setAsking(true)}>
+          <Button variant="quiet" onClick={() => setAsking(true)}>
             Moved the car
-          </button>
+          </Button>
           {car.hasPhoto && (
-            <button
-              className="ghost sign-photo-btn"
-              aria-label="Sign photo"
-              title="Sign photo"
-              onClick={() => setShowPhoto(true)}
-            >
+            <Button variant="icon" aria-label="Sign photo" title="Sign photo" onClick={() => setShowPhoto(true)}>
               <Camera size={18} />
-            </button>
+            </Button>
           )}
-          <button className="ghost report-link" onClick={() => setReporting(true)}>
-            <Flag size={14} /> This looks wrong
-          </button>
+          <Button variant="quiet" onClick={() => setReporting(true)}>
+            <Flag size={16} /> This looks wrong
+          </Button>
         </div>
         {showPhoto && <SignPhoto carId={car.id} onClose={() => setShowPhoto(false)} />}
       </div>
@@ -330,28 +337,15 @@ function skippedWhy(skipped: { start: Date; reason: string }[]) {
 
 /** "5d 11h" with the units set small, so the numbers carry the line. */
 function Runway({ hours }: { hours: number }) {
-  const h = Math.max(0, hours)
-  const d = Math.floor(h / 24)
-  const r = Math.round(h % 24)
-  if (h < 1)
-    return (
-      <>
-        {Math.max(1, Math.round(h * 60))}
-        <small>min</small>
-      </>
-    )
-  return d > 0 ? (
-    <>
-      {d}
-      <small>d</small>
-      {r}
-      <small>h</small>
-    </>
-  ) : (
-    <>
-      {Math.round(h)}
-      <small>h</small>
-    </>
+  return (
+    <span className="duration">
+      {durationParts(hours).map(([n, u]) => (
+        <span key={u}>
+          {n}
+          <small>{u}</small>
+        </span>
+      ))}
+    </span>
   )
 }
 

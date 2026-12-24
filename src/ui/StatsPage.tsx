@@ -14,6 +14,8 @@ import { computeStats } from '../engine/stats.ts'
 import { nyInstant } from '../engine/time.ts'
 import { useParking, type ParkedCar } from '../store/parking.ts'
 import { track } from './analytics.ts'
+import { Button } from './Button.tsx'
+import { setTab } from './tabs.ts'
 import { fmtPast, fmtStay, fmtWhen, shortStreet } from './format.ts'
 
 /**
@@ -52,6 +54,9 @@ export function StatsPage() {
         <section className="stat-card quiet">
           <h3>Your record starts with a saved spot</h3>
           <p className="hint">Save where you parked on Home.</p>
+          <Button variant="primary" onClick={() => setTab('home')}>
+            Go to Home
+          </Button>
         </section>
       ) : (
         <>
@@ -149,10 +154,6 @@ function StayCard({ car, now }: { car: ParkedCar; now: Date }) {
         )}
       </div>
       <dl className="stat-facts">
-        <div>
-          <dt>Good for</dt>
-          <dd>{s.totalHours == null ? '45+ days' : fmtStay(s.totalHours)}</dd>
-        </div>
         <div>
           <dt>Walk home</dt>
           <dd>{Math.max(1, Math.round(car.walkMinutes))} min</dd>

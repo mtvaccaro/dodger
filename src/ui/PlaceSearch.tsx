@@ -1,5 +1,6 @@
 import { Building2, CircleAlert, Loader2, MapPin, Search, Signpost, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from './Button.tsx'
 import { crossStreets, datasetBounds, matchCrossStreets, type Place } from '../engine/places.ts'
 import { searchOnline } from './geocode.ts'
 import { useDataset } from './useDataset.ts'
@@ -91,9 +92,9 @@ export function PlaceSearch({ placeholder, onPick, value, autoFocus }: Props) {
         {busy && q.length >= 3 ? (
           <Loader2 size={16} className="spin" aria-label="Searching" />
         ) : text ? (
-          <button className="icon-btn clear" aria-label="Clear" onClick={() => setText('')}>
-            <X size={16} />
-          </button>
+          <Button variant="icon" className="clear" aria-label="Clear" onClick={() => setText('')}>
+            <X size={18} />
+          </Button>
         ) : null}
       </label>
       {open && q.length >= 2 && (

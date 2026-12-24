@@ -29,11 +29,11 @@ export function YouPage({ car }: { car: ParkedCar | null }) {
   return (
     <main className="tab-page" key={screen + status}>
       {screen === 'alerts' ? (
-        <AlertsPanel car={car} onBack={() => setScreen('main')} backLabel="Back" />
+        <AlertsPanel car={car} onBack={() => setScreen('main')} from="you" />
       ) : screen === 'account' && status !== 'signed-out' ? (
         <AccountPanel onBack={() => setScreen('main')} onSignIn={() => setScreen('signin')} />
       ) : screen === 'privacy' ? (
-        <PrivacyNote onBack={() => setScreen('main')} backLabel="Back" />
+        <PrivacyNote onBack={() => setScreen('main')} />
       ) : (
         <SettingsPanel
           onReminders={() => setScreen('alerts')}

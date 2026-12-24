@@ -1,6 +1,9 @@
 import { Check, ChevronDown, Copy, Server, Share2, Smartphone, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { usePrefs } from '../store/prefs.ts'
+import { Button } from './Button.tsx'
+import { List, SwitchRow } from './List.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { track } from './analytics.ts'
 import { deviceId } from './device.ts'
 import {
@@ -20,16 +23,11 @@ const ICONS: Record<PrivacyCard['id'], LucideIcon> = { phone: Smartphone, server
  * Where Dodger keeps your data today (text in privacyText.ts): three cards that open one at a time for the details,
  * the switch for sending sign photos, then the device ID for deletion requests. From Settings and the home step of onboarding.
  */
-export function PrivacyNote({ onBack, backLabel = 'Done' }: { onBack: () => void; backLabel?: string }) {
+export function PrivacyNote({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<PrivacyCard['id'] | null>(null)
   return (
     <>
-      <div className="step-title">
-        <h2>{PRIVACY_HEADLINE}</h2>
-        <button className="ghost small" onClick={onBack}>
-          {backLabel}
-        </button>
-      </div>
+      <ScreenHeader title={PRIVACY_HEADLINE} onBack={onBack} />
       <p className="hint">{PRIVACY_LEAD}</p>
       <div className="privacy-cards">
         {PRIVACY_CARDS.map((c) => (
@@ -76,22 +74,17 @@ function Card({ card, open, onToggle }: { card: PrivacyCard; open: boolean; onTo
 function SignPhotoSwitch() {
   const on = usePrefs((s) => s.signPhotoShare)
   return (
-    <div className="toggle-group">
-      <label className="toggle">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => {
-            usePrefs.getState().set({ signPhotoShare: e.target.checked })
-            track('sign_photo_share_changed', { on: e.target.checked, surface: 'privacy' })
-          }}
-        />
-        <span className="toggle-text">
-          <b>Send sign photos to Dodger</b>
-          <small>{on ? 'From Save spot, to check our sign data' : 'Photos stay on this phone'}</small>
-        </span>
-      </label>
-    </div>
+    <List>
+      <SwitchRow
+        title="Send sign photos to Dodger"
+        sub={on ? 'From Save spot, to check our sign data' : 'Photos stay on this phone'}
+        checked={on}
+        onChange={(v) => {
+          usePrefs.getState().set({ signPhotoShare: v })
+          track('sign_photo_share_changed', { on: v, surface: 'privacy' })
+        }}
+      />
+    </List>
   )
 }
 
@@ -113,10 +106,10 @@ function DeviceIdCard() {
           <b>{PRIVACY_ID_TITLE}</b>
           <code className="mp-mask">{id}</code>
         </span>
-        <button className="ghost small" onClick={copy} aria-label={copied ? 'Device ID copied' : 'Copy device ID'}>
+        <Button variant="quiet" onClick={copy} aria-label={copied ? 'Device ID copied' : 'Copy device ID'}>
           {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
           {copied ? 'Copied' : 'Copy'}
-        </button>
+        </Button>
       </div>
       <p>
         {before}

@@ -1,5 +1,6 @@
 import { CarFront, Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Button } from './Button.tsx'
 import { createPortal } from 'react-dom'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import { addFix, isDrivingSpeed, type TrackFix } from '../engine/reroute.ts'
@@ -77,9 +78,9 @@ export function WaitForCar({
         {arrived ? '' : minutes == null ? 'Finding you…' : `About ${minutes} min away`}
       </p>
       {!arrived && (
-        <button className="ghost wait-car-cancel" onClick={onCancel}>
+        <Button variant="secondary" size="lg" className="wait-car-cancel" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       )}
     </div>,
     document.body,

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BRAND, SCORE_COLOR } from '../src/ui/colors.ts'
+import { BRAND, INK, MUTED, SCORE_COLOR, ZONE_COLOR } from '../src/ui/colors.ts'
 
 const root = join(import.meta.dirname, '..')
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
@@ -108,7 +108,7 @@ function checkPairs(name: string, get: (k: string) => string, pairs: [string, st
   })
 }
 
-checkPairs('app text and controls (src/index.css)', rootTokens(read('src/index.css')), [
+checkPairs('app text and controls (src/ui/tokens.css)', rootTokens(read('src/ui/tokens.css')), [
   ['text', 'bg', 'body'],
   ['text', 'surface-2', 'body'],
   ['text-2', 'bg', 'content'],
@@ -126,7 +126,11 @@ checkPairs('app text and controls (src/index.css)', rootTokens(read('src/index.c
   ['sweep-text', 'surface-2', 'content'],
   ['warning-text', 'surface-2', 'content'],
   ['metered-text', 'surface-2', 'content'],
-  ['signal-ink', 'warning-fill', 'content'], // the due move card: a large time and bold labels
+  ['warning-text', 'warning-tint', 'large'], // the due move card: the time, large
+  ['text-2', 'warning-tint', 'content'],
+  ['sweep-text', 'danger-tint', 'large'], // the late move card
+  ['text-2', 'danger-tint', 'content'],
+  ['legal-text', 'legal-tint', 'content'], // the Spot saved callout
   ['green', 'surface-2', 'ui'],
   ['red', 'surface-2', 'ui'],
   ['purple', 'surface-2', 'ui'],
@@ -154,7 +158,8 @@ checkPairs('landing page (site/index.html)', rootTokens(read('site/index.html'))
 checkPairs('The Curb, help and privacy (site/curb/curb.css)', rootTokens(read('site/curb/curb.css')), sitePairs)
 
 describe('map colors (src/ui/colors.ts)', () => {
-  const surface = rootTokens(read('src/index.css'))('surface-2')
+  const tokens = rootTokens(read('src/ui/tokens.css'))
+  const surface = tokens('surface-2')
   const lines = {
     legal: BRAND.legal,
     sweep: BRAND.sweep,
@@ -185,15 +190,15 @@ describe('map colors (src/ui/colors.ts)', () => {
     expect(dE(BRAND.warning, BRAND.sweep)).toBeGreaterThanOrEqual(15)
   })
 
-  // Score chips (.grade): the number in a round chip filled with its band's color. Bold 16px numerals: WCAG AA for
-  // normal text, and APCA Lc 45. APCA asks Lc 60 of 16px bold; the mid-scale fills reach 45 to 59 with black, and no
-  // ink does better on all of them, so 45 is the floor that catches a real regression.
+  // Score badges (ScoreBadge.tsx, and the drive's .grade): the number on a pill filled with its band's color. Bold
+  // numerals: WCAG AA for normal text, and APCA Lc 45. APCA asks Lc 60 of 16px bold; the mid-scale fills reach 45 to 59
+  // with black, and no ink does better on all of them, so 45 is the floor that catches a real regression.
   const chipInk = (() => {
     const css = read('src/index.css')
-    const rule = css.slice(css.indexOf('\n.grade {'), css.indexOf('}', css.indexOf('\n.grade {')))
-    const m = rule.match(/\n\s*color:\s*(#[0-9a-f]{3,8})\s*;/i)
-    if (!m) throw new Error('.grade has no hex text color')
-    return m[1]
+    const rule = css.slice(css.indexOf('\n.score-badge {'), css.indexOf('}', css.indexOf('\n.score-badge {')))
+    const m = rule.match(/\n\s*color:\s*var\(--([\w-]+)\)\s*;/)
+    if (!m) throw new Error('.score-badge has no token text color')
+    return tokens(m[1])
   })()
   it.each(Object.entries(SCORE_COLOR))('score %s chip text reads on its fill', (_, fill) => {
     expect(wcag(chipInk, fill), 'WCAG 2 ratio').toBeGreaterThanOrEqual(4.5)
@@ -204,5 +209,26 @@ describe('map colors (src/ui/colors.ts)', () => {
     expect(Object.values(SCORE_COLOR).map((c) => c.toLowerCase())).not.toContain(BRAND.yellow.toLowerCase())
     expect(lum(SCORE_COLOR[9])).toBeGreaterThan(lum(SCORE_COLOR[8]))
     expect(lum(SCORE_COLOR[8])).toBeGreaterThan(lum(SCORE_COLOR[7]))
+  })
+})
+
+// The map, canvas and 3D code can't read CSS variables, so colors.ts repeats the colors it shares with tokens.css.
+describe('colors.ts mirrors tokens.css', () => {
+  const tokens = rootTokens(read('src/ui/tokens.css'))
+  const same: [string, string, string][] = [
+    ['BRAND.yellow', BRAND.yellow, 'dodger-yellow'],
+    ['BRAND.black', BRAND.black, 'curb-black'],
+    ['BRAND.legal', BRAND.legal, 'green'],
+    ['BRAND.sweep', BRAND.sweep, 'red'],
+    ['BRAND.purple', BRAND.purple, 'purple'],
+    ['BRAND.warning', BRAND.warning, 'warning'],
+    ['ZONE_COLOR.yellow', ZONE_COLOR.yellow, 'zone-mid'],
+    ['MUTED', MUTED, 'surface-3'],
+    ['SCORE_COLOR[9]', SCORE_COLOR[9], 'legal-text'],
+    ['INK.bg', INK.bg, 'bg'],
+    ['INK.line2', INK.line2, 'line-2'],
+  ]
+  it.each(same)('%s is --%s', (_, js, token) => {
+    expect(js.toLowerCase()).toBe(tokens(token).toLowerCase())
   })
 })

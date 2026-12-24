@@ -1,4 +1,7 @@
-import { ChevronLeft, ChevronRight, House, LocateFixed } from 'lucide-react'
+import { House, LocateFixed } from 'lucide-react'
+import { Button } from './Button.tsx'
+import { OptionRow } from './List.tsx'
+import { BackButton } from './ScreenHeader.tsx'
 import type * as maplibregl from 'maplibre-gl'
 import { useEffect, useMemo, useState } from 'react'
 import type { LngLat } from '../engine/geo.ts'
@@ -91,33 +94,12 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
     return (
       <div className={`app first-run${overlay ? ' fr-overlay' : ''}`}>
         <div className="fr-page fr-where">
-          <button className="fr-back" aria-label="Back" onClick={onBack}>
-            <ChevronLeft size={20} />
-          </button>
+          <BackButton onClick={onBack} />
           <div className="fr-head">
             <h1>Park near where?</h1>
           </div>
-          <button className="fr-opt" onClick={() => setPhase('home')}>
-            <span className="fr-ic">
-              <House size={20} />
-            </span>
-            <span className="fr-opt-text">
-              <b>Home</b>
-              <span>Saved for next time</span>
-            </span>
-            <ChevronRight size={18} />
-          </button>
-          {onHere && (
-            <button className="fr-opt" onClick={onHere}>
-              <span className="fr-ic">
-                <LocateFixed size={20} />
-              </span>
-              <span className="fr-opt-text">
-                <b>Where I am now</b>
-              </span>
-              <ChevronRight size={18} />
-            </button>
-          )}
+          <OptionRow icon={House} title="Home" sub="Saved for next time" onClick={() => setPhase('home')} />
+          {onHere && <OptionRow icon={LocateFixed} title="Where I am now" onClick={onHere} />}
           {onSomewhere && <PlaceSearch placeholder="Somewhere else" onPick={onSomewhere} />}
         </div>
       </div>
@@ -143,13 +125,10 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
       {map && home && table && (
         <ZoneEditor map={map} home={home} zones={zones} table={table} onChange={setZones} readOnly={!adjusting} />
       )}
-      <button
-        className="fr-back on-map"
-        aria-label="Back"
+      <BackButton
+        onMap
         onClick={() => (adjusting ? setAdjusting(false) : start === 'where' ? setPhase('where') : onBack())}
-      >
-        <ChevronLeft size={20} />
-      </button>
+      />
       <div className="sheet">
         {adjusting ? (
           <>
@@ -166,9 +145,9 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                 <i style={{ background: ZONE_COLOR.red }} />≤ {zones.red} min
               </span>
             </div>
-            <button className="primary big" onClick={() => setAdjusting(false)}>
+            <Button variant="primary" size="lg" onClick={() => setAdjusting(false)}>
               Done
-            </button>
+            </Button>
           </>
         ) : (
           <>
@@ -184,13 +163,14 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
             {home ? (
               <div className="fr-walk">
                 <b id="walk-q">How long a walk home is OK?</b>
-                <div className="fr-chips" role="radiogroup" aria-labelledby="walk-q">
+                <div className="segmented" role="radiogroup" aria-labelledby="walk-q">
                   {WALK_CHOICES.map((m) => (
                     <button
                       key={m}
+                      type="button"
                       role="radio"
                       aria-checked={picked === m}
-                      className={picked === m ? 'picked' : ''}
+                      className={picked === m ? 'on' : ''}
                       onClick={() => setZones(zonesForWalk(m))}
                     >
                       {m} min
@@ -203,9 +183,9 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
                   ) : (
                     <>
                       {picked == null ? `Your rings: ${zones.green}, ${zones.yellow} and ${zones.red} min. ` : ''}
-                      <button className="text-link" onClick={() => setAdjusting(true)}>
+                      <Button variant="link" onClick={() => setAdjusting(true)}>
                         Adjust the walk rings on the map
-                      </button>
+                      </Button>
                     </>
                   )}
                 </p>
@@ -213,9 +193,9 @@ export function HomeSetup({ start, overlay, doneLabel, onDone, onBack, onHere, o
             ) : (
               <p className="hint small">Or tap the map.</p>
             )}
-            <button className="primary big" disabled={!home} onClick={save}>
+            <Button variant="primary" size="lg" disabled={!home} onClick={save}>
               {doneLabel}
-            </button>
+            </Button>
           </>
         )}
       </div>

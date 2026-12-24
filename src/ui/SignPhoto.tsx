@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Button } from './Button.tsx'
 import { createPortal } from 'react-dom'
 import { photoFor, useParking } from '../store/parking.ts'
 
@@ -30,9 +31,9 @@ export function SignPhoto({ carId, onClose }: { carId: string; onClose: () => vo
   // On the page itself, over the tab bar and wordmark, not inside the card.
   return createPortal(
     <div className="ask-backdrop sign-photo" role="dialog" aria-modal="true" aria-label="Sign photo" onClick={onClose}>
-      <button className="sign-photo-close" aria-label="Close" onClick={onClose}>
-        <X size={22} />
-      </button>
+      <Button variant="icon" className="sign-photo-close" aria-label="Close" onClick={onClose}>
+        <X size={24} />
+      </Button>
       {url && <img src={url} alt="The parking sign where you parked" onClick={(e) => e.stopPropagation()} />}
       {missing && <p className="hint">This photo isn’t on this phone anymore.</p>}
     </div>,

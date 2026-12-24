@@ -1,4 +1,7 @@
 import { Callout } from './Callout.tsx'
+import { Button } from './Button.tsx'
+import { List, SwitchRow } from './List.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { CircleAlert, MapPin } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { nyDay, nyInstant } from '../engine/time.ts'
@@ -76,14 +79,7 @@ export function FindSpot({
 
   return (
     <>
-      <div className="step-title">
-        <h2>Route options</h2>
-        {onBack && (
-          <button className="ghost small" onClick={onBack}>
-            Back
-          </button>
-        )}
-      </div>
+      <ScreenHeader title="Route options" onBack={onBack} />
       <p className="label">Park near</p>
       <div className="segmented" role="radiogroup" aria-label="Park near">
         {(
@@ -152,18 +148,18 @@ export function FindSpot({
           </label>
         </div>
       )}
-      <div className="toggle-group">
-        <label className="toggle">
-          <input type="checkbox" checked={metered} onChange={(e) => setMetered(e.target.checked)} />
-          <span className="toggle-text">
-            <b>I'm OK with meters</b>
-            <small>Free spots still come first</small>
-          </span>
-        </label>
+      <List>
+        <SwitchRow
+          title="I'm OK with meters"
+          sub="Free spots still come first"
+          checked={metered}
+          onChange={setMetered}
+        />
         {children}
-      </div>
-      <button
-        className="primary big"
+      </List>
+      <Button
+        variant="primary"
+        size="lg"
         disabled={busy || disabled || (nearMode === 'other' && !near)}
         onClick={() =>
           onPlan({
@@ -177,7 +173,7 @@ export function FindSpot({
         }
       >
         {busy ? 'Planning…' : 'Find a spot'}
-      </button>
+      </Button>
       {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
     </>
   )

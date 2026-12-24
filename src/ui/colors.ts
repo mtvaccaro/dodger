@@ -31,6 +31,18 @@ export const ZONE_COLOR: Record<Zone, string> = {
 }
 export const MUTED = '#20242B'
 
+/** The UI's neutrals, for map and canvas code that draws next to the app's own surfaces (tokens.css). */
+export const INK = {
+  bg: '#080D12',
+  line2: '#484E55',
+  white: '#FFFFFF',
+  black: '#000000',
+} as const
+
+/** A hex color with alpha, for canvas and map paint: alpha('#FFD60A', 0.5) → 'rgba(255,214,10,0.5)'. */
+export const alpha = (hex: string, a: number) =>
+  `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`
+
 /**
  * Colors by score band (see engine/grade.ts band): one green that gets brighter as the spot stays legal longer, then
  * amber and red for the short ones. Yellow stays off this scale so it only ever means the route and the car.

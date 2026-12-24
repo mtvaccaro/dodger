@@ -1,0 +1,141 @@
+/*
+ * Dodger design tokens. Every color, type size, weight, space, radius, shadow and timing in the app's CSS comes from
+ * here; components never write a raw value. What each piece is for: docs/design-system.md. The map and canvas code
+ * can't read CSS variables, so src/ui/colors.ts mirrors the colors (tests/colorSystem.test.ts keeps the two in step).
+ *
+ * Brand v0.2: monochrome and confident on black, Gabarito, Dodger yellow only as the signal (the car, the route, the
+ * one action that can't wait), never as text on a light ground.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Brand */
+  --dodger-yellow: #ffd60a;
+  --curb-black: #111111;
+  --sidewalk: #f4f1ea;
+  --meter-ochre: #7a5c00;
+
+  /* Grounds, from the page up. Each step up is one level of elevation; nothing uses a top-edge highlight. */
+  --bg: #080d12;
+  --surface: #0f1319;
+  --surface-2: #161b21;
+  --surface-3: #20242b;
+  --line: #31363d;
+  --line-2: #484e55;
+
+  /* Text, strongest first. All three pass 4.5:1 on every surface. */
+  --text: #f4f7fc;
+  --text-2: #c1c8d0;
+  --text-3: #a8afb7;
+
+  /* Roles */
+  --go: #f4f7fc; /* the one action that matters: a white pill */
+  --go-ink: #080d12;
+  --signal: var(--dodger-yellow); /* the car, the route, "look here", Find a spot once the move time is near */
+  --signal-ink: #080d12;
+  --link: #b7c4ff;
+  --info: #b7c4ff;
+  --focus: #b7c4ff;
+  --selected: #b7c4ff;
+  --selected-ink: #080d12;
+  --selected-tint: #191d4f;
+  --warning: #eb9a00;
+  --warning-fill: #ffb756;
+  --danger: #ec6359;
+
+  /* Parking states */
+  --green: #50c88b; /* legal */
+  --yellow: var(--dodger-yellow);
+  --orange: var(--warning);
+  --red: var(--danger); /* sweep */
+  --purple: #c198f0; /* metered */
+  --zone-mid: #b7c4ff;
+  /* The same states as text: lighter steps that pass contrast on the surfaces. */
+  --legal-text: #7ce0a8;
+  --sweep-text: #ffb0a6;
+  --warning-text: #ffb756;
+  --metered-text: #d7b6ff;
+  /* Tinted grounds for callouts and the late time card. */
+  --legal-tint: #0f2a1d;
+  --warning-tint: #2a1f08;
+  --danger-tint: #2a0b0a;
+  --info-tint: var(--selected-tint);
+
+  /* Pure black and white, for map markers and anything drawn over the map's own colors. */
+  --black: #000;
+  --white: #fff;
+  /* Black at a strength, for fades, scrims and shadows. */
+  --shade-90: rgb(0 0 0 / 0.9);
+  --shade-75: rgb(0 0 0 / 0.75);
+  --shade-60: rgb(0 0 0 / 0.6);
+  --shade-30: rgb(0 0 0 / 0.3);
+  --shade-0: rgb(0 0 0 / 0);
+  --signal-halo: rgb(255 214 10 / 0.3);
+  --selected-halo: rgb(183 196 255 / 0.25);
+  --white-wash: rgb(255 255 255 / 0.15);
+
+  /* Type: Gabarito at three weights and ten sizes. Pick the role, not the pixel. */
+  --font-brand: 'Gabarito', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font: var(--font-brand);
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --weight-body: 450;
+  --weight-strong: 700;
+  --weight-headline: 800;
+  --text-xs: 12px; /* map labels, axis ticks: the floor */
+  --text-sm: 13px; /* footnotes, captions, secondary lines in rows */
+  --text-md: 15px; /* secondary body, row titles, hints */
+  --text-base: 16px; /* body and buttons (16 also keeps iPhone from zooming inputs) */
+  --text-lg: 20px; /* card titles, street names */
+  --text-xl: 24px; /* sheet and panel titles */
+  --text-2xl: 28px; /* screen titles in asks */
+  --text-3xl: 34px; /* page titles, the key figure in a card */
+  --text-display: 44px; /* the move time */
+  --text-display-lg: 52px; /* the drive's distance to the next turn */
+  --tracking-display: -0.04em;
+  --tracking-title: -0.03em;
+  --tracking-tight: -0.01em;
+  --leading-tight: 1.1;
+  --leading-snug: 1.25;
+  --leading-body: 1.4;
+
+  /* Space: a 4 px grid. */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --page-x: var(--space-5); /* side padding of every page and sheet */
+
+  /* Radius */
+  --radius-xs: 4px; /* bars, notches, the grabber */
+  --radius-sm: 10px; /* inputs, chips inside cards, small tiles */
+  --radius-md: 16px; /* cards, rows, groups */
+  --radius-lg: 24px; /* sheets */
+  --radius-pill: 999px; /* buttons, chips, badges */
+  --radius: var(--radius-md);
+
+  /* Elevation: how far something sits above the page. */
+  --shadow-1: 0 2px 8px var(--shade-60); /* markers, small floating chips */
+  --shadow-2: 0 8px 24px var(--shade-60); /* toasts, popovers */
+  --shadow-sheet: 0 -16px 48px var(--black); /* sheets over the map */
+  --shadow-marker: drop-shadow(0 2px 6px var(--black));
+
+  /* Motion */
+  --dur-fast: 0.12s; /* presses, color changes */
+  --dur-base: 0.24s; /* sheets, toggles, cards */
+  --dur-slow: 0.4s; /* screen changes */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --press-scale: 0.97;
+
+  /* Touch */
+  --tap: 48px; /* the smallest thing a finger presses */
+  --tap-lg: 56px; /* primary actions, and every control while driving */
+  --icon-sm: 18px;
+  --icon-md: 22px;
+}
