@@ -6,7 +6,7 @@ Dodger's app is built from a small set of tokens and components. Use them instea
 
 - No raw values in components or screen CSS. Colors, type sizes, weights, spacing, radii, shadows and timings come from `src/ui/tokens.css`.
 - One white button per screen: the thing to do. Yellow means the car, the route, or the one action that can't wait (Find a spot once the move is due). Never yellow text on a light ground.
-- Every tap target is at least 48 px tall (`--tap`).
+- Every tap target is at least 48 px tall (`--tap`); while driving, 56 px (`--tap-lg`, `size="lg"`).
 - No eyebrow labels: no small uppercase text above a heading or card.
 - No top-edge highlights: no top border or inset 1 px line on a card or sheet.
 - No floating controls: every control sits in the card, sheet or header it acts on. The map's own controls (recenter) and the back chevron over the map on Where's home? are the exceptions.
@@ -41,7 +41,7 @@ Map, canvas and 3D code can't read CSS variables. `src/ui/colors.ts` repeats the
 | `AskScreen` | `Ask.tsx` | A full-screen ask: install, reminders after Save spot, sign-in, the account wall. Map art and icon on top, words and buttons at the bottom; `lead` for what just happened (`SpotSaved`), `onSubmit` for a form. |
 | `AskDialog` | `Ask.tsx` | The same ask as a card over the screen: location, This looks wrong, Send feedback. |
 | `Callout` | `Callout.tsx` | A tinted box for something worth stopping on (`info`, `good`, `warn`, `alert`), with an optional `action` button. |
-| `ScoreBadge` | `ScoreBadge.tsx` | A block's score: the number on a pill in its band's color. Read, never tapped. |
+| `ScoreBadge` | `ScoreBadge.tsx` | A block's score: the number on a pill in its band's color, on Home and in the drive (`size="lg"`). Read, never tapped. |
 | `Sheet` | `Sheet.tsx` | A bottom sheet over the map. Draggable sheets get the handle; `fixed` ones don't. |
 
 Shared CSS classes without a component: `.segmented` (two or three options in one control, one picked), `.choice` (a picked card with a line under it: route goals, report reasons), `.chips`/`.day` (a scrolling row of options), `.field` (a labeled input), `.stack` (answers stacked full width), `.install-more` (a `<details>` disclosure with a chevron), `.hint` (secondary text).
@@ -49,11 +49,12 @@ Shared CSS classes without a component: `.segmented` (two or three options in on
 ## Formats
 
 - Durations: `fmtDuration` in `src/ui/format.ts`, the glossary's "5d 11h": "40 min", "5h", "2d 6h", "6d", "45+ days". `fmtStay` rounds down for a running clock.
+- A block's move time in a sheet: `MoveFacts` in `Home.tsx` (Good for, Good until), in the parked card's words.
 - Move times: `fmtMoveTime` ("Thu 11:30 AM" within a week, "Dec 28, 11:30 AM" after).
 
 ## Kept as raw values, and why
 
-- The drive's CSS (`.drive-*`, `.side-card`, `.stops`, `.d3-*`, `.grade`) and `Home.tsx`, `ParkFlow.tsx`, `DriveGuide.tsx` still use the old button classes (`primary`, `ghost`, `small`), which share the Button rules. They move onto the components in the second design-system PR.
+- The standalone 3D drive page's controls (`.d3-btn`, `drive3d.html` on the dev server), a development tool that isn’t built for production.
 - 3D scene and Victory Lap art (`src/drive3d/*`, `lapScene.ts`, `lapVideo.ts`): sky, brick, tree and holiday palettes are illustration, not UI.
 - Map-only colors with no UI twin: `PICKABLE` in `Onboarding.tsx` (unpicked blocks), `MINOR_LABEL` in `streetLabels.ts`, the score line's `hsl()` steps in `RouteReveal.tsx`.
 - `z-index` stays numeric, and component sizes that are geometry rather than style (map heights, the spot map's 136 px) stay in px.

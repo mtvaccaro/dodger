@@ -548,7 +548,7 @@ export function MapView({
     const pts = frameKey.split(' ').map((p) => p.split(',').map(Number) as LngLat)
     const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]))
     // Markers are ~34 px; pad so neither sits under the header or the bottom card.
-    map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 16.5 })
+    map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 15.5 })
   }, [map, frameKey, bottomInset, route, held])
 
   const focusKey = focus?.join(',') ?? ''

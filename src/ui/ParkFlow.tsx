@@ -1,3 +1,5 @@
+import { Button } from './Button.tsx'
+import { List, SwitchRow } from './List.tsx'
 import { Callout } from './Callout.tsx'
 import { requireAccount } from './account.ts'
 import { Camera, Check, FileQuestion, TriangleAlert } from 'lucide-react'
@@ -105,7 +107,9 @@ export function ParkFlow({
                 : (pickHint ?? 'Tap the block your car is on.')}
         </p>
         {pickHint == null && pickExtra}
-        <button onClick={onCancel}>{moving ? 'Back' : cancelLabel}</button>
+        <Button variant="secondary" onClick={onCancel}>
+          {moving ? 'Back' : cancelLabel}
+        </Button>
       </>
     )
 
@@ -213,9 +217,9 @@ export function ParkFlow({
         <p className="hint small">
           <b>Always check the posted sign.</b>
         </p>
-        <button className="ghost small" onClick={onMove}>
+        <Button variant="quiet" onClick={onMove}>
           Not here?
-        </button>
+        </Button>
       </div>
       <label className="photo-btn">
         {photo ? <Check size={18} /> : <Camera size={18} />}
@@ -228,28 +232,25 @@ export function ParkFlow({
         />
       </label>
       {photo && (
-        <div className="toggle-group">
-          <label className="toggle">
-            <input
-              type="checkbox"
-              checked={share}
-              onChange={(e) => {
-                usePrefs.getState().set({ signPhotoShare: e.target.checked })
-                track('sign_photo_share_changed', { on: e.target.checked, surface: 'save_spot' })
-              }}
-            />
-            <span className="toggle-text">
-              <b>Send this photo to Dodger</b>
-              <small>We check it against our sign data</small>
-            </span>
-          </label>
-        </div>
+        <List>
+          <SwitchRow
+            title="Send this photo to Dodger"
+            sub="We check it against our sign data"
+            checked={share}
+            onChange={(on) => {
+              usePrefs.getState().set({ signPhotoShare: on })
+              track('sign_photo_share_changed', { on, surface: 'save_spot' })
+            }}
+          />
+        </List>
       )}
       <div className="row">
-        <button onClick={onCancel}>{cancelLabel}</button>
-        <button className="primary" disabled={saving || !confirmed} onClick={save}>
+        <Button variant="secondary" onClick={onCancel}>
+          {cancelLabel}
+        </Button>
+        <Button variant="primary" disabled={saving || !confirmed} onClick={save}>
           {saving ? 'Saving…' : 'Save spot'}
-        </button>
+        </Button>
       </div>
     </>
   )

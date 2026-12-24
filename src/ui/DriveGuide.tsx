@@ -1,3 +1,6 @@
+import { Button } from './Button.tsx'
+import { ScoreBadge } from './ScoreBadge.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { Callout } from './Callout.tsx'
 import { useNow } from './useNow.ts'
 import {
@@ -20,7 +23,7 @@ import {
 } from 'lucide-react'
 import { aimSide, curbHours, type Curb, type DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
-import { band, fmtScore } from '../engine/grade.ts'
+import { band } from '../engine/grade.ts'
 import { SCORE_COLOR } from './colors.ts'
 import type { DriveViewKind } from './ViewSwitch.tsx'
 import type { Turn } from '../engine/line.ts'
@@ -95,19 +98,28 @@ export function DriveGuide({
         <h2>No legal spots on this route</h2>
         <p className="hint">Every block within your walk is too short, swept too soon or off limits.</p>
         {retry?.farther && (
-          <button className="primary" onClick={() => retry.onRetry('farther')}>
+          <Button variant="primary" size="lg" block onClick={() => retry.onRetry('farther')}>
             Search farther blocks
-          </button>
+          </Button>
         )}
         {retry?.shorter && (
-          <button className={retry.farther ? undefined : 'primary'} onClick={() => retry.onRetry('shorter')}>
+          <Button
+            variant={retry.farther ? 'secondary' : 'primary'}
+            size="lg"
+            block
+            onClick={() => retry.onRetry('shorter')}
+          >
             Allow shorter stays
-          </button>
+          </Button>
         )}
-        {onOptions && <button onClick={onOptions}>Route options</button>}
-        <button className="ghost small" onClick={onEnd}>
+        {onOptions && (
+          <Button variant="secondary" block onClick={onOptions}>
+            Route options
+          </Button>
+        )}
+        <Button variant="quiet" onClick={onEnd}>
           Back
-        </button>
+        </Button>
       </>
     )
 
@@ -124,12 +136,12 @@ export function DriveGuide({
         </div>
         {notice && <p className="drive-notice">{notice}</p>}
         <div className="drive-end-buttons">
-          <button className="primary" disabled={extending} onClick={onMore}>
+          <Button variant="primary" size="lg" block disabled={extending} onClick={onMore}>
             {extending ? 'Planning more blocks…' : 'Keep looking'}
-          </button>
-          <button disabled={extending} onClick={onEnd}>
+          </Button>
+          <Button variant="secondary" size="lg" block disabled={extending} onClick={onEnd}>
             End drive
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -137,12 +149,7 @@ export function DriveGuide({
   if (showList)
     return (
       <>
-        <div className="row-between">
-          <h2>Every block, in driving order</h2>
-          <button className="ghost small" onClick={() => onShowList(false)}>
-            Back
-          </button>
-        </div>
+        <ScreenHeader title="Every block, in driving order" onBack={() => onShowList(false)} />
         <ol className="stops">
           {steps.map((s, i) => {
             const f = byId.get(s.stops[0].faceId)!
@@ -163,9 +170,7 @@ export function DriveGuide({
                     {s.stops.every((x) => x.meter) && ' · metered'}
                   </small>
                 </span>
-                <span className="grade" style={{ background: SCORE_COLOR[band(s.score)] }}>
-                  {fmtScore(s.score)}
-                </span>
+                <ScoreBadge score={s.score} size="lg" />
               </li>
             )
           })}
@@ -217,13 +222,7 @@ export function DriveGuide({
         </p>
       )}
       <div className="drive-block">
-        <span
-          className="grade"
-          style={{ background: SCORE_COLOR[band(s.score)] }}
-          aria-label={`Score ${fmtScore(s.score)}`}
-        >
-          {fmtScore(s.score)}
-        </span>
+        <ScoreBadge score={s.score} size="lg" />
         <div className="drive-block-text">
           <h2>{face.name}</h2>
           <p className="drive-meta">
@@ -235,13 +234,13 @@ export function DriveGuide({
           </p>
         </div>
         {onOptions && (
-          <button className="icon-btn sm" onClick={onOptions} aria-label="Route options">
-            <SlidersHorizontal size={20} />
-          </button>
+          <Button variant="icon" size="lg" onClick={onOptions} aria-label="Route options">
+            <SlidersHorizontal size={24} />
+          </Button>
         )}
-        <button className="icon-btn sm" onClick={onEnd} aria-label="End drive">
-          <X size={20} />
-        </button>
+        <Button variant="icon" size="lg" onClick={onEnd} aria-label="End drive">
+          <X size={24} />
+        </Button>
       </div>
       {/* Left card on the left, right on the right, as the street is. Big enough to read from a dash mount. */}
       <div className={here ? 'side-cards now' : 'side-cards'}>
@@ -281,33 +280,37 @@ export function DriveGuide({
         </>
       )}
       <div className="drive-buttons">
-        <button className="primary" onClick={() => onPark(face.id)}>
+        <Button variant="primary" size="lg" onClick={() => onPark(face.id)}>
           Parked here
-        </button>
+        </Button>
         {/* Driving past a block moves on by itself; at the end, plan more. */}
         {last && onMore && (
-          <button disabled={extending} onClick={onMore}>
+          <Button variant="secondary" size="lg" disabled={extending} onClick={onMore}>
             {extending ? 'Extending…' : 'Extend route'}
-          </button>
+          </Button>
         )}
         {fullRoute && !in3d && (
-          <button
+          <Button
+            variant="secondary"
+            size="lg"
             className={`view-btn${fullRoute.on ? ' on' : ''}`}
             onClick={fullRoute.onToggle}
             aria-pressed={fullRoute.on}
             aria-label="Full route"
           >
-            <RouteIcon size={20} />
-          </button>
+            <RouteIcon size={24} />
+          </Button>
         )}
         {view && (
-          <button
+          <Button
+            variant="secondary"
+            size="lg"
             className="view-btn"
             onClick={() => view.onChange(in3d ? 'map' : '3d')}
             aria-label={in3d ? 'Switch to map' : 'Switch to 3D'}
           >
-            {in3d ? <MapIcon size={20} /> : <Box size={20} />}
-          </button>
+            {in3d ? <MapIcon size={24} /> : <Box size={24} />}
+          </Button>
         )}
       </div>
     </div>
