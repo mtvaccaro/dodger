@@ -46,7 +46,7 @@ const STEP_INDEX: Record<OnboardStep, number> = {
 }
 const SIDE_ORDER = ['west', 'north', 'east', 'south']
 /** Block sides you can tap in the pick step: light gray, so they read against the dark map (MUTED nearly vanishes). */
-const PICKABLE = '#7B8594'
+const PICKABLE = '#7B8594' // ds-allow: map-only color for unpicked blocks
 
 /** iPhone in the browser, or any in-app browser: the install (or open-in-Safari) guide comes right after Welcome. */
 const needsGate = () => ((isIOS && !isStandalone()) || inAppBrowser) && !installSkipped()

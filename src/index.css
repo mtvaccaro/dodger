@@ -713,8 +713,8 @@ button.on {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
-  color: #000;
+  background: var(--white);
+  color: var(--black);
   font-weight: var(--weight-strong);
   font-size: var(--text-sm);
 }
@@ -1240,7 +1240,7 @@ button.on {
 /* Nothing to look for from this lane: flat and hatched, like a disabled control. */
 .side-card[data-state='cant'] {
   border-color: transparent;
-  background: repeating-linear-gradient(135deg, #111 0 8px, #1a1a1a 8px 16px);
+  background: repeating-linear-gradient(135deg, var(--curb-black) 0 8px, var(--surface-2) 8px 16px);
   color: var(--text-3);
 }
 
@@ -1285,7 +1285,7 @@ button.on {
   padding: 6px var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--orange);
-  color: #000;
+  color: var(--black);
   font-size: var(--text-md);
   font-weight: var(--weight-strong);
 }

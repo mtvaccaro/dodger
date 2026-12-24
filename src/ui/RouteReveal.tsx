@@ -580,7 +580,7 @@ export function RouteReveal({
           g.strokeStyle = INK.black
           g.lineWidth = 11
           stroke(l.pts)
-          g.strokeStyle = `hsl(48 97% ${51 + 22 * t}%)`
+          g.strokeStyle = `hsl(48 97% ${51 + 22 * t}%)` // ds-allow: score line steps, canvas only
           g.lineWidth = 6.5
           stroke(l.pts)
           chevrons(l.pts)

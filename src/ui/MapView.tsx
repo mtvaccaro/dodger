@@ -440,7 +440,7 @@ export function MapView({
         filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': `hsl(48 97% ${51 + 22 * t}%)`,
+          'line-color': `hsl(48 97% ${51 + 22 * t}%)`, // ds-allow: score line steps, map only
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3.5, 17, 7],
           'line-offset': offset,
         },

@@ -2,7 +2,7 @@ import type * as maplibregl from 'maplibre-gl'
 import { INK, alpha } from './colors.ts'
 
 /** Side streets' names: a step under white, so the avenues read first. Map only. */
-const MINOR_LABEL = '#CFCFCF'
+const MINOR_LABEL = '#CFCFCF' // ds-allow: map-only label color
 
 type Expr = maplibregl.ExpressionSpecification
 
