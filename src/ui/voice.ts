@@ -7,7 +7,8 @@ import { simEvent } from '../dev/sim/bus.ts'
  * Start driving and the drive card's toggle call `unlockVoice()`.
  *
  * Dev and preview builds: `?voice=on|off` sets it for the visit, and `?voice=log` says nothing and logs each line to the
- * console and `window.__voiceLog` instead (the e2e reads it), taking about as long as speaking would.
+ * console and `window.__voiceLog` instead (the e2e reads it), taking about as long as speaking would. Automated browsers
+ * (`navigator.webdriver`) always do that, so no test run plays speech on the machine.
  */
 
 const KEY = 'dodger.voice'
@@ -15,7 +16,8 @@ const synth: SpeechSynthesis | null = typeof speechSynthesis !== 'undefined' ? s
 
 const devVoice: string | null =
   import.meta.env.DEV || __SIM__ ? new URLSearchParams(location.search).get('voice') : null
-const logOnly = devVoice === 'log'
+// Automated browsers (Playwright, any test) never make a sound: they log instead.
+const logOnly = devVoice === 'log' || (typeof navigator !== 'undefined' && navigator.webdriver === true)
 
 export const voiceSupported = !!synth || logOnly
 

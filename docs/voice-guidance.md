@@ -38,6 +38,7 @@ iPhone plays speech only after a tap has started some speech, so Start driving a
 - Dev server and previews: `?voice=on|off` sets it for the visit; `?voice=log` says nothing and logs each line to the console and `window.__voiceLog`.
 - The simulator logs each line as `voice` in What happened; `e2e/sim.spec.ts` checks one is said during the drive.
 - Unit tests: `tests/voice.test.ts`.
+- Tests never make a sound: under automation (`navigator.webdriver`) the app logs lines instead of speaking, and the Chromium e2e projects run with `--mute-audio`. To try speech on a laptop, use `?voice=log` unless you mean to hear it.
 
 ## CarPlay and Android Auto, later
 

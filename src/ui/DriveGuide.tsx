@@ -288,12 +288,6 @@ export function DriveGuide({
         <Button variant="primary" size="lg" onClick={() => onPark(face.id)}>
           Parked here
         </Button>
-        {/* Driving past a block moves on by itself; at the end, plan more. */}
-        {last && onMore && (
-          <Button variant="secondary" size="lg" disabled={extending} onClick={onMore}>
-            {extending ? 'Extending…' : 'Extend route'}
-          </Button>
-        )}
         {fullRoute && !in3d && (
           <Button
             variant="square"
@@ -328,6 +322,13 @@ export function DriveGuide({
             aria-label={in3d ? 'Switch to map' : 'Switch to 3D'}
           >
             {in3d ? <MapIcon size={24} /> : <Box size={24} />}
+          </Button>
+        )}
+        {/* Driving past a block moves on by itself; at the end, plan more, on a row of its own so the row above keeps
+            its 56 px buttons whole at phone width. */}
+        {last && onMore && (
+          <Button variant="secondary" size="lg" className="drive-extend" disabled={extending} onClick={onMore}>
+            {extending ? 'Extending…' : 'Extend route'}
           </Button>
         )}
       </div>
