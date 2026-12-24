@@ -42,7 +42,8 @@
 @keyframes live-pulse{70%{box-shadow:0 0 0 8px rgba(236,99,89,0)}100%{box-shadow:0 0 0 0 rgba(236,99,89,0)}}
 @media(max-width:860px){.live-in{grid-template-columns:repeat(2,minmax(0,1fr))}.live-cell{padding:18px 16px}.live-cell:nth-child(odd){border-left:0;padding-left:0}.live-cell:nth-child(n+3){border-top:1px solid var(--border-subtle)}}
 @media(prefers-reduced-motion:reduce){.dot{animation:none}}
-.art img{width:100%;height:100%;object-fit:cover}
+.art .land{fill:#1b2129;stroke:#2c333c;stroke-width:1;vector-effect:non-scaling-stroke}
+.art .dot{fill:none;stroke:var(--accent);stroke-linecap:round;vector-effect:non-scaling-stroke}
 .art .ph{font:600 14px var(--font-sans);color:var(--text-tertiary)}
 </style>
 <script src="/mp.js"></script>
@@ -86,7 +87,7 @@
 
 <main class="hub-list">
   <a class="hub-card featured" href="/curb/speed-cameras/">
-    <div class="art" aria-hidden="true"><img src="/curb/speed-cameras/og.png" alt=""></div>
+    <div class="art" id="art2" aria-hidden="true"></div>
     <div class="txt">
       <h2>The speed camera site that wrote a ticket every 8 minutes</h2>
       <p>We traced 1.67 million school zone speed camera tickets to 2,169 suspected camera sites. A tenth of the sites wrote half the tickets.</p>
@@ -182,7 +183,14 @@
   }).catch(() => { document.querySelector('.live').hidden = true })
 }
 
-// The featured card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
+// The speed camera story's art: the five boroughs with a dot for every suspected site, the busiest tenth drawn larger.
+fetch('/curb/speed-cameras/cameras.json').then(r => r.json()).then(j => {
+  const cut = j.sites.map(t => t[2]).sort((a, b) => b - a)[Math.floor(j.sites.length / 10)]
+  const d = big => j.sites.filter(t => (t[2] > cut) === big).map(t => `M${t[0]} ${t[1]}h0`).join('')
+  document.getElementById('art2').innerHTML = `<svg viewBox="-20 -20 ${j.w + 40} ${j.h + 40}" preserveAspectRatio="xMidYMid meet">${j.land.map(p => `<path class="land" d="${p}"/>`).join('')}<path class="dot" style="stroke-width:2px;opacity:.55" d="${d(false)}"/><path class="dot" style="stroke-width:4.5px;stroke:#ffd60a" d="${d(true)}"/></svg>`
+})
+
+// The sweep clock card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
 fetch('/graphics/curbs-parkslope.json').then(r => r.json()).then(j => {
   const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
   document.getElementById('art1').innerHTML = `<svg viewBox="-40 -20 ${j.w + 80} ${j.h + 40}" preserveAspectRatio="xMidYMid meet">${j.curbs.map(c => `<path class="${on(c[3]) ? 'on' : ''}" d="${c[0]}"/>`).join('')}</svg>`
