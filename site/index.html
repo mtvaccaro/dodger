@@ -489,9 +489,22 @@ section{padding:clamp(72px,10vw,140px) 0}
 .fact .src:hover{color:var(--text-body)}
 .fact b{display:block;margin-top:0;font-size:clamp(40px,6vw,88px);font-weight:800;letter-spacing:-.045em;line-height:1;color:var(--text-primary);font-variant-numeric:tabular-nums}
 .fact p{margin-top:8px;color:var(--text-body);font-size:16px}
+/* The story card: a preview of The Curb's Park Slope sweep piece. The strip is that article's week of half hours, Mon–Sat 7 AM–1 PM, shaded by block sides off limits; Tuesday 11:30 is the busiest. */
+.fact.story{justify-content:flex-start;text-decoration:none;color:inherit;transition:background var(--dur-base) var(--ease-out)}
+.fact.story:hover{background:#30367a}
+.fact.story:focus-visible{outline:2px solid var(--accent-bright);outline-offset:3px}
+.story .wk{display:grid;grid-template-columns:14px repeat(12,minmax(0,1fr));gap:3px;margin:0 0 auto;padding-bottom:22px}
+.story .wk span{font-size:11px;font-weight:600;line-height:1;color:var(--text-tertiary);align-self:center}
+.story .wk i{height:14px;border-radius:3px;background:rgba(183,196,255,var(--a))}
+.story .wk i.on{box-shadow:0 0 0 2px #fff;position:relative}
+.story h3{font-size:clamp(24px,2.2vw,32px);font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--text-primary)}
+.story p{margin-top:10px;line-height:1.45}
+.story .more{align-self:flex-start;margin-top:16px;font-size:15px;font-weight:700;color:var(--text-primary);border-bottom:1.5px solid rgba(255,255,255,.35);padding-bottom:2px;transition:border-color var(--dur-fast)}
+.fact.story:hover .more{border-color:#fff}
 .nyc-more{margin-top:28px;font-size:15px;color:var(--text-tertiary);max-width:40em}
 .nyc-more a{color:var(--text-primary);text-underline-offset:3px}
-@media(max-width:960px){.nyc-grid{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}.fact{padding:22px}}
+@media(max-width:960px){.nyc-grid{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);grid-auto-rows:auto}.fact{padding:22px}}
+@media(max-width:600px){.facts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.facts{gap:8px}.fact{padding:18px}.fact b{font-size:40px}.fact p{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.js #curbs.draw path{animation:none;stroke-dasharray:none}.modes.auto .mode .bar{animation:none}}
 
@@ -717,10 +730,22 @@ section{padding:clamp(72px,10vw,140px) 0}
       </figure>
       <div class="facts">
         <div class="fact reveal"><b data-countup="8193">8,193</b><p>parking signs</p><a class="src" href="https://data.cityofnewyork.us/d/nfid-uabd">NYC DOT</a></div>
-        <div class="fact reveal"><b data-countup="1816">1,816</b><p>hydrants</p><a class="src" href="https://data.cityofnewyork.us/d/5bgh-vtsn">NYC Open Data</a></div>
+        <a class="fact story reveal" href="/curb/sweep-clock/">
+          <div class="wk" aria-hidden="true">
+            <span>M</span><i style="--a:0.15"></i><i style="--a:0.65"></i><i style="--a:0.57"></i><i style="--a:0.68"></i><i style="--a:0.69"></i><i style="--a:0.71"></i><i style="--a:0.58"></i><i style="--a:0.18"></i><i style="--a:0.04"></i><i style="--a:0.54"></i><i style="--a:0.54"></i><i style="--a:0.54"></i>
+            <span>T</span><i style="--a:0.15"></i><i style="--a:0.65"></i><i style="--a:0.57"></i><i style="--a:0.57"></i><i style="--a:0.81"></i><i style="--a:0.70"></i><i style="--a:0.70"></i><i style="--a:0.04"></i><i style="--a:0.20"></i><i class=on style="--a:1.00"></i><i style="--a:1.00"></i><i style="--a:0.92"></i>
+            <span>W</span><i style="--a:0.15"></i><i style="--a:0.61"></i><i style="--a:0.51"></i><i style="--a:0.57"></i><i style="--a:0.44"></i><i style="--a:0.31"></i><i style="--a:0.31"></i><i style="--a:0.04"></i><i style="--a:0.18"></i><i style="--a:0.53"></i><i style="--a:0.53"></i><i style="--a:0.47"></i>
+            <span>T</span><i style="--a:0.15"></i><i style="--a:0.65"></i><i style="--a:0.58"></i><i style="--a:0.65"></i><i style="--a:0.57"></i><i style="--a:0.49"></i><i style="--a:0.28"></i><i style="--a:0.18"></i><i style="--a:0.04"></i><i style="--a:0.44"></i><i style="--a:0.44"></i><i style="--a:0.44"></i>
+            <span>F</span><i style="--a:0.15"></i><i style="--a:0.65"></i><i style="--a:0.58"></i><i style="--a:0.58"></i><i style="--a:0.77"></i><i style="--a:0.63"></i><i style="--a:0.59"></i><i style="--a:0.04"></i><i style="--a:0.04"></i><i style="--a:0.56"></i><i style="--a:0.56"></i><i style="--a:0.56"></i>
+            <span>S</span><i style="--a:0.15"></i><i style="--a:0.62"></i><i style="--a:0.53"></i><i style="--a:0.57"></i><i style="--a:0.26"></i><i style="--a:0.04"></i><i style="--a:0.04"></i><i style="--a:0.04"></i><i style="--a:0.04"></i><i style="--a:0.04"></i><i style="--a:0.04"></i><i style="--a:0.04"></i>
+          </div>
+          <h3>Following the broom</h3>
+          <p>We mapped when the sweepers reach each of Park Slope's 700 block sides. The busiest half hour is Tuesday at 11:30&nbsp;AM.</p>
+          <span class="more">Read the article <span aria-hidden="true">→</span></span>
+        </a>
       </div>
     </div>
-    <p class="nyc-more reveal">Also built on MapPLUTO, OpenStreetMap and OpenFreeMap. Stories from this data, like the sweepers' path through Park Slope hour by hour, are in <a href="/curb/">The Curb</a>.</p>
+    <p class="nyc-more reveal">Also built on MapPLUTO, OpenStreetMap and OpenFreeMap. More stories from this data are in <a href="/curb/">The Curb</a>.</p>
   </div>
 </section>
 
