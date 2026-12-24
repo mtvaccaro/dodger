@@ -10,7 +10,8 @@ import { lockNotes, unlockNotes, useNotesOn } from './noteTool.ts'
 import { toast } from './toast.ts'
 import { usePushStatus, useReminderChoice } from './push.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { currentTrip, fmtTripDates } from './moveWindow.ts'
+import { fmtTripDates } from './format.ts'
+import { currentTrip } from './moveWindow.ts'
 
 /** The You tab's page: reminders, the home pin and walk that onboarding set, the privacy note, and the help page (/help/). */
 export function SettingsPanel({

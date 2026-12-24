@@ -8,6 +8,7 @@ import { nyDay, nyInstant } from '../engine/time.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { Place } from '../engine/places.ts'
 import { PlaceSearch } from './PlaceSearch.tsx'
+import { fmtTripEnd } from './format.ts'
 import type { RouteMode } from './planner.ts'
 
 export type FindRequest = {
@@ -48,14 +49,6 @@ const GOALS: { mode: RouteMode; title: string; hint: string }[] = [
 ]
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' })
-const DAY_DATE = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York',
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-})
-/** A trip's end is midnight after the day you're back: name that day. */
-const tripBack = (end: Date) => DAY_DATE.format(new Date(end.getTime() - 60_000))
 
 /** Opened from a drive: change what it optimizes for, where it parks near, or when, and plan again. */
 export function FindSpot({
@@ -126,7 +119,7 @@ export function FindSpot({
           ...GOALS,
           // Planned from a trip: its goal stays on offer, good through the day you're back.
           ...(initial?.mode === 'trip' && initial.target
-            ? [{ mode: 'trip' as const, title: 'Lasts the trip', hint: `Good through ${tripBack(initial.target)}.` }]
+            ? [{ mode: 'trip' as const, title: 'Lasts the trip', hint: `Good through ${fmtTripEnd(initial.target)}.` }]
             : []),
         ].map((g) => (
           <button

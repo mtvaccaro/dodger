@@ -150,34 +150,6 @@ export function tripOutlookFor(
   }
 }
 
-const SHORT_DAY = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC',
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-})
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
-const dayDate = (key: string) => new Date(`${key}T12:00:00Z`)
-
-/** "Mon, Jan 2" for a trip day ("YYYY-MM-DD"). */
-export const fmtTripDay = (key: string) => SHORT_DAY.format(dayDate(key))
-/** "Dec 26 – Jan 2". */
-export const fmtTripDates = (t: Trip) => `${MONTH_DAY.format(dayDate(t.from))} – ${MONTH_DAY.format(dayDate(t.until))}`
-
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' })
-const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })
-/** "9 PM" for 9:00 PM, "9:30 PM" otherwise. */
-const clock = (d: Date) => CLOCK.format(d).replace(':00', '')
-
-/** "Sun 1–3 PM", "Sun 11 AM–1 PM", or "Now until 3 PM" once the window is open. */
-export function fmtBestWindow(b: BestMove, now = new Date()): string {
-  const end = clock(b.end)
-  if (b.start <= now) return `Now until ${end}`
-  const start = clock(b.start)
-  const range = start.slice(-2) === end.slice(-2) ? `${start.slice(0, -3)}–${end}` : `${start}–${end}`
-  return `${WEEKDAY.format(b.start)} ${range}`
-}
-
 // Dev only: `?trip=2026-12-26~2027-01-02` sets that trip (`?trip=none` clears it); `?panel=trip` opens the trip screen
 // over Home.
 const devTrip = import.meta.env.DEV ? new URLSearchParams(location.search).get('trip') : null

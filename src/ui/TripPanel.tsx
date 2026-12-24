@@ -11,7 +11,8 @@ import { Button } from './Button.tsx'
 import { Callout } from './Callout.tsx'
 import type { FindRequest } from './FindSpot.tsx'
 import { fmtMoveTime } from './format.ts'
-import { currentTrip, fmtTripDay, tripOutlookFor } from './moveWindow.ts'
+import { fmtTripDay } from './format.ts'
+import { currentTrip, tripOutlookFor } from './moveWindow.ts'
 import { refreshReminders } from './parkActions.ts'
 import { ScreenHeader } from './ScreenHeader.tsx'
 
@@ -132,7 +133,7 @@ export function TripPanel({ car, ds, walk, onBack, onFind, from }: Props) {
             <Button variant="primary" size="lg" onClick={() => save(true)}>
               Find a spot for the trip
             </Button>
-            <Button variant="quiet" onClick={() => save(false)}>
+            <Button variant="secondary" onClick={() => save(false)}>
               Save trip
             </Button>
           </>

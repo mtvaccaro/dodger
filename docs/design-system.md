@@ -51,6 +51,8 @@ Shared CSS classes without a component: `.segmented` (two or three options in on
 - Durations: `fmtDuration` in `src/ui/format.ts`, the glossary's "5d 11h": "40 min", "5h", "2d 6h", "6d", "45+ days". `fmtStay` rounds down for a running clock.
 - A block's move time in a sheet: `MoveFacts` in `Home.tsx` (Good for, Good until), in the parked card's words.
 - Move times: one format everywhere, "Thu 11:30 AM" within a week and "Dec 28, 11:30 AM" after. `fmtMoveTime` for a label or a value ("45+ days" for none), `fmtWhen` inside a sentence ("not in the next 45 days" for none), `fmtMoveTimeParts` for the parked card's big time, `fmtWhenShort` ("Jan 7", no time) only where a phone line can't fit the time: the drive's side cards and the Victory Lap.
+- Time ranges drop ":00", like a sign's hours (`fmtClock`): `fmtBestWindow` gives "Sun 1–3 PM" for the best time to move.
+- Trip days: `fmtTripDay` ("Sat, Jan 2") for a day picked on the trip screen, `fmtTripEnd` for the same day from a trip's end time, `fmtTripDates` ("Dec 26 – Jan 2") for the trip on one line.
 
 ## Kept as raw values, and why
 

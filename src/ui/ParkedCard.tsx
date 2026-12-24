@@ -10,7 +10,18 @@ import { BRAND } from './colors.ts'
 import { Button } from './Button.tsx'
 import { ScoreBadge } from './ScoreBadge.tsx'
 import { ScreenHeader } from './ScreenHeader.tsx'
-import { blockSpan, durationParts, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRule, fmtTime, fmtWalk } from './format.ts'
+import {
+  blockSpan,
+  durationParts,
+  fmtAgo,
+  fmtBestWindow,
+  fmtMoveTime,
+  fmtMoveTimeParts,
+  fmtRule,
+  fmtTime,
+  fmtTripDates,
+  fmtWalk,
+} from './format.ts'
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
@@ -27,7 +38,7 @@ import { useCalendar } from './useDataset.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { carCoversTrip, tripSpan } from '../engine/trip.ts'
 import { track } from './analytics.ts'
-import { bestMoveOf, currentTrip, fmtBestWindow, fmtTripDates, refreshBestMove } from './moveWindow.ts'
+import { bestMoveOf, currentTrip, refreshBestMove } from './moveWindow.ts'
 
 type Props = {
   car: ParkedCar

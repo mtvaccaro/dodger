@@ -3652,9 +3652,10 @@ body:has(.tabbar) .toast.leaving {
 /* Trip mode: the day you leave and the day you're back, side by side. */
 .trip-dates {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
+.trip-dates .field,
 .trip-dates .field input {
   min-width: 0;
 }
