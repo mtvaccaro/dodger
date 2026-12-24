@@ -209,9 +209,7 @@ svg.lucide {
 }
 
 /* Buttons (Button.tsx; docs/design-system.md). Every button is a pill, at least --tap tall,
-   and dims in place when disabled. Plain <button> elements get the secondary look.
-   Legacy class names (primary, big, ghost, small, text-link, icon-btn) still used by Home,
-   ParkFlow and DriveGuide share these rules until those files move onto <Button>. */
+   and dims in place when disabled. Plain <button> elements get the secondary look. */
 a.button,
 button {
   font: inherit;
@@ -246,28 +244,23 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.btn-lg,
-button.primary.big,
-.home-buttons button.big {
+.btn-lg {
   min-height: var(--tap-lg);
 }
 .btn-block {
   width: 100%;
 }
-.btn-primary,
-button.primary {
+.btn-primary {
   background: var(--go);
   border-color: var(--go);
   color: var(--go-ink);
 }
-.btn-primary.btn-signal,
-button.primary.signal {
+.btn-primary.btn-signal {
   background: var(--signal);
   border-color: var(--signal);
   color: var(--signal-ink);
 }
-.btn-primary.btn-danger,
-button.primary.danger {
+.btn-primary.btn-danger {
   background: var(--danger);
   border-color: var(--danger);
   color: var(--white);
@@ -277,8 +270,7 @@ button.primary.danger {
   border-color: var(--line-2);
 }
 /* Quiet: a lesser action as text, still a full tap target. */
-.btn-quiet,
-button.ghost {
+.btn-quiet {
   align-self: center;
   border-color: transparent;
   background: transparent;
@@ -286,17 +278,14 @@ button.ghost {
   font-size: var(--text-md);
   color: var(--text-2);
 }
-.btn-quiet:hover,
-button.ghost:hover {
+.btn-quiet:hover {
   color: var(--text);
 }
-.btn-quiet.btn-danger,
-button.ghost.danger {
+.btn-quiet.btn-danger {
   color: var(--sweep-text);
 }
 /* Link: underlined text inside a sentence. */
-.btn-link,
-button.text-link {
+.btn-link {
   display: inline;
   min-height: 0;
   padding: 0;
@@ -309,8 +298,7 @@ button.text-link {
   text-underline-offset: 2px;
 }
 /* Icon: one round tap target holding one icon. */
-.btn-icon,
-.icon-btn {
+.btn-icon {
   position: relative;
   flex: none;
   width: var(--tap);
@@ -319,13 +307,16 @@ button.text-link {
   padding: 0;
   line-height: 0;
 }
+.btn-icon.btn-lg {
+  width: var(--tap-lg);
+  height: var(--tap-lg);
+}
 .btn-icon {
   border-color: transparent;
   background: transparent;
   color: var(--text-2);
 }
-.btn-icon.attention::after,
-.icon-btn.attention::after {
+.btn-icon.attention::after {
   content: '';
   position: absolute;
   top: 5px;
@@ -430,7 +421,7 @@ button.on {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  min-height: 56px;
+  min-height: var(--tap-lg);
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   font-size: var(--text-md);
   font-weight: var(--weight-strong);
@@ -592,8 +583,7 @@ button.on {
   display: inline-block;
 }
 /* Bullets: round badges with a bold number, like a subway line's. */
-.bullet,
-.grade {
+.bullet {
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -605,17 +595,6 @@ button.on {
   letter-spacing: var(--tracking-title);
   color: var(--black);
   font-variant-numeric: tabular-nums;
-}
-.grade {
-  padding: 0;
-  min-width: 0;
-}
-.grade.big {
-  width: 46px;
-  height: 46px;
-  font-size: var(--text-base);
-  border-radius: 50%;
-  padding: 0;
 }
 .stop-pin {
   min-height: 0;
@@ -708,9 +687,9 @@ button.on {
 }
 .stops li {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 12px 6px;
+  padding: var(--space-3) 6px;
   border-top: 1px solid var(--line);
   cursor: pointer;
 }
@@ -723,11 +702,9 @@ button.on {
 }
 .stops .bucket-head {
   flex-basis: 100%;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 .stops .pill {
   flex: none;
@@ -738,17 +715,17 @@ button.on {
   border-radius: 50%;
   background: #fff;
   color: #000;
-  font-weight: 700;
-  font-size: 13px;
+  font-weight: var(--weight-strong);
+  font-size: var(--text-sm);
 }
 .stop-main {
   flex: 1;
   display: flex;
   flex-direction: column;
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
 .stop-main small {
-  font-weight: 400;
+  font-weight: var(--weight-body);
   color: var(--text-2);
 }
 .stop-when {
@@ -1036,8 +1013,8 @@ button.on {
   font-size: var(--text-base);
 }
 .look {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
   color: var(--signal);
 }
 
@@ -1075,18 +1052,13 @@ button.on {
   gap: 10px;
   margin-right: -10px;
 }
-.drive-block .grade {
-  width: 34px;
-  height: 34px;
-  font-size: 15px;
-}
 .drive-block-text {
   flex: 1;
   min-width: 0;
 }
 .drive-block h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: var(--text-lg);
   letter-spacing: -0.02em;
   line-height: 1.2;
   white-space: nowrap;
@@ -1096,7 +1068,7 @@ button.on {
 .drive-block .drive-meta {
   display: block;
   margin-top: 1px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.35;
 }
 /* The walk stays whole; a long block name wraps to a second line instead of being cut. */
@@ -1113,14 +1085,12 @@ button.on {
   content: '·';
   margin: 0 6px;
 }
-.drive-block .icon-btn.sm {
-  flex: none;
-}
 /* The next turn, on the map; in 3D the street's own card says it. */
 .driving > .drive-turn {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.2;
 }
 .driving.here > .drive-turn {
   color: var(--signal);
@@ -1132,8 +1102,8 @@ button.on {
   align-items: center;
   margin: 0;
   color: var(--text-2);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   line-height: 1.3;
 }
 .driving > .drive-heads-up svg {
@@ -1154,21 +1124,14 @@ button.on {
 .stop-count span {
   margin-left: 0;
 }
-.icon-btn.sm {
-  width: 40px;
-  height: var(--tap);
-  border: none;
-  background: transparent;
-  color: var(--text-3);
-}
 /* Left and right sides of the block to check, placed as they are on the street, sized to read from a dash mount in
    under a second (DODGER-193). Sizes are in em off the body text style, so they follow the iOS text size setting where
    the browser exposes it; the key figure is capped so two cards still fit side by side. */
 .side-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  font-size: 17px;
+  gap: var(--space-2);
+  font-size: var(--text-base);
 }
 @supports (font: -apple-system-body) {
   .side-cards {
@@ -1258,7 +1221,7 @@ button.on {
   border-radius: var(--radius-pill);
   background: var(--signal);
   color: var(--signal-ink);
-  font-size: min(0.9em, 5.6vw);
+  font-size: max(var(--text-sm), min(0.9em, 5.6vw));
   font-weight: var(--weight-headline);
 }
 .side-card-aim svg {
@@ -1283,12 +1246,12 @@ button.on {
 
 .drive-meta {
   display: flex;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--text-2);
   flex-wrap: wrap;
-  row-gap: 4px;
+  row-gap: var(--space-1);
 }
 .drive-meta span {
   display: inline-flex;
@@ -1300,22 +1263,14 @@ button.on {
 }
 .drive-buttons {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
-.drive-buttons .primary {
+.drive-buttons .btn-primary {
   flex: 1;
-  min-height: 48px;
-  font-size: 17px;
-  border-radius: 999px;
-}
-.drive-buttons > button:not(.primary) {
-  min-height: 48px;
-  border-radius: 999px;
-  padding: 0 22px;
 }
 .drive-buttons > .view-btn {
   flex: none;
-  width: 48px;
+  width: var(--tap-lg);
   padding: 0;
 }
 .drive-buttons > .view-btn.on {
@@ -1325,14 +1280,14 @@ button.on {
 }
 .drive-notice {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-pill);
   background: var(--orange);
   color: #000;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 /* The end of the route, reached without parking: one card, two choices. */
 .drive-end {
@@ -1347,8 +1302,8 @@ button.on {
   flex: none;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--tap);
+  height: var(--tap);
   border-radius: 50%;
   background: var(--surface-2);
   color: var(--signal);
@@ -1357,17 +1312,17 @@ button.on {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
 }
 .drive-end-buttons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .drive-end-buttons > button {
   min-height: 52px;
-  border-radius: 999px;
-  font-size: 17px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-base);
 }
 /* Driving: switch between the next stretch and the whole drive. */
 /* Settings: size the walk zones on the map. */
@@ -1556,6 +1511,11 @@ button.on {
 
 .hint.small {
   font-size: var(--text-sm);
+}
+/* The data note under a block's status: a footnote, a step quieter than the hints around it. */
+.hint.footnote {
+  font-size: var(--text-xs);
+  color: var(--text-3);
 }
 .countdown-facts.flat {
   margin-top: var(--space-1);
@@ -1928,7 +1888,7 @@ button > .spin {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 48px;
+  min-height: var(--tap);
   animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
 @keyframes reveal-step {
@@ -2198,8 +2158,8 @@ button > .spin {
   text-align: center;
 }
 .lap-note-check {
-  width: 48px;
-  height: 48px;
+  width: var(--tap);
+  height: var(--tap);
   margin: 0 auto var(--space-3);
   border-radius: 50%;
   display: grid;
@@ -2625,20 +2585,6 @@ button > .spin {
 .saved-check {
   color: var(--green);
   flex: none;
-}
-button.ghost.small.lap-teaser {
-  align-self: center;
-  color: var(--link);
-}
-.report-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--text-2);
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
-  text-decoration: none;
-  min-height: var(--tap);
 }
 .calendar-buttons {
   display: flex;
@@ -3180,10 +3126,6 @@ body:has(.tabbar) .toast.leaving {
   flex-direction: column;
   gap: var(--space-2);
 }
-.home-buttons button.ghost {
-  min-height: var(--tap);
-  color: var(--link);
-}
 .home-foot {
   display: flex;
   justify-content: space-between;
@@ -3575,7 +3517,7 @@ body:has(.tabbar) .toast.leaving {
   gap: var(--space-3);
 }
 .feedback-shot img {
-  width: 56px;
+  width: var(--tap-lg);
   height: 96px;
   object-fit: cover;
   border-radius: var(--radius-sm);
