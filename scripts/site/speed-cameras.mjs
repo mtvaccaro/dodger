@@ -232,8 +232,17 @@ if (tix) {
   if (allCode36) log(`  of all ${allCode36} code 36 tickets: top ${top1} sites ${sum(top1)} (${((sum(top1) / allCode36) * 100).toFixed(1)}%), top 10% (${Math.round(withTix.length / 10)} sites) ${((sum(Math.round(withTix.length / 10)) / allCode36) * 100).toFixed(1)}%, mapped sites ${((matchedTix / allCode36) * 100).toFixed(1)}%`)
   const sorted = withTix.map((s) => s.tickets).sort((a, b) => a - b)
   log(`  median site: ${sorted[Math.floor(sorted.length / 2)]} tickets, ${(sorted[Math.floor(sorted.length / 2)] / DAYS).toFixed(1)} a day; half of all matched tickets come from the top ${(() => { let t = 0, k = 0; for (const s of byT) { t += s.tickets; k++; if (t >= matchedTix / 2) return k } })()} sites`)
-  const conduit = withTix.filter((s) => /Conduit/.test(s.name) && s.borough === 'queens')
-  log(`  Queens sites on a street named Conduit: ${conduit.length}, ${conduit.reduce((a, s) => a + s.tickets, 0)} tickets (${((conduit.reduce((a, s) => a + s.tickets, 0) / matchedTix) * 100).toFixed(1)}%)`)
+  // North Conduit Avenue itself: South Conduit Avenue and North Conduit Boulevard are other streets.
+  const conduit = withTix.filter((s) => s.name === 'North Conduit Avenue')
+  log(`  North Conduit Avenue sites: ${conduit.length} (${[...new Set(conduit.map((s) => s.heading))].join(', ')}), ${conduit.reduce((a, s) => a + s.tickets, 0)} tickets (${((conduit.reduce((a, s) => a + s.tickets, 0) / matchedTix) * 100).toFixed(1)}%)`)
+  // The busiest site's tickets by month, straight from NYC Open Data (skipped offline): the story quotes July and October.
+  try {
+    const [street, cross] = byT[0].texts[0].replace(/ \(\d+\)$/, '').split(/@\s*/)
+    const q = new URLSearchParams({ $select: 'date_trunc_ym(issue_date) as m,count(*) as n', $where: `violation_code='36' and street_name='${street.trim()} @' and intersecting_street='${cross.trim()}'`, $group: 'm', $order: 'm' })
+    const rows = await (await fetch(`https://data.cityofnewyork.us/resource/${cov.camerasFrom?.tickets}.json?${q}`, { headers: { 'User-Agent': 'dodger-build-data' } })).json()
+    const days = (m) => { const d = new Date(`${m.slice(0, 7)}-01T12:00:00Z`); return new Date(d.getUTCFullYear(), d.getUTCMonth() + 1, 0).getDate() }
+    log(`  busiest site by month: ${rows.map((r) => `${r.m.slice(0, 7)} ${r.n} (${(r.n / days(r.m)).toFixed(0)} a day over the whole month)`).join(', ')}`)
+  } catch (e) { log(`  busiest site by month: not fetched (${e})`) }
   hot.slice(0, 5).forEach((h, i) => { const t = h.inside.reduce((a, s) => a + (s.tickets ?? 0), 0); log(`  cluster ${i + 1}: ${t} tickets at its ${h.inside.length} sites, ${((t / byT[0].tickets) * 100).toFixed(0)}% of the busiest site's`) })
   const byBoroT = {}
   for (const s of withTix) byBoroT[s.borough] = (byBoroT[s.borough] ?? 0) + s.tickets
