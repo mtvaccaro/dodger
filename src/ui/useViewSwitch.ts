@@ -57,7 +57,8 @@ export function useViewSwitch(o: {
   // and the switch back starts from where the street camera is.
   const onAlong3d = () => {
     if (!map || o.held || leaving3d || held3d || performance.now() - synced.current < 2000) return
-    const cam = live(map)
+    // Only a street that's drawing: the camera of one still building, or just closed, isn't where the car is.
+    const cam = chase.current?.ready ? live(map) : null
     if (!cam) return
     synced.current = performance.now()
     overview.current ??= readCam(map)

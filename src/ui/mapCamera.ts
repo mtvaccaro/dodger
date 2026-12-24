@@ -39,7 +39,15 @@ export function readCam(m: CamMap): MapCam {
   }
 }
 
+/** Every number in the camera is a real number: MapLibre keeps a NaN padding and throws on its next camera read. */
+export function isFiniteCam(c: MapCam): boolean {
+  const { top, bottom, left, right } = c.padding
+  return [c.zoom, c.pitch, c.bearing, c.fov, c.center[0], c.center[1], top, bottom, left, right].every(Number.isFinite)
+}
+
+/** Moves the map to `c`; a camera that isn't all real numbers is left out, so it can't break the map. */
 export function applyCam(m: CamMap, c: MapCam) {
+  if (!isFiniteCam(c)) return
   if (Math.abs(m.getVerticalFieldOfView() - c.fov) > 1e-6) m.setVerticalFieldOfView(c.fov)
   m.jumpTo({ center: c.center, zoom: c.zoom, pitch: c.pitch, bearing: c.bearing, padding: c.padding })
 }

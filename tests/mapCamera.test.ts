@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MAP_FOV, camFromChase, lerpCam, type MapCam } from '../src/ui/mapCamera.ts'
+import { chaseLens } from '../src/drive3d/chaseCam.ts'
+import { MAP_FOV, applyCam, camFromChase, isFiniteCam, lerpCam, type MapCam } from '../src/ui/mapCamera.ts'
 
 const M_PER_DEG_LAT = 40_075_016.686 / 360
 
@@ -55,5 +56,41 @@ describe('lerpCam', () => {
     const half = lerpCam(a, b, 0.5)
     const share = (half.center[0] - a.center[0]) / (b.center[0] - a.center[0])
     expect(share).toBeGreaterThan(0.5)
+  })
+})
+
+// A reroute replaces the 3D street. React takes the old canvas out of the page before the old street's loop stops, and
+// a frame in between measured it 0×0: its lens was NaN, the hidden map took a NaN padding from it, and MapLibre threw
+// on its next camera read, which took the drive down mid-route.
+describe('a camera with NaN in it never reaches the map', () => {
+  const eye: [number, number] = [-73.98, 40.67]
+  const at: [number, number] = [-73.98, 40.6703]
+  const fakeMap = () => {
+    const jumps: unknown[] = []
+    return {
+      jumps,
+      getVerticalFieldOfView: () => MAP_FOV,
+      setVerticalFieldOfView: () => undefined,
+      jumpTo: (o: unknown) => jumps.push(o),
+    } as unknown as Parameters<typeof applyCam>[0] & { jumps: unknown[] }
+  }
+
+  it('a 0×0 canvas gives a lens with no numbers, and the camera from it isn’t finite', () => {
+    const lens = chaseLens(0, 0, 306)
+    expect(Number.isFinite(lens.fullH)).toBe(false)
+    const cam = camFromChase({ eye, alt: 9, at, focal: lens.focal, cy: lens.fullH / 2, ready: true }, 664)
+    expect(isFiniteCam(cam)).toBe(false)
+  })
+
+  it('applyCam leaves such a camera out, and moves the map for a good one', () => {
+    const m = fakeMap()
+    const lens = chaseLens(390, 358, 306)
+    const good = camFromChase({ eye, alt: 9, at, focal: lens.focal, cy: lens.fullH / 2, ready: true }, 664)
+    expect(isFiniteCam(good)).toBe(true)
+    applyCam(m, { ...good, padding: { ...good.padding, top: NaN } })
+    applyCam(m, { ...good, center: [NaN, 40.67] })
+    expect(m.jumps).toHaveLength(0)
+    applyCam(m, good)
+    expect(m.jumps).toHaveLength(1)
   })
 })

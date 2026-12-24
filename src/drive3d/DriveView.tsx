@@ -340,6 +340,8 @@ export function DriveView(props: Props = {}) {
       const resize = () => {
         const w = canvas.clientWidth
         const h = canvas.clientHeight
+        // Hidden or taken out of the page: keep the last size. A 0×0 lens is all NaN, and the map follows this camera.
+        if (!w || !h) return
         renderer!.setSize(w, h, false)
         // In the app, above a short drawer, the chase camera would leave empty, unlit road below the car. The lens
         // renders the top of a taller view at the same scale instead: the car sits low and the street ahead gets the room.
@@ -407,6 +409,9 @@ export function DriveView(props: Props = {}) {
       let drawn = 0
       const look = new THREE.Vector3()
       const tick = (now: number) => {
+        // React takes a replaced street (a reroute, a longer route) out of the page before its cleanup stops this
+        // loop. Stop here instead of drawing, and writing the shared chase camera, from a canvas that's gone.
+        if (!canvas.isConnected) return
         raf = requestAnimationFrame(tick)
         const dt = Math.min(0.1, (now - last) / 1000)
         last = now
