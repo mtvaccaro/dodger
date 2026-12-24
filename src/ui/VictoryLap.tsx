@@ -1,5 +1,6 @@
 import { Check, RotateCcw, Share, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Button } from './Button.tsx'
 import { createPortal } from 'react-dom'
 import { earnsVictoryLap, type Lap } from '../engine/lap.ts'
 import type { Dataset } from '../engine/types.ts'
@@ -88,9 +89,9 @@ function ParkedNote({ car, onDone }: { car: ParkedCar; onDone: () => void }) {
             <dd>{Math.max(1, Math.round(car.walkMinutes))} min</dd>
           </div>
         </dl>
-        <button className="primary" onClick={onDone}>
+        <Button variant="primary" size="lg" block onClick={onDone}>
           Done
-        </button>
+        </Button>
       </div>
     </div>,
     document.body,
@@ -261,8 +262,8 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
           <span className="lap-count">
             <b key={blocks}>{blocks}</b> {blocks === 1 ? 'block' : 'blocks'}
           </span>
-          <button
-            className="lap-mute"
+          <Button
+            variant="icon"
             aria-label={sound ? 'Mute' : 'Unmute'}
             onClick={(e) => {
               e.stopPropagation()
@@ -272,8 +273,8 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
               else unlockLapSound()
             }}
           >
-            {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          </button>
+            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </Button>
         </div>
         <canvas ref={canvas} className="lap-canvas" />
         <div className={`lap-body ${done ? 'in' : ''}`} aria-hidden={!done}>
@@ -323,7 +324,9 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
             </div>
           </div>
           <div className="lap-actions">
-            <button
+            <Button
+              variant="secondary"
+              className="btn-square"
               onClick={() => {
                 track('lap_replayed', { surface: 'lap' })
                 setRun((n) => n + 1)
@@ -331,7 +334,7 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
               aria-label="Replay"
             >
               <RotateCcw size={18} />
-            </button>
+            </Button>
             <button
               className={`lap-share ${wantShare ? 'wide' : ''} ${wantShare && ready ? 'ready' : ''} ${making ? 'making' : ''}`}
               onClick={share}
@@ -345,9 +348,9 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
               )}
               {wantShare && video?.failed && <span>Couldn't make it</span>}
             </button>
-            <button className="primary" onClick={onDone}>
+            <Button variant="primary" className="lap-done" onClick={onDone}>
               Done
-            </button>
+            </Button>
           </div>
         </div>
       </div>

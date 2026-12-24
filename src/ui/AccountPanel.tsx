@@ -3,7 +3,10 @@ import { useState } from 'react'
 import { useSession } from '../store/session.ts'
 import { deleteAccountHere, signOutHere } from './account.ts'
 import { track } from './analytics.ts'
+import { Button } from './Button.tsx'
 import { Callout } from './Callout.tsx'
+import { List, ListRow } from './List.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { toast } from './toast.ts'
 
 /**
@@ -36,41 +39,26 @@ export function AccountPanel({ onBack, onSignIn }: { onBack: () => void; onSignI
 
   return (
     <>
-      <div className="step-title">
-        <h2>Account</h2>
-        <button className="ghost small" onClick={onBack}>
-          Back
-        </button>
-      </div>
+      <ScreenHeader title="Account" onBack={onBack} />
       {expired ? (
         <>
           <p className="hint">Your sign-in as {email} ended. Sign in again to keep this phone in step with your account.</p>
           {confirm === null && (
-            <button className="primary big" onClick={onSignIn}>
+            <Button variant="primary" size="lg" onClick={onSignIn}>
               Sign in again
-            </button>
+            </Button>
           )}
         </>
       ) : (
         <p className="hint">Signed in as {email}</p>
       )}
       {confirm === null ? (
-        <div className="toggle-group">
-          <button className="toggle row-link" onClick={() => setConfirm('out')}>
-            <span className="toggle-text">
-              <b>Sign out</b>
-            </span>
-            <LogOut size={18} aria-hidden />
-          </button>
+        <List>
+          <ListRow title="Sign out" icon={LogOut} onClick={() => setConfirm('out')} />
           {!expired && (
-            <button className="toggle row-link" onClick={() => setConfirm('delete')}>
-              <span className="toggle-text">
-                <b>Delete account</b>
-              </span>
-              <Trash2 size={18} aria-hidden />
-            </button>
+            <ListRow title="Delete account" icon={Trash2} tone="danger" onClick={() => setConfirm('delete')} />
           )}
-        </div>
+        </List>
       ) : (
         <div className="account-confirm" role="alertdialog" aria-labelledby="account-confirm-title">
           <h3 id="account-confirm-title">{confirm === 'out' ? 'Sign out of Dodger?' : 'Delete your account?'}</h3>
@@ -80,11 +68,17 @@ export function AccountPanel({ onBack, onSignIn }: { onBack: () => void; onSignI
               : 'This deletes your account, spot, moves and settings from Dodger’s server, and clears them and your photos from this phone. You can’t undo it.'}
           </p>
           {error && <Callout tone="alert" icon={WifiOff} title={error} />}
-          <button className={confirm === 'out' ? 'primary big' : 'primary big danger'} disabled={busy} onClick={run}>
+          <Button
+            variant="primary"
+            tone={confirm === 'out' ? 'default' : 'danger'}
+            size="lg"
+            disabled={busy}
+            onClick={run}
+          >
             {busy ? <Loader2 size={18} className="spin" aria-label="Working" /> : confirm === 'out' ? 'Sign out' : 'Delete account'}
-          </button>
-          <button
-            className="ghost small"
+          </Button>
+          <Button
+            variant="quiet"
             disabled={busy}
             onClick={() => {
               setConfirm(null)
@@ -92,7 +86,7 @@ export function AccountPanel({ onBack, onSignIn }: { onBack: () => void; onSignI
             }}
           >
             {confirm === 'out' ? 'Stay signed in' : 'Keep my account'}
-          </button>
+          </Button>
         </div>
       )}
     </>

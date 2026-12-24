@@ -1,7 +1,9 @@
-import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, X, type LucideIcon } from 'lucide-react'
+import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, type LucideIcon } from 'lucide-react'
 import { markFirstRouteSeen } from './firstRoute.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from './Button.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { createPortal } from 'react-dom'
 import { AT_CAR_M, phoneDistanceFrom } from './location.ts'
 import { WaitForCar } from './WaitForCar.tsx'
@@ -686,16 +688,7 @@ export function RouteReveal({
     return createPortal(
       <div className={`reveal review${leaving ? ' leaving' : ''}${instant ? ' instant' : ''}`}>
         <div className="reveal-card" ref={card} role="dialog" aria-label="Your route">
-          <div className="reveal-head">
-            <b>Your route</b>
-            <button
-              className="icon-btn sm reveal-close"
-              aria-label="Close"
-              onClick={() => onChoose({ kind: 'cancel' })}
-            >
-              <X size={18} />
-            </button>
-          </div>
+          <ScreenHeader title="Your route" onClose={() => onChoose({ kind: 'cancel' })} closeLabel="Cancel" />
           {facts.stops ? (
             <>
               {facts.startsOn && (
@@ -723,15 +716,20 @@ export function RouteReveal({
           )}
           <div className="reveal-changes" role="group" aria-label="Change the route">
             {changes.map((c) => (
-              <button key={c.id} className="reveal-change" onClick={() => onChoose({ kind: 'change', id: c.id })}>
-                <c.icon size={15} strokeWidth={2.4} />
+              <button
+                key={c.id}
+                type="button"
+                className="reveal-change"
+                onClick={() => onChoose({ kind: 'change', id: c.id })}
+              >
+                <c.icon size={16} strokeWidth={2.4} />
                 {c.label}
               </button>
             ))}
           </div>
-          <button className="primary big" disabled={checking} onClick={checkThenStart}>
+          <Button variant="primary" size="lg" disabled={checking} onClick={checkThenStart}>
             {checking ? 'Finding you…' : 'Start driving'}
-          </button>
+          </Button>
           {waiting && car && (
             <WaitForCar car={car} onArrive={(from) => beginDrive(from)} onCancel={() => setWaiting(false)} />
           )}

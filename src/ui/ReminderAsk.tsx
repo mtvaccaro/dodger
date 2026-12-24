@@ -1,8 +1,10 @@
-import { BellOff, BellRing, CircleCheck, Loader2 } from 'lucide-react'
+import { BellOff, BellRing, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { CalendarButtons, NotificationSteps } from './AlertsPanel.tsx'
 import { track } from './analytics.ts'
+import { AskScreen, SpotSaved } from './Ask.tsx'
+import { Button } from './Button.tsx'
 import { Callout } from './Callout.tsx'
 import { fmtWhen } from './format.ts'
 import { IosInstallSteps } from './InstallGate.tsx'
@@ -46,47 +48,33 @@ export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => voi
     onDone()
   }
 
+  const pushAsk = canPush && !failed
   return (
-    <div className="app install-gate reminder-ask" role="dialog" aria-modal="true" aria-labelledby="reminder-ask-title">
-      <div className="install-card">
-        <p className="ask-saved">
-          <CircleCheck size={18} aria-hidden /> Spot saved. Move by {fmtWhen(car.deadline!)}.
-        </p>
-        <span className={`ask-icon${canPush ? '' : ' off'}`} aria-hidden>
-          {canPush ? <BellRing size={22} strokeWidth={2.2} /> : <BellOff size={22} strokeWidth={2.2} />}
-        </span>
-        {canPush && !failed ? (
-          <>
-            <h1 id="reminder-ask-title">Get reminded before the sweep</h1>
-            <p>
-              The night before, 45 minutes before and 10 minutes before. Even with Dodger closed.
-            </p>
-            <button className="primary big" disabled={busy} onClick={turnOn}>
-              {busy ? (
-          <>
-            <Loader2 size={18} className="spin" aria-hidden />
-            Turning on…
-          </>
-        ) : (
-          'Turn on reminders'
-        )}
-            </button>
-            <button className="ghost small" onClick={calendar}>
-              Use my calendar instead
-            </button>
-          </>
-        ) : (
-          <>
-            <h1 id="reminder-ask-title">Add your move time to your calendar</h1>
-            {failed ? (
-              <Callout tone="warn" icon={BellOff} title="Couldn’t turn on reminders">
-                Couldn’t reach our server. Use your calendar instead.
-              </Callout>
-            ) : blocked ? (
-              <p>Notifications are off for Dodger. Your calendar can remind you instead.</p>
-            ) : (
-              <p>{unsupportedTitle()}. Your calendar can remind you instead.</p>
-            )}
+    <AskScreen
+      icon={canPush ? BellRing : BellOff}
+      tone={canPush ? 'go' : 'off'}
+      title={pushAsk ? 'Get reminded before the sweep' : 'Add your move time to your calendar'}
+      titleId="reminder-ask-title"
+      lead={<SpotSaved moveBy={fmtWhen(car.deadline!)} />}
+      actions={
+        <>
+          {pushAsk ? (
+            <>
+              <Button variant="primary" size="lg" disabled={busy} onClick={turnOn}>
+                {busy ? (
+                  <>
+                    <Loader2 size={18} className="spin" aria-hidden />
+                    Turning on…
+                  </>
+                ) : (
+                  'Turn on reminders'
+                )}
+              </Button>
+              <Button variant="quiet" onClick={calendar}>
+                Use my calendar instead
+              </Button>
+            </>
+          ) : (
             <CalendarButtons
               car={car}
               primary
@@ -95,20 +83,36 @@ export function ReminderAsk({ car, onDone }: { car: ParkedCar; onDone: () => voi
                 onDone()
               }}
             />
-            {blocked && !failed && <NotificationSteps lead="To get reminders from Dodger later," />}
-            {!failed && !blocked && isIOS && !isStandalone() && !inAppBrowser && !iosTooOld && (
-              <details className="install-more">
-                <summary>Get reminders from Dodger instead</summary>
-                <IosInstallSteps />
-              </details>
-            )}
-          </>
-        )}
-        <button className="ghost small" onClick={notNow}>
-          Not now
-        </button>
-        <p className="hint small">You can change this anytime in Reminders.</p>
-      </div>
-    </div>
+          )}
+          <Button variant="quiet" onClick={notNow}>
+            Not now
+          </Button>
+        </>
+      }
+      foot="You can change this anytime in Reminders."
+    >
+      {pushAsk ? (
+        <p>The night before, 45 minutes before and 10 minutes before. Even with Dodger closed.</p>
+      ) : (
+        <>
+          {failed ? (
+            <Callout tone="warn" icon={BellOff} title="Couldn’t turn on reminders">
+              Couldn’t reach our server. Use your calendar instead.
+            </Callout>
+          ) : blocked ? (
+            <p>Notifications are off for Dodger. Your calendar can remind you instead.</p>
+          ) : (
+            <p>{unsupportedTitle()}. Your calendar can remind you instead.</p>
+          )}
+          {blocked && !failed && <NotificationSteps lead="To get reminders from Dodger later," />}
+          {!failed && !blocked && isIOS && !isStandalone() && !inAppBrowser && !iosTooOld && (
+            <details className="install-more">
+              <summary>Get reminders from Dodger instead</summary>
+              <IosInstallSteps />
+            </details>
+          )}
+        </>
+      )}
+    </AskScreen>
   )
 }

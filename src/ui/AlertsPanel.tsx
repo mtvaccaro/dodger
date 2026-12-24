@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs, type AlertKinds } from '../store/prefs.ts'
+import { Button } from './Button.tsx'
 import { Callout } from './Callout.tsx'
 import { fmtWhen } from './format.ts'
 import { IosInstallSteps } from './InstallGate.tsx'
@@ -14,9 +15,11 @@ import {
   remindersFor,
   syncReminders,
 } from './parkActions.ts'
+import { List, SwitchRow } from './List.tsx'
 import { inAppBrowser, iosTooOld, isAndroid, isIOS, isStandalone } from './platform.ts'
-import { disablePush, usePushStatus, useReminderChoice, useSyncing, type PushStatus } from './push.ts'
+import { disablePush, usePushStatus, useReminderChoice, useSyncing } from './push.ts'
 import { turnOnReminders, unsupportedTitle } from './reminderFlow.ts'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { useAlertState } from './useAlertState.ts'
 
 const KINDS: { key: keyof AlertKinds; label: string; detail: string }[] = [
@@ -28,16 +31,17 @@ const KINDS: { key: keyof AlertKinds; label: string; detail: string }[] = [
 /**
  * Reminders: whether they reach this device and how, which ones go out (for every spot), this spot on or off, the
  * calendar backup, and how to turn notifications back on in the phone's settings. Opens from the parked card's
- * badge, the saved toast, and the You tab.
+ * badge, the saved toast, and the You tab. From You it's a panel with a back chevron (`from="you"`); elsewhere a
+ * sheet closed with Done.
  */
 export function AlertsPanel({
   car,
   onBack,
-  backLabel = 'Done',
+  from = 'sheet',
 }: {
   car: ParkedCar | null
   onBack: () => void
-  backLabel?: string
+  from?: 'you' | 'sheet'
 }) {
   const prefs = usePrefs()
   const updateCar = useParking((s) => s.updateCar)
@@ -54,46 +58,40 @@ export function AlertsPanel({
 
   return (
     <>
-      <div className="step-title">
-        <h2>Reminders</h2>
-        <button className="ghost small" onClick={onBack}>
-          {backLabel}
-        </button>
-      </div>
+      {from === 'you' ? (
+        <ScreenHeader title="Reminders" onBack={onBack} />
+      ) : (
+        <ScreenHeader title="Reminders" onClose={onBack} />
+      )}
 
       <DeliveryStatus car={car} />
 
       {car?.deadline && (
-        <div className="toggle-group">
-          <label className="toggle">
-            <input type="checkbox" checked={!car.alertsOff} onChange={(e) => setSpot(e.target.checked)} />
-            <span className="toggle-text">
-              <b>Remind me about this spot</b>
-              <small>{car.street ?? car.place.split(', ')[0]}</small>
-            </span>
-          </label>
-        </div>
+        <List>
+          <SwitchRow
+            title="Remind me about this spot"
+            sub={car.street ?? car.place.split(', ')[0]}
+            checked={!car.alertsOff}
+            onChange={setSpot}
+          />
+        </List>
       )}
 
       <p className="section-title">Which reminders</p>
-      <div className="toggle-group">
+      <List>
         {KINDS.map((k) => (
-          <label key={k.key} className="toggle">
-            <input
-              type="checkbox"
-              checked={prefs.alerts[k.key]}
-              disabled={!!car?.alertsOff}
-              onChange={(e) => setKind(k.key, e.target.checked)}
-            />
-            <span className="toggle-text">
-              <b>{k.label}</b>
-              <small>{k.detail}</small>
-            </span>
-          </label>
+          <SwitchRow
+            key={k.key}
+            title={k.label}
+            sub={k.detail}
+            checked={prefs.alerts[k.key]}
+            disabled={!!car?.alertsOff}
+            onChange={(v) => setKind(k.key, v)}
+          />
         ))}
-      </div>
+      </List>
 
-      {car && <CalendarSection car={car} status={status} />}
+      {car && <CalendarSection car={car} />}
 
       {status === 'on' && (
         <>
@@ -101,9 +99,9 @@ export function AlertsPanel({
             <summary>Not getting reminders?</summary>
             <NotificationSteps lead="Check that notifications are on for Dodger:" />
           </details>
-          <button className="ghost small danger" onClick={() => void disablePush()}>
+          <Button variant="quiet" tone="danger" onClick={() => void disablePush()}>
             Turn off reminders
-          </button>
+          </Button>
         </>
       )}
     </>
@@ -158,7 +156,7 @@ function DeliveryStatus({ car }: { car: ParkedCar | null }) {
             : 'Get a heads-up before the sweep, even with Dodger closed.'}
         </Callout>
       )}
-      <button className="primary" disabled={busy} onClick={turnOn}>
+      <Button variant="primary" disabled={busy} onClick={turnOn}>
         {busy ? (
           <>
             <Loader2 size={18} className="spin" aria-hidden />
@@ -167,7 +165,7 @@ function DeliveryStatus({ car }: { car: ParkedCar | null }) {
         ) : (
           'Turn on reminders'
         )}
-      </button>
+      </Button>
     </>
   )
 }
@@ -198,22 +196,22 @@ function SpotPushStatus({ car, syncing }: { car: ParkedCar; syncing: boolean }) 
   return (
     <Callout tone="warn" icon={RefreshCw} title="Couldn't set your reminders">
       Check your connection.{' '}
-      <button className="ghost small" onClick={() => void syncReminders()}>
+      <Button variant="link" onClick={() => void syncReminders()}>
         Try again
-      </button>
+      </Button>
     </Callout>
   )
 }
 
 /** The calendar: a backup with push on, the way reminders arrive without it. */
-function CalendarSection({ car, status }: { car: ParkedCar; status: PushStatus }) {
+function CalendarSection({ car }: { car: ParkedCar }) {
   const state = useAlertState(car)
   if (!car.deadline || !state.on) return null
   if (!state.pending)
     return <p className="hint">No reminders left before this move. Nothing to add to your calendar.</p>
   return (
     <>
-      <p className="section-title">{status === 'on' ? 'Calendar backup' : 'Add to your calendar'}</p>
+      <p className="section-title">Your calendar</p>
       <CalendarButtons car={car} />
       {state.staleCalendar && (
         <Callout tone="warn" icon={CalendarCheck} title="Your move time changed">
@@ -244,8 +242,8 @@ export function CalendarButtons({
   }
   return (
     <div className="calendar-buttons">
-      <button
-        className={primary ? 'primary' : undefined}
+      <Button
+        variant={primary ? 'primary' : 'secondary'}
         aria-expanded={google ? picking : undefined}
         onClick={() => (google ? setPicking((p) => !p) : addIcs())}
       >
@@ -258,7 +256,7 @@ export function CalendarButtons({
             <CalendarPlus size={18} /> Add to calendar
           </>
         )}
-      </button>
+      </Button>
       {google && picking && (
         <div className="segmented calendar-pick" role="group" aria-label="Which calendar">
           <a

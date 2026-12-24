@@ -1,8 +1,11 @@
-import { ImagePlus, MessageSquare } from 'lucide-react'
+import { ImagePlus, MessageSquare, WifiOff } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useParking } from '../store/parking.ts'
 import { track } from './analytics.ts'
+import { AskDialog } from './Ask.tsx'
+import { Button } from './Button.tsx'
+import { Callout } from './Callout.tsx'
 import { draft, sendFeedback, type SendResult } from './feedback.ts'
 import { shrinkImage } from './noteTool.ts'
 import { toast } from './toast.ts'
@@ -44,58 +47,64 @@ export function FeedbackSheet({ screen, onClose }: { screen: string; onClose: ()
 
   // On document.body: the You page it opens from is its own stacking context and would cover it.
   return createPortal(
-    <div className="ask-backdrop feedback-backdrop" role="dialog" aria-modal="true" aria-labelledby="feedback-title" onClick={onClose}>
-      <div className="ask-card report-card" onClick={(e) => e.stopPropagation()}>
-        <span className="ask-icon off" aria-hidden>
-          <MessageSquare size={20} strokeWidth={2.2} />
-        </span>
-        <h2 id="feedback-title">Send feedback</h2>
-        <p className="hint">
-          {parked
-            ? 'We also get the app version, your phone type and the block you’re parked on. No GPS.'
-            : 'We also get the app version and your phone type. No GPS.'}
-        </p>
-        <textarea
-          className="report-note"
-          rows={4}
-          maxLength={2000}
-          placeholder="What happened, or what should Dodger do?"
-          aria-label="Your feedback"
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-        />
-        <input
-          ref={picker}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            void pick(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-        {image ? (
-          <div className="feedback-shot">
-            <img src={image} alt="Your screenshot" />
-            <button className="ghost small" onClick={() => setImage(null)}>
-              Remove screenshot
-            </button>
-          </div>
-        ) : (
-          <button className="ghost small feedback-add" onClick={() => picker.current?.click()}>
-            <ImagePlus size={16} aria-hidden />
-            Add a screenshot
-          </button>
-        )}
-        {failed && <p className="report-error">{ERRORS[failed]}</p>}
-        <button className="primary big" disabled={!message.trim() || busy} onClick={send}>
-          {busy ? 'Sending…' : 'Send feedback'}
-        </button>
-        <button className="ghost small" onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </div>,
+    <AskDialog
+      icon={MessageSquare}
+      tone="off"
+      title="Send feedback"
+      titleId="feedback-title"
+      className="report-card"
+      backdropClassName="feedback-backdrop"
+      onClose={onClose}
+      actions={
+        <>
+          <Button variant="primary" size="lg" disabled={!message.trim() || busy} onClick={send}>
+            {busy ? 'Sending…' : 'Send feedback'}
+          </Button>
+          <Button variant="quiet" onClick={onClose}>
+            Cancel
+          </Button>
+        </>
+      }
+    >
+      <p className="hint">
+        {parked
+          ? 'We also get the app version, your phone type and the block you’re parked on. No GPS.'
+          : 'We also get the app version and your phone type. No GPS.'}
+      </p>
+      <textarea
+        className="report-note"
+        rows={4}
+        maxLength={2000}
+        placeholder="What happened, or what should Dodger do?"
+        aria-label="Your feedback"
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+      />
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          void pick(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+      {image ? (
+        <div className="feedback-shot">
+          <img src={image} alt="Your screenshot" />
+          <Button variant="quiet" onClick={() => setImage(null)}>
+            Remove screenshot
+          </Button>
+        </div>
+      ) : (
+        <Button variant="secondary" onClick={() => picker.current?.click()}>
+          <ImagePlus size={18} aria-hidden />
+          Add a screenshot
+        </Button>
+      )}
+      {failed && <Callout tone="alert" icon={WifiOff} title={ERRORS[failed]} />}
+    </AskDialog>,
     document.body,
   )
 }
