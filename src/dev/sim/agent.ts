@@ -181,9 +181,18 @@ function makeApi(setup: SimSetup) {
   let ready = false
 
   // Errors and slow main-thread work.
-  window.addEventListener('error', (e) => log('error', { message: e.message, at: `${e.filename}:${e.lineno}` }))
+  window.addEventListener('error', (e) =>
+    log('error', {
+      message: e.message,
+      at: `${e.filename}:${e.lineno}:${e.colno}`,
+      stack: String((e.error as Error)?.stack ?? '').slice(0, 600),
+    }),
+  )
   window.addEventListener('unhandledrejection', (e) =>
-    log('error', { message: String((e.reason as Error)?.message ?? e.reason) }),
+    log('error', {
+      message: String((e.reason as Error)?.message ?? e.reason),
+      stack: String((e.reason as Error)?.stack ?? '').slice(0, 600),
+    }),
   )
   const consoleError = console.error.bind(console)
   console.error = (...a: unknown[]) => {
