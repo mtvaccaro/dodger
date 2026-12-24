@@ -20,6 +20,8 @@ export const setLapSoundOn = (on: boolean) => localStorage.setItem(KEY, on ? 'on
 
 /** Create or resume the audio context. Call from a tap. */
 export function unlockLapSound() {
+  // Browser tests (Playwright sets navigator.webdriver) stay silent: they run on Matt's laptop.
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()
