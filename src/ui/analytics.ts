@@ -42,6 +42,7 @@ export type TrackEvent =
   | 'route_reroute_failed'
   // Activation
   | 'spot_saved'
+  | 'spot_corrected'
   | 'park_guess_shown'
   | 'park_guess_dismissed'
   | 'car_moved_ask_shown'

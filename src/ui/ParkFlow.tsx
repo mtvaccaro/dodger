@@ -6,7 +6,7 @@ import type { LngLat } from '../engine/geo.ts'
 import type { BlockFace } from '../engine/types.ts'
 import type { WalkInfo } from '../engine/zones.ts'
 import { NO_SWEEP_LINE, REASON_LABEL, blockSpan, fmtPast, fmtRule, fmtRunway, fmtWalk, fmtWhen } from './format.ts'
-import { deadlineFor, parkCar } from './parkActions.ts'
+import { correctCar, deadlineFor, parkCar } from './parkActions.ts'
 import { unlockLapSound } from './lapSound.ts'
 import { usePrefs } from '../store/prefs.ts'
 import { track } from './analytics.ts'
@@ -46,6 +46,8 @@ type Props = {
   pickHint?: string
   /** The Cancel button's label, when it means something else (Back to the route review). */
   cancelLabel?: string
+  /** My car is somewhere else: Save spot moves the saved car to this block (correctCar), the same stay, not a move. */
+  correct?: boolean
 }
 
 /** Confirm the block the car is on, optionally attach a sign photo, and save. */
@@ -69,6 +71,7 @@ export function ParkFlow({
   pickExtra,
   pickHint,
   cancelLabel: cancelAs,
+  correct,
 }: Props) {
   const [photo, setPhoto] = useState<File | null>(null)
   // Sending the sign photo to Dodger is opt-in; the answer is kept for this phone (also in You → Privacy).
@@ -117,7 +120,8 @@ export function ParkFlow({
     // A search over two hours means the drive was left open, not that it took that long.
     const took = searchStartedAt ? (Date.now() - searchStartedAt) / 60_000 : null
     const searchMinutes = took != null && took <= MAX_SEARCH_MIN ? Math.max(1, Math.round(took)) : undefined
-    await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore, searchMinutes, guess?.since)
+    if (correct) await correctCar(face, point, alongM, walk, photo ?? undefined)
+    else await parkCar(face, point, alongM, walk, photo ?? undefined, routeScore, searchMinutes, guess?.since)
     // In the background: the spot is saved whether or not the photo gets through.
     if (photo && usePrefs.getState().signPhotoShare) void sendSignPhoto(photo, face, new Date())
     onDone()

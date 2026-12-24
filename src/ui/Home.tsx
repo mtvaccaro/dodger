@@ -1414,6 +1414,7 @@ export function Home() {
               }
               pickHint={parking.relocate ? 'Or tap the block your car is on.' : undefined}
               cancelLabel={parking.relocate ? 'Back' : undefined}
+              correct={parking.relocate}
               onCancel={() => {
                 if (parking.moving) return setParking({ ...parking, moving: false })
                 // My car is somewhere else: back to the route review, as it was. A fix or streets still on their way

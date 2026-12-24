@@ -170,7 +170,8 @@ export function startSync() {
 
 /**
  * Whether what sync took from another phone changes this phone's reminders: another car (or none), the same car with
- * a new move time or its reminders turned off or on, or different reminder kinds.
+ * a new move time, on another block (corrected with My car is somewhere else) or its reminders turned off or on, or
+ * different reminder kinds.
  */
 function remindersChanged(
   before: ParkedCar | null,
@@ -184,6 +185,7 @@ function remindersChanged(
   if (!before || !after || before.id !== after.id) return before !== after
   return (
     (before.deadline?.getTime() ?? null) !== (after.deadline?.getTime() ?? null) ||
+    before.faceId !== after.faceId ||
     !!before.alertsOff !== !!after.alertsOff ||
     before.deadlineKind !== after.deadlineKind
   )
@@ -205,5 +207,7 @@ export async function clearAccountData() {
   }
   localStorage.removeItem(META)
   const all = await keys()
-  await Promise.all(all.filter((k) => typeof k === 'string' && (k.startsWith('photo:') || k === 'dodger.prebaked')).map((k) => del(k)))
+  await Promise.all(
+    all.filter((k) => typeof k === 'string' && (k.startsWith('photo:') || k === 'dodger.prebaked')).map((k) => del(k)),
+  )
 }

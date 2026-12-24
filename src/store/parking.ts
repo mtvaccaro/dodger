@@ -50,6 +50,11 @@ type State = {
   history: MoveRecord[]
   park: (car: ParkedCar, photo?: Blob) => Promise<void>
   updateCar: (patch: Partial<ParkedCar>) => void
+  /**
+   * The current car was somewhere else all along (My car is somewhere else): the same stay on another block. Same id
+   * and parked time, no move in history. A new sign photo replaces the old one; without one, the old block's goes.
+   */
+  correct: (patch: Partial<ParkedCar>, photo?: Blob) => Promise<void>
   leave: (ticket: boolean) => void
 }
 
@@ -76,6 +81,16 @@ export const useParking = create<State>()(
       updateCar: (patch) => {
         const car = getState().car
         if (car) setState({ car: { ...car, ...patch } })
+      },
+      correct: async (patch, photo) => {
+        const car = getState().car
+        if (!car) return
+        if (photo) await set(`photo:${car.id}`, photo)
+        else if (car.hasPhoto) await del(`photo:${car.id}`)
+        // Read again: the car may have changed while the photo was stored.
+        const now = getState().car
+        if (now?.id === car.id)
+          setState({ car: { ...now, ...patch, id: car.id, parkedAt: car.parkedAt, hasPhoto: !!photo } })
       },
       leave: (ticket) => {
         const car = getState().car

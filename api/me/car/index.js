@@ -14,8 +14,12 @@ export async function PUT(req) {
   if (!car) return json({ error: 'bad request' }, 400)
   const { result, car: current } = await writeCar(s.user.id, car)
   if (result === 'saved') {
-    // A new car replaces the old one everywhere: other phones' reminders for an earlier car stop.
-    await clearStaleReminders(s.user.id, { keep: car.id })
+    // A new car replaces the old one everywhere: other phones' reminders for an earlier car stop, and so do reminders
+    // for this car on a block it was corrected away from.
+    await clearStaleReminders(s.user.id, {
+      keep: car.id,
+      faceId: typeof car.faceId === 'string' ? car.faceId : undefined,
+    })
     return json({ car: current })
   }
   return json({ error: result === 'older' ? 'newer car on server' : 'car already left', car: current }, 409)

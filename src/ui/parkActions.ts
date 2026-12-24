@@ -1,5 +1,5 @@
 import { Calendar } from '../engine/calendar.ts'
-import type { LngLat } from '../engine/geo.ts'
+import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import { googleCalendarUrl, remindersToIcs } from '../engine/ics.ts'
 import { reminderSchedule, skipReminders, type SkipReminder } from '../engine/reminders.ts'
 import { FULL_RUNWAY_HOURS, gradeScore } from '../engine/grade.ts'
@@ -59,37 +59,12 @@ export async function parkCar(
   parkedAt?: Date,
 ) {
   const now = new Date()
-  const ds = await loadDataset().catch(() => null)
-  const { deadline, kind, sweepEnd } = deadlineFor(face, now, undefined, alongM)
-  const runwayHours = deadline ? (deadline.getTime() - now.getTime()) / 3600_000 : Infinity
   const car: ParkedCar = {
     id: `${now.getTime()}`,
-    at,
-    faceId: face.id,
-    alongM,
-    place: faceLabel(face, ds?.segments?.[face.segment] ? curbCompass(ds, face) : undefined),
     parkedAt: parkedAt ?? now,
-    deadline,
-    deadlineKind: kind,
-    street: face.name,
-    sweepEnd,
-    borough: face.borough ?? 'brooklyn',
-    walkMinutes: walk?.minutes ?? 0,
-    runwayHours,
     hasPhoto: false,
     searchMinutes,
-    ...(face.disqualified === 'noData' || face.disqualified === 'notParking' ? { noRules: true } : {}),
-    ...(face.noSweep ? { noSweep: true } : {}),
-    // Outside a drive there's no "best on offer" to compare with, so runway is scored against 5 days.
-    score:
-      routeScore ??
-      gradeScore({
-        runwayHours,
-        bestRunwayHours: FULL_RUNWAY_HOURS,
-        walkMinutes: walk?.effort ?? walk?.minutes ?? 0,
-        zones: usePrefs.getState().zones,
-        partialCurb: face.rules.some((r) => r.spans),
-      }),
+    ...(await spotFor(face, at, alongM, walk, now, routeScore)),
   }
   const lastBorough = useParking.getState().car?.borough ?? useParking.getState().history.at(-1)?.borough ?? 'brooklyn'
   await useParking.getState().park(car, photo)
@@ -105,9 +80,81 @@ export async function parkCar(
     from_drive: routeScore != null,
     first_time_activation: first,
     time_to_value_seconds: first ? secondsSinceFirstSeen() : null,
-    runway_hours: Number.isFinite(runwayHours) ? Math.round(runwayHours) : null,
+    runway_hours: Number.isFinite(car.runwayHours) ? Math.round(car.runwayHours) : null,
     search_minutes: searchMinutes ?? null,
     park_guess: parkedAt != null,
+    no_rules: face.disqualified === 'noData',
+    no_sweep: !!face.noSweep,
+  })
+  await afterDeadlineChange(car)
+}
+
+/**
+ * Everything about a spot that comes from its block: the place, the move time from `now`, and the score. A field the
+ * block doesn't have (noRules, noSweep) is there as undefined, so a correction clears the old block's.
+ */
+async function spotFor(
+  face: BlockFace,
+  at: LngLat,
+  alongM: number | undefined,
+  walk: WalkInfo | undefined,
+  now: Date,
+  routeScore?: number,
+) {
+  const ds = await loadDataset().catch(() => null)
+  const { deadline, kind, sweepEnd } = deadlineFor(face, now, undefined, alongM)
+  const runwayHours = deadline ? (deadline.getTime() - now.getTime()) / 3600_000 : Infinity
+  return {
+    at,
+    faceId: face.id,
+    alongM,
+    place: faceLabel(face, ds?.segments?.[face.segment] ? curbCompass(ds, face) : undefined),
+    deadline,
+    deadlineKind: kind,
+    street: face.name,
+    sweepEnd,
+    borough: face.borough ?? 'brooklyn',
+    walkMinutes: walk?.minutes ?? 0,
+    runwayHours,
+    noRules: face.disqualified === 'noData' || face.disqualified === 'notParking' ? true : undefined,
+    noSweep: face.noSweep ? true : undefined,
+    // Outside a drive there's no "best on offer" to compare with, so runway is scored against 5 days.
+    score:
+      routeScore ??
+      gradeScore({
+        runwayHours,
+        bestRunwayHours: FULL_RUNWAY_HOURS,
+        walkMinutes: walk?.effort ?? walk?.minutes ?? 0,
+        zones: usePrefs.getState().zones,
+        partialCurb: face.rules.some((r) => r.spans),
+      }),
+  } satisfies Partial<ParkedCar>
+}
+
+/**
+ * My car is somewhere else (the route review): the spot saved was wrong, so this is the same stay on another block,
+ * not a move. The car keeps its id and parked time and nothing goes to history, so Stats don't change. The move time,
+ * reminders (on this phone, and on others through sync and the server) and morning routes follow the new block. With
+ * no car saved, it's an ordinary Save spot.
+ */
+export async function correctCar(
+  face: BlockFace,
+  at: LngLat,
+  alongM: number | undefined,
+  walk: WalkInfo | undefined,
+  photo?: Blob,
+) {
+  const before = useParking.getState().car
+  if (!before) return parkCar(face, at, alongM, walk, photo)
+  const fields = await spotFor(face, at, alongM, walk, new Date())
+  // Push and calendar confirmations were for the old block's reminders.
+  await useParking.getState().correct({ ...fields, pushFor: undefined, calendarFor: undefined }, photo)
+  const car = useParking.getState().car
+  if (car?.id !== before.id) return
+  if (car.borough !== before.borough) void refreshLiveAsp(true)
+  track('spot_corrected', {
+    runway_hours: Number.isFinite(fields.runwayHours) ? Math.round(fields.runwayHours) : null,
+    distance_m: Math.round(haversineMeters(before.at, at)),
     no_rules: face.disqualified === 'noData',
     no_sweep: !!face.noSweep,
   })
