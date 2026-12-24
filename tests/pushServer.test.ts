@@ -350,3 +350,11 @@ describe('hosted .ics', () => {
     expect(no.status).toBe(400)
   })
 })
+
+describe('best time to move push (DODGER-259)', () => {
+  it('goes with the night-before choice', () => {
+    expect(lib.wants({ kinds: { nightBefore: false, soon: true, now: true } }, 'best')).toBe(false)
+    expect(lib.wants({ kinds: { nightBefore: true, soon: true, now: true } }, 'best')).toBe(true)
+    expect(lib.wants({}, 'trip')).toBe(true)
+  })
+})

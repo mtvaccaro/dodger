@@ -2,8 +2,11 @@ import type { SkippedSweep } from './runway.ts'
 import { nyDay, nyInstant } from './time.ts'
 import type { RuleKind } from './types.ts'
 
-/** `trip` (trip mode, DODGER-260) has no reminder choice of its own: it goes whenever reminders do. */
-export type ReminderKind = 'nightBefore' | 'soon' | 'now' | 'trip'
+/**
+ * `trip` (trip mode, DODGER-260) has no reminder choice of its own: it goes whenever reminders do. `best` (the best
+ * time to move, DODGER-259) goes with the night-before choice.
+ */
+export type ReminderKind = 'nightBefore' | 'soon' | 'now' | 'trip' | 'best'
 export type TripReminder = Reminder & { kind: 'trip' }
 export type Reminder = { kind: ReminderKind; at: Date; title: string; body: string; url?: string }
 
@@ -29,40 +32,32 @@ export function fmtRange(a: Date, b: Date) {
 export const CLEANING_FINE = 65
 
 /**
- * The three-stage sequence for a move deadline: 8 PM the night before (or, given the best time to move, the start of
- * that window), 45 minutes before (with the pre-baked route), and 10 minutes before. The deadline reminders stay as
- * the backstop. Stages already in the past at `now` are dropped.
+ * The three-stage sequence for a move deadline: 8 PM the night before, 45 minutes before (with the pre-baked route),
+ * and 10 minutes before. Given the best time to move, one more at the start of that window; the deadline reminders
+ * stay as the backstop. Stages already in the past at `now` are dropped. Without a window the list is exactly the
+ * three stages, so a spot's push version doesn't change.
  */
 export function reminderSchedule(
   deadline: Date,
   spot: ReminderSpot,
   routeUrl: string,
   now = new Date(),
-  /** The best time to move (bestTime.ts): the evening reminder moves to its start and says so. */
+  /** The best time to move (bestTime.ts): an extra reminder at its start. */
   best?: { start: Date; end: Date; goodUntil: Date | null } | null,
 ): Reminder[] {
   const eve = nyDay(deadline, -1)
   const time = TIME.format(deadline)
   const sweep = spot.kind === 'cleaning'
-  const first: Reminder =
-    best && best.start > now
-      ? {
-          kind: 'nightBefore',
-          at: best.start,
-          title: 'Best time to move is now',
-          body: `Blocks near home just got swept and are good ${best.goodUntil ? `until ${fmtUntil(best.goodUntil, best.start)}` : 'for 45+ days'}. Your car has to move by ${fmtUntil(deadline, best.start)}.`,
-        }
-      : {
-          kind: 'nightBefore',
-          at: nyInstant(eve.year, eve.month, eve.day, 20 * 60),
-          title: `Move your car by ${time} tomorrow`,
-          body:
-            sweep && spot.sweepEnd
-              ? `${spot.street} gets swept ${fmtRange(deadline, spot.sweepEnd)}.`
-              : `${spot.street} turns ticketable at ${time}.`,
-        }
   const all: Reminder[] = [
-    first,
+    {
+      kind: 'nightBefore',
+      at: nyInstant(eve.year, eve.month, eve.day, 20 * 60),
+      title: `Move your car by ${time} tomorrow`,
+      body:
+        sweep && spot.sweepEnd
+          ? `${spot.street} gets swept ${fmtRange(deadline, spot.sweepEnd)}.`
+          : `${spot.street} turns ticketable at ${time}.`,
+    },
     {
       kind: 'soon',
       at: new Date(deadline.getTime() - 45 * 60_000),
@@ -80,10 +75,21 @@ export function reminderSchedule(
       url: routeUrl,
     },
   ]
-  // The night-before reminder only makes sense if it comes before the 45-minute one.
-  return all.filter(
-    (r) => r.at > now && (r.kind !== 'nightBefore' || r.at.getTime() < deadline.getTime() - 45 * 60_000),
-  )
+  // The night-before and best-time reminders only make sense if they come before the 45-minute one.
+  const early = (r: Reminder) => r.kind !== 'nightBefore' && r.kind !== 'best'
+  const out = all.filter((r) => r.at > now && (early(r) || r.at.getTime() < deadline.getTime() - 45 * 60_000))
+  if (best && best.start > now && best.start.getTime() < deadline.getTime() - 45 * 60_000) {
+    const at = best.start
+    const until = best.goodUntil ? `until ${fmtUntil(best.goodUntil, at)}` : 'for 45+ days'
+    out.push({
+      kind: 'best',
+      at,
+      title: 'Best time to move is now',
+      body: `Blocks near home just got swept and are good ${until}. Your car has to move by ${fmtUntil(deadline, at)}.`,
+    })
+    out.sort((a, b) => a.at.getTime() - b.at.getTime())
+  }
+  return out
 }
 
 /** The good-news push for a sweep that was called off: no `kinds` choice turns it off, it goes with push. */
@@ -171,7 +177,7 @@ export function tripReminder(
       kind: 'trip',
       at,
       title: 'Your spot runs out while you’re away',
-      body: `${street} is ticketable ${fmtUntil(deadline, at)}. Find a spot that lasts until ${DAY_DATE.format(noon(nyDay(span.back, -1)))} before you go.`,
+      body: `${street} is ticketable from ${fmtUntil(deadline, at)}. Find a spot that lasts through ${DAY_DATE.format(noon(nyDay(span.back, -1)))} before you go.`,
     }
   }
   return null

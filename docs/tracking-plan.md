@@ -73,7 +73,7 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `reminder_soft_ask_shown` | The push pitch is shown | `surface` |
 | `push_permission_granted` / `push_permission_denied` | Answer to the system push prompt | `surface` |
 | `reminder_created` | Push confirmed by the server for a spot, or reminders added to a calendar | `reminder_type` (`push` or `calendar`), `method`, `reminders_count`, `lead_time_minutes` |
-| `reminder_received` | A push arrives on the device (service worker) | `reminder_type` (`push` or `test`), `kind` (`nightBefore`, which comes at the best time to move when there is one, `soon`, `now`, `skip` for "no sweeping tomorrow", `trip` for trip mode, or `test`) |
+| `reminder_received` | A push arrives on the device (service worker) | `reminder_type` (`push` or `test`), `kind` (`nightBefore`, `best` for the best time to move, `soon`, `now`, `skip` for "no sweeping tomorrow", `trip` for trip mode, or `test`) |
 | `reminder_opened` | The app opens from a notification | `reminder_type`, `kind`, `action` |
 
 ## Best time to move and trip mode

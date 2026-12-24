@@ -217,8 +217,10 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             <span>
               <b>Best time to move: {fmtBestWindow(best, new Date(now))}</b>
               <span>
-                Blocks near home finish their sweep then. Good{' '}
-                {best.goodUntil ? `until ${fmtMoveTime(best.goodUntil, new Date(now))}` : 'for 45+ days'}.
+                {best.start.getTime() <= now
+                  ? 'Blocks near home just got swept.'
+                  : 'Blocks near home finish their sweep then.'}{' '}
+                Good {best.goodUntil ? `until ${fmtMoveTime(best.goodUntil, new Date(now))}` : 'for 45+ days'}.
               </span>
             </span>
           </div>
