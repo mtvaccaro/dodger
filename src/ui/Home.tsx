@@ -331,6 +331,7 @@ export function Home() {
   const nearFill = useRef(0)
   const startParking = async (at?: LngLat, guess?: string) => {
     const seq = ++placeSeq.current
+    const relocating = !!parking?.relocate
     // Where I am now or a search from My car is somewhere else keeps that sheet's mode.
     setParking((s) => ({ point: null, faceId: null, locating: !at, fillId: seq, relocate: s?.relocate }))
     const p = at ?? (await locate('park'))
@@ -347,6 +348,9 @@ export function Home() {
         : { point: hit ? p : null, faceId: hit?.face.id ?? null, locating: false }
     // Only while nothing was picked by hand in the meantime and the sheet is still this one (not cancelled).
     setParking((prev) => (prev?.fillId === seq ? { ...next, relocate: prev.relocate, noFix: !p } : prev))
+    // Where’s your car? → Where I am now: the map was left on the route, so bring the found block into view, as a
+    // search does. Back bumps placeSeq, so a fix after it moves nothing.
+    if (relocating && !at && next.point) setFocus(next.point)
   }
   // A tap on the map moves the car to that block. GPS is often a block off, so the tap always wins; a new block asks
   // for its side again (ParkFlow), so a stray tap can't save the wrong spot unnoticed. A tap where the streets haven't
@@ -1410,7 +1414,7 @@ export function Home() {
                   <>
                     {parking.noFix && !parking.locating && (
                       <Callout tone="warn" icon={LocateOff} title="Couldn’t find your location">
-                        Search for where you parked, or tap the block on the map.
+                        Search for where you parked instead.
                       </Callout>
                     )}
                     {/* While it's finding you, a search or a tap still wins over the fix (DODGER-209). */}
