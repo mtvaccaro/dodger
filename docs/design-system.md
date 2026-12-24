@@ -25,7 +25,7 @@ Dodger's app is built from a small set of tokens and components. Use them instea
 | Radius | `--radius-xs` 4, `--radius-sm` 10, `--radius-md` 16, `--radius-lg` 24, `--radius-pill` | Fields and small tiles `sm`; cards `md`; sheets `lg`; buttons `pill` |
 | Elevation | `--shadow-1`, `--shadow-2`, `--shadow-sheet`, `--shadow-float`, `--shadow-dialog`, `--shadow-marker` | Markers, toasts, sheets over the map, cards over the 3D drive, asks |
 | Motion | `--dur-fast`, `--dur-base`, `--dur-slow`, `--dur-spin`, `--dur-pulse`, `--stagger`; `--ease-out` (arriving), `--ease-in` (leaving), `--ease-spring` (the Victory Lap); `--press-scale` | Presses, sheets, switches, spinners. Items that arrive in turn wait `calc(var(--stagger) * n)` |
-| Touch | `--tap` 48, `--tap-lg` 56, `--icon-sm`, `--icon-md` | Button heights, icon sizes |
+| Touch | `--tap` 48, `--tap-lg` 56, `--icon-sm` 18, `--icon-md` 22 | Button heights; an icon beside text is `--icon-sm`, a standalone one `--icon-md` |
 
 Map, canvas and 3D code can't read CSS variables. `src/ui/colors.ts` repeats the colors they share (`BRAND`, `INK`, `ZONE_COLOR`, `SCORE_COLOR`), with `alpha()` for transparency, and `tests/colorSystem.test.ts` fails if the two drift apart or a pair loses contrast.
 
@@ -34,17 +34,17 @@ Map, canvas and 3D code can't read CSS variables. `src/ui/colors.ts` repeats the
 | Component | File | When to use |
 |---|---|---|
 | `Button` | `Button.tsx` | Every button. `variant`: `primary` (the one thing to do; `tone="signal"` yellow, `tone="danger"` red), `secondary` (a second real choice), `quiet` (Not now, Cancel, Moved the car; `tone="danger"` for Turn off reminders), `link` (inside a sentence only), `icon` (one icon, no fill, needs `aria-label`), `square` (one icon on secondary's fill beside other buttons in a row: Replay, the drive's view switches; `aria-pressed` shows it on). `size="lg"` for a screen's main action. Cancel is always `quiet`, under the primary, as in the asks (Save spot, Head to your car). |
-| `ScreenHeader` | `ScreenHeader.tsx` | The top of a panel or sheet. `onBack` for a panel you went into from a list (chevron, left). `onClose` for a sheet over what you were doing (Done, right). |
+| `ScreenHeader` | `ScreenHeader.tsx` | The top of a panel or sheet. `onBack` for a panel you went into from a list (chevron, left). `onClose` for a sheet over what you were doing (Done, right); `closeLabel="Cancel"` only when closing drops something under way (the route review drops the route). |
 | `BackButton` | `ScreenHeader.tsx` | Back above a full-screen step's headline (onboarding, install). `onMap` over the map. |
 | `List`, `ListRow`, `SwitchRow` | `List.tsx` | Grouped rows on one card: settings, account actions, reminder switches. `ListRow` opens something (chevron) or runs an action (its icon; `tone="danger"` to destroy data). |
 | `OptionRow` | `List.tsx` | Two or three big choices on a page, each its own card: Use my location, Pick it on the map. |
 | `AskScreen` | `Ask.tsx` | A full-screen ask: install, reminders after Save spot, sign-in, the account wall. Map art and icon on top, words and buttons at the bottom; `lead` for what just happened (`SpotSaved`), `onSubmit` for a form. |
 | `AskDialog` | `Ask.tsx` | The same ask as a card over the screen: location, This looks wrong, Send feedback. |
-| `Callout` | `Callout.tsx` | A tinted box for something worth stopping on (`info`, `good`, `warn`, `alert`), with an optional `action` button. |
+| `Callout` | `Callout.tsx` | A tinted box for something worth stopping on (`info`, `good`, `warn`, `alert`), with an optional `action`: its one button (Try again), under the text rather than a link in the sentence. |
 | `ScoreBadge` | `ScoreBadge.tsx` | A block's score: the number on a pill in its band's color, on Home and in the drive (`size="lg"`). Read, never tapped. |
 | `Sheet` | `Sheet.tsx` | A bottom sheet over the map. Draggable sheets get the handle; `fixed` ones don't. |
 
-Shared CSS classes without a component: `.segmented` (two or three options in one control, one picked), `.choice` (a picked card with a line under it: route goals, report reasons), `.chips`/`.day` (a scrolling row of options), `.field` (a labeled input), `.stack` (answers stacked full width), `.install-more` (a `<details>` disclosure with a chevron), `.hint` (secondary text).
+Shared CSS classes without a component: `.segmented` (two or three options in one control, one picked), `.choice` (a picked card with a line under it: route goals, report reasons), `.chips`/`.day` (a scrolling row of options: Good until, the route review's changes, each a `Button` with `className="day"` there), `.field` (a labeled input), `.stack` (answers stacked full width), `.install-more` (a `<details>` disclosure with a chevron), `.hint` (secondary text).
 
 ## Formats
 

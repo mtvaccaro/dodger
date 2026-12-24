@@ -218,7 +218,7 @@ export function DriveGuide({
       {!in3d && instruction && <p className="drive-turn">{instruction}</p>}
       {headsUp && (
         <p className="drive-heads-up" role="status">
-          <Camera size={15} aria-hidden /> {headsUp}
+          <Camera aria-hidden /> {headsUp}
         </p>
       )}
       <div className="drive-block">

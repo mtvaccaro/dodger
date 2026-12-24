@@ -1115,7 +1115,7 @@ button.on {
 /* A suspected camera ahead (DODGER-252): one quiet line, no color alarm, read at a glance. */
 .driving > .drive-heads-up {
   display: flex;
-  gap: 6px;
+  gap: var(--space-2);
   align-items: center;
   margin: 0;
   color: var(--text-2);
@@ -1125,6 +1125,8 @@ button.on {
 }
 .driving > .drive-heads-up svg {
   flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .stop-count {
   margin-right: auto;
@@ -2055,14 +2057,7 @@ button > .spin {
 /* One scrolling row; the right edge fades so a chip cut off there reads as "more this way". The spacer
    (::after) lets the last chip scroll clear of the fade. */
 .reveal-changes {
-  display: flex;
-  flex: none;
-  gap: var(--space-2);
-  margin: 0 calc(var(--space-5) * -1);
-  padding: 0 var(--space-5);
-  overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(to right, var(--black) calc(100% - 56px), transparent);
   mask-image: linear-gradient(to right, var(--black) calc(100% - 56px), transparent);
@@ -2073,24 +2068,9 @@ button > .spin {
   flex: none;
   width: 28px;
 }
-.reveal-changes::-webkit-scrollbar {
-  display: none;
-}
 .reveal-change {
-  flex: none;
-  white-space: nowrap;
-  min-height: var(--tap);
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
-  padding: 0 var(--space-3) 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--line-2);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
-  letter-spacing: 0;
+  white-space: nowrap;
   animation: reveal-step var(--dur-slow) var(--ease-out) both;
 }
 .reveal-change:nth-child(2) {
@@ -2106,10 +2086,9 @@ button > .spin {
   animation-delay: calc(var(--stagger) * 4);
 }
 .reveal-change svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   color: var(--link);
-}
-.reveal-change:active {
-  background: var(--surface-3);
 }
 
 /* Map | 3D: the drive's two views. */

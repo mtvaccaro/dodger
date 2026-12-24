@@ -714,17 +714,17 @@ export function RouteReveal({
               Try one of the changes below.
             </p>
           )}
-          <div className="reveal-changes" role="group" aria-label="Change the route">
+          <div className="chips reveal-changes" role="group" aria-label="Change the route">
             {changes.map((c) => (
-              <button
+              <Button
                 key={c.id}
-                type="button"
-                className="reveal-change"
+                variant="secondary"
+                className="day reveal-change"
                 onClick={() => onChoose({ kind: 'change', id: c.id })}
               >
-                <c.icon size={16} strokeWidth={2.4} />
+                <c.icon strokeWidth={2.4} aria-hidden />
                 {c.label}
-              </button>
+              </Button>
             ))}
           </div>
           <Button variant="primary" size="lg" disabled={checking} onClick={checkThenStart}>
