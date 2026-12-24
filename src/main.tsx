@@ -11,7 +11,10 @@ import { onRemoteParking, startSync } from './store/sync.ts'
 import { useSession } from './store/session.ts'
 import { afterRemoteChange, syncReminders } from './ui/parkActions.ts'
 import { startTrialClock } from './ui/account.ts'
+import { installNativeFetch } from './native.ts'
 
+// The iOS app: /api calls go to the site.
+installNativeFetch()
 // The drive simulator (sim.html) runs the app in a frame with `?sim`: it takes over GPS and the clock before anything
 // renders. Dev server and Vercel previews only; compiled out of production builds.
 const simulated = __SIM__ && new URLSearchParams(location.search).has('sim')

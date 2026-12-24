@@ -25,6 +25,18 @@
         "dist"
       ],
       "port": 4180
+    },
+    {
+      "name": "dodger-native",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4181",
+        "--directory",
+        "dist-native"
+      ],
+      "port": 4181
     }
   ]
 }

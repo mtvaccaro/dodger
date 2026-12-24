@@ -14,9 +14,12 @@
     "indexnow": "node scripts/site/indexnow.mjs",
     "db:migrate": "node scripts/db/migrate.mjs",
     "e2e": "playwright test",
-    "build-cameras": "node --max-old-space-size=8192 scripts/build-data/cameras.ts"
+    "build-cameras": "node --max-old-space-size=8192 scripts/build-data/cameras.ts",
+    "build:ios": "tsc -b && rm -rf dist-native && DODGER_NATIVE=1 vite build && cap sync ios"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@mediabunny/aac-encoder": "^1.66.8",
     "@neondatabase/serverless": "^1.2.2",
     "@upstash/qstash": "^2.13.0",
@@ -36,6 +39,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@types/geojson": "^7946.0.16",
