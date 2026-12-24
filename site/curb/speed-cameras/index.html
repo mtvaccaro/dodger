@@ -5,17 +5,49 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Draft: kept out of the sitemap and search until Matt publishes it. Not linked from The Curb or the landing page. -->
 <meta name="robots" content="noindex">
-<title>The top 5 suspected speed camera hotspots in New York · The Curb</title>
-<meta name="description" content="2,169 suspected speed camera sites across the five boroughs, worked out from the city's camera tickets. The densest half-mile is on Kings Highway in East Flatbush.">
+<title>NYC speed camera map: 2,169 suspected sites from the city's tickets · The Curb</title>
+<meta name="description" content="A map of 2,169 suspected school zone speed camera sites, from NYC's own tickets. Brooklyn has the most per square mile, and the thickest cluster is around Kings Highway and Utica Avenue in Flatlands.">
+<link rel="canonical" href="https://dodger.nyc/curb/speed-cameras/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Dodger">
-<meta property="og:title" content="The top 5 suspected speed camera hotspots in New York">
-<meta property="og:description" content="2,169 suspected speed camera sites across the five boroughs, worked out from the city's camera tickets. The densest half-mile is on Kings Highway in East Flatbush.">
-<meta property="og:image" content="https://dodger.nyc/og-image.png">
+<meta property="og:url" content="https://dodger.nyc/curb/speed-cameras/">
+<meta property="og:title" content="NYC speed camera map: 2,169 suspected sites from the city's tickets · The Curb">
+<meta property="og:description" content="A map of 2,169 suspected school zone speed camera sites, from NYC's own tickets. Brooklyn has the most per square mile, and the thickest cluster is around Kings Highway and Utica Avenue in Flatlands.">
+<meta property="og:image" content="https://dodger.nyc/curb/speed-cameras/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Dodger logo on yellow, with the line &quot;Alternate side parking, handled.&quot;">
+<meta property="og:image:alt" content="A map of New York City glowing where suspected speed camera sites cluster, with the five densest clusters ringed in yellow, four of them in Brooklyn.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://dodger.nyc/curb/speed-cameras/og.png">
+<meta property="article:published_time" content="2026-12-24">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "Article",
+ "headline": "2,169 suspected speed camera sites, mapped from the city's own tickets",
+ "description": "A map of 2,169 suspected school zone speed camera sites, from NYC's own tickets. Brooklyn has the most per square mile, and the thickest cluster is around Kings Highway and Utica Avenue in Flatlands.",
+ "url": "https://dodger.nyc/curb/speed-cameras/",
+ "mainEntityOfPage": "https://dodger.nyc/curb/speed-cameras/",
+ "image": "https://dodger.nyc/curb/speed-cameras/og.png",
+ "datePublished": "2026-12-24",
+ "inLanguage": "en-US",
+ "isPartOf": {
+  "@type": "Periodical",
+  "name": "The Curb",
+  "url": "https://dodger.nyc/curb/"
+ },
+ "author": {
+  "@type": "Organization",
+  "name": "Dodger",
+  "url": "https://dodger.nyc/"
+ },
+ "publisher": {
+  "@type": "Organization",
+  "name": "Dodger",
+  "url": "https://dodger.nyc/"
+ }
+}
+</script>
 <script>document.documentElement.classList.add('js')</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -28,48 +60,87 @@
 <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/curb/curb.css">
 <style>
-/* The map: the five boroughs' land, a dot for every suspected site, the top five hotspots ringed. A hotspot in the list zooms to it. */
-.cam-card{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
-.cam-map{position:relative}
-.cam-map svg{display:block;width:100%;height:auto;max-height:80vh;touch-action:manipulation}
-.cam-map .land{fill:#1d232b;stroke:#2a3038;stroke-width:1}
-.cam-map .dots circle{fill:var(--accent);opacity:.85}
-.cam-map .dots circle.dim{opacity:.25}
-.cam-map .rings circle{fill:rgba(255,255,255,.08);stroke:#fff;stroke-width:2}
-.cam-map .rings text{fill:#fff;font:800 30px var(--font-sans);paint-order:stroke;stroke:#080d12;stroke-width:5px}
-.cam-map .blab{fill:var(--text-body);font:600 26px var(--font-sans);paint-order:stroke;stroke:#0f1319;stroke-width:6px}
-.cam-map svg.zoomed .blab{display:none}
-.cam-map .hits circle{fill:transparent;cursor:pointer}
-.cam-map svg{transition:none}
-.side .lbl{font-size:14px;font-weight:600;color:var(--text-tertiary)}
-.big{display:block;margin-top:6px;font-size:clamp(34px,4.4vw,56px);font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+/* The map: the five boroughs' land, a glow where suspected sites are dense, a dot for every site, the five densest
+   clusters ringed. Picking a cluster or a street zooms to it. Sizes on screen stay put at any zoom: the script sets
+   --dot (dot width in px) and works ring and label sizes out from the map's scale. */
+:root{--hot:#ffd60a}
+.cam-card{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+.find{position:relative;display:flex;align-items:center;margin-bottom:10px}
+.find input{flex:1;width:100%;min-height:44px;padding:0 44px 0 14px;border-radius:999px;border:1px solid var(--border-medium);background:var(--bg-base);color:var(--text-primary);font:16px var(--font-sans)}
+.find input::placeholder{color:var(--text-tertiary)}
+.find input::-webkit-calendar-picker-indicator{display:none!important}
+.find input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.find .x{position:absolute;right:0;top:0;width:44px;height:44px;border:0;border-radius:999px;background:none;color:var(--text-tertiary);font-size:22px;line-height:1;cursor:pointer}
+.find .x[hidden],html:not(.js) .find{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.svgbox{position:relative;border-radius:var(--r-md);overflow:hidden;background:#0b1015}
+.svgbox svg{display:block;width:100%;height:auto;max-height:82vh;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.svgbox .land path{fill:#1b2129;stroke:#2c333c;stroke-width:1;vector-effect:non-scaling-stroke}
+.svgbox .heat{opacity:.95;transition:opacity 1.4s ease}
+.svgbox svg.zoomed .heat{opacity:.28}
+.svgbox svg.zoomed .rlabs{display:none}
+.svgbox .dots path,.svgbox path.hi{fill:none;stroke:var(--accent);stroke-linecap:round;stroke-width:var(--dot,2px);vector-effect:non-scaling-stroke}
+.svgbox .dots path{opacity:.55;transition:opacity .35s ease}
+.svgbox .dots.dim path{opacity:.14}
+.svgbox .dots.pre path{opacity:0}
+.svgbox path.hi{stroke:#eef1ff;stroke-width:calc(var(--dot,2px) + 1.5px)}
+.svgbox path.hi.street{stroke:var(--hot)}
+.svgbox .rings .glow{fill:rgba(255,214,10,.09);stroke:var(--hot);stroke-width:9px;stroke-opacity:.16;vector-effect:non-scaling-stroke}
+.svgbox .rings .edge{fill:none;stroke:var(--hot);stroke-width:2px;vector-effect:non-scaling-stroke;transition:stroke-width .15s ease}
+.svgbox .rings g:first-child .edge{stroke-width:2.6px}
+.svgbox .rings g.on .edge{stroke-width:4px}
+.svgbox .rings g.on .glow{stroke-opacity:.32}
+.svgbox .rings.quiet g:not(.sel){opacity:.35}
+.svgbox .ping{fill:none;stroke:var(--hot);stroke-width:2px;vector-effect:non-scaling-stroke;opacity:0;transform-box:fill-box;transform-origin:center}
+.svgbox .ping.go{animation:ping 1.5s cubic-bezier(.2,.7,.3,1) 1}
+@keyframes ping{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(3.2)}}
+.svgbox text{paint-order:stroke;stroke:#0b1015;stroke-linejoin:round;pointer-events:none}
+.svgbox .rlab{fill:var(--hot);font-family:var(--font-sans);font-weight:800}
+.svgbox .rlab tspan.nm{fill:#f4f7fc;font-weight:600}
+.svgbox .rlab.on tspan.nm{fill:var(--hot)}
+.svgbox .blab{fill:#8e97a2;font-family:var(--font-sans);font-weight:600;letter-spacing:.02em}
+.svgbox .slab{fill:#f4f7fc;font-family:var(--font-sans);font-weight:700}
+.svgbox .state{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--text-tertiary);font-size:15px}
+.cam-map[data-state="ready"] .state{display:none}
+.cam-map[data-state="loading"] .state .err,.cam-map[data-state="error"] .state .wait{display:none}
+html:not(.js) .svgbox .state .wait{display:none}
+.whole{position:absolute;left:10px;bottom:10px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--border-medium);background:rgba(8,13,18,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer;font-weight:700;font-size:14px}
+.whole[hidden]{display:none}
+.tip{position:absolute;z-index:5;pointer-events:none;max-width:240px;padding:9px 12px;border-radius:var(--r-sm);background:rgba(18,22,27,.97);box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.08);font-size:13px;line-height:1.4}
+.tip b{display:block;font-size:14px}
+.tip span{display:block;color:var(--text-body)}
+.cam-line{min-height:3em;margin-top:10px;font-size:14px;line-height:1.5;color:var(--text-body)}
+.cam-line b{color:var(--text-primary);font-weight:700}
+.big{display:block;font-size:clamp(44px,5vw,64px);font-weight:800;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums}
+.side .lbl{display:block;margin-top:6px;font-size:16px;font-weight:600;color:var(--text-body)}
 .side>p{margin-top:10px;font-size:15px;color:var(--text-body);line-height:1.5}
 .hots{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
-.hots button{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-sm);border:1px solid var(--border-subtle);background:none;text-align:left;cursor:pointer}
-.hots button:hover{border-color:var(--border-medium)}
-.hots button[aria-pressed="true"]{border-color:var(--accent);background:rgba(183,196,255,.06)}
-.hots .n{font-weight:800;font-size:15px;color:var(--text-tertiary)}
+.hots button{width:100%;min-height:44px;display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-sm);border:1px solid var(--border-subtle);background:none;text-align:left;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.hots button:hover,.hots button.on{border-color:rgba(255,214,10,.55)}
+.hots button[aria-pressed="true"]{border-color:var(--hot);background:rgba(255,214,10,.07)}
+html:not(.js) .hots button{pointer-events:none}
+.hots .n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid var(--hot);color:var(--hot);font-weight:800;font-size:12.5px}
 .hots .where{font-size:14.5px;font-weight:600;line-height:1.3}
 .hots .where span{display:block;font-weight:400;font-size:13px;color:var(--text-tertiary)}
 .hots .c{font-weight:800;font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.whole{margin-top:10px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--border-medium);background:none;cursor:pointer;font-weight:700;font-size:14px}
-.whole[hidden]{display:none}
-.tip{position:absolute;z-index:5;pointer-events:none;max-width:240px;padding:10px 12px;border-radius:var(--r-sm);background:rgba(22,22,22,.96);box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:13px;line-height:1.4}
-.tip b{display:block;font-size:14px}
-.tip span{display:block;color:var(--text-body)}
-@media(max-width:860px){.cam-card{grid-template-columns:minmax(0,1fr)}.cam-map svg{max-height:none}}
+@media(max-width:860px){.cam-card{grid-template-columns:minmax(0,1fr)}.svgbox svg{max-height:none}}
 
-/* Bar lists: the boroughs and the corridors, drawn in HTML so they read at any width. */
+/* Bar lists: the boroughs and the corridors, in HTML so they read at any width and without JavaScript. */
 .bars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-.bars li{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.2em;align-items:center;gap:12px;font-size:14.5px}
+.bars li{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr) 3.2em;align-items:center;gap:12px;font-size:14.5px}
 .bars .k{color:var(--text-body);line-height:1.25}
 .bars .k span{display:block;font-size:12.5px;color:var(--text-tertiary)}
 .bars .t{height:12px;border-radius:6px;background:var(--street);overflow:hidden}
 .bars .t i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+.bars li.top .t i{background:var(--hot)}
 .bars .v{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
-.two h3{font-size:15px;font-weight:700;margin-bottom:14px}
-@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}.bars li{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3em}}
+.fig-card h3{font-size:15px;font-weight:700;line-height:1.3;margin-bottom:16px}
+.narrow{max-width:calc(var(--col) + 2 * max(5vw,16px))}
+@media(max-width:600px){.bars li{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3em}}
+
+/* The Dodger note after the story. */
+.aside{max-width:var(--col);margin:clamp(48px,6vw,72px) auto 0;padding:0 max(5vw,16px)}
+.aside p{padding:18px 20px;border-radius:var(--r-md);background:var(--bg-card);font-size:15px;line-height:1.55;color:var(--text-body)}
 </style>
 <script src="/mp.js"></script>
 </head>
@@ -81,156 +152,414 @@
 </div></nav>
 
 <header class="story-head">
-  <h1>The top 5 suspected speed camera hotspots in New York</h1>
-  <p class="dek">The city doesn't publish where its speed cameras are. We worked out 2,169 suspected sites from its own camera tickets, and the densest half-mile is on Kings Highway in East Flatbush.</p>
-  <div class="byline"><span>December 2026</span><span class="srcs"><a class="chip" href="https://data.cityofnewyork.us/d/pvqr-7yc4">NYC DOF camera violations ↗</a><a class="chip" href="https://opendata.cityofnewyork.us/">NYC Open Data ↗</a><a class="chip" href="https://www.openstreetmap.org/copyright">OpenStreetMap streets ↗</a></span></div>
+  <h1>2,169 suspected speed camera sites, mapped from the city's own tickets</h1>
+  <p class="dek">New York doesn't publish where its school zone speed cameras are, but every ticket names a block. Followed back to the street, the tickets lead to southeast Brooklyn, where 24 suspected sites sit within half a mile of Kings Highway and Utica Avenue, about four times the city average.</p>
+  <div class="byline"><span>December 2026</span><span class="srcs"><a class="chip" href="https://data.cityofnewyork.us/d/pvqr-7yc4">NYC DOF camera violations ↗</a><a class="chip" href="https://data.cityofnewyork.us/d/gthc-hcne">NYC DCP borough boundaries ↗</a><a class="chip" href="https://www.nyc.gov/html/dot/downloads/pdf/speed-camera-faq.pdf">NYC DOT speed camera FAQ ↗</a><a class="chip" href="https://www.openstreetmap.org/copyright">OpenStreetMap streets ↗</a></span></div>
 </header>
+
+<article class="prose">
+  <p>The thickest cluster of suspected speed camera sites in New York is in Flatlands, Brooklyn: <strong>24 within half a mile of Kings Highway and Utica Avenue</strong>, about four times the citywide average for an area that size.</p>
+  <p>The city doesn't publish where its school zone speed cameras stand. It does publish the tickets they write, and each ticket names a street, a cross street and a direction of travel. We matched every ticket location to the block it describes and found <strong>2,169 suspected speed camera sites</strong> across the five boroughs.</p>
+  <p>A site is a block and a direction of travel where tickets were written. The city hasn't confirmed any of them, so we call them suspected.</p>
+</article>
 
 <figure class="fig" id="map">
   <div class="fig-card cam-card">
-    <div class="cam-map">
-      <svg id="cMap" role="img" aria-label="Map of New York City with a dot for each of 2,169 suspected speed camera sites. The five densest half-mile areas are ringed and numbered: four in Brooklyn and one in the Bronx."><g class="land"></g><g class="blabs"></g><g class="dots"></g><g class="rings"></g><g class="hits"></g></svg>
-      <div class="tip" id="tip" hidden></div>
+    <div class="cam-map" id="camMap" data-state="loading">
+      <form class="find" id="find" role="search">
+        <label class="sr" for="findIn">Find your street</label>
+        <input id="findIn" list="streetList" type="search" enterkeyhint="search" autocomplete="off" placeholder="Find your street">
+        <datalist id="streetList"></datalist>
+        <button class="x" id="findX" type="button" aria-label="Clear the search" hidden>×</button>
+      </form>
+      <div class="svgbox" id="svgbox">
+        <svg id="cMap" viewBox="0 0 949 942" role="img" aria-label="Map of New York City with a dot for each of 2,169 suspected speed camera sites and a glow where they're dense. The five densest clusters are ringed and numbered: four in Brooklyn and one in the northeast Bronx."><defs><clipPath id="landClip"></clipPath></defs><g class="land"></g><g class="heatg"></g><g class="dots"></g><path class="hi"></path><g class="rings"></g><g class="slabs"></g><g class="blabs"></g><g class="rlabs"></g></svg>
+        <div class="state"><span class="wait">Loading the map…</span><span class="err">The map didn't load. Reload to try again.</span><noscript>The map needs JavaScript. The clusters are listed beside it, and every number is in the story.</noscript></div>
+        <button class="whole" id="whole" type="button" hidden>Show the whole city</button>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <p class="cam-line" id="camLine" aria-live="polite">Tap a dot for its street and direction, or a ring to zoom in.</p>
     </div>
     <div class="side">
-      <span class="lbl">Suspected speed camera sites</span>
-      <span class="big">2,169</span>
-      <p>Each dot is one block and one direction of travel where camera tickets for speeding in a school zone were issued. Each ring has a half-mile radius. Tap a hotspot to zoom in.</p>
+      <span class="big" id="bigN">2,169</span>
+      <span class="lbl">suspected speed camera sites</span>
+      <p>Each dot is one block and one direction of travel where tickets for speeding in a school zone were written. Each ring counts the suspected sites within half a mile of its center.</p>
       <ol class="hots" id="hots">
-        <li><button type="button" data-h="0" aria-pressed="false"><span class="n">1</span><span class="where">Kings Highway, East Flatbush<span>Between Flatbush and Utica Avenues, Brooklyn</span></span><span class="c">24</span></button></li>
-        <li><button type="button" data-h="1" aria-pressed="false"><span class="n">2</span><span class="where">Linden Boulevard, East Flatbush<span>Around Ralph and Remsen Avenues, Brooklyn</span></span><span class="c">22</span></button></li>
-        <li><button type="button" data-h="2" aria-pressed="false"><span class="n">3</span><span class="where">Nostrand Avenue, Bedford-Stuyvesant<span>Around Atlantic Avenue and Halsey Street, Brooklyn</span></span><span class="c">19</span></button></li>
-        <li><button type="button" data-h="3" aria-pressed="false"><span class="n">4</span><span class="where">Remsen Avenue, Canarsie<span>Around Flatlands Avenue and Avenue K, Brooklyn</span></span><span class="c">19</span></button></li>
-        <li><button type="button" data-h="4" aria-pressed="false"><span class="n">5</span><span class="where">Baychester Avenue, northeast Bronx<span>Around Boston Road and East 229th Street</span></span><span class="c">19</span></button></li>
+        <li><button type="button" data-h="0" aria-pressed="false"><span class="n">1</span><span class="where">Kings Highway and Utica Avenue, Flatlands<span>Between Flatbush and Utica Avenues, Brooklyn</span></span><span class="c">24</span></button></li>
+        <li><button type="button" data-h="1" aria-pressed="false"><span class="n">2</span><span class="where">Remsen Avenue, East Flatbush<span>Around Ditmas Avenue, between Ralph Avenue and Rockaway Parkway, Brooklyn</span></span><span class="c">22</span></button></li>
+        <li><button type="button" data-h="2" aria-pressed="false"><span class="n">3</span><span class="where">Atlantic and Nostrand Avenues, Bedford-Stuyvesant<span>Between Atlantic and Gates Avenues, Brooklyn</span></span><span class="c">19</span></button></li>
+        <li><button type="button" data-h="3" aria-pressed="false"><span class="n">4</span><span class="where">Remsen Avenue at Avenue K, Canarsie<span>Between Flatlands Avenue and Avenue N, Brooklyn</span></span><span class="c">19</span></button></li>
+        <li><button type="button" data-h="4" aria-pressed="false"><span class="n">5</span><span class="where">Boston Road and Baychester Avenue, Eastchester and Edenwald<span>Northeast Bronx</span></span><span class="c">19</span></button></li>
       </ol>
-      <button class="whole" id="whole" type="button" hidden>Show the whole city</button>
     </div>
   </div>
-  <figcaption>Counts are suspected sites within half a mile of the ring's center. Citywide, the average half-mile circle has about 6.</figcaption>
+  <figcaption>Clusters 3, 4 and 5 are tied at 19. Each ring has a half-mile radius; on small screens the whole-city view draws them larger so they stay visible. Citywide, a circle that size holds about 5.6 suspected sites.</figcaption>
 </figure>
 
 <article class="prose">
-  <p>New York doesn't publish a list of where its speed cameras stand. It does publish the tickets they write. Each camera ticket names a street, a cross street and a direction of travel, so the tickets point back to the cameras. We matched them to the blocks they describe and found <strong>2,169 suspected speed camera sites</strong> across the five boroughs.</p>
-  <p>They're suspected because the city hasn't confirmed them. A site is a block and a direction where tickets were issued, not a pole on a map.</p>
-
-  <h2>East Flatbush and Canarsie</h2>
-  <p>Draw a half-mile circle around every site and count what falls inside. The fullest circle in the city is on <span class="hl">Kings Highway in East Flatbush</span>, between Flatbush and Utica Avenues: 24 suspected sites, about four times what an average circle holds.</p>
-  <p>The second and fourth are close by. Linden Boulevard near Remsen Avenue has 22, and Remsen Avenue near Avenue K in Canarsie has 19. All three sit within 1.7 miles of each other. Four of the five densest spots in the city are in Brooklyn, and so are eight of the top ten.</p>
+  <h2>Four of the five densest clusters are in Brooklyn</h2>
+  <p>After Flatlands comes <span class="hl">Remsen Avenue in East Flatbush</span>, with 22 suspected sites around Ditmas Avenue, between Ralph Avenue and Rockaway Parkway. Linden Boulevard runs along its northern edge, and 6 of its sites are across the line in Canarsie. Three clusters tie at 19: Atlantic and Nostrand Avenues in Bedford-Stuyvesant, Remsen Avenue at Avenue K in Canarsie, and Boston Road and Baychester Avenue in the northeast Bronx.</p>
+  <p>The Flatlands cluster takes its name from the corner, but only 6 of its 24 sites are on Kings Highway itself. Most of the rest are on Utica, Flatbush and Flatlands Avenues and the lettered avenues between them. It sits within 1.7 miles of both Remsen Avenue clusters, so one stretch of southeast Brooklyn holds three of the city's five densest. Four of the five densest clusters are in Brooklyn, and so are eight of the eleven with 18 or more.</p>
 </article>
 
-<div class="callout"><div><b>10.7</b><span>suspected speed camera sites per square mile in Brooklyn, the most of any borough. The city as a whole has 7.3.</span></div></div>
+<div class="callout"><div><b>10.4</b><span>suspected speed camera sites per square mile of land in Brooklyn, the most of any borough. The city as a whole has 7.2.</span></div></div>
 
-<figure class="fig" id="compare">
-  <div class="fig-card two">
-    <div>
-      <h3>By borough, per square mile of land</h3>
-      <ul class="bars" id="boroBars"></ul>
-    </div>
-    <div>
-      <h3>The busiest corridors</h3>
-      <ul class="bars" id="streetBars"></ul>
-    </div>
+<figure class="fig narrow" id="boroughs">
+  <div class="fig-card">
+    <h3>Suspected sites per square mile of land</h3>
+    <ul class="bars">
+      <li class="top"><span class="k">Brooklyn<span>720 sites</span></span><span class="t"><i style="width:100%"></i></span><span class="v">10.4</span></li>
+      <li><span class="k">Manhattan<span>180 sites</span></span><span class="t"><i style="width:76%"></i></span><span class="v">7.9</span></li>
+      <li><span class="k">Bronx<span>328 sites</span></span><span class="t"><i style="width:74%"></i></span><span class="v">7.7</span></li>
+      <li><span class="k">Queens<span>707 sites</span></span><span class="t"><i style="width:62.5%"></i></span><span class="v">6.5</span></li>
+      <li><span class="k">Staten Island<span>234 sites</span></span><span class="t"><i style="width:38.5%"></i></span><span class="v">4.0</span></li>
+    </ul>
   </div>
-  <figcaption><b>Brooklyn leads, Staten Island's main road stands out.</b> Left: suspected sites per square mile, with each borough's total. Right: suspected sites along one street within one borough.</figcaption>
+  <figcaption>Land area from NYC Department of City Planning borough boundaries, shoreline clipped. The city as a whole has 7.2 per square mile.</figcaption>
 </figure>
 
 <article class="prose">
-  <h2>Staten Island's one long road</h2>
-  <p>Staten Island has the fewest suspected sites for its size, 4.1 per square mile. It also has the street with the most of any single road in one borough: <strong>Hylan Boulevard, with 27</strong>. Queens follows with Northern Boulevard and Francis Lewis Boulevard at 25 each.</p>
-  <p>Counted by name across borough lines, Atlantic Avenue comes out on top. It has 19 suspected sites in Brooklyn and 17 more after it crosses into Queens, 36 in all. The tightest stretch anywhere is on the Queens side, between 84th Street and 107th Street in Woodhaven and Richmond Hill, where 7 suspected sites sit within a mile.</p>
+  <h2>Midtown and downtown have few</h2>
+  <p>Manhattan has 180 suspected sites, fewer than Staten Island's 234, though it ranks second per square mile, at 7.9. Most are uptown. Measured along the street grid, 68 are south of 59th Street and 24 are south of 14th Street, with 2 more on East 14th Street itself.</p>
+  <p>Manhattan's densest cluster is centered on West 59th Street between 10th and 11th Avenues, where Hell's Kitchen meets Lincoln Square. It has 18.</p>
 
-  <h2>Fewer in Manhattan than on Staten Island</h2>
-  <p>Manhattan has 180 suspected sites, fewer than Staten Island's 234. Only 60 of them are south of 59th Street, and 31 are below 14th Street. Its densest half-mile is on the far West Side, centered near West End Avenue and West 60th Street, with 18.</p>
-  <p>The cameras also spread wide. 816 different streets have at least one suspected site, and 420 of those have exactly one.</p>
-
-  <h2>What the cameras are for</h2>
-  <p>Every ticket behind this map is coded as speeding in a school zone. The city places these cameras to slow drivers near schools, where a slower car gives a child crossing the street a better chance, and state law keeps the program running through July 1, 2030.</p>
-  <p>When a Dodger route passes a suspected speed or red light camera, or a camera-enforced bus lane during its hours, the drive shows a quiet heads-up, such as “Suspected speed camera ahead. Drive safely.”</p>
+  <h2>The long roads add up</h2>
+  <p>Hylan Boulevard on Staten Island has 27 suspected sites, the most on one street within one borough. It's also about 14 miles long, so that works out to about 2 per mile. Northern Boulevard and Francis Lewis Boulevard in Queens have 25 each, over about 11 miles apiece. Queens Boulevard fits 23 into about 8 miles, close to 3 per mile, the most of any street on this list.</p>
+  <p>Counted by name across borough lines, Atlantic Avenue has the most: 19 suspected sites in Brooklyn and 17 in Queens, 36 in all. The busiest one-mile stretch of any street is at its Queens end. Between 84th Street and 107th Street, in Woodhaven and Richmond Hill on the Ozone Park line, 7 suspected sites sit within a mile.</p>
 </article>
+
+<figure class="fig narrow" id="corridors">
+  <div class="fig-card">
+    <h3>Most suspected sites on one street, within one borough</h3>
+    <ul class="bars">
+      <li class="top"><span class="k">Hylan Boulevard<span>Staten Island · 14.1 mi</span></span><span class="t"><i style="width:100%"></i></span><span class="v">27</span></li>
+      <li><span class="k">Northern Boulevard<span>Queens · 11.4 mi</span></span><span class="t"><i style="width:92.6%"></i></span><span class="v">25</span></li>
+      <li><span class="k">Francis Lewis Boulevard<span>Queens · 10.9 mi</span></span><span class="t"><i style="width:92.6%"></i></span><span class="v">25</span></li>
+      <li><span class="k">Queens Boulevard<span>Queens · 7.8 mi</span></span><span class="t"><i style="width:85.2%"></i></span><span class="v">23</span></li>
+      <li><span class="k">Springfield Boulevard<span>Queens · 7.8 mi</span></span><span class="t"><i style="width:77.8%"></i></span><span class="v">21</span></li>
+      <li><span class="k">Atlantic Avenue<span>Brooklyn · 7.4 mi</span></span><span class="t"><i style="width:70.4%"></i></span><span class="v">19</span></li>
+      <li><span class="k">Broadway<span>Manhattan · 13.4 mi</span></span><span class="t"><i style="width:70.4%"></i></span><span class="v">19</span></li>
+    </ul>
+  </div>
+  <figcaption>Suspected sites on each street, with its length in that borough, measured from OpenStreetMap streets and counting a divided road once. Horace Harding Expressway in Queens, 20 sites along its service roads, is left out.</figcaption>
+</figure>
+
+<article class="prose">
+  <h2>They reach far past the big roads</h2>
+  <p>The suspected sites also spread wide. In all, 816 streets have at least one, counting each borough's part separately, and 420 of those have exactly one. Only 9 of the 2,169 sites have no other site within half a mile.</p>
+
+  <h2>Every site is a school zone</h2>
+  <p>Every ticket behind this map is coded as speeding in a school zone. NYC DOT and press reports put the program at about 2,200 cameras in 750 school zones, close to the 2,169 sites the tickets point to, and <a href="https://nyc.streetsblog.org/2025/06/30/hochul-signs-speed-camera-reauthorization-enforcement-continues-through-2030">state law keeps it running through July 1, 2030</a>.</p>
+  <p>The city places these cameras within a quarter mile of schools; <a href="https://www.nyc.gov/html/dot/downloads/pdf/speed-camera-faq.pdf">NYC DOT notes</a> that a pedestrian struck at 30 mph is twice as likely to be killed as one struck at 25 mph.</p>
+</article>
+
+<aside class="aside" aria-label="About Dodger">
+  <p>Dodger's drive warns about the suspected sites on this map when a route passes one in the camera's direction of travel, plus suspected red light cameras and camera-enforced bus lanes in their hours: one quiet line, “Suspected speed camera ahead. Drive safely.”</p>
+</aside>
 
 <section class="method" aria-labelledby="method-h">
   <h3 id="method-h">How we made this</h3>
-  <p>We used the NYC Department of Finance's parking and camera violations for fiscal year 2027 (tickets issued since July 1, 2026), published on NYC Open Data, as of December 24, 2026. We kept speed camera tickets (violation code 36, school zone speed camera) at locations with at least 10 tickets, read each location's street, cross street and direction, and matched it to the block a car drives on that way toward that corner, using OpenStreetMap streets. A site is one block and one direction, so a camera that tickets both directions can count twice; 39 blocks have two. Three locations that matched streets outside the city were left out. The same tickets point to 814 suspected red light camera sites, not counted here.</p>
-  <p>Borough areas are land area from NYC Department of City Planning borough boundaries. Hotspots are circles with a half-mile radius centered on a site, ranked by the sites inside, with no two overlapping. A new camera shows up only after its tickets reach the file, usually one to three months, and a camera that wrote fewer than 10 tickets doesn't show up at all. Dodger is not affiliated with the City of New York.</p>
+  <p>We used the NYC Department of Finance's parking and camera violations for fiscal year 2027 (tickets issued June 7 to November 25, 2026), published on NYC Open Data, as of December 23, 2026. We kept school zone speed camera tickets (violation code 36) at locations with at least 10 tickets, read each location's street, cross street and direction, and matched it to the block a car drives on that way toward that corner, using OpenStreetMap streets. A site is one block and one direction of travel, so a camera that tickets both directions counts as two sites; 39 blocks have two. Three locations that matched same-named streets just outside the city were left out. The same tickets point to 814 suspected red light camera sites, not counted here.</p>
+  <p>NYC DOT also uses mobile speed cameras, and a site can reflect one that has since moved. A newly placed camera can be missing until its tickets reach the file, and a camera that wrote fewer than 10 tickets doesn't show up.</p>
+  <p>Land areas are from NYC Department of City Planning borough boundaries, shoreline clipped. Clusters are circles with a half-mile radius centered on a site, ranked by the sites inside, with no two overlapping. Street lengths come from OpenStreetMap, counting a divided road once. Manhattan's 59th and 14th Street lines follow its street grid, which runs about 29 degrees east of north. Dodger is not affiliated with the City of New York.</p>
 </section>
+
+<div class="end">
+  <div class="end-card">
+    <img class="logo" src="/favicon.svg" alt="">
+    <div class="end-t"><b>Skip the extra lap and the $65 ticket.</b><span>Dodger plans one drive past the blocks near home with the longest stay, then reminds you before the sweep.</span></div>
+    <a class="end-go" href="/app/">Try Dodger <span aria-hidden="true">→</span></a>
+  </div>
+</div>
 
 <footer><span>Dodger · Built in Brooklyn</span><span><a href="/curb/">More from The Curb</a> · <a href="/">Dodger</a></span></footer>
 
 <script>
 {
   const $ = id => document.getElementById(id)
+  const NS = 'http://www.w3.org/2000/svg'
   const BORO = ['Brooklyn', 'Queens', 'Manhattan', 'Bronx', 'Staten Island']
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)').matches
+  const wide = matchMedia('(min-width: 861px)')
+  const wrap = $('camMap'), box = $('svgbox'), svg = $('cMap'), line = $('camLine'), tip = $('tip'), whole = $('whole')
+  const DEFAULT_LINE = line.textContent
+  const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e }
+  const fmt = n => n.toLocaleString('en-US')
 
-  // The bars, from the numbers scripts/site/speed-cameras.mjs prints.
-  const bars = (el, rows, max, fmt) => { el.innerHTML = rows.map(([k, sub, v]) => `<li><span class="k">${k}${sub ? `<span>${sub}</span>` : ''}</span><span class="t"><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><span class="v">${fmt(v)}</span></li>`).join('') }
-  bars($('boroBars'), [['Brooklyn', '720 sites', 10.7], ['Manhattan', '180 sites', 8.5], ['Bronx', '328 sites', 7.9], ['Queens', '707 sites', 6.6], ['Staten Island', '234 sites', 4.1]], 10.7, v => v.toFixed(1))
-  bars($('streetBars'), [['Hylan Boulevard', 'Staten Island', 27], ['Northern Boulevard', 'Queens', 25], ['Francis Lewis Boulevard', 'Queens', 25], ['Queens Boulevard', 'Queens', 23], ['Springfield Boulevard', 'Queens', 21], ['Atlantic Avenue', 'Brooklyn', 19], ['Broadway', 'Manhattan', 19]], 27, v => v)
+  fetch('/curb/speed-cameras/cameras.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json() }).then(build).catch(() => { wrap.dataset.state = 'error' })
 
-  fetch('/curb/speed-cameras/cameras.json').then(r => r.json()).then(j => {
-    const svg = $('cMap'), full = [0, 0, j.w, j.h]
-    const set = v => svg.setAttribute('viewBox', v.map(n => Math.round(n)).join(' '))
-    set(full)
-    svg.querySelector('.land').innerHTML = j.land.map(d => `<path d="${d}"/>`).join('')
-    // Borough names, placed by hand in map units where each has open land.
-    const labels = [['Manhattan', 445, 330, 'end'], ['Bronx', 730, 225, 'middle'], ['Queens', 780, 440, 'middle'], ['Brooklyn', 470, 720, 'middle'], ['Staten Island', 190, 750, 'middle']]
-    svg.querySelector('.blabs').innerHTML = labels.map(([t, x, y, a]) => `<text class="blab" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`).join('')
-    const dots = svg.querySelector('.dots'), hits = svg.querySelector('.hits')
-    dots.innerHTML = j.sites.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join('')
-    hits.innerHTML = j.sites.map(([x, y], i) => `<circle data-i="${i}" cx="${x}" cy="${y}" r="7"/>`).join('')
-    svg.querySelector('.rings').innerHTML = j.hot.map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}"/><text x="${x + r + 3}" y="${y - r + 8}">${i + 1}</text>`).join('')
-    const dotEls = [...dots.children], hitEls = [...hits.children], ringEls = [...svg.querySelectorAll('.rings circle')], ringTxt = [...svg.querySelectorAll('.rings text')]
+  function build(j) {
+    const full = [0, 0, j.w, j.h]
+    const sites = j.sites, hot = j.hot
+    // Land, and a copy of it to keep the glow off the water.
+    const landD = j.land.join('')
+    svg.querySelector('.land').innerHTML = `<path d="${landD}"/>`
+    $('landClip').innerHTML = `<path d="${landD}"/>`
 
-    // Zooming: the view box moves to a 4 mile square around the hotspot, and dots, hit areas and rings shrink to match.
-    const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
-    let view = full.slice(), anim = 0
-    const scaleTo = s => {
-      dotEls.forEach(c => c.setAttribute('r', (2.6 * s).toFixed(2)))
-      hitEls.forEach(c => c.setAttribute('r', (7 * s).toFixed(2)))
-      ringEls.forEach(c => c.style.strokeWidth = (2 * s).toFixed(2))
-      ringTxt.forEach((t, i) => { const [x, y, r] = j.hot[i]; t.style.fontSize = (30 * s) + 'px'; t.style.strokeWidth = (5 * s) + 'px'; t.setAttribute('x', x + r + 3 * s); t.setAttribute('y', y - r + 8 * s) })
+    // The glow: sites counted on a 125 m grid, spread with a Gaussian (sigma 300 m), scaled to the 99th percentile.
+    const C = 2.5, nx = Math.ceil(j.w / C), ny = Math.ceil(j.h / C)
+    let g = new Float32Array(nx * ny)
+    for (const [x, y] of sites) g[Math.min(ny - 1, y / C | 0) * nx + Math.min(nx - 1, x / C | 0)] += 1
+    const sig = 2.4, rad = 7, ker = []
+    for (let i = -rad; i <= rad; i++) ker.push(Math.exp(-(i * i) / (2 * sig * sig)))
+    const pass = (src, horiz) => {
+      const out = new Float32Array(nx * ny)
+      for (let yy = 0; yy < ny; yy++) for (let xx = 0; xx < nx; xx++) {
+        let s = 0
+        for (let k = -rad; k <= rad; k++) {
+          const X = horiz ? xx + k : xx, Y = horiz ? yy : yy + k
+          if (X >= 0 && X < nx && Y >= 0 && Y < ny) s += src[Y * nx + X] * ker[k + rad]
+        }
+        out[yy * nx + xx] = s
+      }
+      return out
     }
-    const go = target => {
+    g = pass(pass(g, true), false)
+    const vals = Array.from(g).filter(v => v > 0.02).sort((a, b) => a - b)
+    const p99 = vals[Math.floor(vals.length * .99)] || 1
+    const stops = [[0, 183, 196, 255, 0], [.35, 183, 196, 255, .38], [.7, 255, 214, 10, .62], [1, 236, 99, 89, .85]]
+    const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny
+    const cx = cv.getContext('2d'), img = cx.createImageData(nx, ny)
+    for (let i = 0; i < g.length; i++) {
+      const v = Math.min(1, g[i] / p99)
+      if (v < .02) continue
+      let s = 1; while (s < stops.length - 1 && stops[s][0] < v) s++
+      const a = stops[s - 1], b = stops[s], t = (v - a[0]) / (b[0] - a[0])
+      for (let c = 0; c < 4; c++) img.data[i * 4 + c] = c < 3 ? a[c + 1] + (b[c + 1] - a[c + 1]) * t : (a[4] + (b[4] - a[4]) * t) * 255
+    }
+    cx.putImageData(img, 0, 0)
+    const heat = el('image', { class: 'heat', x: 0, y: 0, width: nx * C, height: ny * C, preserveAspectRatio: 'none', 'clip-path': 'url(#landClip)' })
+    heat.setAttribute('href', cv.toDataURL())
+    svg.querySelector('.heatg').append(heat)
+
+    // Dots: one path per ring of distance from cluster 1, about 180 sites each, so the reveal can fill outward.
+    const dist0 = ([x, y]) => Math.hypot(x - hot[0][0], y - hot[0][1])
+    const order = sites.map((s, i) => i).sort((a, b) => dist0(sites[a]) - dist0(sites[b]))
+    const dotsG = svg.querySelector('.dots'), BUCKETS = 12, per = Math.ceil(order.length / BUCKETS)
+    const mark = list => list.map(i => `M${sites[i][0]} ${sites[i][1]}h0`).join('')
+    const buckets = []
+    for (let b = 0; b < BUCKETS; b++) { const p = el('path', { d: mark(order.slice(b * per, (b + 1) * per)) }); dotsG.append(p); buckets.push(p) }
+    const hiPath = svg.querySelector('path.hi')
+
+    // Rings, their labels, the ping on cluster 1, and the borough names.
+    const ringsG = svg.querySelector('.rings'), rlabs = svg.querySelector('.rlabs'), slabs = svg.querySelector('.slabs'), blabs = svg.querySelector('.blabs')
+    const NAMES = ['Flatlands', 'East Flatbush', 'Bedford-Stuyvesant', 'Canarsie', 'Eastchester']
+    // Where each label sits on its ring, in degrees counterclockwise from east: 1, 2 and 4 are close together, so
+    // their labels point away from each other.
+    const ANG = [225, 45, 45, 315, 45]
+    const rings = hot.map(([x, y], i) => {
+      const gr = el('g', { 'data-h': i })
+      const glow = el('circle', { class: 'glow', cx: x, cy: y }), edge = el('circle', { class: 'edge', cx: x, cy: y })
+      gr.append(glow, edge); ringsG.append(gr)
+      const t = el('text', { class: 'rlab' }); rlabs.append(t)
+      return { gr, glow, edge, t, rr: 0 }
+    })
+    const ping = el('circle', { class: 'ping', cx: hot[0][0], cy: hot[0][1] }); ringsG.append(ping)
+    const labelText = () => rings.forEach(({ t }, i) => { t.innerHTML = wide.matches ? `${i + 1} <tspan class="nm">${NAMES[i]}</tspan>` : String(i + 1) })
+    labelText()
+    const BL = [['Manhattan', 395, 345], ['Bronx', 715, 205], ['Queens', 830, 470], ['Brooklyn', 400, 625], ['Staten Island', 175, 760]]
+    const blEls = BL.map(([name, x, y]) => { const t = el('text', { class: 'blab', x, y, 'text-anchor': 'middle' }); t.textContent = name; blabs.append(t); return t })
+
+    // Screen sizes: work out pixels per map unit and size everything that should stay the same on screen.
+    let view = full.slice(), anim = 0, mode = 'city', sel = -1
+    const ppu = () => svg.getBoundingClientRect().width / view[2]
+    const setText = (t, px, halo) => { t.style.fontSize = px + 'px'; t.style.strokeWidth = halo + 'px' }
+    const scaleTo = () => {
+      const p = ppu()
+      if (!p) return
+      svg.style.setProperty('--dot', Math.min(9, Math.max(2.2, 4.4 * Math.sqrt(p))).toFixed(2) + 'px')
+      rings.forEach((r, i) => {
+        const [x, y, R] = hot[i]
+        r.rr = Math.max(R, (i ? 9 : 11) / p)
+        r.glow.setAttribute('r', r.rr); r.edge.setAttribute('r', r.rr)
+        const a = ANG[i] * Math.PI / 180, off = 5 / p, fs = 15 / p
+        const lx = x + Math.cos(a) * (r.rr + off), ly = y - Math.sin(a) * (r.rr + off)
+        r.t.setAttribute('x', lx); r.t.setAttribute('y', Math.sin(a) > 0 ? ly : ly + fs * .78)
+        r.t.setAttribute('text-anchor', Math.cos(a) > 0 ? 'start' : 'end')
+        setText(r.t, fs, 4 / p)
+        if (i === 0) ping.setAttribute('r', r.rr)
+      })
+      blEls.forEach(t => setText(t, 12 / p, 3 / p))
+      for (const t of slabs.children) setText(t, 12 / p, 3 / p)
+    }
+    const set = v => svg.setAttribute('viewBox', v.map(n => n.toFixed(1)).join(' '))
+    const go = (target, done) => {
       cancelAnimationFrame(anim)
-      const from = view.slice(), t0 = performance.now(), dur = motion ? 600 : 0
+      const from = view.slice(), t0 = performance.now(), dur = motion ? 650 : 0
       const step = now => {
         const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3)
         view = from.map((v, i) => v + (target[i] - v) * e)
-        set(view); scaleTo(Math.max(view[2] / j.w, .25))
+        set(view); scaleTo()
         if (k < 1) anim = requestAnimationFrame(step)
+        else if (done) done()
       }
       anim = requestAnimationFrame(step)
       svg.classList.toggle('zoomed', target !== full)
     }
-    const SIDE = 6437 / 50 // 4 miles in map units (50 m each)
-    const buttons = [...document.querySelectorAll('#hots button')]
-    const pick = i => {
-      buttons.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)))
-      $('whole').hidden = i < 0
-      hideTip()
-      if (i < 0) return go(full)
-      const [x, y] = j.hot[i]
-      go([x - SIDE / 2, y - SIDE / 2, SIDE, SIDE])
-      // On phones the list sits under the map, so bring the map back on screen.
-      if (matchMedia('(max-width: 860px)').matches) svg.scrollIntoView({behavior: motion ? 'smooth' : 'auto', block: 'center'})
+    // A square view around a point, or a box, padded and at least a mile across.
+    const square = (x0, y0, x1, y1, min) => {
+      const s = Math.max(min, (x1 - x0) * 1.3, (y1 - y0) * 1.3), x = (x0 + x1) / 2, y = (y0 + y1) / 2
+      return [x - s / 2, y - s / 2, s, s * j.h / j.w]
     }
-    buttons.forEach((b, i) => b.addEventListener('click', () => pick(b.getAttribute('aria-pressed') === 'true' ? -1 : i)))
-    $('whole').addEventListener('click', () => pick(-1))
 
-    // Hover or tap a dot for its street and direction.
-    const tip = $('tip'), wrap = svg.parentElement
-    const hideTip = () => { tip.hidden = true }
-    const showTip = (e, i) => {
-      const [, , s, heading, b] = j.sites[i]
-      tip.innerHTML = `<b>${j.streets[s]}</b><span>${heading[0].toUpperCase() + heading.slice(1)}, ${BORO[b]}</span>`
-      tip.hidden = false
-      const r = wrap.getBoundingClientRect()
-      const x = Math.max(4, Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 4)), y = Math.max(e.clientY - r.top - tip.offsetHeight - 12, 4)
-      tip.style.left = x + 'px'; tip.style.top = y + 'px'
+    // Picking a cluster, a street, or the whole city.
+    const buttons = [...document.querySelectorAll('#hots button')]
+    const findIn = $('findIn'), findX = $('findX')
+    const inside = i => sites.map((s, k) => k).filter(k => Math.hypot(sites[k][0] - hot[i][0], sites[k][1] - hot[i][1]) <= hot[i][2])
+    const clearPick = () => {
+      dotsG.classList.remove('dim'); hiPath.setAttribute('d', ''); hiPath.classList.remove('street')
+      slabs.innerHTML = ''; ringsG.classList.remove('quiet'); rings.forEach(r => r.gr.classList.remove('sel'))
+      buttons.forEach(b => b.setAttribute('aria-pressed', 'false'))
     }
-    hits.addEventListener('pointermove', e => { const c = e.target.closest('circle'); if (c) showTip(e, +c.dataset.i) })
-    hits.addEventListener('pointerdown', e => { const c = e.target.closest('circle'); if (c) showTip(e, +c.dataset.i) })
-    svg.addEventListener('pointerleave', hideTip)
-  })
+    const reset = () => {
+      if (mode === 'city') return
+      mode = 'city'; sel = -1; clearPick(); hideTip()
+      findIn.value = ''; findX.hidden = true
+      whole.hidden = true; line.textContent = DEFAULT_LINE
+      go(full)
+    }
+    const onPhone = () => !wide.matches
+    const pick = i => {
+      clearPick(); hideTip()
+      mode = 'cluster'; sel = i
+      findIn.value = ''; findX.hidden = true
+      buttons[i].setAttribute('aria-pressed', 'true')
+      rings[i].gr.classList.add('sel'); ringsG.classList.add('quiet')
+      const ins = inside(i)
+      dotsG.classList.add('dim'); hiPath.setAttribute('d', mark(ins))
+      // The streets inside, most sites first.
+      const by = {}
+      for (const k of ins) by[sites[k][2]] = (by[sites[k][2]] || 0) + 1
+      const top = Object.entries(by).sort((a, b) => b[1] - a[1] || j.streets[a[0]].localeCompare(j.streets[b[0]]))
+      const shown = top.slice(0, 4), rest = top.slice(4), restN = rest.reduce((a, [, n]) => a + n, 0)
+      line.innerHTML = `<b>Inside this ring:</b> ${shown.map(([s, n]) => `${j.streets[s]} ${n}`).join(' · ')}${rest.length ? `, and ${restN} more on ${rest.length} other street${rest.length > 1 ? 's' : ''}` : ''}.`
+      whole.hidden = false
+      const [x, y] = hot[i], SIDE = 2900 / 50 // 1.8 miles across
+      go([x - SIDE / 2, y - SIDE / 2, SIDE, SIDE * j.h / j.w], () => {
+        if (mode !== 'cluster' || sel !== i) return
+        slabs.innerHTML = ''
+        for (const [s, , lx, ly, ang] of hot[i][4].slice(0, 4)) {
+          const t = el('text', { class: 'slab', x: lx, y: ly, 'text-anchor': 'middle', transform: `rotate(${ang} ${lx} ${ly})`, dy: '-0.6em' })
+          t.textContent = j.streets[s]; slabs.append(t)
+        }
+        scaleTo()
+      })
+      if (onPhone()) box.scrollIntoView({ behavior: motion ? 'smooth' : 'auto', block: 'center' })
+    }
+    buttons.forEach((b, i) => {
+      b.addEventListener('click', () => b.getAttribute('aria-pressed') === 'true' ? reset() : pick(i))
+      b.addEventListener('mouseenter', () => hiRing(i)); b.addEventListener('mouseleave', () => hiRing(-1))
+      b.addEventListener('focus', () => hiRing(i)); b.addEventListener('blur', () => hiRing(-1))
+    })
+    whole.addEventListener('click', reset)
+    const hiRing = i => {
+      rings.forEach((r, n) => { r.gr.classList.toggle('on', n === i); r.t.classList.toggle('on', n === i) })
+      buttons.forEach((b, n) => b.classList.toggle('on', n === i))
+    }
+
+    // Find your street: every street with a suspected site, with its borough.
+    const streetKey = new Map()
+    sites.forEach(([, , s, , b], k) => { const key = `${j.streets[s]}, ${BORO[b]}`; if (!streetKey.has(key)) streetKey.set(key, []); streetKey.get(key).push(k) })
+    const keys = [...streetKey.keys()].sort()
+    $('streetList').innerHTML = keys.map(k => `<option value="${k}"></option>`).join('')
+    const showStreet = key => {
+      const list = streetKey.get(key)
+      clearPick(); hideTip()
+      mode = 'street'; sel = -1
+      dotsG.classList.add('dim'); hiPath.classList.add('street'); hiPath.setAttribute('d', mark(list))
+      const [name, borough] = [key.slice(0, key.lastIndexOf(', ')), key.slice(key.lastIndexOf(', ') + 2)]
+      line.innerHTML = `<b>${name}:</b> ${list.length} suspected site${list.length > 1 ? 's' : ''} in ${borough}.`
+      whole.hidden = false
+      const xs = list.map(k => sites[k][0]), ys = list.map(k => sites[k][1])
+      go(square(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 1609 / 50))
+    }
+    const lookup = q => {
+      q = q.trim().toLowerCase()
+      if (!q) return null
+      const exact = keys.find(k => k.toLowerCase() === q)
+      if (exact) return exact
+      const hits = keys.filter(k => k.toLowerCase().startsWith(q)).concat(keys.filter(k => !k.toLowerCase().startsWith(q) && k.toLowerCase().includes(q)))
+      return hits.sort((a, b) => (b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)) || streetKey.get(b).length - streetKey.get(a).length)[0] || null
+    }
+    findIn.addEventListener('input', () => {
+      findX.hidden = !findIn.value
+      if (streetKey.has(findIn.value)) { showStreet(findIn.value); findIn.blur() }
+    })
+    const search = () => {
+      const key = lookup(findIn.value)
+      if (key) { findIn.value = key; findX.hidden = false; showStreet(key); findIn.blur() }
+      else if (findIn.value.trim()) line.textContent = `No suspected sites on a street called “${findIn.value.trim()}”. Try the full name, like Ocean Parkway.`
+    }
+    $('find').addEventListener('submit', e => { e.preventDefault(); search() })
+    // Safari doesn't always submit a search field that has a suggestion list, so Return runs the search itself.
+    findIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search() } })
+    findX.addEventListener('click', () => { findIn.value = ''; findX.hidden = true; if (mode === 'street') reset(); findIn.focus() })
+
+    // Dots: the nearest within 22 px of the pointer shows its street and direction.
+    const toMap = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()) }
+    const nearest = e => {
+      const m = toMap(e), lim = 22 / ppu()
+      let best = -1, bd = lim * lim
+      for (let k = 0; k < sites.length; k++) { const dx = sites[k][0] - m.x, dy = sites[k][1] - m.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k } }
+      return best
+    }
+    const ringAt = e => {
+      const m = toMap(e), slack = 6 / ppu()
+      let best = -1, bd = Infinity
+      rings.forEach((r, i) => { const d = Math.hypot(hot[i][0] - m.x, hot[i][1] - m.y); if (d <= r.rr + slack && d < bd) { bd = d; best = i } })
+      return best
+    }
+    let tipAt = -1
+    const hideTip = () => { tip.hidden = true; tipAt = -1 }
+    const showTip = k => {
+      if (k === tipAt) return
+      tipAt = k
+      const [x, y, s, h, b] = sites[k], head = j.heads[h]
+      tip.innerHTML = `<b>${j.streets[s]}</b><span>${head[0].toUpperCase() + head.slice(1)}, ${BORO[b]}</span>`
+      tip.hidden = false
+      const p = ppu(), sr = svg.getBoundingClientRect(), br = box.getBoundingClientRect()
+      const px = sr.left - br.left + (x - view[0]) * p, py = sr.top - br.top + (y - view[1]) * p
+      const left = Math.max(6, Math.min(px - tip.offsetWidth / 2, br.width - tip.offsetWidth - 6))
+      const top = py - tip.offsetHeight - 14 >= 6 ? py - tip.offsetHeight - 14 : py + 16
+      tip.style.left = left + 'px'; tip.style.top = top + 'px'
+    }
+    svg.addEventListener('pointerdown', e => { const k = nearest(e); k >= 0 ? showTip(k) : hideTip() })
+    svg.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return
+      const k = nearest(e); k >= 0 ? showTip(k) : hideTip()
+      hiRing(mode === 'city' ? ringAt(e) : -1)
+    })
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hideTip(); hiRing(-1) } })
+    svg.addEventListener('click', e => {
+      if (mode === 'city') { const r = ringAt(e); if (r >= 0) pick(r) }
+      else if (nearest(e) < 0) reset()
+    })
+    document.addEventListener('pointerdown', e => { if (!box.contains(e.target)) hideTip() })
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideTip(); reset() } })
+
+    new ResizeObserver(() => { hideTip(); scaleTo() }).observe(svg)
+    wide.addEventListener('change', () => { labelText(); scaleTo() })
+    set(full); scaleTo()
+    wrap.dataset.state = 'ready'
+
+    // First time the map comes into view: dots fill outward from cluster 1, the count runs up, and cluster 1 pings.
+    if (motion && 'IntersectionObserver' in window) {
+      dotsG.classList.add('pre'); heat.style.opacity = 0
+      const big = $('bigN')
+      const io = new IntersectionObserver(es => {
+        if (!es.some(e => e.isIntersecting)) return
+        io.disconnect()
+        dotsG.classList.remove('pre')
+        buckets.forEach((p, b) => { p.style.opacity = 0; setTimeout(() => { p.style.opacity = '' }, b * 110) })
+        heat.style.opacity = ''
+        const t0 = performance.now(), N = sites.length
+        const tick = now => { const k = Math.min(1, (now - t0) / 1300); big.textContent = fmt(Math.round(N * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(tick) }
+        requestAnimationFrame(tick)
+        setTimeout(() => ping.classList.add('go'), 1350)
+      }, { threshold: .35 })
+      io.observe(svg)
+    }
+  }
 }
 </script>
 </body>
