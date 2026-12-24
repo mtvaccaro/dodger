@@ -107,6 +107,8 @@ import { useDataset, useWalkZones } from './useDataset.ts'
 import { cameraAhead } from '../engine/cameras.ts'
 import { useNow } from './useNow.ts'
 import { cameraLine, devCamera, devCameraIndex, useCameras } from './cameras.ts'
+import { useVoiceGuide } from './useVoiceGuide.ts'
+import { voiceOn } from './voice.ts'
 
 // Dev only: `?film` takes the drawer off the 3D drive, for recording the landing page's clips.
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
@@ -657,6 +659,22 @@ export function Home() {
     // camera changes with every GPS fix; the key says when it's another camera.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraKey])
+  // Spoken guidance (DODGER-258): the next turn, the block ahead, reroutes, cameras and the end, in map and 3D alike.
+  useVoiceGuide(
+    route && request && (!reveal || reveal.leaving)
+      ? {
+          routeId: routeKey(route),
+          steps,
+          at,
+          progressM: follow?.progressM ?? null,
+          offRoute,
+          rerouting,
+          ended,
+          camera: camera && cameraKey ? { key: cameraKey, text: cameraLine(camera) } : null,
+          noSweep: (id) => !!byId.get(id)?.noSweep,
+        }
+      : null,
+  )
   const checkedSoFar = (upTo: number) => {
     for (const st of steps.slice(0, upTo)) for (const x of st.sides) checked.current.add(x.faceId)
     return [...checked.current]
@@ -904,7 +922,7 @@ export function Home() {
       if (then !== 'drive') preview.current = { start, route: planned, req }
       setSearchStartedAt(driving ? Date.now() : null)
       if (driving) startDrive(routeId)
-      if (driving) track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView })
+      if (driving) track('drive_started', { route_id: routeId, mode: req.mode, view: prefs.driveView, voice: voiceOn() })
       if (then === 'elsewhere') setNearMode('other')
       setPanel(then === 'drive' ? null : 'options')
     } catch (e) {

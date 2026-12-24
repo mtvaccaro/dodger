@@ -528,7 +528,7 @@ function renderLog() {
     const div = document.createElement('div')
     const name = e.type === 'track' ? String(e.data?.event) : e.type
     if (e.type === 'error' || e.type === 'console_error') div.className = 'error'
-    else if (KEY_EVENTS.has(name) || e.type === 'sim' || e.type === 'note' || e.type === 'cmd' || e.type === 'car_saved') div.className = 'key'
+    else if (KEY_EVENTS.has(name) || e.type === 'sim' || e.type === 'voice' || e.type === 'note' || e.type === 'cmd' || e.type === 'car_saved') div.className = 'key'
     const { event: _event, ...rest } = e.data ?? {}
     const clock = new Date(e.t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour12: false })
     div.textContent = `${clock}  ${name}  ${Object.keys(rest).length ? JSON.stringify(rest) : ''}`

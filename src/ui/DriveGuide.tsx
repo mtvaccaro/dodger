@@ -19,8 +19,12 @@ import {
   Sparkles,
   SlidersHorizontal,
   TrendingDown,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
+import { setVoiceOn, unlockVoice, useVoiceOn, voiceSupported } from './voice.ts'
+import { track } from './analytics.ts'
 import { aimSide, curbHours, type Curb, type DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band } from '../engine/grade.ts'
@@ -92,6 +96,7 @@ export function DriveGuide({
 }: Props) {
   // Each side's stay counts down from now.
   const now = useNow()
+  const voice = useVoiceOn()
   if (!steps.length)
     return (
       <>
@@ -298,6 +303,21 @@ export function DriveGuide({
             aria-label="Full route"
           >
             <RouteIcon size={24} />
+          </Button>
+        )}
+        {voiceSupported && (
+          <Button
+            variant="square"
+            size="lg"
+            onClick={() => {
+              unlockVoice()
+              setVoiceOn(!voice)
+              track('voice_toggled', { on: !voice, view: view?.kind ?? null })
+            }}
+            aria-pressed={voice}
+            aria-label="Voice guidance"
+          >
+            {voice ? <Volume2 size={24} /> : <VolumeX size={24} />}
           </Button>
         )}
         {view && (

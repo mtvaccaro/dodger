@@ -48,10 +48,11 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `route_requested` | Find a spot (or a preview for later) tapped | `mode`, `near_other`, `later` |
 | `route_generated` | A route is planned, including each revision on the reveal | `route_id`, `mode`, `near_other`, `revision`, `stops`, `route_distance_km` |
 | `route_generation_failed` | Planning threw | `mode`, `later`, `failure_reason` |
-| `drive_started` | The drive opens on a new route | `route_id`, `mode`, `view` |
+| `drive_started` | The drive opens on a new route | `route_id`, `mode`, `view`, `voice` (spoken guidance on, DODGER-258) |
 | `route_follow_abandoned` | End tapped during a drive without saving a spot | `route_id`, `minutes_driving`, `progress_km` |
 | `route_end_reached` | GPS shows the car at the end of the route's last block with no spot saved; the drive offers to keep looking | `route_id`, `view` (`map` or `3d`), `minutes_driving` |
 | `camera_heads_up_shown` | The drive card shows a suspected camera line (speed or red light camera, or a bus lane in force with cameras), once per camera per drive (DODGER-252) | `route_id`, `kind` (`speed`, `redLight` or `busLane`), `fixed` (bus lane: a fixed DOT camera, not only bus cameras; null otherwise), `view` (`map` or `3d`) |
+| `voice_toggled` | The driver turns spoken guidance on or off with the drive card's speaker button (DODGER-258) | `on`, `view` (`map` or `3d`) |
 | `route_extended` | More blocks planned onto a drive | `route_id`, `source` (`end_prompt` or `last_stop`) |
 | `route_rerouted` | Off the route for a few seconds (a wrong turn, or driving from somewhere other than where the route starts) and a new route from the phone is drawn | `route_id`, `joined` (had been on the route before leaving it), `stops` |
 | `route_reroute_failed` | Planning a new route after leaving one failed; the drive says so and tries again | `route_id`, `failure_reason` |
