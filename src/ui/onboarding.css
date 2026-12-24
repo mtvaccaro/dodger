@@ -38,9 +38,6 @@
 .fr-page > .hint.small {
   margin: 0;
 }
-.fr-page > .ghost.small {
-  align-self: center;
-}
 
 /* Welcome: a short map across the top that fades into the page, like a page cover, with the logo set on its edge. */
 .fr-page.fr-welcome {
@@ -135,39 +132,6 @@
   flex: none;
 }
 
-/* A choice as a tappable row: icon, title and reason, chevron. */
-button.fr-opt {
-  justify-content: flex-start;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 68px;
-  padding: var(--space-3) var(--space-4);
-  text-align: left;
-  font-weight: var(--weight-body);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-button.fr-opt .fr-ic {
-  background: var(--surface-3);
-}
-button.fr-opt > svg:last-child {
-  color: var(--text-3);
-}
-.fr-opt-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-}
-.fr-opt-text b {
-  font-size: var(--text-base);
-  font-weight: var(--weight-strong);
-}
-.fr-opt-text span {
-  color: var(--text-2);
-  font-size: var(--text-md);
-}
 
 /* Where's your car?: the map peeks above a tall sheet. */
 .fr-car-sheet {
@@ -176,31 +140,7 @@ button.fr-opt > svg:last-child {
 .fr-car-sheet .fr-head h1 {
   font-size: var(--text-2xl);
 }
-.fr-car-sheet > .ghost.small {
-  align-self: center;
-}
 
-/* Round back button, on the page or over the map. */
-button.fr-back {
-  width: 40px;
-  height: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  border-radius: 50%;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  align-self: flex-start;
-  flex: none;
-}
-.fr-where {
-  padding-top: calc(env(safe-area-inset-top) + var(--space-4));
-}
-button.fr-back.on-map {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 16px);
-  left: 16px;
-  z-index: 3;
-}
 
 /* Home and walk: the walk question as three chips. */
 .fr-walk {
@@ -210,20 +150,6 @@ button.fr-back.on-map {
 }
 .fr-walk > b {
   font-size: var(--text-base);
-}
-.fr-chips {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-.fr-chips button {
-  min-height: var(--tap);
-  border-radius: var(--radius-sm);
-}
-.fr-chips button.picked {
-  background: var(--selected);
-  border-color: var(--selected);
-  color: var(--selected-ink);
 }
 .fr-privacy {
   display: flex;

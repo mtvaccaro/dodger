@@ -1,7 +1,7 @@
 /*
  * Dodger design tokens. Every color, type size, weight, space, radius, shadow and timing in the app's CSS comes from
  * here; components never write a raw value. What each piece is for: docs/design-system.md. The map and canvas code
- * can't read CSS variables, so src/ui/colors.ts mirrors the colors (tests/tokens.test.ts keeps the two in step).
+ * can't read CSS variables, so src/ui/colors.ts mirrors the colors (tests/colorSystem.test.ts keeps the two in step).
  *
  * Brand v0.2: monochrome and confident on black, Gabarito, Dodger yellow only as the signal (the car, the route, the
  * one action that can't wait), never as text on a light ground.
