@@ -19,8 +19,12 @@ import {
   Sparkles,
   SlidersHorizontal,
   TrendingDown,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
+import { setVoiceOn, unlockVoice, useVoiceOn, voiceSupported } from './voice.ts'
+import { track } from './analytics.ts'
 import { aimSide, curbHours, type Curb, type DriveStep } from '../engine/steps.ts'
 import type { BlockFace } from '../engine/types.ts'
 import { band } from '../engine/grade.ts'
@@ -92,6 +96,7 @@ export function DriveGuide({
 }: Props) {
   // Each side's stay counts down from now.
   const now = useNow()
+  const voice = useVoiceOn()
   if (!steps.length)
     return (
       <>
@@ -283,12 +288,6 @@ export function DriveGuide({
         <Button variant="primary" size="lg" onClick={() => onPark(face.id)}>
           Parked here
         </Button>
-        {/* Driving past a block moves on by itself; at the end, plan more. */}
-        {last && onMore && (
-          <Button variant="secondary" size="lg" disabled={extending} onClick={onMore}>
-            {extending ? 'Extending…' : 'Extend route'}
-          </Button>
-        )}
         {fullRoute && !in3d && (
           <Button
             variant="square"
@@ -300,6 +299,21 @@ export function DriveGuide({
             <RouteIcon size={24} />
           </Button>
         )}
+        {voiceSupported && (
+          <Button
+            variant="square"
+            size="lg"
+            onClick={() => {
+              unlockVoice()
+              setVoiceOn(!voice)
+              track('voice_toggled', { on: !voice, view: view?.kind ?? null })
+            }}
+            aria-pressed={voice}
+            aria-label="Voice guidance"
+          >
+            {voice ? <Volume2 size={24} /> : <VolumeX size={24} />}
+          </Button>
+        )}
         {view && (
           <Button
             variant="square"
@@ -308,6 +322,13 @@ export function DriveGuide({
             aria-label={in3d ? 'Switch to map' : 'Switch to 3D'}
           >
             {in3d ? <MapIcon size={24} /> : <Box size={24} />}
+          </Button>
+        )}
+        {/* Driving past a block moves on by itself; at the end, plan more, on a row of its own so the row above keeps
+            its 56 px buttons whole at phone width. */}
+        {last && onMore && (
+          <Button variant="secondary" size="lg" className="drive-extend" disabled={extending} onClick={onMore}>
+            {extending ? 'Extending…' : 'Extend route'}
           </Button>
         )}
       </div>

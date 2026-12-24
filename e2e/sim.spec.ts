@@ -55,6 +55,19 @@ for (const [borough, place, byHand] of [
     if (await start.isVisible()) await start.click()
     await expect(row(page, 'First route')).toContainText('blocks', { timeout: 90_000 })
     await expect(status(page)).toHaveText(/Driving · car on the route · [1-9]\d{2,} of/, { timeout: 60_000 })
+    // Spoken guidance (DODGER-258): the drive says its first line (a turn or the block ahead) as the car drives.
+    await expect
+      .poll(
+        () =>
+          app.evaluate(
+            () =>
+              (window as { __dodgerSim?: { events: { type: string }[] } }).__dodgerSim?.events.filter(
+                (e) => e.type === 'voice',
+              ).length ?? 0,
+          ),
+        { timeout: 60_000 },
+      )
+      .toBeGreaterThan(0)
 
     // A wrong turn: the app notices, plans again from where the car is, and the car takes the new route.
     await page.getByRole('button', { name: 'Wrong turn' }).click()

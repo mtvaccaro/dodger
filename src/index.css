@@ -1276,7 +1276,11 @@ button.on {
 }
 .drive-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+.drive-buttons .drive-extend {
+  flex: 1 0 100%;
 }
 .drive-buttons .btn-primary {
   flex: 1;

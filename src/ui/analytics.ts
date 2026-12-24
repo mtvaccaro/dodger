@@ -37,6 +37,7 @@ export type TrackEvent =
   | 'route_follow_abandoned'
   | 'route_end_reached'
   | 'camera_heads_up_shown'
+  | 'voice_toggled'
   | 'route_extended'
   | 'route_rerouted'
   | 'route_reroute_failed'

@@ -1,4 +1,5 @@
 import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, type LucideIcon } from 'lucide-react'
+import { unlockVoice } from './voice.ts'
 import { markFirstRouteSeen } from './firstRoute.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
@@ -727,7 +728,16 @@ export function RouteReveal({
               </Button>
             ))}
           </div>
-          <Button variant="primary" size="lg" disabled={checking} onClick={checkThenStart}>
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={checking}
+            onClick={() => {
+              // The tap that lets iPhone speak the drive later.
+              unlockVoice()
+              void checkThenStart()
+            }}
+          >
             {checking ? 'Finding you…' : 'Start driving'}
           </Button>
           {waiting && car && (
