@@ -112,11 +112,7 @@ export function TripPanel({ car, ds, walk, onBack, onFind, from }: Props) {
   const canFind = valid && !!outlook && !covered && outlook.faces.length > 0
   return (
     <>
-      {from === 'you' ? (
-        <ScreenHeader title="Going away" onBack={onBack} />
-      ) : (
-        <ScreenHeader title="Going away" onClose={onBack} />
-      )}
+      <ScreenHeader title="Going away" onBack={onBack} />
       <p className="hint">
         Dodger checks the car can stay from the evening before you leave until the day you’re back.
       </p>
