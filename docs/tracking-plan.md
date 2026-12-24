@@ -20,8 +20,11 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 
 | Event | When | Properties |
 |---|---|---|
-| `landing_page_viewed` | The landing page, a Curb page or the help page (`/help/`) loads | `page` (`landing`, `curb`, `sweep_clock`, `help`), `utm_*`, `referrer_domain`, `page_context` (URL hash) |
+| `landing_page_viewed` | The landing page, a Curb page or the help page (`/help/`) loads | `page` (`landing`, `curb`, `sweep_clock`, `help`), `utm_*`, `referrer_domain`, `page_context` (URL hash), `from_in_app` (the `iab` URL parameter: `instagram`, `facebook`, `tiktok` or `other` when the visit came from an in-app browser via the Safari sheet, else null) |
 | `try_dodger_clicked` | Any Try Dodger link on the landing page | `location` (`nav`, `top` for the hero, another section id, or `footer`), `utm_source` |
+| `safari_prompt_shown` | The landing page's Open Dodger in Safari sheet opens in an in-app browser: on load, and on each Try Dodger tap | `app` (`instagram`, `facebook`, `tiktok`, `other`), `platform` (`ios`, `android`), `trigger` (`load`, `try_dodger`) |
+| `safari_prompt_link_copied` | Copy the link on that sheet | `app`, `trigger`, `copied` (false when the clipboard refused and the address was shown instead) |
+| `safari_prompt_dismissed` | The sheet closed without moving to Safari | `app`, `trigger`, `action` (`not_now`, `continue` to the app in the in-app browser, `escape`, `backdrop`) |
 | `waitlist_joined` | Waitlist form accepted | `neighborhood` |
 | `install_prompt_shown` | iPhone install screen, in-app browser screen, or Android install button | `surface` |
 | `install_prompt_dismissed` | Continue in browser, or the Android prompt declined | `surface` |
@@ -108,7 +111,7 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 
 ## Key reports
 
-- Acquisition funnel: `landing_page_viewed` → `try_dodger_clicked` → `walkthrough_started` → `walkthrough_completed` → `route_generated` → `spot_saved`, broken down by `first_utm_source` or `first_referrer_domain`.
+- Acquisition funnel: `landing_page_viewed` → `try_dodger_clicked` → `walkthrough_started` → `walkthrough_completed` → `route_generated` → `spot_saved`, broken down by `first_utm_source` or `first_referrer_domain`. For social traffic on iPhone: `safari_prompt_shown` → `landing_page_viewed` with `from_in_app` set (the same visitor arrives in Safari with a new device id, so compare counts by `utm_campaign`, not by person).
 - Activation: `spot_saved` where `first_time_activation` is true, and the median of `time_to_value_seconds`.
 - Weekly retention: first event `spot_saved`, return event `app_opened` (or `spot_saved` for repeat parks).
 - Reminder health: `reminder_created` (push) → `reminder_received` → `reminder_opened` → `moved_car`.
