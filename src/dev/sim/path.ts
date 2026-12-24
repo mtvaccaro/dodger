@@ -78,62 +78,97 @@ const turn = (from: number, to: number) => Math.abs(signedTurn(from, to))
 
 /**
  * A wrong turn: drive the route to the next intersection, turn off it onto another street, then keep going as
- * straight as the streets allow, away from the route, for about `lengthM`. Null when no intersection is near ahead.
+ * straight as the streets allow, away from the route, for about `lengthM`, and on until the car has been well clear of
+ * every part of the route for a while. A search route loops through the same blocks, and Dodger counts driving onto a
+ * later part of it as progress (`locateOnRoute`), so a turn that comes back onto the route isn't a wrong turn at all.
+ * Null when no intersection is near ahead.
  */
 export function wrongTurn(ds: Dataset, line: LngLat[], along: number, lengthM: number): LngLat[] | null {
   const cum = cumulative(line)
   const total = cum.at(-1)!
   const graph = streetGraph(ds)
-  // Intersections near the route ahead, by how far along it they are.
+  /** How far from any part of the route: Dodger calls 40 m off it (ON_ROUTE_M) leaving it. */
+  const offOf = (p: LngLat) => nearestAlong(line, cum, p).off
+  /** The nearest the street comes to the route, from the points along it. */
+  const edgeOff = (e: Edge) => Math.min(...e.pts.slice(1).map(offOf))
+
+  // Intersections on the route ahead, in the order the car reaches them.
   const here = pointAt(line, cum, along)
-  const nodeIds = [...graph.keys()].filter((n) => haversineMeters(ds.nodes[n], here) < 450)
-  let at: { node: number; m: number } | null = null
-  for (let m = along + 15; m < Math.min(total - 10, along + 400) && !at; m += 4) {
+  const nodeIds = [...graph.keys()].filter((n) => haversineMeters(ds.nodes[n], here) < 650)
+  const corners: { node: number; m: number }[] = []
+  for (let m = along + 15; m < Math.min(total - 10, along + 600) && corners.length < 6; m += 4) {
     const p = pointAt(line, cum, m)
     for (const n of nodeIds) {
-      if ((graph.get(n)?.length ?? 0) < 2) continue
+      if ((graph.get(n)?.length ?? 0) < 2 || corners.some((c) => c.node === n)) continue
       if (haversineMeters(ds.nodes[n], p) < 6) {
-        at = { node: n, m }
+        corners.push({ node: n, m })
         break
       }
     }
   }
-  if (!at) return null
-  const routeOut = headingAt(line, cum, at.m + 8)
-  const arrive = headingAt(line, cum, at.m - 8)
-  const onRoute = (p: LngLat) => nearestAlong(line, cum, p).off < 15
-  // Off the route: not the way the route goes on, and not a U-turn.
-  const exits = (graph.get(at.node) ?? []).filter((e) => {
-    const h = bearing(e.pts[0], e.pts[1])
-    return turn(h, routeOut) > 40 && turn(h, (arrive + 180) % 360) > 40
-  })
-  // Rather a street that leaves the route than one that runs alongside it.
-  exits.sort((x, y) => Number(onRoute(x.pts.at(-1)!)) - Number(onRoute(y.pts.at(-1)!)))
-  const first = exits[0]
-  if (!first) return null
-  const path: LngLat[] = [pointAt(line, cum, along)]
-  for (let i = 0; i < line.length; i++) if (cum[i] > along && cum[i] < at.m) path.push(line[i])
-  path.push(ds.nodes[at.node])
-  let edge: Edge = first
-  let driven = 0
-  const seen = new Set([at.node])
-  while (driven < lengthM) {
-    for (const p of edge.pts.slice(1)) {
-      driven += haversineMeters(path.at(-1)!, p)
-      path.push(p)
+
+  /** The drive from here to the corner, then off along `first` and on, as straight as the streets allow, away. */
+  const drive = (at: { node: number; m: number }, first: Edge) => {
+    const path: LngLat[] = [here]
+    for (let i = 0; i < line.length; i++) if (cum[i] > along && cum[i] < at.m) path.push(line[i])
+    path.push(ds.nodes[at.node])
+    let edge = first
+    let driven = 0
+    /** Driven while well clear of the route (50 m); `best` is the longest such stretch. */
+    let clear = 0
+    let best = 0
+    const seen = new Set([at.node])
+    while ((driven < lengthM || clear < CLEAR_M) && driven < 2000) {
+      for (const p of edge.pts.slice(1)) {
+        const d = haversineMeters(path.at(-1)!, p)
+        driven += d
+        clear = offOf(p) > 50 ? clear + d : 0
+        best = Math.max(best, clear)
+        path.push(p)
+      }
+      seen.add(edge.to)
+      const h = bearing(edge.pts.at(-2)!, edge.pts.at(-1)!)
+      const next = (graph.get(edge.to) ?? [])
+        .filter((e) => !seen.has(e.to))
+        .map((e) => {
+          const off = edgeOff(e)
+          // Straight on, away from the route: a street near it costs a lot, and farther away is better.
+          return { e, cost: turn(h, bearing(e.pts[0], e.pts[1])) + (off < 50 ? 120 : 0) - Math.min(off, 200) / 4 }
+        })
+        .filter((x) => x.cost < 150)
+        .sort((a, b) => a.cost - b.cost)[0]
+      if (!next) break
+      edge = next.e
     }
-    seen.add(edge.to)
-    const h = bearing(edge.pts.at(-2)!, edge.pts.at(-1)!)
-    const next = (graph.get(edge.to) ?? [])
-      .filter((e) => !seen.has(e.to))
-      .map((e) => ({ e, cost: turn(h, bearing(e.pts[0], e.pts[1])) + (onRoute(e.pts.at(-1)!) ? 120 : 0) }))
-      .filter((x) => x.cost < 150)
-      .sort((a, b) => a.cost - b.cost)[0]
-    if (!next) break
-    edge = next.e
+    return { path, best }
   }
-  return path
+
+  // The first corner with a way off that really leaves the route; else the one that gets furthest from it.
+  let fallback: { path: LngLat[]; best: number } | null = null
+  for (const at of corners) {
+    const routeOut = headingAt(line, cum, at.m + 8)
+    const arrive = headingAt(line, cum, at.m - 8)
+    // Off the route: not the way the route goes on, and not a U-turn; streets that lead away from it first.
+    const exits = (graph.get(at.node) ?? [])
+      .filter((e) => {
+        const h = bearing(e.pts[0], e.pts[1])
+        return turn(h, routeOut) > 40 && turn(h, (arrive + 180) % 360) > 40
+      })
+      .sort((x, y) => offOf(y.pts.at(-1)!) - offOf(x.pts.at(-1)!))
+    for (const first of exits) {
+      const r = drive(at, first)
+      if (r.best >= CLEAR_M) return r.path
+      if (!fallback || r.best > fallback.best) fallback = r
+    }
+  }
+  return fallback?.path ?? null
 }
+
+/**
+ * Driven this far, 50 m or more off the route, before a wrong turn counts as one: Dodger replans after 4 s off it
+ * (REROUTE_AFTER_MS), and 150 m takes 6.7 s at 50 mph, the simulator's fastest.
+ */
+const CLEAR_M = 150
 
 export type Steer = 'left' | 'straight' | 'right'
 

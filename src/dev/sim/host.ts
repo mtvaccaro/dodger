@@ -95,8 +95,9 @@ function renderPresets() {
     a.addEventListener('click', () => {
       saved.preset = p.name
       // A new car spot and home in the neighborhood each time: the app saves the car on the nearest block with rules.
-      const car = jitter(p.car, 0, 350)
-      prepare(a, car, jitter(car, 250, 550))
+      // `?fixed` (the e2e tests) keeps the preset's own pair, so a run can be repeated.
+      const car = FIXED ? p.car : jitter(p.car, 0, 350)
+      prepare(a, car, FIXED ? p.home : jitter(car, 250, 550))
       renderSetup()
       map?.fit([setup.car, setup.home])
     })
@@ -104,6 +105,7 @@ function renderPresets() {
   }
   $<HTMLButtonElement>('delPreset').disabled = !saved.presets.some((p) => p.name === saved.preset)
 }
+const FIXED = new URLSearchParams(location.search).has('fixed')
 /** A random point `min` to `max` m from `p`. */
 function jitter(p: LngLat, min: number, max: number): LngLat {
   const d = min + Math.sqrt(Math.random()) * (max - min)

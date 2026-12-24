@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -12,6 +13,18 @@ import { expect, test, type Page } from '@playwright/test'
 const status = (page: Page) => page.locator('#status')
 const row = (page: Page, name: string) => page.locator(`#summary dt:text-is("${name}") + dd`)
 
+// A failed drive keeps the app's own log (what it planned, rerouted, noticed) in the report.
+test.afterEach(async ({ context }, info) => {
+  if (info.status === info.expectedStatus) return
+  for (const p of context.pages()) {
+    const events = await p.evaluate(() => (window as { __dodgerSim?: { events: unknown[] } }).__dodgerSim?.events).catch(() => null)
+    if (!events) continue
+    const path = info.outputPath('sim-events.json')
+    writeFileSync(path, JSON.stringify(events, null, 1))
+    await info.attach('sim-events.json', { path, contentType: 'application/json' })
+  }
+})
+
 for (const [borough, place, byHand] of [
   ['Queens', 'Astoria', false],
   ['Manhattan', 'Upper West Side', true],
@@ -21,7 +34,8 @@ for (const [borough, place, byHand] of [
     context,
   }) => {
     test.setTimeout(240_000)
-    await page.goto('/app/sim.html')
+    // The preset's own car and home, not a random pair: the same drive every run.
+    await page.goto('/app/sim.html?fixed')
     await page.locator('#speed').selectOption('10')
     const opened = context.waitForEvent('page')
     await page.getByRole('link', { name: `${borough} ${place}` }).click()
