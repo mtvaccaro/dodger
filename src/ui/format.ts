@@ -68,14 +68,14 @@ export function fmtWhenShort(d: Date | null, now = new Date()): string {
 
 /**
  * How long, in one format everywhere (the glossary's "Good for 5d 11h"): "40 min", "5h", "2d 6h", "6d", and "45+ days"
- * for no limit. Under two days it counts hours. `down` for a running clock, which never shows time it hasn't had.
+ * for no limit. Under a day it counts hours. `down` for a running clock, which never shows time it hasn't had.
  */
 export function durationParts(hours: number, round: 'nearest' | 'down' = 'nearest'): [number, 'min' | 'h' | 'd'][] {
   const r = round === 'down' ? Math.floor : Math.round
   const h = Math.max(0, hours)
   if (h < 1) return [[Math.max(round === 'down' ? 0 : 1, r(h * 60)), 'min']]
-  if (h < 48) return [[r(h), 'h']]
   const whole = r(h)
+  if (whole < 24) return [[whole, 'h']]
   const d = Math.floor(whole / 24)
   const rest = whole % 24
   return rest

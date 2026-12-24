@@ -25,7 +25,8 @@ describe('fmtDuration: one format for every duration (DODGER-244)', () => {
   it('counts minutes, then hours, then days and hours', () => {
     expect(fmtDuration(0.5)).toBe('30 min')
     expect(fmtDuration(5.4)).toBe('5h')
-    expect(fmtDuration(26)).toBe('26h')
+    expect(fmtDuration(26)).toBe('1d 2h')
+    expect(fmtDuration(23.7)).toBe('1d')
     expect(fmtDuration(24 * 5 + 11)).toBe('5d 11h')
     expect(fmtDuration(24 * 6)).toBe('6d')
     expect(fmtDuration(Infinity)).toBe('45+ days')
