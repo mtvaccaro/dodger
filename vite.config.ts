@@ -58,12 +58,12 @@ export default defineConfig(({ command }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,json,png}'],
-          // Street data and the 3D scene load as tiles around the car and home (src/data/tileStore.ts): coverage.json is
+          // Street data, the 3D scene and suspected camera sites load as tiles around the car and home (src/data/tileStore.ts): coverage.json is
           // precached, and each tile is cached as it's fetched (below), so the streets you've used work offline. While the
           // coverage is small, the bundle of every tile (tiles/all-*.json) is precached instead.
           // The WebAssembly AAC encoder (src/ui/lapVideo.ts) is only fetched by browsers without their own, to add sound
           // to a Victory Lap video, so it isn't worth 1 MB on every phone.
-          globIgnores: ['data/tiles/[0-9]*', 'data/scene/**', 'assets/mediabunny-aac-encoder-*'],
+          globIgnores: ['data/tiles/[0-9]*', 'data/scene/**', 'data/cameras/**', 'assets/mediabunny-aac-encoder-*'],
           // Push and notification-click handlers (public/push-sw.js), added to the generated service worker.
           importScripts: ['push-sw.js'],
           // The API lives on the same origin; never answer it from the app shell.
@@ -81,7 +81,7 @@ export default defineConfig(({ command }) => {
             },
             // Tile files are named by their content, so a cached one never goes stale.
             {
-              urlPattern: ({ url }) => url.pathname.includes('/data/tiles/') || url.pathname.includes('/data/scene/'),
+              urlPattern: ({ url }) => /\/data\/(tiles|scene|cameras)\//.test(url.pathname),
               handler: 'CacheFirst',
               options: { cacheName: 'dodger-tiles', expiration: { maxEntries: 600 } },
             },

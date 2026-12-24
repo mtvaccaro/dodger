@@ -90,6 +90,9 @@ import { buildLap, type Lap } from '../engine/lap.ts'
 import { PARK_SLOPE_CENTER } from '../engine/geo.ts'
 import type { ParkedCar } from '../store/parking.ts'
 import { useDataset, useWalkZones } from './useDataset.ts'
+import { cameraAhead } from '../engine/cameras.ts'
+import { useNow } from './useNow.ts'
+import { cameraLine, devCamera, devCameraIndex, useCameras } from './cameras.ts'
 
 // Dev only: `?film` takes the drawer off the 3D drive, for recording the landing page's clips.
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
@@ -582,6 +585,34 @@ export function Home() {
   }, [endedOn])
   const offRoute =
     !!follow && !!me && !!request && !ended && isOffRoute(follow.hit, { joined: joined === route, driving: inCar })
+  // A suspected camera ahead on the route (DODGER-252): one quiet line on the drive card, once you're on the route.
+  const cameras = useCameras(!!route?.path, ds)
+  // Bus lanes count only in their hours.
+  const camNow = useNow()
+  const camAtM = follow?.progressM ?? (devCamera && current ? current.fromM : null)
+  const camIndex = devCamera && route?.path && camAtM != null ? devCameraIndex(devCamera, route.path, camAtM) : cameras
+  const camera =
+    route?.path && camIndex && camAtM != null && !offRoute && !ended
+      ? cameraAhead(route.path, camIndex, camAtM, camNow)
+      : null
+  const cameraKey = camera ? `${camera.site.seg}|${camera.site.dir}|${camera.site.kind}` : null
+  const camerasSaid = useRef(new Set<string>())
+  useEffect(() => {
+    if (!cameraKey || !camera) return
+    const d = currentDrive()
+    // Once per camera per drive, whatever reroutes happen.
+    const k = `${d?.routeId ?? ''}|${cameraKey}`
+    if (camerasSaid.current.has(k)) return
+    camerasSaid.current.add(k)
+    track('camera_heads_up_shown', {
+      route_id: d?.routeId ?? null,
+      kind: camera.site.kind,
+      fixed: camera.site.kind === 'busLane' ? !!camera.site.fixed : null,
+      view: usePrefs.getState().driveView,
+    })
+    // camera changes with every GPS fix; the key says when it's another camera.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraKey])
   const checkedSoFar = (upTo: number) => {
     for (const st of steps.slice(0, upTo)) for (const x of st.sides) checked.current.add(x.faceId)
     return [...checked.current]
@@ -1421,6 +1452,7 @@ export function Home() {
               view={{ kind: leaving3d ? 'map' : prefs.driveView, onChange: switchView }}
               fullRoute={route.path && current ? { on: showFull, onToggle: () => setShowFull((v) => !v) } : undefined}
               progressM={follow?.progressM}
+              headsUp={camera ? cameraLine(camera) : null}
               onMore={request ? extendRoute : undefined}
               extending={extending}
               ended={ended}

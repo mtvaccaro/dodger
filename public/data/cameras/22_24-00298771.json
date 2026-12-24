@@ -1,0 +1,1 @@
+{"version":1,"key":"22_24","sites":[{"seg":104124,"dir":1,"kind":"busLane","hours":[[62,420,1080]],"fixed":true},{"seg":109095,"dir":1,"kind":"speed"},{"seg":114515,"dir":1,"kind":"busLane","hours":[[62,420,1080]],"fixed":true},{"seg":114735,"dir":-1,"kind":"speed"}]}

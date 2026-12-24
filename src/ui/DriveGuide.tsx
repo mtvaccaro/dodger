@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Ban,
   Box,
+  Camera,
   CircleDollarSign,
   Crosshair,
   Flag,
@@ -50,6 +51,8 @@ type Props = {
   progressM?: number | null
   /** e.g. "Off the route" */
   notice?: string | null
+  /** One quiet line about the road ahead: a suspected camera (src/ui/cameras.ts). */
+  headsUp?: string | null
   /** Plan the next stretch of the drive; absent for a preview. */
   onMore?: () => void
   extending?: boolean
@@ -76,6 +79,7 @@ export function DriveGuide({
   onOptions,
   progressM,
   notice,
+  headsUp,
   onMore,
   extending,
   ended,
@@ -207,6 +211,11 @@ export function DriveGuide({
     <div className={`driving${here ? ' here' : ''}`}>
       {notice && <p className="drive-notice">{notice}</p>}
       {!in3d && instruction && <p className="drive-turn">{instruction}</p>}
+      {headsUp && (
+        <p className="drive-heads-up" role="status">
+          <Camera size={15} aria-hidden /> {headsUp}
+        </p>
+      )}
       <div className="drive-block">
         <span
           className="grade"

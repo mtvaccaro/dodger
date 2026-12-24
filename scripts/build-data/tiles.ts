@@ -33,7 +33,7 @@ import { pointInPolygon } from './geo.ts'
 /** Middle of the first covered area, Park Slope and its neighbors. */
 const FIRST_AREA_AT: LngLat = [-73.982, 40.675]
 
-function writeAll<T>(items: [string, T][], dir: string, label: string): { entries: TileEntry[]; values: T[] } {
+export function writeAll<T>(items: [string, T][], dir: string, label: string): { entries: TileEntry[]; values: T[] } {
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   const entries: TileEntry[] = []

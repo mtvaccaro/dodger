@@ -11,6 +11,7 @@ import { areaIndex, pointInPolygon } from './geo.ts'
 import { indexPrevious, movedFaces } from './stableIds.ts'
 import { readTiles, writeTiles } from './tiles.ts'
 import { fetchAll } from './fetch.ts'
+import { writeCameras } from './cameras.ts'
 
 const refresh = process.argv.includes('--refresh')
 const raw = await fetchAll(refresh)
@@ -174,3 +175,6 @@ const moved = previousDs ? movedFaces(previousDs, dataset, earlierMoved) : {}
 console.log(`block sides moved to a new number: ${Object.keys(moved).length - Object.keys(earlierMoved).length} new, ${Object.keys(moved).length} in all`)
 const cov = writeTiles(dataset, fileURLToPath(TILES_DIR), scene, moved)
 console.log(`coverage: ${cov.tiles.length} tiles, ${cov.segmentCount} segment numbers, ${cov.nodeCount} node numbers`)
+
+// Suspected camera sites go with these segment numbers, so they're built again after the streets (cameras.ts).
+await writeCameras(dataset, fileURLToPath(TILES_DIR), refresh)

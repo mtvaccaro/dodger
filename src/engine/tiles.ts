@@ -57,6 +57,13 @@ export type Coverage = {
    * curb now: saved spots and history move over (src/ui/movedFaces.ts). scripts/build-data/stableIds.ts writes it.
    */
   moved?: Record<string, string>
+  /**
+   * Suspected traffic camera sites in the same tiles, under data/cameras/: a CameraTile each (src/engine/cameras.ts).
+   * Only tiles with a site have a file. scripts/build-data/cameras.ts writes them, after the streets.
+   */
+  cameras?: TileEntry[]
+  /** Where the camera sites came from and when they were built, for the report. */
+  camerasFrom?: { tickets: string; builtAt: string }
 }
 
 export function tileXY(p: LngLat): [number, number] {
@@ -96,7 +103,7 @@ export function tileKeysInBox(sw: LngLat, ne: LngLat): string[] {
 }
 
 /** The tile a segment belongs to: where the midpoint between its two ends falls. */
-function segmentTile(ds: Dataset, sg: Segment): string {
+export function segmentTile(ds: Dataset, sg: Segment): string {
   const a = ds.nodes[sg.nodes[0]]
   const b = ds.nodes[sg.nodes.at(-1)!]
   return tileKeyOf([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])

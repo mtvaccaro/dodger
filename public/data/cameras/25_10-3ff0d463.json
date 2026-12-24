@@ -1,0 +1,1 @@
+{"version":1,"key":"25_10","sites":[{"seg":16807,"dir":1,"kind":"speed"},{"seg":18052,"dir":1,"kind":"redLight"},{"seg":18053,"dir":-1,"kind":"redLight"},{"seg":18053,"dir":-1,"kind":"speed"},{"seg":18452,"dir":1,"kind":"speed"},{"seg":21164,"dir":1,"kind":"redLight"},{"seg":26530,"dir":1,"kind":"redLight"},{"seg":26530,"dir":1,"kind":"speed"}]}

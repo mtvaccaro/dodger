@@ -13,6 +13,7 @@ import {
   type TileEntry,
 } from '../engine/tiles.ts'
 import { markNoSweepAreas } from '../engine/noSweep.ts'
+import { indexCameras, type CameraIndex, type CameraTile } from '../engine/cameras.ts'
 import type { Dataset, Scene } from '../engine/types.ts'
 
 /** Tiles within this distance of the car and home are loaded: routes planned on this disc match whole-borough ones. */
@@ -166,5 +167,28 @@ export class TileStore {
       }),
     )
     return mergeScenes(got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
+  }
+
+  private cameraTiles = new Map<string, Promise<CameraTile>>()
+
+  /**
+   * Suspected camera sites on the streets loaded so far, for the drive's heads-up (src/engine/cameras.ts). Only tiles
+   * with a site have a file; one that can't be fetched is left out, so the drive goes on with fewer heads-ups.
+   */
+  async cameras(): Promise<CameraIndex> {
+    const cov = await this.coverage()
+    const tiles = (cov.cameras ?? []).filter((e) => this.loaded.has(e.key))
+    const got = await Promise.allSettled(
+      tiles.map((e) => {
+        let p = this.cameraTiles.get(e.key)
+        if (!p) {
+          p = getJSON<CameraTile>(`${base()}cameras/${e.file}`)
+          this.cameraTiles.set(e.key, p)
+          p.catch(() => this.cameraTiles.delete(e.key))
+        }
+        return p
+      }),
+    )
+    return indexCameras(got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
   }
 }
