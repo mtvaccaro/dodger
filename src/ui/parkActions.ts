@@ -41,7 +41,10 @@ export function deadlineFor(face: BlockFace, from = new Date(), prefs = usePrefs
   return { deadline: t?.at ?? null, kind: t?.rule.kind ?? null, sweepEnd }
 }
 
-/** Save the parked car, then pre-bake both morning routes and schedule reminders. */
+/**
+ * Save the parked car and schedule its reminders. Both morning routes are planned in the background afterwards: Save
+ * spot doesn't wait for them, and a failed plan leaves the spot as saved (a reminder link plans one then).
+ */
 export async function parkCar(
   face: BlockFace,
   at: LngLat,
@@ -111,23 +114,40 @@ export async function parkCar(
   await afterDeadlineChange(car)
 }
 
-/** Recompute everything that hangs off the deadline: reminders (push or in-app) and pre-baked routes. */
+/**
+ * Recompute everything that hangs off the deadline: reminders (push or in-app) and pre-baked routes. Returns once the
+ * reminders are on their way; the routes are planned in the background (`prebakeLater`).
+ */
 export async function afterDeadlineChange(car: ParkedCar) {
   void syncReminders()
-  await prebake(car)
+  prebakeLater(car)
 }
 
-/** Plan both morning routes for the car's move time and keep them for the reminder links (?route=A|B). */
+/** The pre-bake running now, so a newer one (a new move time) can tell an older one not to save. */
+let prebakeRun = 0
+
+/** Pre-bake in the background: nothing waits on it, and a failure only means a reminder link plans its own route. */
+export function prebakeLater(car: ParkedCar): Promise<void> {
+  return prebake(car).catch((e) => console.warn('prebake', e))
+}
+
+/**
+ * Plan both morning routes for the car's move time and keep them for the reminder links (?route=A|B). One at a time
+ * and behind any route the app is planning on screen (`background`), so a Find a spot right after Save spot isn't held
+ * up. Saved only while the car and its move time are still the ones planned for.
+ */
 async function prebake(car: ParkedCar) {
   if (!car.deadline) return
+  const run = ++prebakeRun
   const prefs = usePrefs.getState()
   const startAt = new Date(Math.max(Date.now(), car.deadline.getTime() - 45 * 60_000))
   // No home yet (the car-first run defers it): the next drive looks near where the car is now.
   const near = prefs.home ? null : car.at
-  const [A, B] = await Promise.all([
-    plan(prefs, { start: car.at, startAt, mode: 'max', near }),
-    plan(prefs, { start: car.at, startAt, mode: 'quick', near }),
-  ])
+  const A = await plan(prefs, { start: car.at, startAt, mode: 'max', near, background: true })
+  if (run !== prebakeRun) return
+  const B = await plan(prefs, { start: car.at, startAt, mode: 'quick', near, background: true })
+  const now = useParking.getState().car
+  if (run !== prebakeRun || now?.id !== car.id || now.deadline?.getTime() !== car.deadline.getTime()) return
   await savePrebaked({ carId: car.id, startAt, A, B })
 }
 
@@ -142,7 +162,7 @@ export async function afterRemoteChange() {
   const pre = await loadPrebaked()
   const startAt = Math.max(Date.now(), car.deadline.getTime() - 45 * 60_000)
   if (pre?.carId === car.id && Math.abs(new Date(pre.startAt).getTime() - startAt) < 60 * 60_000) return
-  await prebake(car).catch((e) => console.warn('prebake', e))
+  await prebakeLater(car)
 }
 
 /** Every reminder for the spot, whichever kinds are chosen: the push server gets these with the choices. */

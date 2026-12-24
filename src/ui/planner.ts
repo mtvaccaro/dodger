@@ -9,6 +9,16 @@ import { ensureArea } from './dataset.ts'
 import { simEvent } from '../dev/sim/bus.ts'
 
 let worker: Worker | null = null
+/** Plans someone is waiting for on screen, from the call until the route comes back. */
+let foreground = 0
+let onIdle: (() => void)[] = []
+const idle = () => (foreground ? new Promise<void>((r) => onIdle.push(r)) : Promise.resolve())
+const foregroundDone = () => {
+  if (--foreground) return
+  const go = onIdle
+  onIdle = []
+  for (const r of go) r()
+}
 let nextId = 1
 const waiting = new Map<number, { resolve: (r: Route) => void; reject: (e: Error) => void }>()
 
@@ -49,6 +59,8 @@ export type PlanInput = {
   skipFaces?: string[]
   /** Also offer metered curbs, for a short paid stop. */
   metered?: boolean
+  /** Nobody is waiting on screen (the pre-baked morning routes): goes to the router only when nothing else is. */
+  background?: boolean
 }
 
 /** Route parameters for a mode: Max Runway, Quick (at least 24 h), or a move-by target time. */
@@ -93,13 +105,18 @@ export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
   }
   // The main thread needs the same streets the worker plans on, to draw the route and name its blocks.
   const t0 = performance.now()
-  const planned = ensureArea([home, req.params.start]).then(
-    () =>
-      new Promise<Route>((resolve, reject) => {
+  const bg = !!input.background
+  if (!bg) foreground++
+  const planned = ensureArea([home, req.params.start])
+    .then(async () => {
+      // The router plans one route at a time: a background plan waits until no route on screen is being planned.
+      if (bg) while (foreground) await idle()
+      return new Promise<Route>((resolve, reject) => {
         waiting.set(req.id, { resolve, reject })
         getWorker().postMessage(req)
-      }),
-  )
+      })
+    })
+    .finally(() => !bg && foregroundDone())
   if (__SIM__)
     planned.then(
       (r) =>

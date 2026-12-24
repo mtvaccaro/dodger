@@ -70,6 +70,8 @@ export function createCar(api: CarApi) {
   let fpsSamples: number[] = []
   let routeKey = 0
   let lastRoute: Route | null = null
+  /** The saved spot last seen, so a new one while parked moves the car there. */
+  let lastCar: string | null = null
 
   function setPath(path: LngLat[], kind: PathKind) {
     v.path = path
@@ -130,6 +132,17 @@ export function createCar(api: CarApi) {
     // Before the car moves, it sits where the app saved it.
     if (!v.playing && v.mode === 'waiting' && st.car) v.pos = st.car
     if (!v.pos) v.pos = st.car
+    // The spot was saved somewhere else while the car is parked (My car is somewhere else on the route review): the
+    // car is there now, as it would be for a driver who parked it there.
+    const carKey = st.car?.join(',') ?? null
+    if (carKey !== lastCar) {
+      const was = lastCar
+      lastCar = carKey
+      if (was && st.car && (v.mode === 'waiting' || (v.mode === 'stopped' && !v.leftRoute)) && !v.path) {
+        v.pos = st.car
+        log('The spot was saved somewhere else: the car is there now')
+      }
+    }
     // The driver is saving a spot (Parked here, or "Parked on…?"): the car waits; Still driving drives on.
     const parking = !!st.home && st.home.parking !== 'none'
     const dt = v.playing && !parking ? dtReal * api.rate() : 0
@@ -228,7 +241,8 @@ export function createCar(api: CarApi) {
 
   /** Park detection only runs during a drive: say so when driving by hand without one. */
   function warnNoDrive() {
-    if (!api.state().home?.route) api.say('No drive in the app, so it won’t notice parking: Find a spot and Start first.')
+    if (!api.state().home?.route)
+      api.say('No drive in the app, so it won’t notice parking: Find a spot and Start first.')
   }
 
   let steering = 0
