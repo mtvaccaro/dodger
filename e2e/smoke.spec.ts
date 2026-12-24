@@ -423,6 +423,8 @@ test.describe('a tapped block wins over a late GPS fix', () => {
   }
   /** Taps the map well north of the GPS position (6th Ave near Union, on President St), so it's another block. */
   const tapNorth = async (page: Page, map: string) => {
+    // A map that hasn't drawn yet can't take a tap (a person couldn't tap it either).
+    await expect(page.locator(`${map} canvas`).first()).toBeVisible()
     const box = (await page.locator(map).first().boundingBox())!
     await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.12)
   }
@@ -450,7 +452,8 @@ test.describe('a tapped block wins over a late GPS fix', () => {
     await tapWithFreshFix(page, 'Save where I parked')
     await expect(page.getByText('Finding you…')).toBeVisible()
     await tapNorth(page, '.map')
-    await expect(page.getByRole('radiogroup', { name: 'Which side did you park on?' })).toBeVisible()
+    // The sheet names the tapped block, once its streets are in (they may still be loading on a slow machine).
+    await expect(sheetBlock(page)).not.toHaveText(/Where.s the car|Loading/, { timeout: 15_000 })
     const tapped = await sheetBlock(page).innerText()
     expect(tapped).not.toMatch(/President/)
     // Past the fix: the sheet still shows the tapped block.
@@ -466,7 +469,8 @@ test.describe('a tapped block wins over a late GPS fix', () => {
     await tapWithFreshFix(page, /Use my location/)
     await expect(page.getByText('Finding you…')).toBeVisible()
     await tapNorth(page, '.map')
-    await expect(page.getByRole('radiogroup', { name: 'Which side did you park on?' })).toBeVisible()
+    // The sheet names the tapped block, once its streets are in (they may still be loading on a slow machine).
+    await expect(sheetBlock(page)).not.toHaveText(/Where.s the car|Loading/, { timeout: 15_000 })
     const tapped = await sheetBlock(page).innerText()
     expect(tapped).not.toMatch(/President/)
     await page.waitForTimeout(9000)

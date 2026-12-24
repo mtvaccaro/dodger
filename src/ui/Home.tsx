@@ -356,8 +356,10 @@ export function Home() {
     const id = faceId ?? (ds ? nearestFace(ds, p)?.face.id : undefined)
     if (id)
       return setParking((s) => ({ point: p, faceId: id, locating: false, guess: s?.guess, relocate: s?.relocate }))
-    if (!streetsPending(p)) return
-    setParking((s) => s && { ...s, locating: false, loading: true })
+    // No block in this render's streets: ask the tile store, which may have them already (loaded, not yet drawn) or
+    // fetch them. Never drop the tap: a GPS fix still on its way is ignored from here on (DODGER-209).
+    const pending = streetsPending(p)
+    setParking((s) => s && { ...s, locating: false, loading: pending, fillId: undefined })
     const done = (data: Dataset | null) => {
       if (seq !== placeSeq.current) return
       const hit = data ? nearestFace(data, p) : null
