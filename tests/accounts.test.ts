@@ -21,7 +21,10 @@ const lazy = (text: string, params: unknown[]): Lazy => ({
 vi.mock('@neondatabase/serverless', () => ({
   neon: () => {
     const q = (strings: TemplateStringsArray, ...vals: unknown[]) =>
-      lazy(strings.reduce((a, s, i) => `${a}$${i}${s}`), vals)
+      lazy(
+        strings.reduce((a, s, i) => `${a}$${i}${s}`),
+        vals,
+      )
     q.query = (text: string, params: unknown[] = []) => lazy(text, params)
     q.transaction = (list: Lazy[]) =>
       pg.transaction(async (tx) => {
@@ -150,7 +153,12 @@ beforeAll(async () => {
   authLib.setAuth(authLib.makeAuth(pglitePool(pg)))
 })
 
-const auth = (handler: { POST?: (r: Request) => Promise<Response>; GET?: (r: Request) => Promise<Response> }, path: string, body?: unknown, ip = '1.2.3.4') =>
+const auth = (
+  handler: { POST?: (r: Request) => Promise<Response>; GET?: (r: Request) => Promise<Response> },
+  path: string,
+  body?: unknown,
+  ip = '1.2.3.4',
+) =>
   (handler.POST ?? handler.GET)!(
     new Request(`https://dodger.nyc/api/auth/${path}`, {
       method: body === undefined ? 'GET' : 'POST',
@@ -220,17 +228,32 @@ describe('accounts config and auth', () => {
 
   it('stops sending codes at the daily cap, with a 429 the app can show', async () => {
     kv.set(`rl:code-day:all:${Math.floor(Date.now() / 1000 / 86_400)}`, authLib.CODE_LIMITS.perDay)
-    const r = await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'bob@example.com', type: 'sign-in' }, '9.9.9.9')
+    const r = await auth(
+      sendOtp,
+      'email-otp/send-verification-otp',
+      { email: 'bob@example.com', type: 'sign-in' },
+      '9.9.9.9',
+    )
     expect(r.status).toBe(429)
     expect((await r.json()).code).toBe('CODE_LIMIT')
   })
 
   it('passes on Resend’s own limit as the same 429', async () => {
     resendStatus = 429
-    const r = await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'bob@example.com', type: 'sign-in' }, '9.9.9.9')
+    const r = await auth(
+      sendOtp,
+      'email-otp/send-verification-otp',
+      { email: 'bob@example.com', type: 'sign-in' },
+      '9.9.9.9',
+    )
     expect(r.status).toBe(429)
     resendStatus = 500
-    const e = await auth(sendOtp, 'email-otp/send-verification-otp', { email: 'cy@example.com', type: 'sign-in' }, '9.9.9.9')
+    const e = await auth(
+      sendOtp,
+      'email-otp/send-verification-otp',
+      { email: 'cy@example.com', type: 'sign-in' },
+      '9.9.9.9',
+    )
     expect(e.status).toBe(502)
     expect((await e.json()).code).toBe('EMAIL_FAILED')
   })
@@ -238,7 +261,14 @@ describe('accounts config and auth', () => {
   it('limits code requests per IP', async () => {
     let last = 0
     for (let i = 0; i <= authLib.CODE_LIMITS.perIpHour; i++)
-      last = (await auth(sendOtp, 'email-otp/send-verification-otp', { email: `p${i}@example.com`, type: 'sign-in' }, '5.5.5.5')).status
+      last = (
+        await auth(
+          sendOtp,
+          'email-otp/send-verification-otp',
+          { email: `p${i}@example.com`, type: 'sign-in' },
+          '5.5.5.5',
+        )
+      ).status
     expect(last).toBe(429)
   })
 
@@ -330,7 +360,9 @@ describe('cars', () => {
     const first = await call(me.GET, 'GET')
     expect(first.body.history).toHaveLength(50)
     expect(first.body.history[0].id).toBe('51')
-    const next = await call(me.GET, 'GET', undefined, { path: `/api/me?before=${encodeURIComponent(first.body.nextBefore)}` })
+    const next = await call(me.GET, 'GET', undefined, {
+      path: `/api/me?before=${encodeURIComponent(first.body.nextBefore)}`,
+    })
     expect(next.body.history.map((h: { id: string }) => h.id)).toEqual(['1', '0'])
     expect(next.body.nextBefore).toBeNull()
   })
@@ -363,7 +395,16 @@ describe('delete account', () => {
     standalone: true,
     createdAt: '',
     updatedAt: '',
-    spot: { version: 'v', carId: '100', faceId: '12R', label: 'l', deadline: ago(-20), reminders: [], queued, waiting: [] },
+    spot: {
+      version: 'v',
+      carId: '100',
+      faceId: '12R',
+      label: 'l',
+      deadline: ago(-20),
+      reminders: [],
+      queued,
+      waiting: [],
+    },
   })
 
   it('removes the data, the devices and their queued reminders, and the provider’s user', async () => {
@@ -489,6 +530,25 @@ describe('push devices and the account', () => {
     expect((await push.getDevice(PHONE))?.spot?.carId).toBe('200')
   })
 
+  it('a car corrected to another block cancels the other phones’ reminders for the old block, and keeps the new one’s', async () => {
+    await call(carApi.PUT, 'PUT', { car: { ...car('100', 3), faceId: '12R' } })
+    const id = await userId()
+    // This phone already sent the new block's reminders; the tablet still has the old block's.
+    await push.putDevice(PHONE, {
+      ...withSpot('100', ['new']),
+      spot: { ...withSpot('100', ['new']).spot, faceId: '40L' },
+    })
+    await push.putDevice(TABLET, withSpot('100', ['old']))
+    await push.linkDevice(id, PHONE)
+    await push.linkDevice(id, TABLET)
+    await call(carApi.PUT, 'PUT', { car: { ...car('100', 3), faceId: '40L' } })
+    expect(cancelled).toEqual(['old'])
+    expect((await push.getDevice(PHONE))?.spot?.faceId).toBe('40L')
+    expect((await push.getDevice(TABLET))?.spot).toBeUndefined()
+    // Still the same car, parked at the same time: no move.
+    expect((await call(me.GET, 'GET')).body.history).toEqual([])
+  })
+
   it('signing out takes the phone off the account: another phone’s new car leaves its spot alone', async () => {
     const { POST } = await subscribeApi()
     const spotApi = await import('../api/push/spot.js')
@@ -499,7 +559,9 @@ describe('push devices and the account', () => {
     expect((await push.getDevice(PHONE))?.userId).toBe(id)
 
     // Sign out: the app clears its spot with the ending session and asks to be unlinked.
-    expect((await call(spotApi.DELETE, 'DELETE', { deviceId: PHONE, unlink: true }, { path: '/api/push/spot' })).status).toBe(200)
+    expect(
+      (await call(spotApi.DELETE, 'DELETE', { deviceId: PHONE, unlink: true }, { path: '/api/push/spot' })).status,
+    ).toBe(200)
     expect(await linked()).toEqual([])
     expect((await push.getDevice(PHONE))?.userId).toBeNull()
 

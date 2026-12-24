@@ -29,7 +29,13 @@ vi.mock('../src/ui/planner.ts', () => ({ plan: async () => ({ stops: [], polylin
 vi.mock('../src/ui/useParkGuess.ts', () => ({ clearOpenDrive: () => {} }))
 vi.mock('../src/ui/platform.ts', () => ({ isIOS: false, isStandalone: () => false }))
 
-type Row = { id: string; data: Record<string, unknown>; parkedAt: string; leftAt: string | null; ticket: boolean | null }
+type Row = {
+  id: string
+  data: Record<string, unknown>
+  parkedAt: string
+  leftAt: string | null
+  ticket: boolean | null
+}
 const srv = {
   prefs: null as { data: unknown; updatedAt: string } | null,
   cars: new Map<string, Row>(),
@@ -44,7 +50,8 @@ async function fakeFetch(url: string, init: RequestInit = {}) {
   const method = init.method ?? 'GET'
   if (srv.down) throw new TypeError('offline')
   if (srv.status) return respond(srv.status, { error: 'x' })
-  if ((init.headers as Record<string, string>)?.authorization !== `Bearer ${token}`) return respond(401, { error: 'sign in' })
+  if ((init.headers as Record<string, string>)?.authorization !== `Bearer ${token}`)
+    return respond(401, { error: 'sign in' })
   const b = init.body ? JSON.parse(init.body as string) : {}
   const current = () => [...srv.cars.values()].find((r) => !r.leftAt)
   const out = (r: Row) => ({ ...r.data, id: r.id })
@@ -53,7 +60,13 @@ async function fakeFetch(url: string, init: RequestInit = {}) {
       .filter((r) => r.leftAt)
       .map((r) => ({ ...out(r), leftAt: r.leftAt, ticket: r.ticket }))
     const c = current()
-    return respond(200, { user: { id: 'u1', email: 'a@b.co' }, prefs: srv.prefs, car: c ? out(c) : null, history, nextBefore: null })
+    return respond(200, {
+      user: { id: 'u1', email: 'a@b.co' },
+      prefs: srv.prefs,
+      car: c ? out(c) : null,
+      history,
+      nextBefore: null,
+    })
   }
   if (url === '/api/me/prefs') {
     const saved = !srv.prefs || srv.prefs.updatedAt < b.updatedAt
@@ -76,7 +89,8 @@ async function fakeFetch(url: string, init: RequestInit = {}) {
     const r = srv.cars.get(b.id)
     if (r && !r.leftAt) Object.assign(r, { leftAt: b.leftAt, ticket: b.ticket })
     else if (r && r.ticket === null) r.ticket = b.ticket
-    else if (!r) srv.cars.set(b.id, { id: b.id, data: b.car, parkedAt: b.car.parkedAt, leftAt: b.leftAt, ticket: b.ticket })
+    else if (!r)
+      srv.cars.set(b.id, { id: b.id, data: b.car, parkedAt: b.car.parkedAt, leftAt: b.leftAt, ticket: b.ticket })
     // Like the real leaveCar, a car the server already moved to history keeps its record ('already'), but takes a
     // ticket answer when its ticket is unknown.
     return respond(200, { result: 'ok' })
@@ -117,7 +131,9 @@ async function device(signedIn = true) {
   const prefs = await import('../src/store/prefs.ts')
   const session = await import('../src/store/session.ts')
   const sync = await import('../src/store/sync.ts')
-  await new Promise<void>((r) => (parking.useParking.persist.hasHydrated() ? r() : parking.useParking.persist.onFinishHydration(() => r())))
+  await new Promise<void>((r) =>
+    parking.useParking.persist.hasHydrated() ? r() : parking.useParking.persist.onFinishHydration(() => r()),
+  )
   return { parking: parking.useParking, prefs: prefs.usePrefs, session, sync }
 }
 
@@ -217,7 +233,13 @@ describe('sync fixes', () => {
     await a.sync.syncNow()
     srv.down = false
     // Meanwhile phone B parks a new car: the server retires c1 with ticket unknown.
-    srv.cars.set('c2', { id: 'c2', data: { ...car('c2', 20), parkedAt: T(20).toISOString() }, parkedAt: T(20).toISOString(), leftAt: null, ticket: null })
+    srv.cars.set('c2', {
+      id: 'c2',
+      data: { ...car('c2', 20), parkedAt: T(20).toISOString() },
+      parkedAt: T(20).toISOString(),
+      leftAt: null,
+      ticket: null,
+    })
     Object.assign(srv.cars.get('c1')!, { leftAt: T(20).toISOString(), ticket: null })
     // A comes back online.
     await a.sync.syncNow()
@@ -275,7 +297,10 @@ describe('sync fixes', () => {
     await b.sync.syncNow()
     reschedule.mockClear()
 
-    srv.prefs = { data: { ...(srv.prefs!.data as object), expandRed: true }, updatedAt: new Date(Date.now() + 1000).toISOString() }
+    srv.prefs = {
+      data: { ...(srv.prefs!.data as object), expandRed: true },
+      updatedAt: new Date(Date.now() + 1000).toISOString(),
+    }
     await b.sync.syncNow()
     expect(b.prefs.getState().expandRed).toBe(true)
     expect(reschedule).not.toHaveBeenCalled()
@@ -318,14 +343,89 @@ describe('sync fixes', () => {
     expect(srv.prefs?.data).toMatchObject({ home: [-73.99, 40.68] })
   })
 
+  it('a spot corrected with My car is somewhere else is the same stay on both phones, not a move', async () => {
+    const a = await device()
+    a.sync.startSync()
+    a.prefs.getState().set({ onboarded: true })
+    // A's own parkActions, imported before B's modules replace them.
+    const { correctCar } = (await import(/* @vite-ignore */ parkActionsPath)) as {
+      correctCar: (f: unknown, at: [number, number], alongM: undefined, walk: undefined) => Promise<void>
+    }
+    await a.parking.getState().park({ ...car('c', 10), pushFor: 'c|old' })
+    await a.sync.syncNow()
+    const b = await device()
+    const reschedule = vi.fn()
+    b.sync.onRemoteParking(reschedule)
+    await b.sync.syncNow()
+    reschedule.mockClear()
+
+    // On A: the car was on another block all along (swept Mondays and Thursdays 9–10:30 AM).
+    const moved = {
+      ...face(),
+      id: '7R',
+      name: 'Carroll Street',
+      rules: [{ kind: 'cleaning', anytime: false, days: [1, 4], start: 540, end: 630 }],
+    }
+    faces.current = [moved]
+    await correctCar(moved, [-73.99, 40.68], undefined, undefined)
+    const fixed = a.parking.getState().car!
+    expect(fixed).toMatchObject({
+      id: 'c',
+      parkedAt: T(10),
+      faceId: '7R',
+      street: 'Carroll Street',
+      at: [-73.99, 40.68],
+    })
+    expect(fixed.deadline!.getTime()).toBeGreaterThan(Date.now())
+    expect(fixed.pushFor).toBeUndefined()
+    expect(a.parking.getState().history).toEqual([])
+    await a.sync.syncNow()
+    expect([...srv.cars.values()].map((r) => [r.id, r.leftAt])).toEqual([['c', null]])
+
+    expect(srv.cars.get('c')?.data).toMatchObject({ faceId: '7R', parkedAt: T(10).toISOString() })
+
+    // B takes it as an edit to the same car: no move there either, and its reminders follow the new block. (The two
+    // phones share one localStorage here: B never changed its car, so nothing of B's is waiting to go up.)
+    localStorage.setItem(
+      'dodger.sync',
+      JSON.stringify({ ...JSON.parse(localStorage.getItem('dodger.sync')!), carDirty: false }),
+    )
+    await b.sync.syncNow()
+    expect(b.parking.getState().car).toMatchObject({ id: 'c', faceId: '7R', parkedAt: T(10) })
+    expect(b.parking.getState().history).toEqual([])
+    expect(reschedule).toHaveBeenCalled()
+  })
+
+  it('the same car on another block with the same move time still makes the other phone reschedule', async () => {
+    const a = await device()
+    a.prefs.getState().set({ onboarded: true })
+    await a.parking.getState().park(car('c', 10))
+    await a.sync.syncNow()
+    const b = await device()
+    const reschedule = vi.fn()
+    b.sync.onRemoteParking(reschedule)
+    await b.sync.syncNow()
+    reschedule.mockClear()
+    srv.cars.get('c')!.data = { ...srv.cars.get('c')!.data, faceId: 'f2', place: 'Carroll Street' }
+    await b.sync.syncNow()
+    expect(b.parking.getState().car?.faceId).toBe('f2')
+    expect(reschedule).toHaveBeenCalled()
+  })
+
   it('“It’s still there” after the move time passed works out the next one', async () => {
     const d = await device(false)
     const { nextDeadlineAfterPassed } = (await import(/* @vite-ignore */ parkActionsPath)) as {
       nextDeadlineAfterPassed: (id: string) => Promise<void>
     }
     // Swept Mondays and Thursdays 9–10:30 AM.
-    faces.current = [{ ...face(), id: 'f1', rules: [{ kind: 'cleaning', anytime: false, days: [1, 4], start: 540, end: 630 }] }]
-    const passed = { ...car('c', 0), parkedAt: new Date(Date.now() - 50 * 3600_000), deadline: new Date(Date.now() - 2 * 3600_000) }
+    faces.current = [
+      { ...face(), id: 'f1', rules: [{ kind: 'cleaning', anytime: false, days: [1, 4], start: 540, end: 630 }] },
+    ]
+    const passed = {
+      ...car('c', 0),
+      parkedAt: new Date(Date.now() - 50 * 3600_000),
+      deadline: new Date(Date.now() - 2 * 3600_000),
+    }
     await d.parking.getState().park(passed)
     await nextDeadlineAfterPassed('c')
     const now = d.parking.getState().car!

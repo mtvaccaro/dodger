@@ -66,13 +66,16 @@ export async function linkIfSignedIn(req, deviceId, device, o = {}) {
 
 /**
  * Reminders on the user's other phones for cars that aren't current any more: cancelled, best effort. `keep` is the
- * current car's id; `left`, the car that just left.
- * @param {string} userId @param {{ left?: string, keep?: string }} o
+ * current car's id; `left`, the car that just left. With `faceId`, reminders for the current car on another block go
+ * too: the spot was corrected (My car is somewhere else), and each phone sends the new block's when sync brings it.
+ * @param {string} userId @param {{ left?: string, keep?: string, faceId?: string }} o
  */
-export async function clearStaleReminders(userId, { left, keep }) {
+export async function clearStaleReminders(userId, { left, keep, faceId }) {
   if (missingPushConfig().length) return
   try {
-    await clearUserSpots(userId, (spot) => (left ? spot.carId === left : spot.carId !== keep))
+    await clearUserSpots(userId, (spot) =>
+      left ? spot.carId === left : spot.carId !== keep || (!!faceId && spot.faceId !== faceId),
+    )
   } catch (e) {
     console.warn('clearStaleReminders', e)
   }
