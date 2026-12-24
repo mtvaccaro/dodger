@@ -9,10 +9,14 @@ import { FeedbackSheet } from './FeedbackSheet.tsx'
 import { lockNotes, unlockNotes, useNotesOn } from './noteTool.ts'
 import { toast } from './toast.ts'
 import { usePushStatus, useReminderChoice } from './push.ts'
+import { usePrefs } from '../store/prefs.ts'
+import { fmtTripDates } from './format.ts'
+import { currentTrip } from './moveWindow.ts'
 
 /** The You tab's page: reminders, the home pin and walk that onboarding set, the privacy note, and the help page (/help/). */
 export function SettingsPanel({
   onReminders,
+  onTrip,
   onHome,
   onPrivacy,
   onAccount,
@@ -20,6 +24,8 @@ export function SettingsPanel({
   accounts,
 }: {
   onReminders: () => void
+  /** The trip screen (trip mode). */
+  onTrip: () => void
   onHome: () => void
   onPrivacy: () => void
   onAccount: () => void
@@ -31,6 +37,7 @@ export function SettingsPanel({
   const status = usePushStatus()
   const choice = useReminderChoice()
   const notes = useNotesOn()
+  const trip = currentTrip({ trip: usePrefs((p) => p.trip) })
   const [feedback, setFeedback] = useState(false)
   // Holding the title for a second unlocks Matt's Note tool on this phone (noteTool.ts). Nobody else has the key.
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -77,6 +84,11 @@ export function SettingsPanel({
           accounts && <ListRow title="Sign in" sub="Keep your spot and moves on every phone" onClick={onSignIn} />
         )}
         <ListRow title="Reminders" sub={reminders} onClick={onReminders} />
+        <ListRow
+          title="Going away"
+          sub={trip ? `Away ${fmtTripDates(trip)}` : 'Check the car can stay while you’re away'}
+          onClick={onTrip}
+        />
         <ListRow title="Home and walking distance" sub="Where Dodger looks for parking" onClick={onHome} />
         <ListRow title="Privacy" sub="What Dodger stores and when it’s deleted" onClick={onPrivacy} />
         {/* The help page lives on the site, outside the app; a new tab keeps the app where it was. */}

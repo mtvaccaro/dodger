@@ -204,3 +204,34 @@ function dayRanges(days: number[]): string {
 
 /** How long ago: "35 min", "5h", "2d 3h". */
 export const fmtAgo = (ms: number) => fmtDuration(ms / 3600_000, 'down')
+
+const SHORT_DAY = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+const MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+const dayDate = (key: string) => new Date(`${key}T12:00:00Z`)
+
+/** "Mon, Jan 2" for a trip day ("YYYY-MM-DD"). */
+export const fmtTripDay = (key: string) => SHORT_DAY.format(dayDate(key))
+/** "Dec 26 – Jan 2". */
+export const fmtTripDates = (t: { from: string; until: string }) => `${MONTH_DAY.format(dayDate(t.from))} – ${MONTH_DAY.format(dayDate(t.until))}`
+
+const SHORT_WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' })
+/** "9 PM" for 9:00 PM, "9:30 PM" otherwise: the rule hours' style (fmtClock), for a time range. */
+const rangeClock = (d: Date) => TIME.format(d).replace(':00', '')
+
+/** "Sun 1–3 PM", "Sun 11 AM–1 PM", or "Now until 3 PM" once the window is open. */
+export function fmtBestWindow(b: { start: Date; end: Date }, now = new Date()): string {
+  const end = rangeClock(b.end)
+  if (b.start <= now) return `Now until ${end}`
+  const start = rangeClock(b.start)
+  const range = start.slice(-2) === end.slice(-2) ? `${start.slice(0, -3)}–${end}` : `${start}–${end}`
+  return `${SHORT_WEEKDAY.format(b.start)} ${range}`
+}
+
+const DAY_DATE = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' })
+/** "Sat, Jan 2": the day you're back, from a trip's end (midnight after that day). */
+export const fmtTripEnd = (end: Date) => DAY_DATE.format(new Date(end.getTime() - 60_000))

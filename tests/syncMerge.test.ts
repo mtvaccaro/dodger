@@ -16,6 +16,7 @@ const prefs = (over: Partial<Prefs> = {}): Prefs => ({
   alerts: { nightBefore: true, soon: true, now: true },
   driveView: '3d',
   signPhotoShare: false,
+  trip: null,
   ...over,
 })
 

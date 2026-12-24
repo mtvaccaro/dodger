@@ -1,7 +1,8 @@
 import { Calendar } from '../engine/calendar.ts'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import { googleCalendarUrl, remindersToIcs } from '../engine/ics.ts'
-import { reminderSchedule, skipReminders, type SkipReminder } from '../engine/reminders.ts'
+import { reminderSchedule, skipReminders, tripReminder, type SkipReminder } from '../engine/reminders.ts'
+import { tripSpan } from '../engine/trip.ts'
 import { FULL_RUNWAY_HOURS, gradeScore } from '../engine/grade.ts'
 import { nextTicketable, nextWindow, sweepOutlook } from '../engine/runway.ts'
 import { newRecords, records } from '../engine/record.ts'
@@ -19,6 +20,7 @@ import { isIOS, isStandalone } from './platform.ts'
 import { plan } from './planner.ts'
 import { clearOpenDrive } from './useParkGuess.ts'
 import { refreshLiveAsp } from './liveAsp.ts'
+import { bestMoveOf, currentTrip, refreshBestMove } from './moveWindow.ts'
 
 /** "6th Avenue, 3rd Street → 4th Street (west side)": the compass side when the streets are loaded, else left or right. */
 export const faceLabel = (f: BlockFace, compass?: string) =>
@@ -212,11 +214,18 @@ export async function afterRemoteChange() {
   await prebakeLater(car)
 }
 
-/** Every reminder for the spot, whichever kinds are chosen: the push server gets these with the choices. */
+/**
+ * Every reminder for the spot, whichever kinds are chosen: the push server gets these with the choices. The evening
+ * one comes at the best time to move when there is one (moveWindow.ts), and a trip adds its own (tripReminder).
+ */
 function allRemindersFor(car: ParkedCar) {
   if (!car.deadline || car.alertsOff) return []
-  const spot = { street: car.street ?? car.place, kind: car.deadlineKind, sweepEnd: car.sweepEnd }
-  return reminderSchedule(car.deadline, spot, routeUrl('A'))
+  const now = new Date()
+  const street = car.street ?? car.place
+  const spot = { street, kind: car.deadlineKind, sweepEnd: car.sweepEnd }
+  const trip = currentTrip(usePrefs.getState(), now)
+  const away = trip ? tripReminder(tripSpan(trip, now), car.deadline, street, now) : null
+  return [...reminderSchedule(car.deadline, spot, routeUrl('A'), now, bestMoveOf(car, now)), ...(away ? [away] : [])]
 }
 
 /**
@@ -238,17 +247,21 @@ async function skipRemindersFor(car: ParkedCar): Promise<SkipReminder[]> {
 /** The reminders that will go out for the spot: the kinds chosen in Reminders. */
 export function remindersFor(car: ParkedCar) {
   const kinds = usePrefs.getState().alerts
-  return allRemindersFor(car).filter((r) => kinds[r.kind])
+  // The trip reminder has no choice of its own: it goes whenever reminders do.
+  return allRemindersFor(car).filter((r) => r.kind === 'trip' || kinds[r.kind])
 }
 
 /**
  * Identifies a set of reminders, so a push confirmation for an older deadline or older settings doesn't count. The
  * trailing `s2` marks a spot sent with its "no sweeping tomorrow" pushes and whether its deadline is a sweep: spots
- * confirmed before those existed are sent again on the next launch.
+ * confirmed before those existed are sent again on the next launch. `b` is the best time to move behind the evening
+ * reminder and `t` the trip (`s3`).
  */
 export function reminderKey(car: ParkedCar) {
-  const kinds = usePrefs.getState().alerts
-  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}|s2`
+  const { alerts: kinds } = usePrefs.getState()
+  const trip = currentTrip()
+  const extras = `b${bestMoveOf(car)?.start.toISOString() ?? ''}|t${trip ? `${trip.from}~${trip.until}` : ''}`
+  return `${car.id}|${car.deadline?.toISOString() ?? ''}|${(['nightBefore', 'soon', 'now'] as const).map((k) => +kinds[k]).join('')}|${extras}|s3`
 }
 
 /**
@@ -256,6 +269,9 @@ export function reminderKey(car: ParkedCar) {
  * back to in-app timers, which only fire while Dodger is open.
  */
 export async function syncReminders() {
+  const parked = useParking.getState().car
+  // The evening reminder moves to the best time to move: work that out first (once per move time).
+  if (parked) await refreshBestMove(parked)
   const car = useParking.getState().car
   const reminders = car ? remindersFor(car) : []
   if (pushStatus() !== 'on') {

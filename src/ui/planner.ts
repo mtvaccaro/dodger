@@ -41,7 +41,8 @@ export function warmRouter(points: LngLat[]) {
   if (points.length) getWorker().postMessage({ warm: points } satisfies WarmRequest)
 }
 
-export type RouteMode = 'max' | 'quick' | 'target'
+/** `trip`: blocks that stay legal until `target`, the end of a trip (trip mode). */
+export type RouteMode = 'max' | 'quick' | 'target' | 'trip'
 
 /** A drive is planned this many minutes at a time; "Extend the route" plans the next stretch. */
 export const LOOP_MINUTES = 15
@@ -63,7 +64,7 @@ export type PlanInput = {
   background?: boolean
 }
 
-/** Route parameters for a mode: Max Runway, Quick (at least 24 h), or a move-by target time. */
+/** Route parameters for a mode: Max Runway, Quick (at least 24 h), a move-by target time, or a whole trip. */
 export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
   const base: RouteParams = {
     ...DEFAULT_ROUTE,
@@ -79,6 +80,16 @@ export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
   if (input.mode === 'quick')
     return { ...base, minRunwayHours: 24, target: new Date(input.startAt.getTime() + 24 * 3600_000) }
   if (input.mode === 'target' && input.target) return { ...base, target: input.target }
+  // A trip: only blocks that last the whole trip are worth the drive.
+  if (input.mode === 'trip' && input.target)
+    return {
+      ...base,
+      target: input.target,
+      minRunwayHours: Math.max(
+        DEFAULT_ROUTE.minRunwayHours,
+        (input.target.getTime() - input.startAt.getTime()) / 3600_000,
+      ),
+    }
   return base
 }
 

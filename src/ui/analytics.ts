@@ -55,6 +55,12 @@ export type TrackEvent =
   | 'push_permission_denied'
   | 'reminder_created'
   | 'reminder_opened'
+  // Best time to move and trip mode
+  | 'best_move_found'
+  | 'best_move_shown'
+  | 'trip_opened'
+  | 'trip_set'
+  | 'trip_cleared'
   // Accounts
   | 'account_ask_shown'
   | 'account_ask_dismissed'

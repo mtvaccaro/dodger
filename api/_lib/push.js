@@ -14,7 +14,7 @@ import * as webpush from 'web-push'
 import { createHash } from 'node:crypto'
 import { cleanBorough } from './boroughs.js'
 /**
- * @typedef {'nightBefore' | 'soon' | 'now' | 'skip' | 'test' | 'cleanup'} Kind
+ * @typedef {'nightBefore' | 'soon' | 'now' | 'skip' | 'trip' | 'test' | 'cleanup'} Kind
  * @typedef {{ kind: Kind, at: string, title: string, body: string, path: string }} Reminder
  *   `at` is ISO; `path` is where in the app a tap opens, e.g. /app/?route=A.
  * @typedef {{ nightBefore: boolean, soon: boolean, now: boolean }} Kinds
@@ -33,7 +33,8 @@ import { cleanBorough } from './boroughs.js'
  *   `userId`: the account the device was signed in to at its last push call (null: signed out; absent: from before
  *   it was kept).
  *   `skip` reminders ("no sweeping tomorrow", the evening before a called-off sweep) can come more than once and
- *   no choice turns them off: they go whenever push is on for the spot.
+ *   no choice turns them off: they go whenever push is on for the spot. Nor does `trip` (trip mode:
+ *   the spot runs out while you're away, or when it runs out once you're back).
  * @typedef {{ id: string, version: string, kind: Kind | `skip-${number}`, snooze?: number }} Job
  *   A job's kind is its reminder's, except skips, which are numbered in the order of the spot's reminders.
  */

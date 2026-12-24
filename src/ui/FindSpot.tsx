@@ -8,6 +8,7 @@ import { nyDay, nyInstant } from '../engine/time.ts'
 import type { LngLat } from '../engine/geo.ts'
 import type { Place } from '../engine/places.ts'
 import { PlaceSearch } from './PlaceSearch.tsx'
+import { fmtTripEnd } from './format.ts'
 import type { RouteMode } from './planner.ts'
 
 export type FindRequest = {
@@ -114,7 +115,13 @@ export function FindSpot({
       )}
       <p className="label">Goal</p>
       <div className="choices" role="radiogroup" aria-label="Goal">
-        {GOALS.map((g) => (
+        {[
+          ...GOALS,
+          // Planned from a trip: its goal stays on offer, good through the day you're back.
+          ...(initial?.mode === 'trip' && initial.target
+            ? [{ mode: 'trip' as const, title: 'Lasts the trip', hint: `Good through ${fmtTripEnd(initial.target)}.` }]
+            : []),
+        ].map((g) => (
           <button
             key={g.mode}
             role="radio"
@@ -165,7 +172,7 @@ export function FindSpot({
         onClick={() =>
           onPlan({
             mode,
-            target: mode === 'target' ? target() : null,
+            target: mode === 'target' ? target() : mode === 'trip' ? (initial?.target ?? null) : null,
             // A route for later is planned from the parked card; options keep its time as it was.
             startAt: initial?.startAt ?? null,
             near: nearMode === 'other' ? near : null,
