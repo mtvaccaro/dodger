@@ -15,4 +15,7 @@ export type PlanRequest = {
   params: RouteParams
 }
 
+/** Load the streets around these points ahead of the first plan. No reply. */
+export type WarmRequest = { warm: LngLat[] }
+
 export type PlanResponse = { id: number; route: Route; ms: number } | { id: number; error: string }

@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { parkSlopeData } from './parkSlopeData.ts'
 import { describe, expect, it } from 'vitest'
 import { crossStreets, dedupePlaces, matchCrossStreets, streetTokens, type Place } from '../src/engine/places.ts'
-import type { Dataset } from '../src/engine/types.ts'
 import { titleCase } from '../src/ui/geocode.ts'
 import { gridDataset } from './fixture.ts'
 
@@ -26,7 +25,7 @@ describe('matchCrossStreets on the grid', () => {
 })
 
 describe('matchCrossStreets on Park Slope', () => {
-  const ds = JSON.parse(readFileSync('public/data/parkslope.json', 'utf8')) as Dataset
+  const ds = parkSlopeData()
   const index = crossStreets(ds)
   it('reads the usual ways of writing a corner', () => {
     for (const q of ['7th ave & berkeley', 'berkeley pl and seventh avenue', 'berkeley at 7th', '7th av / berkeley pl'])

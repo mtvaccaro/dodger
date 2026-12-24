@@ -1,15 +1,23 @@
 import { Ban, Radar, Route as RouteIcon, ScrollText, Trophy, type LucideIcon } from 'lucide-react'
+import { unlockVoice } from './voice.ts'
+import { markFirstRouteSeen } from './firstRoute.ts'
 import type * as maplibregl from 'maplibre-gl'
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from './Button.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { createPortal } from 'react-dom'
+import { AT_CAR_M, phoneDistanceFrom } from './location.ts'
+import { WaitForCar } from './WaitForCar.tsx'
 import { haversineMeters, type LngLat } from '../engine/geo.ts'
 import type { LeftOut, Route } from '../engine/router.ts'
 import { overpassLayers, sliceLine } from '../engine/line.ts'
 import { driveSteps } from '../engine/steps.ts'
 import type { Dataset } from '../engine/types.ts'
 import type { ZoneLimits } from '../engine/zones.ts'
+import { BRAND, CANVAS_FONT as FONT, INK, SCORE_COLOR, ZONE_COLOR, alpha } from './colors.ts'
 import { faceMidpoint } from './dataset.ts'
-import { Logo } from './Logo.tsx'
+import { REASON_LABEL, fmtWhen } from './format.ts'
+import { SEARCH_SPEED_MS } from './planner.ts'
 
 /**
  * The route being built, played out on the map itself. Planning takes well under a second, but a drive is a lot to
@@ -17,11 +25,23 @@ import { Logo } from './Logo.tsx'
  * numbers, over the real streets: every curb's rules read in a ripple out from where you're headed, a sweep out to the
  * edge of your walk, the curbs that won't work flashing red and dropping out, the rest ranked, and the route drawn out
  * of the car. Then the camera settles into the drive, so the moment ends exactly where driving begins. A tap skips it.
+ *
+ * The first build explains itself: it runs longer, each step says in plain words what it's doing and what the colors
+ * mean, and the best blocks say how long they're good for. Later builds keep to the short numbers.
  */
 
 export const REVEAL_MS = 6000
-const YELLOW = '#fccc0a'
-const RED = '#ee352e'
+/** The first build, with more to read. */
+const EXPLAIN_MS = 10_000
+/** The route and the car. */
+const YELLOW = BRAND.yellow
+/** Blocks that work, ranked: legal green, with the best ones' time tags in its lightest step. */
+const RANK = BRAND.legal
+const RANK_TAG = SCORE_COLOR[9]
+/** The search radius sweeping out from home: the periwinkle secondary, so yellow stays the route's. */
+const REACH = ZONE_COLOR.yellow
+/** Sweep red, always drawn dashed (brand rule: green and red differ by pattern, not just hue). */
+const RED = BRAND.sweep
 /** Where each step starts on the timeline (0–1). */
 const STEPS = [0, 0.17, 0.36, 0.55, 0.73]
 /** The route is drawn by here; the drive takes over the map, and this fades away. */
@@ -47,21 +67,45 @@ type Props = {
   onChoose: (choice: RevealChoice) => void
   /** Faded out after Start: take this away. */
   onExit: () => void
+  /** The first route build: longer, with plainer step text. */
+  explain?: boolean
+  /** A route already built (back from Route options): show it drawn, with no build. */
+  instant?: boolean
+  /** The parked car, when the drive must start there: Start waits until the phone is at it. */
+  car?: LngLat | null
 }
 
 export type RouteChange = { id: string; label: string; icon: LucideIcon }
-export type RevealChoice = { kind: 'start' } | { kind: 'change'; id: string }
+/** `from`: Start found you already driving, away from the saved car; plan from there. */
+export type RevealChoice = { kind: 'start'; from?: LngLat } | { kind: 'cancel' } | { kind: 'change'; id: string }
 
-type Face = { id: string; pts: LngLat[]; left: boolean; d: number }
+type Face = { id: string; pts: LngLat[]; left: boolean; d: number; noSweep?: boolean }
+
+/** How long a block is good for, short enough for a tag on the map. */
+const goodFor = (h: number, noSweep?: boolean) =>
+  noSweep
+    ? 'No sweeping'
+    : !isFinite(h)
+      ? 'Good for 45+ days'
+      : h >= 48
+        ? `Good for ${Math.floor(h / 24)}d`
+        : `Good for ${Math.max(1, Math.round(h))}h`
 
 const REASON: Record<LeftOut['why'], string> = {
   noParking: 'No parking',
   tooShort: 'Too short',
   far: 'Too far',
-  until: 'Legal too briefly',
+  until: 'Short stay',
   painted: 'You ruled it out',
   checked: 'Checked',
 }
+// Dev only: `?norules=route` shows the route review as if no block within the walk could be offered, to see how it
+// names the blocks left out for having no rules on file.
+const devEmpty = import.meta.env.DEV && new URLSearchParams(location.search).get('norules') === 'route'
+
+/** Why a block is out, as its map tag says it: a side with no rules on file or not meant for parking says that, not "No parking". */
+const reasonOf = (w: LeftOut) =>
+  w.why === 'noParking' && (w.rule === 'noData' || w.rule === 'notParking') ? REASON_LABEL[w.rule] : REASON[w.why]
 const STEP_ICON: LucideIcon[] = [ScrollText, Radar, Ban, Trophy, RouteIcon]
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
@@ -71,14 +115,45 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 
 const bump = (p: number, t0: number, w: number) => Math.max(0, 1 - Math.abs(p - t0) / w)
 const ph = (p: number, a: number, b: number) => clamp01((p - a) / (b - a))
 
-export function RouteReveal({ map, ds, zones, start, target, route, changes, revising, onChoose, onExit }: Props) {
+export function RouteReveal({
+  map,
+  ds,
+  zones,
+  start,
+  target,
+  route,
+  changes,
+  revising,
+  onChoose,
+  onExit,
+  explain,
+  instant,
+  car,
+}: Props) {
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const total = reduce ? 1800 : revising ? 3200 : REVEAL_MS
+  // Reduced motion still leaves time to read the first build's steps.
+  const total = explain ? (reduce ? 5000 : EXPLAIN_MS) : reduce ? 1800 : revising ? 3200 : REVEAL_MS
   /** The route is drawn and held for a look, until Start or a change. */
-  const [review, setReview] = useState(false)
+  const [review, setReview] = useState(!!instant)
   const started = useRef(false)
+  /** Start found the phone away from the car: wait for it there. */
+  const [waiting, setWaiting] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const beginDrive = (from?: LngLat) => {
+    if (started.current) return
+    started.current = true
+    onChoose({ kind: 'start', from })
+  }
+  const checkThenStart = async () => {
+    if (!car) return beginDrive()
+    setChecking(true)
+    const m = await phoneDistanceFrom(car)
+    setChecking(false)
+    if (m != null && m > AT_CAR_M) setWaiting(true)
+    else beginDrive()
+  }
   const [k, setK] = useState(0)
-  const skip = useRef(false)
+  const skip = useRef(!!instant)
   const card = useRef<HTMLDivElement>(null)
 
   // Every curb near where you're headed, with its distance from there, for the ripple.
@@ -87,7 +162,15 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       ds.blockFaces.flatMap((f) => {
         const d = haversineMeters(faceMidpoint(ds, f.segment), target)
         if (d > AREA_M) return []
-        return [{ id: f.id, pts: ds.segments[f.segment].nodes.map((n) => ds.nodes[n]), left: f.side === 'L', d }]
+        return [
+          {
+            id: f.id,
+            pts: ds.segments[f.segment].nodes.map((n) => ds.nodes[n]),
+            left: f.side === 'L',
+            d,
+            noSweep: f.noSweep,
+          },
+        ]
       }),
     [ds, target],
   )
@@ -102,8 +185,8 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       .filter((f) => !!f)
     const why = Object.entries(route.leftOut ?? {}).filter(([, w]) => w.why !== 'checked')
     const ruled = why
-      .map(([id, w]) => ({ face: byId.get(id), why: w.why }))
-      .filter((r): r is { face: Face; why: LeftOut['why'] } => !!r.face)
+      .map(([id, w]) => ({ face: byId.get(id), why: reasonOf(w) }))
+      .filter((r): r is { face: Face; why: string } => !!r.face)
       .sort((a, b) => a.face.d - b.face.d)
     // A few ruled-out curbs get a tag saying why.
     // Not on top of the car or home, whose markers sit above the scene; different reasons first, spread apart.
@@ -113,24 +196,49 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
     for (const r of open) if (tags.length < 3 && apart(r) && !tags.some((t) => t.why === r.why)) tags.push(r)
     for (const r of open) if (tags.length < 3 && !tags.includes(r) && apart(r)) tags.push(r)
     const tally = new Map<string, number>()
-    for (const [, w] of why) tally.set(REASON[w.why], (tally.get(REASON[w.why]) ?? 0) + 1)
+    for (const [, w] of why) tally.set(reasonOf(w), (tally.get(reasonOf(w)) ?? 0) + 1)
+    // Block sides in the walk left out only because nothing is on file for them, so an empty route can say why.
+    const noRules = route.noRules ?? 0
     const reasons = [...tally]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 2)
       .map(([r]) => r.toLowerCase())
+    // The first build tags the two best blocks with how long they're good for.
+    const hours = new Map(route.stops.map((s) => [s.faceId, s.runwayHours]))
+    // Two tags that say the same thing say nothing more than one, so the second has to read differently.
+    const best = explain
+      ? kept
+          .filter((f) => [start, target].every((q) => haversineMeters(q, f.pts[0]) > 150))
+          .map((face) => ({ face, label: goodFor(hours.get(face.id) ?? 0, byId.get(face.id)?.noSweep) }))
+          .reduce<{ face: Face; label: string }[]>(
+            (a, b) =>
+              a.length < 2 && a.every((x) => x.label !== b.label && haversineMeters(x.face.pts[0], b.face.pts[0]) > 180)
+                ? [...a, b]
+                : a,
+            [],
+          )
+      : []
     const reachM = Math.max(200, ...kept.map((f) => f.d), ...ruled.map((r) => r.face.d))
+    const steps = driveSteps(route, ds, zones)
     return {
       kept,
       ruled,
       tags,
+      best,
       reasons,
+      noRules,
       reachM,
       // Stretches of the drive that never cross themselves, drawn in order so later passes go over earlier ones.
       layers: overpassLayers(route.polyline, 0, route.totalM),
-      // Where the drive starts, to orient you; no counts of stops or blocks, which only make it sound long.
-      startsOn: driveSteps(route, ds, zones)[0]?.via[0] ?? null,
+      startsOn: steps[0]?.via[0] ?? null,
+      stops: devEmpty ? 0 : steps.length,
+      // The whole loop at search speed: the most it takes, since the first open space ends the drive.
+      driveMin: Math.max(1, Math.round(route.totalM / SEARCH_SPEED_MS / 60)),
+      // The first stops are the best ones (bucket 1): how long they're good for.
+      bestUntil: route.stops[0] ? route.stops[0].nextTicket : undefined,
+      bestNoSweep: !!route.stops[0] && !!byId.get(route.stops[0].faceId)?.noSweep,
     }
-  }, [route, faces, ds, zones, start, target])
+  }, [route, faces, ds, zones, start, target, explain])
 
   const live = useRef({ route, plan, onExit })
   useEffect(() => {
@@ -141,6 +249,8 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
 
   // Frame where you're starting and where you're headed now, and the whole search once the plan is in.
   useEffect(() => {
+    // Already built: straight to the whole route (below).
+    if (instant) return
     const pad = { top: 70, bottom: (card.current?.offsetHeight ?? 160) + 40, left: 40, right: 40 }
     const pts: LngLat[] = plan
       ? [start, target, ...plan.kept.flatMap((f) => f.pts), ...plan.ruled.flatMap((r) => r.face.pts)]
@@ -156,7 +266,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       ],
       { padding: pad, bearing: 0, pitch: 0, maxZoom: 16.3, duration: reduce ? 0 : plan ? 1400 : 900 },
     )
-  }, [map, plan, start, target, reduce])
+  }, [map, plan, start, target, reduce, instant])
 
   // Drawn: pull back to the whole route, above the review card.
   useEffect(() => {
@@ -174,10 +284,10 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
         bearing: 0,
         pitch: 0,
         maxZoom: 16.5,
-        duration: reduce ? 0 : 900,
+        duration: reduce || instant ? 0 : 900,
       },
     )
-  }, [map, review, route, start, reduce])
+  }, [map, review, route, start, reduce, instant])
 
   // The scene: a canvas inside the map, under its markers, redrawn every frame from the camera as it moves.
   useEffect(() => {
@@ -186,10 +296,12 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
     map.getCanvasContainer().appendChild(c)
     const g = c.getContext('2d')!
     let raf = 0
-    let reviewing = false
+    let reviewing = !!instant
     const t0 = performance.now()
     let held = 0
     let step = -1
+    /** Tapped to skip: the first build's steps weren't read, so it explains itself again next time. */
+    let skipped = false
 
     const frame = (now: number) => {
       const { route } = live.current
@@ -208,6 +320,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       }
       // A tap skips ahead to the drawn route.
       if (skip.current && route && t < drawn) {
+        skipped = true
         held -= drawn - t
         t = drawn
       }
@@ -241,6 +354,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       if (p >= HANDOFF && !reviewing) {
         reviewing = true
         setReview(true)
+        if (explain && !skipped) markFirstRouteSeen()
         navigator.vibrate?.([10, 60, 14])
       }
       if (p >= 1) {
@@ -270,17 +384,26 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
         else g.moveTo(x, y)
       }
     }
+    /** Screen boxes already taken this frame: the car and home markers, then each tag drawn. */
+    type Box = [number, number, number, number]
+    let taken: Box[] = []
+    const hits = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])
+    /** A tag over a point. One that would sit on a marker or another tag is left out (4 px of air around each). */
     const pill = (x: number, y: number, text: string, dot: string, a: number, rise: number) => {
       if (a <= 0) return
       g.save()
-      g.globalAlpha = a
-      g.font = '600 12px "Helvetica Neue", Helvetica, Arial, sans-serif'
+      g.font = `600 12px ${FONT}`
       const w = g.measureText(text).width + 30
       const h = 26
       const px = x - w / 2
-      const py = y - h - 10 - (1 - rise) * 8
-      g.fillStyle = '#000000e6'
-      g.strokeStyle = '#ffffff2e'
+      const top = y - h - 10
+      const box: Box = [px - 4, top - 4, px + w + 4, top + h + 4]
+      if (hits(box)) return g.restore()
+      taken.push(box)
+      g.globalAlpha = a
+      const py = top - (1 - rise) * 8
+      g.fillStyle = alpha(INK.bg, 0.9)
+      g.strokeStyle = alpha(INK.white, 0.18)
       g.lineWidth = 1
       g.beginPath()
       g.roundRect(px, py, w, h, 13)
@@ -290,7 +413,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       g.beginPath()
       g.arc(px + 13, py + h / 2, 3.5, 0, Math.PI * 2)
       g.fill()
-      g.fillStyle = '#fff'
+      g.fillStyle = INK.white
       g.textBaseline = 'middle'
       g.fillText(text, px + 22, py + h / 2 + 0.5)
       g.restore()
@@ -302,7 +425,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       g.lineCap = 'round'
       g.lineJoin = 'round'
       // The map dims so the work reads over it, and comes back for the drive.
-      g.fillStyle = `rgba(0,0,0,${0.5 * easeOut(ph(p, 0, 0.06)) * out})`
+      g.fillStyle = alpha(INK.black, 0.5 * easeOut(ph(p, 0, 0.06)) * out)
       g.fillRect(0, 0, W, H)
       g.globalAlpha = out
 
@@ -313,7 +436,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
         const at = 0.01 + 0.14 * (f.d / AREA_M)
         if (p < at - 0.05) continue
         const flash = reduce ? 0 : bump(p, at, 0.05)
-        g.strokeStyle = '#fff'
+        g.strokeStyle = INK.white
         g.globalAlpha = out * Math.max(flash * 0.9, p > at ? 0.14 * quiet : 0)
         g.lineWidth = 1.5 + flash
         curb(f, 4)
@@ -321,6 +444,16 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       }
       g.globalAlpha = out
       if (!pl) return
+      // The car and home markers (DOM, above the canvas): circles up to 44 px across, centered on their point.
+      // Home right by the start is drawn 44 px off it, in its true direction (MapView).
+      const sp = P(start)
+      let tp = P(target)
+      const gap = Math.hypot(tp[0] - sp[0], tp[1] - sp[1])
+      if (gap < 44) {
+        const [ux, uy] = gap > 0.5 ? [(tp[0] - sp[0]) / gap, (tp[1] - sp[1]) / gap] : [0, -1]
+        tp = [sp[0] + ux * 44, sp[1] + uy * 44]
+      }
+      taken = [sp, tp].map(([x, y]): Box => [x - 26, y - 26, x + 26, y + 26])
 
       // 2. A sweep out to the edge of your walk; the curbs it passes light up.
       const tc = P(target)
@@ -331,13 +464,13 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       if (p > STEPS[1] && p < STEPS[2] + 0.05) {
         const fade = 1 - ph(p, STEPS[2] - 0.03, STEPS[2] + 0.05)
         const grad = g.createRadialGradient(tc[0], tc[1], r * 0.6, tc[0], tc[1], Math.max(1, r))
-        grad.addColorStop(0, 'rgba(252,204,10,0)')
-        grad.addColorStop(1, `rgba(252,204,10,${0.16 * fade})`)
+        grad.addColorStop(0, alpha(REACH, 0))
+        grad.addColorStop(1, alpha(REACH, 0.16 * fade))
         g.fillStyle = grad
         g.beginPath()
         g.arc(tc[0], tc[1], Math.max(1, r), 0, Math.PI * 2)
         g.fill()
-        g.strokeStyle = YELLOW
+        g.strokeStyle = REACH
         g.globalAlpha = out * 0.8 * fade
         g.lineWidth = 2
         g.stroke()
@@ -353,14 +486,16 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
         const at = STEPS[2] + 0.13 * (i / n)
         const red = p >= at ? bump(p, at + 0.02, 0.04) : 0
         const gone = ph(p, at, at + 0.05)
-        g.strokeStyle = red > 0.05 ? RED : '#fff'
+        g.strokeStyle = red > 0.05 ? RED : INK.white
         g.globalAlpha = out * (red > 0.05 ? red : 0.85 - 0.75 * gone) * quiet
         g.lineWidth = 2.5 + red * 1.5 - gone
+        if (red > 0.05) g.setLineDash([6, 4])
         curb(rr.face, 4)
         g.stroke()
+        g.setLineDash([])
       })
       g.globalAlpha = out
-      // 4. The rest turn yellow, best first.
+      // 4. The rest turn green, best first.
       const m = Math.max(1, pl.kept.length)
       pl.kept.forEach((f, i) => {
         const lit = litAt(f)
@@ -368,7 +503,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
         const at = STEPS[3] + 0.14 * (i / m)
         const on = ph(p, at, at + 0.025)
         const pop = bump(p, at + 0.02, 0.03)
-        g.strokeStyle = on > 0 ? YELLOW : '#fff'
+        g.strokeStyle = on > 0 ? RANK : INK.white
         g.globalAlpha = out * (on > 0 ? 1 : 0.85) * (on > 0 ? 1 - 0.55 * ph(p, STEPS[4] + 0.02, HANDOFF) : 1)
         g.lineWidth = 2.5 + on * (i === 0 ? 2.5 : 1) + pop * 2.5
         curb(f, 4)
@@ -380,7 +515,15 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
         const at = STEPS[2] + 0.13 * (pl.ruled.indexOf(rr) / n) + 0.01 * i
         const a = ph(p, at, at + 0.03) * (1 - ph(p, STEPS[3] + 0.02, STEPS[3] + 0.06))
         const mid = P(rr.face.pts[Math.floor(rr.face.pts.length / 2)] ?? rr.face.pts[0])
-        pill(mid[0], mid[1], REASON[rr.why], RED, a * out, easeOut(ph(p, at, at + 0.04)))
+        pill(mid[0], mid[1], rr.why, RED, a * out, easeOut(ph(p, at, at + 0.04)))
+      })
+      // First build: the best blocks say how long they're good for while they're ranked.
+      pl.best.forEach((b, i) => {
+        const at = STEPS[3] + 0.14 * (pl.kept.indexOf(b.face) / m) + 0.02 * i
+        // Gone before the route line gets going, since it runs through these very blocks.
+        const a = ph(p, at, at + 0.03) * (1 - ph(p, STEPS[4] - 0.01, STEPS[4] + 0.02))
+        const mid = P(b.face.pts[Math.floor(b.face.pts.length / 2)] ?? b.face.pts[0])
+        pill(mid[0], mid[1], b.label, RANK_TAG, a * out, easeOut(ph(p, at, at + 0.04)))
       })
 
       // 5. The route, drawn out of the car: a dotted run to where it starts, then the drive, in stretches that never
@@ -430,15 +573,15 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
           pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])))
           g.stroke()
         }
-        g.strokeStyle = 'rgba(252,204,10,0.2)'
+        g.strokeStyle = alpha(YELLOW, 0.2)
         g.lineWidth = 16
         for (const l of drawn) stroke(l.pts)
         for (const l of drawn) {
           const t = n > 1 ? l.level / (n - 1) : 0
-          g.strokeStyle = '#000'
+          g.strokeStyle = INK.black
           g.lineWidth = 11
           stroke(l.pts)
-          g.strokeStyle = `hsl(48 97% ${51 + 22 * t}%)`
+          g.strokeStyle = `hsl(48 97% ${51 + 22 * t}%)` // ds-allow: score line steps, canvas only
           g.lineWidth = 6.5
           stroke(l.pts)
           chevrons(l.pts)
@@ -449,13 +592,13 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       // The head of the line, with a soft glow, gone once the line is done (its end is nothing in particular).
       if (draw >= 1) return
       const glow = g.createRadialGradient(head[0], head[1], 0, head[0], head[1], 22)
-      glow.addColorStop(0, 'rgba(252,204,10,0.55)')
-      glow.addColorStop(1, 'rgba(252,204,10,0)')
+      glow.addColorStop(0, alpha(YELLOW, 0.55))
+      glow.addColorStop(1, alpha(YELLOW, 0))
       g.fillStyle = glow
       g.beginPath()
       g.arc(head[0], head[1], 22, 0, Math.PI * 2)
       g.fill()
-      g.fillStyle = '#fff'
+      g.fillStyle = INK.white
       g.beginPath()
       g.arc(head[0], head[1], 4, 0, Math.PI * 2)
       g.fill()
@@ -466,7 +609,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       const gap = 64
       let next = gap / 2
       let walked = 0
-      g.strokeStyle = '#000'
+      g.strokeStyle = INK.black
       g.lineWidth = 2
       g.lineCap = 'round'
       g.lineJoin = 'round'
@@ -496,7 +639,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
       cancelAnimationFrame(raf)
       c.remove()
     }
-  }, [map, faces, start, target, total, reduce])
+  }, [map, faces, start, target, total, reduce, explain, instant])
 
   const facts = plan
   const n = (v: number, s: number) => {
@@ -504,16 +647,37 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
     const b = STEPS[s + 1] ?? HANDOFF
     return Math.round(v * easeOut(ph(k, a, b))).toLocaleString()
   }
-  const rows: [string, string][] = [
-    ['Reading curb rules', `${n(signs, 0)} signs on ${n(ds.blockFaces.length, 0)} curbs`],
-    ['Sweeping your walk', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} curbs within reach` : ''],
-    [
-      'Ruling out what won’t work',
-      facts ? `${n(facts.ruled.length, 2)} curbs${facts.reasons.length ? ` · ${facts.reasons.join(', ')}` : ''}` : '',
-    ],
-    ['Ranking what’s left', facts ? `${n(facts.kept.length, 3)} worth a look` : ''],
-    ['Setting the driving order', facts?.startsOn ? `Starting on ${facts.startsOn}` : ''],
-  ]
+  const out = facts ? n(facts.ruled.length, 2) : ''
+  const reasons = facts?.reasons.length ? `: ${facts.reasons.join(', ')}` : ''
+  const rows: [string, string][] = explain
+    ? [
+        ['Reading every parking sign', `${n(signs, 0)} signs: sweeping, meters, no parking`],
+        ['Finding blocks nearby', facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks nearby` : ''],
+        ['Crossing off blocks in red', facts ? `${out} ${out === '1' ? 'block is' : 'blocks are'} out${reasons}` : ''],
+        [
+          'Ranking the rest in green',
+          facts ? `${n(facts.kept.length, 3)} left. The longer you can stay, the higher it ranks.` : '',
+        ],
+        [
+          'Best blocks first',
+          `It may zigzag to keep that order.${facts?.startsOn ? ` Starts on ${facts.startsOn}.` : ''}`,
+        ],
+      ]
+    : [
+        ['Reading parking signs', `${n(signs, 0)} signs`],
+        [
+          'Checking blocks in your walk',
+          facts ? `${n(facts.kept.length + facts.ruled.length, 1)} blocks within reach` : '',
+        ],
+        [
+          'Ruling out what won’t work',
+          facts
+            ? `${n(facts.ruled.length, 2)} blocks${facts.reasons.length ? ` · ${facts.reasons.join(', ')}` : ''}`
+            : '',
+        ],
+        ['Ranking what’s left', facts ? `${n(facts.kept.length, 3)} worth a look` : ''],
+        ['Setting the driving order', facts?.startsOn ? `Starting on ${facts.startsOn}` : ''],
+      ]
   const active = Math.max(
     0,
     STEPS.findLastIndex((s) => k >= s),
@@ -523,41 +687,74 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
 
   if (review && facts)
     return createPortal(
-      <div className={`reveal review${leaving ? ' leaving' : ''}`}>
+      <div className={`reveal review${leaving ? ' leaving' : ''}${instant ? ' instant' : ''}`}>
         <div className="reveal-card" ref={card} role="dialog" aria-label="Your route">
-          <div className="reveal-head">
-            <Logo size={24} />
-            <b>Your route</b>
-          </div>
-          {facts.startsOn && <p className="reveal-summary">Starts on {facts.startsOn}</p>}
-          <div className="reveal-changes" role="group" aria-label="Change the route">
+          <ScreenHeader title="Your route" onClose={() => onChoose({ kind: 'cancel' })} closeLabel="Cancel" />
+          {facts.stops ? (
+            <>
+              {facts.startsOn && (
+                <p className="reveal-payoff">
+                  Starts on <b>{facts.startsOn}</b>
+                </p>
+              )}
+              <p className="reveal-summary">
+                Up to {facts.driveMin} min of driving.
+                {facts.bestUntil !== undefined &&
+                  (facts.bestUntil
+                    ? ` The best blocks are good until ${fmtWhen(facts.bestUntil)}.`
+                    : facts.bestNoSweep
+                      ? ' The best blocks have no sweeping.'
+                      : ' The best blocks are good for 45+ days.')}
+              </p>
+            </>
+          ) : (
+            <p className="reveal-summary">
+              No legal spots within your walk.
+              {facts.noRules > 0 &&
+                ` ${facts.noRules.toLocaleString()} ${facts.noRules === 1 ? 'block side has' : 'block sides have'} no rules on file, so Dodger leaves ${facts.noRules === 1 ? 'it' : 'them'} out.`}{' '}
+              Try one of the changes below.
+            </p>
+          )}
+          <div className="chips reveal-changes" role="group" aria-label="Change the route">
             {changes.map((c) => (
-              <button key={c.id} className="reveal-change" onClick={() => onChoose({ kind: 'change', id: c.id })}>
-                <c.icon size={15} strokeWidth={2.4} />
+              <Button
+                key={c.id}
+                variant="secondary"
+                className="day reveal-change"
+                onClick={() => onChoose({ kind: 'change', id: c.id })}
+              >
+                <c.icon strokeWidth={2.4} aria-hidden />
                 {c.label}
-              </button>
+              </Button>
             ))}
           </div>
-          <button
-            className="primary big"
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={checking}
             onClick={() => {
-              if (started.current) return
-              started.current = true
-              onChoose({ kind: 'start' })
+              // The tap that lets iPhone speak the drive later.
+              unlockVoice()
+              void checkThenStart()
             }}
           >
-            Start driving
-          </button>
+            {checking ? 'Finding you…' : 'Start driving'}
+          </Button>
+          {waiting && car && (
+            <WaitForCar car={car} onArrive={(from) => beginDrive(from)} onCancel={() => setWaiting(false)} />
+          )}
         </div>
       </div>,
       document.body,
     )
 
+  // Already built: no build card, not even for the frame before the drawn route.
+  if (instant) return null
+
   return createPortal(
     <div className="reveal" onClick={() => (skip.current = true)}>
-      <div className="reveal-card" ref={card} role="status" aria-live="polite">
+      <div className={`reveal-card${explain ? ' explain' : ''}`} ref={card} role="status" aria-live="polite">
         <div className="reveal-head">
-          <Logo size={24} />
           <b>{revising ? 'Reworking your route' : 'Building your route'}</b>
           <span>Tap to skip</span>
         </div>
@@ -567,7 +764,7 @@ export function RouteReveal({ map, ds, zones, start, target, route, changes, rev
           ))}
         </div>
         <div className="reveal-step" key={active}>
-          <span className="reveal-icon">
+          <span className={`reveal-icon${explain && active === 2 ? ' out' : ''}`}>
             <Icon size={20} strokeWidth={2.2} />
           </span>
           <span className="reveal-text">

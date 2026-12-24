@@ -27,7 +27,8 @@ const ZONE_LABEL: Record<DisqualifyReason, string> = {
   noParking: 'No parking',
   reserved: 'Reserved',
   commercial: 'Commercial only',
-  noData: 'No sign data',
+  noData: 'No rules on file',
+  notParking: 'Not a place to park',
 }
 
 const RULE_LABEL: Record<Rule['kind'], string> = {
@@ -85,7 +86,7 @@ export function curbPieces(face: BlockFace, lengthM: number, idx: SceneIndex, no
         ? { state: 'no', label: RULE_LABEL[t!.rule.kind], detail: 'in force now' }
         : hours < GOOD_HOURS
           ? { state: 'soon', label: 'Legal', detail: `until ${until(t!.at, now)}` }
-          : { state: 'good', label: 'Legal', detail: t ? `until ${until(t.at, now)}` : 'no limit for 45 days' }
+          : { state: 'good', label: 'Legal', detail: t ? `until ${until(t.at, now)}` : face.noSweep ? 'no sweeping here' : 'no limit for 45 days' }
     memo.set(k, v)
     return v
   }
@@ -102,7 +103,8 @@ export function curbPieces(face: BlockFace, lengthM: number, idx: SceneIndex, no
     else if (hydrants.some((h) => Math.abs(h - m) <= HYDRANT_CLEAR_M))
       v = { state: 'no', label: 'Hydrant', detail: '15 ft clearance' }
     else if (zone) v = { state: 'no', label: ZONE_LABEL[zone.kind], detail: 'anytime' }
-    else if (face.disqualified === 'noData') v = { state: 'unknown', label: 'No sign data', detail: 'check the signs' }
+    else if (face.disqualified === 'noData') v = { state: 'unknown', label: 'No rules on file', detail: 'check the sign' }
+    else if (face.disqualified === 'notParking') v = { state: 'no', label: 'Not a place to park', detail: 'no signs on file' }
     else if (face.disqualified) v = { state: 'no', label: 'Too short', detail: 'less than a car length' }
     else v = byRules(face.rules.filter((r) => !r.spans || r.spans.some(([a, b]) => a <= m && m <= b)))
     const last = out.at(-1)

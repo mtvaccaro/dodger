@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildLap, cleanStreak, earnsVictoryLap } from '../src/engine/lap.ts'
+import { buildLap, earnsVictoryLap } from '../src/engine/lap.ts'
 import type { Route, RouteStop } from '../src/engine/router.ts'
 import { gridDataset } from './fixture.ts'
 
@@ -42,6 +42,23 @@ describe('buildLap', () => {
     expect(lap.checks).toHaveLength(5)
   })
 
+  it('replays the whole loop when the drive ends on the block it started from', () => {
+    // Around the block: 0 → 1 → 4 → 3 → 0, parking back on A St between 0 and 1.
+    const loop: Route = {
+      ...route,
+      polyline: [ds.nodes[0], ds.nodes[1], ds.nodes[4], ds.nodes[3], ds.nodes[0], ds.nodes[1]],
+      path: [],
+      stops: [],
+      leftOut: {},
+      totalM: 500,
+    }
+    const parked: [number, number] = [(ds.nodes[0][0] + ds.nodes[1][0]) / 2, ds.nodes[0][1]]
+    // Without knowing where the guide was, the first pass wins and there's nothing to replay.
+    expect(buildLap(loop, parked, faces).lengthM).toBeLessThan(60)
+    // Parked from the last stretch: the whole loop.
+    expect(buildLap(loop, parked, faces, { fromM: 400, toM: 500 }).lengthM).toBeCloseTo(450, -1)
+  })
+
   it('swaps left and right on a block driven against its direction', () => {
     const back: Route = {
       ...route,
@@ -51,13 +68,6 @@ describe('buildLap', () => {
       leftOut: {},
     }
     expect(buildLap(back, ds.nodes[0], faces).checks[0].side).toBe('left')
-  })
-})
-
-describe('cleanStreak', () => {
-  it('counts moves since the last ticket', () => {
-    expect(cleanStreak([])).toBe(0)
-    expect(cleanStreak([{ ticket: false }, { ticket: true }, { ticket: false }, { ticket: false }])).toBe(2)
   })
 })
 

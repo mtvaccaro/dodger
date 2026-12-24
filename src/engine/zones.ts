@@ -15,6 +15,7 @@ export type WalkGraph = { adj: { to: number; m: number }[][] }
 export function buildWalkGraph(ds: Dataset): WalkGraph {
   const adj: { to: number; m: number }[][] = ds.nodes.map(() => [])
   for (const sg of ds.segments) {
+    if (!sg) continue
     for (let i = 1; i < sg.nodes.length; i++) {
       const a = sg.nodes[i - 1]
       const b = sg.nodes[i]
@@ -41,8 +42,11 @@ export function nearestNode(ds: Dataset, p: LngLat, allowed?: (i: number) => boo
   return best
 }
 
-/** Walking meters from `source` to every node. Unreached nodes are Infinity. */
-export function walkDistances(g: WalkGraph, source: number): Float64Array {
+/** Walks longer than this aren't worked out street by street; see `computeWalkZones`. */
+export const WALK_CUTOFF_MIN = 60
+
+/** Walking meters from `source` to every node, up to `maxM`. Unreached nodes, and any farther, are Infinity. */
+export function walkDistances(g: WalkGraph, source: number, maxM = Infinity): Float64Array {
   const dist = new Float64Array(g.adj.length).fill(Infinity)
   dist[source] = 0
   const heap = new MinHeap<number>()
@@ -50,9 +54,10 @@ export function walkDistances(g: WalkGraph, source: number): Float64Array {
   while (heap.size) {
     const [d, u] = heap.pop()!
     if (d > dist[u]) continue
+    if (d > maxM) break
     for (const { to, m } of g.adj[u]) {
       const nd = d + m
-      if (nd < dist[to]) {
+      if (nd < dist[to] && nd <= maxM) {
         dist[to] = nd
         heap.push(nd, to)
       }
@@ -95,10 +100,16 @@ export function computeWalkZones(
   graph = buildWalkGraph(ds),
   painted: PaintedBlocks = {},
 ) {
-  const dist = walkDistances(graph, nearestNode(ds, home))
+  const dist = walkDistances(graph, nearestNode(ds, home), WALK_CUTOFF_MIN * WALK_M_PER_MIN)
   const out = new Map<string, WalkInfo>()
   for (const f of ds.blockFaces) {
-    const minutes = faceWalkMinutes(ds, f, dist)
+    let minutes = faceWalkMinutes(ds, f, dist)
+    // Past the cutoff, or on streets the loaded tiles don't connect to home: a third over the straight line.
+    if (!Number.isFinite(minutes)) {
+      const sg = ds.segments[f.segment]
+      const mid = ds.nodes[sg.nodes[sg.nodes.length >> 1]]
+      minutes = Math.max(WALK_CUTOFF_MIN, (haversineMeters(home, mid) * 1.3) / WALK_M_PER_MIN)
+    }
     const paint = painted[f.segment]
     // "Always" keeps the block in the search but at its real distance: beyond red it searches with red.
     if (paint === 'always') {
@@ -108,4 +119,13 @@ export function computeWalkZones(
     else out.set(f.id, { minutes, zone: zoneFor(minutes, limits), effort: minutes })
   }
   return out
+}
+
+/** The walk question's answers, in minutes to the edge of green. */
+export const WALK_CHOICES = [5, 10, 15] as const
+/** One walk answer sets all three rings: yellow 4 minutes past green, red 9 (5 gives the default 5, 9, 14). */
+export const zonesForWalk = (green: number): ZoneLimits => ({ green, yellow: green + 4, red: green + 9 })
+/** Which walk answer these rings came from, or null for rings sized by hand. */
+export function walkChoice(z: ZoneLimits): number | null {
+  return WALK_CHOICES.find((g) => z.green === g && z.yellow === g + 4 && z.red === g + 9) ?? null
 }

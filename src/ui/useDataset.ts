@@ -5,15 +5,32 @@ import type { LngLat } from '../engine/geo.ts'
 import type { Dataset } from '../engine/types.ts'
 import { buildWalkGraph, computeWalkZones, type WalkInfo, type ZoneLimits } from '../engine/zones.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { loadDataset } from './dataset.ts'
+import { useParking } from '../store/parking.ts'
+import { loadDataset, onDatasetGrow } from './dataset.ts'
+import { warmRouter } from './planner.ts'
 
 export function useDataset(): Dataset | null {
   const [ds, setDs] = useState<Dataset | null>(null)
   useEffect(() => {
     let live = true
-    loadDataset().then((d) => live && setDs(d))
+    const load = () =>
+      loadDataset().then(
+        (d) => {
+          if (!live) return
+          setDs(d)
+          const { home } = usePrefs.getState()
+          const car = useParking.getState().car
+          if (home) warmRouter(car ? [home, car.at] : [home])
+        },
+        // No street data yet (offline before it was ever cached): try again when the connection comes back.
+        () => live && window.addEventListener('online', load, { once: true }),
+      )
+    load()
+    const off = onDatasetGrow((d) => live && setDs(d))
     return () => {
       live = false
+      window.removeEventListener('online', load)
+      off()
     }
   }, [])
   return ds

@@ -1,27 +1,51 @@
-import { Callout } from './Callout.tsx'
-import { BellOff, CalendarPlus, Check } from 'lucide-react'
+import { BellOff, BellRing, CalendarCheck, CalendarPlus, Check, Loader2, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { ParkedCar } from '../store/parking.ts'
 import { useParking } from '../store/parking.ts'
 import { usePrefs, type AlertKinds } from '../store/prefs.ts'
+import { Button } from './Button.tsx'
+import { Callout } from './Callout.tsx'
 import { fmtWhen } from './format.ts'
-import { enableNotifications, notificationsSupported } from './notify.ts'
-import { exportIcs, refreshReminders, remindersFor } from './parkActions.ts'
+import { IosInstallSteps } from './InstallGate.tsx'
+import {
+  exportIcs,
+  googleCalendarLink,
+  markGoogleCalendar,
+  refreshReminders,
+  remindersFor,
+  syncReminders,
+} from './parkActions.ts'
+import { List, SwitchRow } from './List.tsx'
+import { inAppBrowser, iosTooOld, isAndroid, isIOS, isStandalone } from './platform.ts'
+import { disablePush, usePushStatus, useReminderChoice, useSyncing } from './push.ts'
+import { turnOnReminders, unsupportedTitle } from './reminderFlow.ts'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import { useAlertState } from './useAlertState.ts'
 
-const KINDS: { key: keyof AlertKinds; label: string; detail?: string }[] = [
-  { key: 'nightBefore', label: 'The night before', detail: 'At 8 PM' },
-  { key: 'soon', label: '45 min before', detail: 'With your drive ready' },
-  { key: 'now', label: '10 min before' },
+const KINDS: { key: keyof AlertKinds; label: string; detail: string }[] = [
+  { key: 'nightBefore', label: 'The night before', detail: 'At 8 PM, and at the best time to move' },
+  { key: 'soon', label: '45 minutes before', detail: 'With your next drive ready' },
+  { key: 'now', label: '10 minutes before', detail: 'Time to walk to the car' },
 ]
 
-/** Move reminders: on or off for this spot, which ones (for every spot), and how they reach you. */
-export function AlertsPanel({ car, onBack }: { car: ParkedCar; onBack: () => void }) {
+/**
+ * Reminders: whether they reach this device and how, which ones go out (for every spot), this spot on or off, the
+ * calendar backup, and how to turn notifications back on in the phone's settings. Opens from the parked card's
+ * badge, the saved toast, and the You tab. From You it's a panel with a back chevron (`from="you"`); elsewhere a
+ * sheet closed with Done.
+ */
+export function AlertsPanel({
+  car,
+  onBack,
+  from = 'sheet',
+}: {
+  car: ParkedCar | null
+  onBack: () => void
+  from?: 'you' | 'sheet'
+}) {
   const prefs = usePrefs()
   const updateCar = useParking((s) => s.updateCar)
-  const state = useAlertState(car)
-  const [, rerender] = useState(0)
-  const upcoming = remindersFor(car)
+  const status = usePushStatus()
 
   const setKind = (key: keyof AlertKinds, v: boolean) => {
     prefs.set({ alerts: { ...prefs.alerts, [key]: v } })
@@ -34,82 +58,258 @@ export function AlertsPanel({ car, onBack }: { car: ParkedCar; onBack: () => voi
 
   return (
     <>
-      <div className="step-title">
-        <h2>Alerts</h2>
-        <button className="ghost small" onClick={onBack}>
-          Done
-        </button>
-      </div>
-      <div className="toggle-group">
-        <label className="toggle">
-          <input type="checkbox" checked={!car.alertsOff} onChange={(e) => setSpot(e.target.checked)} />
-          <span className="toggle-text">
-            <b>Remind me to move</b>
-            <small>From this spot</small>
-          </span>
-        </label>
-      </div>
+      {from === 'you' ? (
+        <ScreenHeader title="Reminders" onBack={onBack} />
+      ) : (
+        <ScreenHeader title="Reminders" onClose={onBack} />
+      )}
 
-      <p className="label">Reminders (for every spot)</p>
-      <div className="toggle-group">
+      <DeliveryStatus car={car} />
+
+      {car?.deadline && (
+        <List>
+          <SwitchRow
+            title="Remind me about this spot"
+            sub={car.street ?? car.place.split(', ')[0]}
+            checked={!car.alertsOff}
+            onChange={setSpot}
+          />
+        </List>
+      )}
+
+      <p className="section-title">Which reminders</p>
+      <List>
         {KINDS.map((k) => (
-          <label key={k.key} className="toggle">
-            <input
-              type="checkbox"
-              checked={prefs.alerts[k.key]}
-              disabled={!!car.alertsOff}
-              onChange={(e) => setKind(k.key, e.target.checked)}
-            />
-            <span className="toggle-text">
-              <b>{k.label}</b>
-              {k.detail && <small>{k.detail}</small>}
-            </span>
-          </label>
+          <SwitchRow
+            key={k.key}
+            title={k.label}
+            sub={k.detail}
+            checked={prefs.alerts[k.key]}
+            disabled={!!car?.alertsOff}
+            onChange={(v) => setKind(k.key, v)}
+          />
         ))}
-      </div>
-      {state.on && upcoming.length > 0 && <p className="hint">Next: {upcoming.map((r) => fmtWhen(r.at)).join(', ')}</p>}
+      </List>
 
-      {state.on && (
+      {car && <CalendarSection car={car} />}
+
+      {status === 'on' && (
         <>
-          <p className="label">How they reach you</p>
-          <div className="row">
-            {notificationsSupported() &&
-              (state.notifications ? (
-                <span className="pill">Notifications on</span>
-              ) : (
-                <button
-                  onClick={async () => {
-                    await enableNotifications()
-                    refreshReminders()
-                    rerender((n) => n + 1)
-                  }}
-                >
-                  Turn on notifications
-                </button>
-              ))}
-            <button onClick={() => exportIcs(car)} disabled={!car.deadline}>
-              {state.calendar ? (
-                <>
-                  <Check size={18} /> Added to calendar
-                </>
-              ) : (
-                <>
-                  <CalendarPlus size={18} /> Add to my calendar
-                </>
-              )}
-            </button>
-          </div>
-          <p className="hint">
-            Notifications only arrive while Dodger is open. Your calendar alerts work with it closed; add them again if
-            your move time changes.
-          </p>
-          {!state.delivered && (
-            <Callout tone="warn" icon={BellOff} title="Nothing will remind you yet">
-              Turn on notifications or add the reminders to your calendar.
-            </Callout>
-          )}
+          <details className="install-more">
+            <summary>Not getting reminders?</summary>
+            <NotificationSteps lead="Check that notifications are on for Dodger:" />
+          </details>
+          <Button variant="quiet" tone="danger" onClick={() => void disablePush()}>
+            Turn off reminders
+          </Button>
         </>
       )}
     </>
+  )
+}
+
+/** Whether reminders will reach this device, said plainly, with the one thing to do about it. */
+function DeliveryStatus({ car }: { car: ParkedCar | null }) {
+  const status = usePushStatus()
+  const choice = useReminderChoice()
+  const syncing = useSyncing()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const turnOn = async () => {
+    setBusy(true)
+    setFailed((await turnOnReminders('alerts')) === 'unavailable')
+    setBusy(false)
+  }
+
+  if (status === 'on') return car ? <SpotPushStatus car={car} syncing={syncing} /> : <OnForEverySpot />
+  if (status === 'denied')
+    return (
+      <Callout tone="warn" icon={BellOff} title="Notifications are off for Dodger">
+        <NotificationSteps lead="To turn them back on:" />
+      </Callout>
+    )
+  if (status === 'unsupported')
+    return (
+      <>
+        <Callout tone="warn" icon={BellOff} title={unsupportedTitle()}>
+          Add your reminders to your calendar instead.
+        </Callout>
+        {isIOS && !isStandalone() && !inAppBrowser && !iosTooOld && (
+          <details className="install-more">
+            <summary>Get reminders from Dodger instead</summary>
+            <IosInstallSteps />
+          </details>
+        )}
+      </>
+    )
+  return (
+    <>
+      {failed ? (
+        <Callout tone="warn" icon={BellOff} title="Couldn’t turn on reminders">
+          Couldn’t reach our server. Try again or use your calendar.
+        </Callout>
+      ) : (
+        <Callout tone="warn" icon={BellOff} title="Reminders are off">
+          {choice === 'calendar'
+            ? 'You’re using your calendar. Turn these on to hear from Dodger too.'
+            : 'Get a heads-up before the sweep, even with Dodger closed.'}
+        </Callout>
+      )}
+      <Button variant="primary" disabled={busy} onClick={turnOn}>
+        {busy ? (
+          <>
+            <Loader2 size={18} className="spin" aria-hidden />
+            Turning on…
+          </>
+        ) : (
+          'Turn on reminders'
+        )}
+      </Button>
+    </>
+  )
+}
+
+function OnForEverySpot() {
+  return (
+    <Callout tone="good" icon={BellRing} title="Reminders on">
+      Dodger reminds you about every spot you save.
+    </Callout>
+  )
+}
+
+/** Push is on: has the server confirmed this spot's reminders? */
+function SpotPushStatus({ car, syncing }: { car: ParkedCar; syncing: boolean }) {
+  const state = useAlertState(car)
+  const upcoming = remindersFor(car)
+  if (state.summary === 'nothing' || state.summary === 'off') return <OnForEverySpot />
+  if (state.push)
+    return (
+      <Callout tone="good" icon={BellRing} title="Reminders on">
+        {upcoming.length
+          ? `Next: ${upcoming.map((r) => fmtWhen(r.at)).join('; ')}.`
+          : 'All of them have gone out for this spot.'}
+      </Callout>
+    )
+  if (syncing) return <p className="hint">Setting your reminders…</p>
+  // Subscribed, but the server hasn't confirmed this spot (offline, or it failed): say so and retry.
+  return (
+    <Callout
+      tone="warn"
+      icon={RefreshCw}
+      title="Couldn't set your reminders"
+      action={
+        <Button variant="secondary" onClick={() => void syncReminders()}>
+          Try again
+        </Button>
+      }
+    >
+      Check your connection.
+    </Callout>
+  )
+}
+
+/** The calendar: a backup with push on, the way reminders arrive without it. */
+function CalendarSection({ car }: { car: ParkedCar }) {
+  const state = useAlertState(car)
+  if (!car.deadline || !state.on) return null
+  if (!state.pending)
+    return <p className="hint">No reminders left before this move. Nothing to add to your calendar.</p>
+  return (
+    <>
+      <p className="section-title">Your calendar</p>
+      <CalendarButtons car={car} />
+      {state.staleCalendar && (
+        <Callout tone="warn" icon={CalendarCheck} title="Your move time changed">
+          Add it to your calendar again to update it.
+        </Callout>
+      )}
+    </>
+  )
+}
+
+export function CalendarButtons({
+  car,
+  primary,
+  onAdded,
+}: {
+  car: ParkedCar
+  primary?: boolean
+  onAdded?: () => void
+}) {
+  const state = useAlertState(car)
+  const [picking, setPicking] = useState(false)
+  const google = !isIOS ? googleCalendarLink(car) : null
+  if (!state.pending) return null
+  const addIcs = () => {
+    exportIcs(car)
+    setPicking(false)
+    onAdded?.()
+  }
+  return (
+    <div className="calendar-buttons">
+      <Button
+        variant={primary ? 'primary' : 'secondary'}
+        aria-expanded={google ? picking : undefined}
+        onClick={() => (google ? setPicking((p) => !p) : addIcs())}
+      >
+        {state.calendar ? (
+          <>
+            <Check size={18} /> In your calendar
+          </>
+        ) : (
+          <>
+            <CalendarPlus size={18} /> Add to calendar
+          </>
+        )}
+      </Button>
+      {google && picking && (
+        <div className="segmented calendar-pick" role="group" aria-label="Which calendar">
+          <a
+            href={google}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              markGoogleCalendar(car)
+              setPicking(false)
+              onAdded?.()
+            }}
+          >
+            Google Calendar
+          </a>
+          <button onClick={addIcs}>Other calendar app</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Where notifications for Dodger are switched on and off, for the platform you're on. */
+export function NotificationSteps({ lead }: { lead: string }) {
+  if (isIOS)
+    return (
+      <p className="hint">
+        {lead} open <b>Settings</b> → <b>Notifications</b> → <b>Dodger</b> → <b>Allow Notifications</b>.
+      </p>
+    )
+  if (isAndroid)
+    return (
+      <p className="hint">
+        {lead}{' '}
+        {isStandalone() ? (
+          <>
+            press and hold the Dodger icon → <b>App info</b> → <b>Notifications</b> → on.
+          </>
+        ) : (
+          <>
+            tap the icon left of the address bar → <b>Permissions</b> → <b>Notifications</b> → <b>Allow</b>.
+          </>
+        )}
+      </p>
+    )
+  return (
+    <p className="hint">
+      {lead} allow notifications for this site in your browser’s site settings (the icon left of the address bar).
+    </p>
   )
 }

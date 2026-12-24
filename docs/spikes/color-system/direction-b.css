@@ -1,0 +1,66 @@
+/* Direction B: Asphalt and sign green. Injected over site/index.html for before/after screenshots only. */
+:root{
+  --bg-base:#0f0c08;--bg-surface:#15120e;--bg-card:#1d1a16;--bg-footer:#15120e;
+  --border-subtle:#383530;--border-medium:#504c47;--border-accent:#9ed6ba;
+  --text-primary:#f9f6f3;--text-body:#cbc6c0;--text-muted:#cbc6c0;--text-tertiary:#b2ada7;
+  --accent:#9ed6ba;--accent-bright:#ebc400;--accent-glow:transparent;--accent-subtle:transparent;
+  --success:#7dbe9f;--g:#7dbe9f;--y:#FFD60A;--o:#ec6359;
+  
+}
+body::before{opacity:0}
+
+.btn-primary{background:#FFD60A;color:#0f0c08;border-color:#FFD60A;box-shadow:none;animation:none}
+.btn-primary:hover{border-color:#FFD60A;box-shadow:none;filter:brightness(1.06)}
+.nav .btn-primary{background:transparent;color:#f9f6f3;border-color:#504c47}
+.btn-secondary{border-color:#504c47}
+.hero-orb{background:radial-gradient(ellipse at center bottom,#00402baa 0%,transparent 65%)}
+.now-in b{color:#f9f6f3}
+.phone{box-shadow:0 40px 80px -20px #000a,inset 0 0 0 1px #ffffff26}
+.lockscreen,.pushes{background:radial-gradient(120% 70% at 50% 110%,#002c1c,transparent 60%),linear-gradient(#1d1a16,#0f0c08)}
+.media{background:none}
+.seg-thumb{background:#9ed6ba;box-shadow:none}
+.route::before{background:linear-gradient(#9ed6ba,#007953 60%,#ec6359)}
+.rm-route{filter:none}
+.rm-pin text{fill:#f9f6f3}
+.rk .n{color:#f9f6f3;box-shadow:inset 0 0 0 2px #9ed6ba}
+.rk .sc{color:#f9f6f3;border-color:#504c47}
+.rank.go .rk li.top{background:#002c1c;box-shadow:inset 0 0 0 1px #9ed6ba}
+[data-state=b] .life-toggle::before{background:#9ed6ba}
+.ev.ok .ic{background:#7dbe9f;color:#0f0c08}
+.tally .v>.b{color:#f9f6f3}
+.core .ring{background:radial-gradient(circle,#00402b,transparent 70%)}
+.core .ring::before{border-color:#504c47}
+.core .disc{box-shadow:none}
+.pill{color:#cbc6c0;border-color:#504c47}
+.mode[aria-checked=true]{border-color:#9ed6ba;background:#002c1c}
+.mode[aria-checked=true] .ic{background:#9ed6ba;color:#0f0c08}
+.curbmap{background:#15120e}
+.days button[aria-checked=true]{background:#9ed6ba;border-color:#9ed6ba;color:#0f0c08}
+#curbs path.lit{filter:none}
+.curbmap figcaption b{color:#f9f6f3}
+.fact b{color:#f9f6f3}
+.curb-teaser .go{color:#9ed6ba}
+.faq summary::after{color:#cbc6c0}
+.status.off{color:#eb9a00}.status.off .dot{background:#eb9a00;box-shadow:none}
+.dot{box-shadow:none}
+/* The secondary as a section ground: alternate sections sit on the deep secondary, the rest on the neutral. */
+.life,#data,#get{background:#002c1c;--bg-card:#00402b;--bg-surface:#00402b;--text-primary:#e2fff0;--text-body:#bbebd3;--text-muted:#bbebd3;--text-tertiary:#bbebd3;--border-subtle:#00402b;--border-medium:#bbebd355;color:#e2fff0}
+.life h2,#data h2,#get h2{color:#e2fff0}
+.life .hl-muted,#data .hl-muted{color:#bbebd3}
+
+/* Direction B: Asphalt and sign green. Injected over the app for before/after screenshots only. */
+:root{
+  --bg:#0f0c08;--surface:#15120e;--surface-2:#1d1a16;--surface-3:#27231f;
+  --line:#383530;--line-2:#504c47;--text:#f9f6f3;--text-2:#cbc6c0;--text-3:#b2ada7;
+  --go:#f9f6f3;--go-ink:#0f0c08;--signal:#FFD60A;--link:#9ed6ba;--info:#9ed6ba;
+  --green:#7dbe9f;--yellow:#FFD60A;--orange:#eb9a00;--red:#ec6359;--purple:#c198f0;
+}
+.topbar{background:linear-gradient(#0f0c08ee 0%,#0f0c0888 55%,#0f0c0800)}
+.toggle input:checked{background:#9ed6ba;box-shadow:inset 0 0 0 1px #9ed6ba}
+.toggle input:focus-visible{outline-color:#ebc400}
+.side-pick-row button.on,.report-reason.on{border-color:#9ed6ba;background:#002c1c}
+.view-switch button[aria-checked='true']{background:#9ed6ba;color:#0f0c08}
+.callout.warn{--tone:#eb9a00}
+.home-line.off .home-line-icon,.toast-text .warn{color:#eb9a00}
+.move-hero.due{background:#eb9a00}
+button.ghost,.home-buttons button:not(.primary){color:#9ed6ba}

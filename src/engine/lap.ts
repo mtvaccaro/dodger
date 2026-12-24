@@ -12,9 +12,21 @@ export type Lap = { line: LngLat[]; lengthM: number; checks: LapCheck[]; blocks:
 /**
  * Cut a route down to the part actually driven before parking at `parkedAt`, and list the curbs it checked on the
  * way: its stops (ok) and the curbs it left out for a reason (not ok). Each check is placed halfway along its block.
+ *
+ * A drive often passes the same street twice, most often the block it started from, which is also where a short
+ * drive tends to end. `reached` is the stretch of the route the guide was on when you parked (meters along it):
+ * the spot is looked for there first, so the replay doesn't stop at the first pass, a few meters in.
  */
-export function buildLap(route: Route, parkedAt: LngLat, faces: Map<string, BlockFace>): Lap {
-  const hit = locateOnLine(route.polyline, parkedAt, 0)
+export function buildLap(
+  route: Route,
+  parkedAt: LngLat,
+  faces: Map<string, BlockFace>,
+  reached?: { fromM: number; toM: number },
+): Lap {
+  const near = reached
+    ? locateOnLine(route.polyline, parkedAt, Math.max(0, reached.fromM - 50), reached.toM + 30)
+    : null
+  const hit = near && near.offM < 80 ? near : locateOnLine(route.polyline, parkedAt, 0)
   const end = hit && hit.offM < 80 ? hit.alongM : route.totalM
   const line = sliceLine(route.polyline, 0, end)
   let lengthM = 0
@@ -39,17 +51,10 @@ export function buildLap(route: Route, parkedAt: LngLat, faces: Map<string, Bloc
     if (!face) continue
     const block = driven.find((b) => b.seg === face.segment)
     if (!block) continue
-    checks.push({ atM: Math.min(block.startM + block.m / 2, end), ok: false, side: sideOf(face, block.dir) })
+    checks.push({ atM: Math.max(0, Math.min(block.startM + block.m / 2, end)), ok: false, side: sideOf(face, block.dir) })
   }
   checks.sort((a, b) => a.atM - b.atM)
   return { line, lengthM, checks, blocks: new Set(driven.map((b) => b.seg)).size }
-}
-
-/** Moves in a row, most recent first, that ended without a ticket. */
-export function cleanStreak(history: { ticket: boolean }[]): number {
-  let n = 0
-  for (let i = history.length - 1; i >= 0 && !history[i].ticket; i--) n++
-  return n
 }
 
 /**

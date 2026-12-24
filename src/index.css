@@ -1,39 +1,15 @@
-/*
- * Dodger: monochrome and confident, like a subway sign. Helvetica, black, white, hairlines; round "bullets" for
- * scores, stops and turns in line colors; MTA yellow only as the brand's signal (wordmark, car, "look here").
- */
+/* Dodger's app styles. Tokens (every color, size, space, radius, shadow and timing) live in ui/tokens.css; what each
+   shared piece is for is in docs/design-system.md. */
+@import './ui/tokens.css';
+
 :root {
-  color-scheme: dark;
-  --font: 'Helvetica Neue', Helvetica, 'Inter', Arial, sans-serif;
-  --bg: #000;
-  --surface: #0b0b0b;
-  --surface-2: #161616;
-  --surface-3: #202020;
-  --line: #ffffff14;
-  --line-2: #ffffff24;
-  --text: #fff;
-  --text-2: #9b9b9b;
-  --text-3: #666;
-  --go: #fff; /* the one action that matters */
-  --go-ink: #000;
-  --signal: #fccc0a; /* MTA yellow: the brand, the car, "look here" */
-  --link: #fff;
-  --info: #3d8bff;
-  --green: #6cbe45;
-  --yellow: #fccc0a;
-  --orange: #ff6319;
-  --red: #ee352e;
-  --purple: #b933ad;
-  --radius: 14px;
-  --radius-lg: 28px;
   font-family: var(--font);
-  font-size: 16px;
+  font-weight: var(--weight-body);
+  font-size: var(--text-base);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   background: var(--bg);
   color: var(--text);
-  --panel: var(--surface);
-  --accent: var(--go);
 }
 html,
 body,
@@ -69,39 +45,40 @@ svg.lucide {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 18px;
-  background: linear-gradient(#000e 0%, #0008 55%, #0000);
+  padding: calc(env(safe-area-inset-top) + var(--space-2)) var(--space-4) var(--space-4);
+  background: linear-gradient(var(--shade-90) 0%, var(--shade-60) 55%, var(--shade-0));
+}
+/* Over the Home, Stats and You pages: a solid strip, so text scrolling up fades out under it instead of meeting the
+   wordmark. */
+.topbar.on-page {
+  padding-bottom: var(--space-3);
+  background: var(--bg);
+}
+.topbar.on-page::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 16px;
+  background: linear-gradient(var(--bg), var(--shade-0));
+  pointer-events: none;
 }
 .topbar[hidden] {
   display: none;
 }
-.topbar .actions {
-  display: flex;
-  gap: 8px;
-}
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-display);
 }
-.wordmark .logo {
-  flex: none;
-}
-.round-btn {
-  width: 38px;
-  height: 38px;
-  min-height: 0;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #141414d9;
-  border: 1px solid var(--line-2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+.wordmark svg {
+  display: block;
+  height: 24px;
+  width: auto;
 }
 
 /* The bottom sheet. */
@@ -111,21 +88,20 @@ svg.lucide {
   right: 0;
   bottom: 0;
   z-index: 2;
-  padding: 4px 20px calc(env(safe-area-inset-bottom) + 18px);
+  padding: var(--space-1) var(--space-5) calc(env(safe-area-inset-bottom) + var(--space-4));
   background: var(--surface);
-  border-top: 1px solid var(--line-2);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: 0 -16px 48px #000;
+  box-shadow: var(--shadow-sheet);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  gap: var(--space-3);
+  transition: transform var(--dur-base) var(--ease-out);
   max-height: 85dvh;
   overflow-y: auto;
   touch-action: pan-y;
 }
 .sheet:not(:has(> .grabber)) {
-  padding-top: 24px;
+  padding-top: var(--space-6);
 }
 .sheet.down {
   overflow: hidden;
@@ -134,7 +110,7 @@ svg.lucide {
   min-height: 0;
   align-self: stretch;
   height: 22px;
-  margin: 0 -20px -4px;
+  margin: 0 calc(var(--space-5) * -1) calc(var(--space-1) * -1);
   padding: 0;
   border: 0;
   background: transparent;
@@ -146,183 +122,292 @@ svg.lucide {
 .grabber span {
   width: 36px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--line-2);
 }
-.sheet h2 {
+.sheet h2,
+.tab-page h2 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-title);
   line-height: 1.12;
 }
-.sheet h3 {
-  margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--text-2);
-}
-.sheet p {
+.sheet p,
+.tab-page p {
   margin: 0;
 }
-/* Small uppercase labels, like station signage. */
+/* Section labels in a sheet: plain sentence case, no small caps. */
 .sheet .label,
+.tab-page .label,
 .eyebrow {
-  margin: 8px 0 -6px;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--text-2);
+  margin: var(--space-2) 0 calc(var(--space-1) * -1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  color: var(--text);
 }
 .hint {
   margin: 0;
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 .row {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .row > * {
   flex: 1;
+}
+/* Buttons one above the other, full width: a question's answers. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 .row-between {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .divider {
   border-top: 1px solid var(--line);
-  margin: 6px 0 2px;
+  margin: var(--space-1) 0 var(--space-0-5);
 }
-.step-title {
+/* ScreenHeader.tsx: title with a back chevron on the left or Done on the right. */
+.screen-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-1);
+  min-height: var(--tap);
+}
+.screen-header h2 {
+  flex: 1;
+  min-width: 0;
+}
+.screen-header.has-back {
+  margin-left: calc(var(--space-3) * -1);
+}
+.screen-header > .btn-quiet {
+  margin-right: calc(var(--space-3) * -1);
+}
+/* BackButton above a full-screen step's headline. */
+.btn-back {
+  align-self: flex-start;
+  margin-left: calc(var(--space-3) * -1);
+  color: var(--text);
+}
+.btn-back.on-map {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--space-4));
+  left: var(--space-4);
+  z-index: 3;
+  margin: 0;
+  background: var(--surface-2);
+  border-color: var(--line);
 }
 
-/* Buttons: white for the thing to do, quiet gray for the rest. */
+/* Buttons (Button.tsx; docs/design-system.md). Every button is a pill, at least --tap tall,
+   and dims in place when disabled. Plain <button> elements get the secondary look. */
+a.button,
 button {
   font: inherit;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
   color: inherit;
-  min-height: 48px;
-  padding: 0 18px;
-  font-size: 16px;
-  border-radius: var(--radius);
+  min-height: var(--tap);
+  padding: 0 var(--space-5);
+  font-size: var(--text-base);
+  border-radius: var(--radius-pill);
   border: 1px solid var(--line-2);
   background: var(--surface-2);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   transition:
-    transform 0.08s ease,
-    background 0.15s ease,
-    border-color 0.15s ease;
+    transform var(--dur-fast) ease,
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease;
 }
+a.button {
+  text-decoration: none;
+}
+a.button:active,
 button:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(var(--press-scale));
 }
 button:disabled {
-  opacity: 0.35;
+  opacity: 0.4;
+  cursor: default;
 }
-button.primary {
+.btn-lg {
+  min-height: var(--tap-lg);
+}
+.btn-block {
+  width: 100%;
+}
+.btn-primary {
   background: var(--go);
   border-color: var(--go);
   color: var(--go-ink);
 }
-button.primary.big {
-  min-height: 56px;
-  font-size: 17px;
-  border-radius: 999px;
+.btn-primary.btn-signal {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--signal-ink);
 }
-button.ghost {
-  min-height: 40px;
-  border: none;
+.btn-primary.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--white);
+}
+.btn-secondary {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+}
+/* Quiet: a lesser action as text, still a full tap target. */
+.btn-quiet {
+  align-self: center;
+  border-color: transparent;
   background: transparent;
-  padding: 0 4px;
-}
-button.ghost.small {
-  min-height: 36px;
-  font-size: 14px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-md);
   color: var(--text-2);
 }
-button.ghost.small:hover {
+.btn-quiet:hover {
   color: var(--text);
 }
+.btn-quiet.btn-danger {
+  color: var(--sweep-text);
+}
+/* Link: underlined text inside a sentence. */
+.btn-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Icon: one round tap target holding one icon. */
+.btn-icon {
+  position: relative;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  min-height: 0;
+  padding: 0;
+  line-height: 0;
+}
+.btn-icon.btn-lg {
+  width: var(--tap-lg);
+  height: var(--tap-lg);
+}
+/* Square: one icon on secondary's fill and outline, beside other buttons in a row. */
+.btn-square {
+  flex: none;
+  width: var(--tap);
+  padding: 0;
+  background: var(--surface-2);
+  border-color: var(--line-2);
+}
+.btn-square.btn-lg {
+  width: var(--tap-lg);
+}
+.btn-square[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--selected);
+  color: var(--selected-ink);
+}
+.btn-icon {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.btn-icon.attention::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--warning);
+  border: 2px solid var(--surface);
+}
 button.on {
-  border-color: var(--red);
-  color: #ff8a84;
+  border-color: var(--selected);
+  color: var(--link);
 }
 
-/* Segmented control: a white pill on a dark track. */
+/* Segmented control: a periwinkle pill on a dark track. */
 .segmented {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
 }
 .segmented button {
   flex: 1;
-  min-height: 38px;
-  font-size: 15px;
+  min-height: var(--tap);
+  font-size: var(--text-md);
   border: none;
   background: transparent;
   color: var(--text-2);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 .segmented button.on {
-  background: #fff;
-  color: #000;
+  background: var(--selected);
+  color: var(--selected-ink);
   border: none;
 }
 
 .choices {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .choice {
   text-align: left;
   display: grid;
   justify-content: stretch;
-  gap: 2px;
-  padding: 10px 14px;
-  font-size: 15px;
-  min-height: 0;
-  border-radius: 16px;
+  gap: var(--space-0-5);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  min-height: var(--tap-lg);
+  align-content: center;
+  border-radius: var(--radius-md);
 }
 .choice small {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--text-2);
-  font-weight: 400;
+  font-weight: var(--weight-body);
   letter-spacing: 0;
 }
 .choice.on {
   color: inherit;
-  border-color: #fff;
-  background: var(--surface-3);
-  box-shadow: inset 0 0 0 1px #fff;
+  border-color: var(--selected);
+  background: var(--selected-tint);
+  box-shadow: inset 0 0 0 1px var(--selected);
 }
 /* One scrolling row of chips, edge to edge. */
 .chips {
   display: flex;
   /* A scrolling row in a flex column can otherwise shrink to nothing when the sheet runs out of room. */
   flex: none;
-  gap: 6px;
+  gap: var(--space-1);
   overflow-x: auto;
-  margin: 0 -20px;
-  padding: 0 20px;
+  margin: 0 calc(var(--space-5) * -1);
+  padding: 0 var(--space-5);
   scrollbar-width: none;
 }
 .chips::-webkit-scrollbar {
@@ -330,29 +415,16 @@ button.on {
 }
 .day {
   flex: none;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  font-size: 14px;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-md);
 }
 .day.on {
-  color: #000;
-  background: #fff;
-  border-color: #fff;
+  color: var(--selected-ink);
+  background: var(--selected);
+  border-color: var(--selected);
 }
-.chip {
-  min-height: 34px;
-  align-self: flex-start;
-  border-radius: 999px;
-  padding: 0 14px 0 10px;
-  font-size: 14px;
-  background: var(--surface-2);
-  border-color: var(--line-2);
-}
-.chip svg {
-  color: var(--orange);
-}
-
 .toggle-group {
   display: flex;
   flex-direction: column;
@@ -364,11 +436,11 @@ button.on {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  min-height: 56px;
-  padding: 10px 14px 10px 16px;
-  font-size: 15px;
-  font-weight: 600;
+  gap: var(--space-3);
+  min-height: var(--tap-lg);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -383,7 +455,7 @@ button.on {
 .toggle-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .toggle-text b,
@@ -393,14 +465,14 @@ button.on {
   text-overflow: ellipsis;
 }
 .toggle-text b {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 .toggle-text small {
   color: var(--text-2);
-  font-size: 13px;
-  font-weight: 400;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
 }
-/* Checkboxes render as switches: a dark track that fills with the brand yellow, the knob turning black on it. */
+/* SwitchRow (List.tsx): the checkbox draws as a switch. Off, a dark track and gray knob; on, the track fills and the knob turns white. */
 .toggle input {
   order: 2;
   flex: none;
@@ -410,12 +482,12 @@ button.on {
   width: 46px;
   height: 28px;
   margin: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-3);
   box-shadow: inset 0 0 0 1px var(--line-2);
   transition:
-    background 0.2s,
-    box-shadow 0.2s;
+    background var(--dur-base),
+    box-shadow var(--dur-base);
   cursor: inherit;
 }
 .toggle input::after {
@@ -428,54 +500,98 @@ button.on {
   border-radius: 50%;
   background: var(--text-2);
   transition:
-    transform 0.26s cubic-bezier(0.3, 1.4, 0.5, 1),
-    background 0.2s,
-    width 0.15s;
+    transform var(--dur-base) var(--ease-spring),
+    background var(--dur-base),
+    width var(--dur-fast);
 }
 .toggle input:active::after {
   width: 24px;
 }
 .toggle input:checked {
-  background: var(--signal);
-  box-shadow: inset 0 0 0 1px var(--signal);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--selected);
 }
 .toggle input:checked::after {
-  background: #000;
+  background: var(--white);
+  box-shadow: var(--shadow-1);
   transform: translateX(18px);
 }
 .toggle input:checked:active::after {
   transform: translateX(14px);
 }
 .toggle input:focus-visible {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+/* OptionRow (List.tsx): one of a few big choices, each its own card: icon, title and reason, chevron. */
+.option-row {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 68px;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  font-weight: var(--weight-body);
+  letter-spacing: normal;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.option-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text);
+}
+.option-row > svg:last-child {
+  color: var(--text-3);
+}
+.option-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.option-text b {
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+.option-text span {
+  color: var(--text-2);
+  font-size: var(--text-md);
 }
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
+  gap: var(--space-1);
+  font-size: var(--text-md);
   color: var(--text-2);
 }
 .field input {
+  min-height: var(--tap);
   font: inherit;
+  font-size: var(--text-base); /* under 16px, iPhone zooms the page on focus and an installed app stays zoomed */
   color: inherit;
   background: var(--surface-2);
   border: 1px solid var(--line-2);
-  border-radius: 12px;
-  padding: 12px;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-3);
 }
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: 13px;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
   color: var(--text-2);
 }
 .legend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .legend i {
   width: 10px;
@@ -484,30 +600,18 @@ button.on {
   display: inline-block;
 }
 /* Bullets: round badges with a bold number, like a subway line's. */
-.bullet,
-.grade {
+.bullet {
   flex: none;
   display: inline-grid;
   place-items: center;
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.03em;
-  color: #000;
+  font-weight: var(--weight-strong);
+  font-size: var(--text-base);
+  letter-spacing: var(--tracking-title);
+  color: var(--black);
   font-variant-numeric: tabular-nums;
-}
-.grade {
-  padding: 0;
-  min-width: 0;
-}
-.grade.big {
-  width: 46px;
-  height: 46px;
-  font-size: 18px;
-  border-radius: 50%;
-  padding: 0;
 }
 .stop-pin {
   min-height: 0;
@@ -515,19 +619,19 @@ button.on {
   height: 26px;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid #000;
-  color: #000;
-  font-size: 12px;
-  font-weight: 700;
+  border: 2px solid var(--black);
+  color: var(--black);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
   display: grid;
   place-items: center;
-  box-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
+  box-shadow: var(--shadow-1);
 }
 
 /* Map markers. */
 .marker {
   line-height: 0;
-  filter: drop-shadow(0 2px 6px #000);
+  filter: var(--shadow-marker);
 }
 .marker-home,
 .marker-car,
@@ -537,25 +641,38 @@ button.on {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #000;
-  color: #fff;
-  border: 2.5px solid #fff;
+  background: var(--black);
+  color: var(--white);
+  border: 2.5px solid var(--white);
 }
 .marker-car {
   background: var(--signal);
-  color: #000;
-  border-color: #000;
+  color: var(--black);
+  border-color: var(--black);
 }
 .marker-dest {
   background: var(--red);
+  color: var(--curb-black);
+}
+/* Where the phone was last seen: roughly there, so a dashed edge and a soft halo for the guesswork. */
+.marker-seen {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--selected-ink);
+  border: 2.5px dashed var(--selected-ink);
+  box-shadow: 0 0 0 10px var(--selected-halo);
 }
 .marker-car.active {
   /* No transform here: MapLibre positions markers with it. */
   width: 44px;
   height: 44px;
   box-shadow:
-    0 0 0 3px #fff,
-    0 0 0 10px rgb(252 204 10 / 0.3);
+    0 0 0 3px var(--white),
+    0 0 0 10px var(--signal-halo);
 }
 .marker-me {
   width: 40px;
@@ -564,14 +681,14 @@ button.on {
   place-items: center;
   border-radius: 50%;
   background: var(--signal);
-  border: 2.5px solid #000;
+  border: 2.5px solid var(--black);
   box-shadow:
-    0 0 0 2.5px #fff,
-    0 4px 14px #000a;
+    0 0 0 2.5px var(--white),
+    0 4px 14px var(--shade-60);
 }
 .maplibregl-popup-content {
-  color: #000;
-  font-size: 13px;
+  color: var(--black);
+  font-size: var(--text-sm);
 }
 .maplibregl-ctrl-attrib {
   opacity: 0.5;
@@ -587,26 +704,24 @@ button.on {
 }
 .stops li {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
-  padding: 12px 6px;
+  padding: var(--space-3) 6px;
   border-top: 1px solid var(--line);
   cursor: pointer;
 }
 .stops li.current {
   background: var(--surface-2);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 .stops li.first-in-bucket {
   flex-wrap: wrap;
 }
 .stops .bucket-head {
   flex-basis: 100%;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 .stops .pill {
   flex: none;
@@ -615,19 +730,19 @@ button.on {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
-  color: #000;
-  font-weight: 700;
-  font-size: 13px;
+  background: var(--white);
+  color: var(--black);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-sm);
 }
 .stop-main {
   flex: 1;
   display: flex;
   flex-direction: column;
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
 .stop-main small {
-  font-weight: 400;
+  font-weight: var(--weight-body);
   color: var(--text-2);
 }
 .stop-when {
@@ -636,80 +751,33 @@ button.on {
 }
 
 .big-line {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
 }
 .big-line small {
-  font-weight: 400;
+  font-weight: var(--weight-body);
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--text-md);
 }
-.prompt {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  top: calc(env(safe-area-inset-top) + 64px);
-  z-index: 3;
-  padding: 10px 10px 10px 18px;
-  border-radius: 999px;
-  background: #fff;
-  color: #000;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  box-shadow: 0 8px 30px #000a;
-}
-.prompt span {
-  flex: 1;
-  font-weight: 700;
-}
-.prompt button {
-  min-height: 40px;
-  border-radius: 999px;
-  background: #000;
-  color: #fff;
-  border-color: #000;
-}
-
 /* The parked card. */
 .card-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 .card-head > div:first-child {
   flex: 1;
   min-width: 0;
 }
 .card-head h2 {
-  margin-bottom: 2px;
+  margin-bottom: var(--space-0-5);
 }
 .card-head .hint {
-  font-size: 13px;
-}
-.icon-btn {
-  position: relative;
-  width: 42px;
-  height: 42px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
-  line-height: 0;
-}
-.icon-btn.attention::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: var(--signal);
-  border: 2px solid var(--surface);
+  font-size: var(--text-sm);
 }
 .facts {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-md);
   display: grid;
   gap: 0;
   border-top: 1px solid var(--line);
@@ -717,8 +785,8 @@ button.on {
 .facts > div {
   display: grid;
   grid-template-columns: 9em 1fr;
-  gap: 8px;
-  padding: 9px 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--line);
 }
 .facts dt {
@@ -726,89 +794,244 @@ button.on {
 }
 .facts dd {
   margin: 0;
-  font-weight: 700;
+  font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
 }
 .facts small {
-  font-weight: 400;
+  font-weight: var(--weight-body);
   color: var(--text-2);
 }
 .fastest {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 6px;
+  gap: var(--space-1);
+  margin-left: var(--space-1);
   color: var(--signal);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
 }
-.milestone {
-  font-size: 14px;
-  color: var(--signal);
-}
-.score-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* Stats. */
-.tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.tile {
+/*
+ * Stats. Cards are flat fills with a full hairline outline. The stay meter fills with time already parked; the month
+ * strip has a column per day: filled when parked, a notch under a move, outlined at 3:1 when no spot was saved.
+ */
+.stat-card {
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
 }
-.tile b {
-  font-size: 28px;
-  letter-spacing: -0.045em;
+.stat-card.quiet {
+  background: var(--surface);
+}
+.tab-page .stat-card h3 {
+  margin: 0;
+}
+.tab-page .stat-card p {
+  margin: 0;
+}
+.stat-street {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-title);
+}
+.stat-big {
+  font-size: var(--text-display);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-display);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.tile small {
-  color: var(--text-2);
+.stat-mid {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
 }
-.mvp {
+.stat-pair {
+  display: flex;
+  gap: var(--space-6);
+}
+.stat-meter {
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.stat-meter b {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  background: var(--green);
+}
+.stat-meter.over b {
+  background: var(--warning);
+}
+.stat-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.stat-meter-labels .over {
+  color: var(--warning-text);
+  font-weight: var(--weight-strong);
+}
+.stat-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
   margin: 0;
-  padding-left: 20px;
+}
+.stat-facts div {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-0-5);
 }
-.mvp li span {
-  display: block;
-  font-weight: 700;
-}
-.mvp li small {
+.stat-facts dt {
   color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.stat-facts dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+.stat-strip,
+.stat-strip-axis {
+  display: grid;
+  gap: var(--space-0-5);
+}
+.stat-strip {
+  height: 42px;
+  align-items: start;
+}
+.stat-strip i {
+  position: relative;
+  display: block;
+  height: 34px;
+  border-radius: var(--radius-xs);
+}
+.stat-strip i.parked,
+.stat-strip i.moved {
+  background: var(--green);
+}
+.stat-strip i.none {
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+.stat-strip i.future {
+  background: var(--surface-3);
+}
+.stat-strip i.moved::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+  border-radius: var(--radius-xs);
+  background: var(--text);
+}
+.stat-strip-axis {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.stat-strip-axis span {
+  white-space: nowrap;
+}
+.stat-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.stat-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.stat-key i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-xs);
+}
+.stat-key i.parked {
+  background: var(--green);
+}
+.stat-key i.none {
+  box-shadow: inset 0 0 0 1px var(--text-3);
+}
+.stat-key i.notch {
+  width: 2px;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--text);
+}
+.stat-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.stat-rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.stat-rows li:first-child {
+  padding-top: 0;
+}
+.stat-rows li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.stat-rows li > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.stat-rows span {
+  font-weight: var(--weight-strong);
+}
+.stat-rows small {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.stat-rows b {
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* A step in the stop list (not driving). */
-.step-count {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
 .sheet h2.step-street {
-  font-size: 28px;
+  font-size: var(--text-2xl);
 }
 .step-block {
-  margin-top: -8px !important;
+  margin-top: calc(var(--space-2) * -1) !important;
   color: var(--text-2);
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 .look {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
   color: var(--signal);
 }
 
@@ -820,30 +1043,90 @@ button.on {
   margin: 0 auto;
   width: fit-content;
   z-index: 5;
-  border-radius: 999px;
-  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-4);
   min-height: 42px;
-  background: #fff;
-  color: #000;
+  background: var(--white);
+  color: var(--black);
   border: none;
-  box-shadow: 0 4px 18px #000a;
+  box-shadow: var(--shadow-2);
 }
 
 /* Driving: a compact card, so the map keeps most of the screen. */
+/* One gap between every group in the drawer: the curb pills, the block, and each button. */
 .driving {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-top: 2px;
+  gap: var(--space-2);
 }
 .driving > p {
   margin: 0 !important;
 }
-.drive-head {
+/* The block to check: its score, name and walk, with the drive's own controls at the end of the row. */
+.drive-block {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin: -6px 0 -10px;
+  gap: 10px;
+  margin-right: -10px;
+}
+.drive-block-text {
+  flex: 1;
+  min-width: 0;
+}
+.drive-block h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drive-block .drive-meta {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+/* The walk stays whole; a long block name wraps to a second line instead of being cut. */
+.drive-block .drive-meta > span {
+  display: inline;
+}
+.drive-block .drive-meta > span:first-child {
+  white-space: nowrap;
+}
+.drive-block .drive-meta svg {
+  vertical-align: -2px;
+}
+.drive-block .drive-meta > span + span::before {
+  content: '·';
+  margin: 0 6px;
+}
+/* The next turn, on the map; in 3D the street's own card says it. */
+.driving > .drive-turn {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.2;
+}
+.driving.here > .drive-turn {
+  color: var(--signal);
+}
+/* A suspected camera ahead (DODGER-252): one quiet line, no color alarm, read at a glance. */
+.driving > .drive-heads-up {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: 1.3;
+}
+.driving > .drive-heads-up svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .stop-count {
   margin-right: auto;
@@ -852,111 +1135,136 @@ button.on {
   padding: 0;
   border: none;
   background: none;
-  font-size: 13px;
-  font-weight: 400;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
   letter-spacing: 0;
   color: var(--text-3);
 }
 .stop-count span {
   margin-left: 0;
 }
-.icon-btn.sm {
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  color: var(--text-3);
+/* Left and right sides of the block to check, placed as they are on the street, sized to read from a dash mount in
+   under a second (DODGER-193): the key figure at --text-3xl, the rest at --text-lg and --text-base. Two cards fit
+   side by side down to a 320 px screen. */
+.side-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  font-size: var(--text-base);
 }
-.maneuver {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.maneuver-text {
-  flex: 1;
+.side-card {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-.maneuver-verb {
-  font-size: 13px;
-  color: var(--text-2);
-}
-.maneuver-street {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  align-items: flex-start;
+  gap: 0.2em;
+  padding: 0.5em 0.7em 0.6em;
+  border: 2px solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
   line-height: 1.15;
 }
-.maneuver-sub {
-  font-size: 13px;
-  color: var(--text-2);
-  line-height: 1.35;
+.side-card-right {
+  align-items: flex-end;
+  text-align: right;
 }
-/* Left and right curbs: two small pills beside the street name. */
-.sides {
-  flex: none;
+.side-card-head {
   display: flex;
-  gap: 6px;
-  margin-top: 16px;
-}
-.side-box {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 9px;
-  border: 1.5px solid var(--line-2);
-  border-radius: 999px;
-  background: var(--surface-2);
+  gap: 0 0.3em;
+  min-width: 0;
 }
-.side-box:last-child {
+.side-card-right .side-card-head {
   flex-direction: row-reverse;
 }
-.side-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-3);
+.side-card-arrow {
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
 }
-.side-score {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.side-card-stay {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.side-why {
-  max-width: 64px;
-  font-size: 11px;
-  font-weight: 700;
+/* The key figure. */
+.side-card-stay b {
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-headline);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.side-card-until {
+  max-width: 100%;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+.side-card-why {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  min-width: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-headline);
+  line-height: 1.15;
+}
+.side-card-right .side-card-why {
+  flex-direction: row-reverse;
+}
+.side-card-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+/* The side to aim for: the brand's "look here" yellow around it, and a tag that says so in words. */
+.side-card-aimed {
+  border-width: 3px;
+  border-color: var(--signal);
+}
+.side-card-aim {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-top: 0.2em;
+  padding: 0.15em 0.55em;
+  border-radius: var(--radius-pill);
+  background: var(--signal);
+  color: var(--signal-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-headline);
+}
+.side-card-aim svg {
+  width: 1em;
+  height: 1em;
+}
+/* Legal, but a shorter stay than the other side: same contrast, quieter border. */
+.side-card[data-state='worse'] .side-card-stay {
   color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.side-box.worse .side-score {
-  opacity: 0.7;
-}
-/* Legal, but not worth it: dashed, dimmed, with the reason. */
-.side-box.out {
+/* Legal, but not worth it: dashed, with the reason in words. */
+.side-card[data-state='out'] {
   border-style: dashed;
-  opacity: 0.7;
+  color: var(--text-2);
 }
 /* Nothing to look for from this lane: flat and hatched, like a disabled control. */
-.side-box.cant {
+.side-card[data-state='cant'] {
   border-color: transparent;
-  background: repeating-linear-gradient(135deg, #111 0 8px, #1a1a1a 8px 16px);
-  opacity: 0.6;
+  background: repeating-linear-gradient(135deg, var(--curb-black) 0 8px, var(--surface-2) 8px 16px);
+  color: var(--text-3);
 }
 
 .drive-meta {
   display: flex;
-  gap: 16px;
-  margin-top: -4px !important;
-  font-size: 14px;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-md);
   color: var(--text-2);
   flex-wrap: wrap;
-  row-gap: 4px;
+  row-gap: var(--space-1);
 }
 .drive-meta span {
   display: inline-flex;
@@ -968,76 +1276,62 @@ button.on {
 }
 .drive-buttons {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
-.drive-buttons .primary {
+.drive-buttons .drive-extend {
+  flex: 1 0 100%;
+}
+.drive-buttons .btn-primary {
   flex: 1;
-  min-height: 52px;
-  font-size: 17px;
-  border-radius: 999px;
-}
-.drive-buttons > button:not(.primary) {
-  min-height: 52px;
-  border-radius: 999px;
-  padding: 0 22px;
 }
 .drive-notice {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-pill);
   background: var(--orange);
-  color: #000;
-  font-size: 14px;
-  font-weight: 700;
+  color: var(--black);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
-/* Driving: switch between the next stretch and the whole drive. */
-.map-toggle {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
-  right: 12px;
-  z-index: 5;
+/* The end of the route, reached without parking: one card, two choices. */
+.drive-end {
+  padding-top: 6px;
+}
+.drive-end-head {
   display: flex;
   align-items: center;
-  min-height: 34px;
-  gap: 8px;
-  font-size: 13px;
-  border-radius: 999px;
-  padding: 0 12px 0 8px;
-  background: #141414e6;
-  border: 1px solid var(--line-2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 4px 18px #000a;
+  gap: 14px;
 }
-.map-toggle .switch {
-  position: relative;
-  width: 36px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--line-2);
-  transition: background 0.15s;
-}
-.map-toggle .switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
+.drive-end-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
   border-radius: 50%;
-  background: #fff;
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: var(--surface-2);
+  color: var(--signal);
 }
-.map-toggle[aria-checked='true'] .switch {
-  background: #fff;
+.drive-end-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
-.map-toggle[aria-checked='true'] .switch::after {
-  transform: translateX(14px);
-  background: #000;
+.drive-end-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
-
+.drive-end-buttons > button {
+  min-height: 52px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-base);
+}
+/* Driving: switch between the next stretch and the whole drive. */
 /* Settings: size the walk zones on the map. */
 .zone-editor {
   position: absolute;
@@ -1057,7 +1351,7 @@ button.on {
   stroke: var(--green);
 }
 .zone-edge.yellow {
-  stroke: var(--yellow);
+  stroke: var(--zone-mid);
 }
 .zone-edge.red {
   stroke: var(--red);
@@ -1075,29 +1369,29 @@ button.on {
   fill: transparent;
 }
 .zone-handle .dot {
-  stroke: #000;
+  stroke: var(--black);
   stroke-width: 3;
 }
 .zone-handle.green .dot {
   fill: var(--green);
 }
 .zone-handle.yellow .dot {
-  fill: var(--yellow);
+  fill: var(--zone-mid);
 }
 .zone-handle.red .dot {
   fill: var(--red);
 }
 .zone-handle.on .dot,
 .zone-handle:focus-visible .dot {
-  stroke: #fff;
+  stroke: var(--white);
 }
 .zone-handle text {
-  fill: #fff;
+  fill: var(--white);
   font-family: var(--font);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   paint-order: stroke;
-  stroke: #000;
+  stroke: var(--black);
   stroke-width: 4px;
   pointer-events: none;
 }
@@ -1109,14 +1403,14 @@ button.on {
 }
 .brushes button {
   white-space: nowrap;
-  padding-inline: 8px;
+  padding-inline: var(--space-2);
 }
 .paint-count {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 16px;
-  row-gap: 4px;
+  column-gap: var(--space-4);
+  row-gap: var(--space-1);
 }
 .paint-count > :first-child {
   flex-basis: 100%;
@@ -1129,12 +1423,12 @@ button.on {
   position: absolute;
   width: 18px;
   height: 18px;
-  margin: -9px 0 0 -9px;
+  margin: calc(var(--space-2) * -1) 0 0 calc(var(--space-2) * -1);
   border: 3px solid;
   border-radius: 50%;
   pointer-events: none;
   z-index: 5;
-  animation: paint-pop 0.45s ease-out forwards;
+  animation: paint-pop var(--dur-slow) var(--ease-out) forwards;
 }
 @keyframes paint-pop {
   to {
@@ -1143,14 +1437,8 @@ button.on {
   }
 }
 
-/* Home: one action, one quiet alternative. */
-.home-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 .sheet.fixed {
-  padding-top: 18px;
+  padding-top: var(--space-4);
 }
 /* Parked: the countdown is the headline. */
 .countdown {
@@ -1163,98 +1451,138 @@ button.on {
 .countdown-big {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 52px;
-  font-weight: 700;
-  letter-spacing: -0.05em;
+  gap: var(--space-1);
+  font-size: var(--text-display-lg);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-display);
   line-height: 1;
-  margin-top: 6px;
+  margin-top: var(--space-1);
   font-variant-numeric: tabular-nums;
 }
 .countdown-big small {
-  font-size: 22px;
-  letter-spacing: -0.02em;
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-title);
   color: var(--text-2);
-  margin-right: 8px;
+  margin-right: var(--space-2);
 }
 .countdown-facts {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
-  gap: 12px 16px;
-  margin: 16px 0 0;
-  padding-top: 14px;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
   border-top: 1px solid var(--line-2);
 }
 .countdown-facts > div {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .countdown-facts dt {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
+  color: var(--text-2);
 }
 .countdown-facts dd {
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   line-height: 1.3;
 }
 .countdown.late .countdown-big,
 .countdown.late .eyebrow {
-  color: #ff6b63;
+  color: var(--danger);
 }
-/* Scores are read, never tapped: a small flat tag beside the name, unlike the round buttons. */
-.score-tag {
+/* ScoreBadge.tsx: the score on a pill in its color. Read, never tapped. */
+.score-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  margin-left: 10px;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: var(--surface-3);
-  font-size: 13px;
-  font-weight: 700;
+  justify-content: center;
+  flex: none;
+  min-width: 36px;
+  height: 24px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--black);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   letter-spacing: 0;
-  vertical-align: 4px;
   font-variant-numeric: tabular-nums;
 }
-.score-tag i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-/* Parked: room above the action, and a standard-height button. */
-.parked-go {
-  margin-top: 10px;
-}
-.parked-go + .ghost.small {
-  margin-top: -4px;
+.score-badge.lg {
+  min-width: 44px;
+  height: 32px;
+  font-size: var(--text-base);
 }
 
-.sheet .step-title h2 {
-  font-size: 22px;
-}
 .hint.small {
-  font-size: 13px;
+  font-size: var(--text-sm);
+}
+/* The data note under a block's status: a footnote, a step quieter than the hints around it. */
+.hint.footnote {
+  font-size: var(--text-xs);
+  color: var(--text-3);
 }
 .countdown-facts.flat {
-  margin-top: 4px;
+  margin-top: var(--space-1);
+}
+/* Saving a spot: which side of the street, as two big buttons. Each side has its own rules, so it's asked, not guessed. */
+.side-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.side-ask {
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+.side-pick-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.side-pick-row button {
+  min-width: 0;
+  min-height: 76px;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  text-align: left;
+  white-space: normal;
+}
+.side-pick-row button b {
+  font-size: var(--text-base);
+}
+.side-pick-row button span {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.side-pick-row button.on {
+  border-color: var(--selected);
+  background: var(--selected-tint);
+  /* Not the red text of a generic button.on. */
+  color: var(--text);
+}
+.side-pick-row button.on span {
+  color: var(--text);
 }
 .photo-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: var(--space-2);
+  min-height: var(--tap);
   border: 1px dashed var(--line-2);
-  border-radius: 14px;
-  font-size: 14px;
-  font-weight: 700;
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--text-2);
   cursor: pointer;
 }
@@ -1262,35 +1590,35 @@ button.on {
   display: none;
 }
 .row > button {
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.2;
   white-space: nowrap;
-  padding: 0 12px;
-  gap: 6px;
+  padding: 0 var(--space-3);
+  gap: var(--space-1);
 }
 
-.drive-meta > span {
+.drive-meta > span:has(svg) {
   white-space: nowrap;
 }
 /* Callouts: one shape for every note, tinted by what it means. */
 .callout {
   --tone: var(--text-2);
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: 14px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--tone) 12%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
 }
 .callout.info {
-  --tone: #3d8bff;
+  --tone: var(--info);
 }
 .callout.good {
   --tone: var(--green);
 }
 .callout.warn {
-  --tone: var(--signal);
+  --tone: var(--warning);
 }
 .callout.alert {
   --tone: var(--red);
@@ -1301,7 +1629,7 @@ button.on {
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--tone) 22%, transparent);
   color: var(--tone);
 }
@@ -1310,46 +1638,44 @@ button.on {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-top: 3px;
+  gap: var(--space-0-5);
+  padding-top: var(--space-0-5);
 }
 .callout-title {
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   line-height: 1.3;
 }
 .callout-text {
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--text-2);
 }
 .callout-text a {
   color: var(--text);
-  font-weight: 700;
+  font-weight: var(--weight-strong);
 }
-.callout-text button.ghost.small {
-  min-height: 0;
-  padding: 6px 0 0;
-  color: var(--text);
-  text-decoration: underline;
+.callout-action {
+  display: flex;
+  margin-top: var(--space-2);
 }
 
 /* Place search: an address, a place, or cross streets. */
 .place-search {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
 }
 .search-field {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 0 6px 0 14px;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-1) 0 var(--space-3);
   background: var(--surface-2);
   border: 1px solid var(--line-2);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   color: var(--text-2);
 }
 .search-field:focus-within {
@@ -1359,12 +1685,15 @@ button.on {
   flex: 1;
   min-width: 0;
   font: inherit;
-  font-size: 16px; /* 16px keeps iOS from zooming in on focus */
+  font-size: var(--text-base); /* 16px keeps iOS from zooming in on focus */
   color: var(--text);
   background: none;
   border: 0;
   outline: none;
-  padding: 12px 0;
+  align-self: stretch;
+  /* The whole field's height inside its border, so the box you see is the box you tap. */
+  min-height: calc(var(--tap) - 2px);
+  padding: 0;
 }
 .search-field input::placeholder {
   color: var(--text-2);
@@ -1373,15 +1702,17 @@ button.on {
   display: none;
 }
 .search-field .clear {
-  width: 32px;
-  height: 32px;
-  min-height: 0;
-  background: none;
-  border: 0;
+  margin-right: calc(var(--space-2) * -1);
 }
 .search-field .spin {
-  margin-right: 8px;
-  animation: spin 0.8s linear infinite;
+  margin-right: var(--space-2);
+}
+.spin {
+  animation: spin var(--dur-spin) linear infinite;
+}
+button > .spin {
+  vertical-align: -3px;
+  margin-right: var(--space-2);
 }
 @keyframes spin {
   to {
@@ -1391,23 +1722,23 @@ button.on {
 .search-results {
   list-style: none;
   margin: 0;
-  padding: 4px;
+  padding: var(--space-1);
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
 }
 .search-results button {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  min-height: 52px;
-  padding: 8px 10px;
+  min-height: var(--tap-lg);
+  padding: var(--space-2) var(--space-2);
   text-align: left;
   background: none;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
 }
 .search-results button:active,
@@ -1421,30 +1752,30 @@ button.on {
 }
 .search-results b {
   color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .search-results small {
-  font-size: 13px;
+  font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .search-empty {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: flex-start;
-  padding: 12px 10px;
-  font-size: 14px;
+  padding: var(--space-3) var(--space-2);
+  font-size: var(--text-md);
   line-height: 1.4;
   color: var(--text-2);
 }
 .search-empty svg {
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 .search-field.has-value input::placeholder {
   color: var(--text);
@@ -1452,8 +1783,8 @@ button.on {
 .near-hint {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
 }
 
 /* Where the route begins, until you're on it: a black ring with a yellow core, under the car. */
@@ -1462,7 +1793,7 @@ button.on {
   height: 18px;
   border-radius: 50%;
   background: var(--signal);
-  border: 4px solid #000;
+  border: 4px solid var(--black);
   box-shadow: 0 0 0 2px var(--signal);
   z-index: 0;
 }
@@ -1490,13 +1821,23 @@ button.on {
 }
 .app.revealing .topbar,
 .app.revealing .maplibregl-ctrl-bottom-right,
-.app.revealing .recenter {
+.app.revealing .recenter,
+.app.reveal-held .d3.in-app {
   opacity: 0;
   pointer-events: none;
 }
 .topbar,
 .maplibregl-ctrl-bottom-right {
-  transition: opacity 0.3s;
+  transition: opacity var(--dur-base);
+}
+/* Back to a route already built: what's under the review goes at once, and the review is simply there. */
+.app.reveal-instant .sheet,
+.app.reveal-instant .topbar,
+.app.reveal-instant .maplibregl-ctrl-bottom-right {
+  transition: none;
+}
+.reveal.instant .reveal-card {
+  animation: none;
 }
 .reveal {
   position: fixed;
@@ -1510,15 +1851,15 @@ button.on {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 18px 20px calc(env(safe-area-inset-bottom) + 22px);
-  background: #0b0b0bf2;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) calc(env(safe-area-inset-bottom) + var(--space-5));
+  background: var(--shade-90);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: 0 -16px 48px #000;
-  animation: reveal-up 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both;
-  transition: transform 0.45s cubic-bezier(0.5, 0, 0.75, 0);
+  box-shadow: var(--shadow-sheet);
+  animation: reveal-up var(--dur-slow) var(--ease-out) both;
+  transition: transform var(--dur-slow) var(--ease-in);
 }
 .reveal.leaving .reveal-card {
   transform: translateY(calc(100% + 40px));
@@ -1531,34 +1872,34 @@ button.on {
 .reveal-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .reveal-head b {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
 }
 .reveal-head span {
   margin-left: auto;
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .reveal-bar {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  gap: var(--space-1);
 }
 .reveal-bar i {
   height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--signal) calc(var(--k) * 100%), var(--surface-3) 0);
+  border-radius: var(--radius-xs);
+  background: linear-gradient(90deg, var(--selected) calc(var(--k) * 100%), var(--surface-3) 0);
 }
 .reveal-step {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 48px;
-  animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  animation: reveal-step var(--dur-slow) var(--ease-out) both;
 }
 @keyframes reveal-step {
   from {
@@ -1570,33 +1911,44 @@ button.on {
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   display: grid;
   place-items: center;
-  background: var(--signal);
-  color: #000;
+  background: var(--selected);
+  color: var(--selected-ink);
 }
 .reveal-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 .reveal-text b {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-title);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .reveal-text span {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The first build says more: its detail wraps, and the ruling-out step is red like the blocks it crosses off. */
+.reveal-card.explain .reveal-step {
+  min-height: 64px;
+}
+.reveal-card.explain .reveal-text span {
+  white-space: normal;
+  line-height: 1.35;
+}
+.reveal-icon.out {
+  background: var(--red);
 }
 /* The drawn route, held for a look: the map underneath stays live for panning around it. */
 .reveal.review {
@@ -1604,155 +1956,195 @@ button.on {
 }
 .reveal.review .reveal-card {
   pointer-events: auto;
-  gap: 14px;
+  gap: var(--space-3);
+}
+.reveal-payoff {
+  margin: calc(var(--space-1) * -1) 0 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+}
+.reveal-payoff + .reveal-summary {
+  margin-top: calc(var(--space-2) * -1);
 }
 .reveal-summary {
-  margin: -4px 0 0;
+  margin: calc(var(--space-1) * -1) 0 0;
   color: var(--text-2);
-  font-size: 15px;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
 /* A row that scrolls freely sideways and runs off both edges of the card. */
-.reveal-changes {
+.wait-car {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
   display: flex;
-  flex: none;
-  gap: 8px;
-  margin: 0 -20px;
-  padding: 0 20px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-6));
+  text-align: center;
+  background: var(--bg);
+  animation: lap-fade var(--dur-base) var(--ease-out);
 }
-.reveal-changes::-webkit-scrollbar {
+.wait-car h2 {
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-headline);
+}
+.wait-car p {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--text-2);
+}
+.wait-car .wait-car-away {
+  min-height: 24px;
+  font-weight: var(--weight-strong);
+  color: var(--text);
+}
+.wait-car-radar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+}
+.wait-car-radar span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--signal);
+  color: var(--black);
+}
+.wait-car-radar i {
+  position: absolute;
+  inset: var(--space-10);
+  border-radius: 50%;
+  border: 2px solid var(--signal);
+  animation: wait-car-ping calc(var(--dur-pulse) * 2) var(--ease-out) infinite;
+}
+.wait-car-radar i + i {
+  animation-delay: var(--dur-pulse);
+}
+.wait-car-radar.arrived span {
+  background: var(--green);
+}
+.wait-car-radar.arrived i {
   display: none;
 }
-.reveal-change {
+@keyframes wait-car-ping {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wait-car-radar i {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+.wait-car-cancel {
+  position: absolute;
+  left: var(--space-6);
+  right: var(--space-6);
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
+}
+/* One scrolling row; the right edge fades so a chip cut off there reads as "more this way". The spacer
+   (::after) lets the last chip scroll clear of the fade. */
+.reveal-changes {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, var(--black) calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, var(--black) calc(100% - 56px), transparent);
+}
+.reveal-changes::after {
+  /* WebKit drops a scroll container's end padding; a spacer does the same job. */
+  content: '';
   flex: none;
+  width: 28px;
+}
+.reveal-change {
+  gap: var(--space-2);
   white-space: nowrap;
-  min-height: 36px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 13px 0 11px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0;
-  animation: reveal-step 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: reveal-step var(--dur-slow) var(--ease-out) both;
 }
 .reveal-change:nth-child(2) {
-  animation-delay: 0.04s;
+  animation-delay: calc(var(--stagger) * 1);
 }
 .reveal-change:nth-child(3) {
-  animation-delay: 0.08s;
+  animation-delay: calc(var(--stagger) * 2);
 }
 .reveal-change:nth-child(4) {
-  animation-delay: 0.12s;
+  animation-delay: calc(var(--stagger) * 3);
 }
 .reveal-change:nth-child(5) {
-  animation-delay: 0.16s;
+  animation-delay: calc(var(--stagger) * 4);
 }
 .reveal-change svg {
-  color: var(--signal);
-}
-.reveal-change:active {
-  background: var(--surface-3);
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--link);
 }
 
-/* Map | 3D: the drive's two views. */
-.view-switch {
-  display: flex;
-  flex: none;
-  padding: 3px;
-  gap: 2px;
-  border-radius: 999px;
-  background: #141414e6;
-  border: 1px solid var(--line-2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-.view-switch button {
-  min-width: 46px;
-  min-height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--text-2);
-  font: 700 13px var(--font);
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-.view-switch button[aria-checked='true'] {
-  background: var(--signal);
-  color: #000;
-}
-.view-switch.compact {
-  margin-right: 4px;
-  padding: 2px;
-  background: var(--surface-2);
-  border: 0;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
 .view-switch.compact button {
   min-width: 40px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--space-2);
 }
 
 /* Victory Lap: the drive replayed after saving a spot (src/ui/VictoryLap.tsx), in a card over the page. */
 .lap-note {
   max-width: 340px;
-  padding: 24px 20px 20px;
+  padding: var(--space-6) var(--space-5) var(--space-5);
   text-align: center;
 }
 .lap-note-check {
-  width: 48px;
-  height: 48px;
-  margin: 0 auto 14px;
+  width: var(--tap);
+  height: var(--tap);
+  margin: 0 auto var(--space-3);
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #000;
-  background: var(--signal);
+  color: var(--bg);
+  background: var(--green);
 }
 .lap-note h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--text-xl);
 }
 .lap-note .hint {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
 }
 .lap-note-facts {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 8px;
-  margin: 18px 0 16px;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-4);
   text-align: left;
 }
 .lap-note-facts div {
-  padding: 10px 12px;
-  border-radius: 14px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 .lap-note-facts dt {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .lap-note-facts dd {
-  margin: 2px 0 0;
+  margin: var(--space-0-5) 0 0;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 700;
-}
-.lap-note .primary {
-  width: 100%;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .lap-backdrop {
   position: fixed;
@@ -1760,11 +2152,11 @@ button.on {
   z-index: 60;
   display: grid;
   place-items: center;
-  padding: calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 16px);
-  background: #000000a6;
+  padding: calc(env(safe-area-inset-top) + var(--space-4)) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-4));
+  background: var(--shade-60);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  animation: lap-fade 0.25s ease-out;
+  animation: lap-fade var(--dur-base) var(--ease-out);
 }
 .lap {
   width: 100%;
@@ -1774,8 +2166,8 @@ button.on {
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--line-2);
-  box-shadow: 0 24px 60px #000c;
-  animation: lap-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.1);
+  box-shadow: var(--shadow-dialog);
+  animation: lap-pop var(--dur-slow) var(--ease-spring);
 }
 @keyframes lap-fade {
   from {
@@ -1791,25 +2183,14 @@ button.on {
 .lap-top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 18px 14px 0 20px;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) 0 var(--space-5);
 }
 .lap-top .lap-title {
   flex: 1;
 }
-.lap-mute {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--text-2);
-  background: var(--surface-2);
-  border: 0;
-}
 .lap.landed {
-  animation: lap-thump 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: lap-thump var(--dur-slow) var(--ease-spring);
 }
 @keyframes lap-thump {
   30% {
@@ -1817,17 +2198,17 @@ button.on {
   }
 }
 .lap-title {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--signal);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-headline);
+  color: var(--text);
 }
 .lap-count {
   color: var(--text-2);
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 .lap-count b {
-  color: var(--signal);
-  font-size: 22px;
+  color: var(--legal-text);
+  font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
 }
 .lap-canvas {
@@ -1837,7 +2218,7 @@ button.on {
 }
 .lap-count b {
   display: inline-block;
-  animation: lap-bump 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.4);
+  animation: lap-bump var(--dur-base) var(--ease-spring);
 }
 @keyframes lap-bump {
   from {
@@ -1852,24 +2233,24 @@ button.on {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 64px 20px 20px;
-  background: linear-gradient(#0b0b0b00, var(--surface) 52px);
+  padding: var(--space-12) var(--space-5) var(--space-5);
+  background: linear-gradient(var(--shade-0), var(--surface) 52px);
   visibility: hidden;
 }
 .lap-body.in {
   visibility: visible;
 }
 .lap-body.in > * {
-  animation: lap-rise 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  animation: lap-rise var(--dur-slow) var(--ease-spring) both;
 }
 .lap-body.in > :nth-child(2) {
-  animation-delay: 0.12s;
+  animation-delay: calc(var(--stagger) * 3);
 }
 .lap-body.in > :nth-child(3) {
-  animation-delay: 0.24s;
+  animation-delay: calc(var(--stagger) * 6);
 }
 .lap-body.in > :nth-child(4) {
-  animation-delay: 0.36s;
+  animation-delay: calc(var(--stagger) * 9);
 }
 @keyframes lap-rise {
   from {
@@ -1880,14 +2261,14 @@ button.on {
 .lap-hero {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
 }
 .lap-hero h2 {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--text-xl);
 }
 .lap-hero .hint {
-  margin: 2px 0 0;
+  margin: var(--space-0-5) 0 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1917,11 +2298,11 @@ button.on {
   stroke: var(--surface-3);
 }
 .lap-ring {
-  stroke: var(--signal);
+  stroke: var(--legal-text);
   stroke-linecap: round;
 }
 .lap-score b {
-  font-size: 22px;
+  font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
 }
 .lap-facts {
@@ -1929,67 +2310,1352 @@ button.on {
   grid-auto-flow: column;
   grid-template-columns: 1.45fr;
   grid-auto-columns: 1fr;
-  gap: 8px;
-  margin: 16px 0 12px;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
 }
 .lap-facts div {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: 14px;
+  gap: var(--space-0-5);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 .lap-facts b {
-  font-size: 15px;
+  font-size: var(--text-md);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .lap-facts span {
   color: var(--text-2);
-  font-size: 12px;
-}
-.lap-streak {
-  margin: 0 0 12px;
-  color: var(--signal);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--text-xs);
 }
 .lap-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
-.lap-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  flex: none;
+.lap-actions svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
-.lap-actions .primary {
+.lap-actions .lap-done {
   flex: 1;
 }
-.lap-actions .lap-share.wide {
-  width: auto;
+.lap-actions .lap-share.btn-secondary {
   flex: 0 1 auto;
-  padding: 0 14px;
-  gap: 8px;
+  gap: var(--space-2);
   white-space: nowrap;
 }
+/* While the video is made, the button fills left to right. */
 .lap-actions .lap-share.making {
-  background: linear-gradient(90deg, #fccc0a33 var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
-}
-.lap-actions .lap-share.ready {
-  background: var(--signal);
-  border-color: var(--signal);
-  color: #000;
-  font-weight: 700;
-  animation: lap-bump 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.4);
+  background: linear-gradient(90deg, var(--line-2) var(--k, 0%), transparent var(--k, 0%)), var(--surface-2);
 }
 
 /* Dev-only ?film: the 3D drive full screen, for the landing page's clips. */
 .app.film3d .sheet {
   display: none;
+}
+
+/* AskScreen (Ask.tsx): a full-screen ask. The icon fills the top, words and buttons sit at the bottom. */
+.ask-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  overflow-y: auto;
+  background: var(--bg);
+  animation: lap-fade var(--dur-base) var(--ease-out);
+}
+.ask-screen-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 440px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + var(--space-4)) var(--page-x) calc(env(safe-area-inset-bottom) + var(--space-6));
+}
+/* Welcome's map art, fading into the page, with the ask's icon on it. */
+.ask-visual {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 120px;
+  margin: 0 calc(var(--page-x) * -1);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ask-visual img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+  -webkit-mask-image: radial-gradient(closest-side, var(--black) 40%, transparent);
+  mask-image: radial-gradient(closest-side, var(--black) 40%, transparent);
+}
+.ask-visual .ask-icon {
+  position: relative;
+  background: var(--surface-3);
+  box-shadow: 0 0 0 6px var(--bg);
+}
+.ask-visual .ask-icon.go {
+  color: var(--text);
+}
+.ask-screen-card h1 {
+  font-size: var(--text-2xl);
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-title);
+  margin: 0;
+}
+.ask-screen-card p {
+  margin: 0;
+  color: var(--text-2);
+  line-height: var(--leading-body);
+}
+.ask-screen-card p b {
+  color: var(--text);
+}
+.ask-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.ask-actions > .btn-primary,
+.ask-actions > .btn-secondary,
+.ask-actions > .calendar-buttons {
+  align-self: stretch;
+}
+.ask-foot {
+  text-align: center;
+}
+.install-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  line-height: 1.35;
+}
+.install-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--info);
+}
+.install-icon.app {
+  background: none;
+}
+.install-icon.app .logo {
+  width: 44px;
+  height: 44px;
+}
+.inline-icon {
+  vertical-align: -3px;
+}
+
+/* Reminder channels: push, calendar, and what to do when neither is on. */
+.channels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.channels h3 {
+  margin: 0;
+}
+/* A disclosure (<details class="install-more">): the summary is a full-height row with a chevron that turns. */
+.install-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+.install-more summary::-webkit-details-marker {
+  display: none;
+}
+.install-more summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.install-more[open] summary::after {
+  transform: rotate(225deg) translateY(-2px);
+}
+.install-more[open] summary {
+  margin-bottom: var(--space-2);
+}
+.saved-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.saved-head h2 {
+  margin: 0;
+}
+.saved-check {
+  color: var(--green);
+  flex: none;
+}
+.calendar-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.calendar-pick a,
+.calendar-pick button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+}
+.calendar-pick a:active,
+.calendar-pick button:active {
+  background: var(--white);
+  color: var(--black);
+}
+
+/* Location ask: the in-product moment before the system prompt. */
+.ask-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: var(--space-4) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-3));
+  background: var(--shade-60);
+  animation: lap-fade var(--dur-base) var(--ease-out);
+}
+.ask-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-dialog);
+}
+.ask-card h2 {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xl);
+}
+.ask-card p {
+  margin: 0;
+}
+.ask-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--go) 18%, transparent);
+  color: var(--go);
+}
+.ask-visual .ask-icon {
+  width: 88px;
+  height: 88px;
+}
+.ask-icon.good {
+  background: var(--legal-tint);
+  color: var(--legal-text);
+}
+.ask-icon.off {
+  background: color-mix(in srgb, var(--text-2) 18%, transparent);
+  color: var(--text-2);
+}
+.ask-card .ask-actions {
+  margin-top: var(--space-1);
+}
+
+/* Toast: a confirmation that goes away by itself (Toast.tsx). Sits under the top bar, clear of the sheet. */
+.toast-host {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 12px;
+  right: 12px;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 420px;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--surface-3);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-dialog);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  line-height: 1.3;
+  text-align: left;
+  animation: toast-in var(--dur-base) var(--ease-out);
+}
+.toast.leaving {
+  animation: toast-out var(--dur-base) var(--ease-in) forwards;
+}
+.toast-text {
+  flex: 1;
+  min-width: 0;
+}
+.toast-text .sep {
+  color: var(--text-3);
+  margin: 0 var(--space-0-5);
+}
+.toast-text .good {
+  color: var(--green);
+}
+.toast-text .warn {
+  color: var(--warning);
+}
+.toast-text .nowrap {
+  white-space: nowrap;
+}
+.toast-go {
+  flex: none;
+  color: var(--text-2);
+}
+/* Over a page with the tab bar (Home, Stats, You), the toast sits just above the bar: at the top it would cover the
+   parked card's move time, the thing to read right after Save spot. */
+body:has(.tabbar) .toast-host {
+  top: auto;
+  bottom: calc(60px + max(env(safe-area-inset-bottom), 6px) + 12px);
+}
+body:has(.tabbar) .toast {
+  animation-name: toast-in-up;
+}
+body:has(.tabbar) .toast.leaving {
+  animation-name: toast-out-down;
+}
+@keyframes toast-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes toast-out-down {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast.leaving {
+    animation-duration: 0.01s; /* ds-allow: reduced motion, all but instant */
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Reminders panel. Section titles are sentence case, at reading size (no small uppercase labels). */
+.section-title {
+  margin: var(--space-1) 0 calc(var(--space-1) * -1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  color: var(--text);
+}
+
+.toggle.row-link {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  letter-spacing: normal;
+}
+.toggle.row-link.danger {
+  color: var(--sweep-text);
+}
+.toggle.row-link svg {
+  flex: none;
+  color: var(--text-2);
+}
+
+/* Privacy note (PrivacyNote.tsx): three cards that open for details, then the device ID. */
+.privacy-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.privacy-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: border-color var(--dur-base) ease;
+}
+.privacy-card.open {
+  border-color: var(--line-2);
+}
+.privacy-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+  font-weight: var(--weight-body);
+}
+.privacy-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text);
+}
+.privacy-card.open .privacy-icon {
+  background: var(--selected);
+  color: var(--curb-black);
+}
+.privacy-card-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.privacy-card-text b {
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+}
+.privacy-card-text small {
+  color: var(--text-2);
+  font-size: var(--text-md);
+  line-height: 1.35;
+}
+.privacy-chevron {
+  flex: none;
+  color: var(--text-2);
+  transition: transform var(--dur-base) ease;
+}
+.privacy-card.open .privacy-chevron {
+  transform: rotate(180deg);
+}
+.privacy-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 var(--space-3);
+  padding: var(--space-3) 0 var(--space-4) var(--space-12);
+  list-style: none;
+  border-top: 1px solid var(--line);
+  animation: privacy-open var(--dur-base) ease;
+}
+.privacy-details li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.privacy-details b {
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+@keyframes privacy-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .privacy-details {
+    animation: none;
+  }
+  .privacy-chevron {
+    transition: none;
+  }
+}
+.privacy-id {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--line-2);
+}
+.privacy-id-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.privacy-id-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.privacy-id-text b {
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+.privacy-id code {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-title);
+  color: var(--text-2);
+  word-break: break-all;
+}
+.privacy-id button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.privacy-id p {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.privacy-id a {
+  color: var(--text);
+}
+.sheet .privacy-updated,
+.tab-page .privacy-updated {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+/* Home: a page of its own over the map. Parked, it leads with how long the car is good for; not parked, it asks. */
+.home-page {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: calc(env(safe-area-inset-top) + var(--space-12)) var(--space-5) calc(var(--tabbar-h, env(safe-area-inset-bottom)) + var(--space-3));
+  background: var(--bg);
+  overflow-y: auto;
+}
+
+/* Taller than the screen, a page scrolls: its cards keep their height instead of squeezing under the tab bar. */
+.home-page > *,
+.tab-page > * {
+  flex-shrink: 0;
+}
+
+/* Stats and You: full pages under the wordmark, like Home, scrolling above the tab bar. */
+.tab-page {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: calc(env(safe-area-inset-top) + var(--space-12)) var(--space-5) calc(var(--tabbar-h, env(safe-area-inset-bottom)) + var(--space-5));
+  background: var(--bg);
+  overflow-y: auto;
+}
+.page-title {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.05;
+}
+.tab-page h3 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+}
+
+/*
+ * The tab bar: part of the app frame, solid black like the pages, with a short fade above it instead of a rule so
+ * scrolling content dims as it reaches the bar. The current tab is white and drawn heavier; the others recede to gray.
+ */
+.app.with-tabs {
+  --tabbar-h: calc(60px + max(env(safe-area-inset-bottom), 6px));
+}
+.tabbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: var(--space-1) var(--space-3) max(env(safe-area-inset-bottom), var(--space-1));
+  background: var(--bg);
+}
+.tabbar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 24px;
+  background: linear-gradient(var(--shade-0), var(--bg));
+  pointer-events: none;
+}
+.tabbar button {
+  min-height: var(--tap-lg);
+  padding: 0;
+  border: 0;
+  background: none;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0;
+  transition: color var(--dur-fast) ease;
+}
+.tabbar button[aria-current='page'] {
+  color: var(--link);
+}
+.tabbar button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+.home-page h2 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.1;
+}
+.home-title {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.05;
+}
+/* Not parked: the Welcome map fades into the page, so Home isn't a blank screen, and two lines say what each button does. */
+.home-cover {
+  position: relative;
+  height: 150px;
+  margin: calc(calc(var(--space-3) * -1) - var(--space-2)) calc(var(--space-5) * -1) calc(var(--space-10) * -1);
+  overflow: hidden;
+}
+.home-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.8;
+}
+.home-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--shade-0) 20%, var(--bg) 100%);
+}
+.home-cover + .home-title {
+  position: relative;
+}
+.home-how {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.home-how li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  color: var(--text-2);
+  font-size: var(--text-base);
+  line-height: 1.35;
+}
+.home-how b {
+  color: var(--text);
+}
+.home-how .fr-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+}
+.home-sub {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+.home-grow {
+  flex: 1;
+  min-height: 8px;
+}
+.home-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.home-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: calc(var(--space-1) * -1);
+}
+.home-foot .lap-teaser {
+  align-self: auto;
+}
+
+/* The move time: a label, the time big, and one line of why. */
+.move-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.move-label {
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  color: var(--text-2);
+}
+.move-big {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  white-space: nowrap;
+  font-size: var(--text-display);
+  font-weight: var(--weight-headline);
+  letter-spacing: var(--tracking-title);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.move-big small {
+  font-size: var(--text-xl);
+  color: var(--text-2);
+}
+.move-hero p {
+  margin: var(--space-0-5) 0 0;
+  color: var(--text-2);
+  font-size: var(--text-base);
+}
+/* A duration with its units: "1d 2h", the units in the same size. */
+.duration > span + span {
+  margin-left: 0.3em;
+}
+.move-hero p small {
+  font-size: inherit;
+}
+.move-why {
+  color: var(--green);
+  font-weight: var(--weight-strong);
+}
+/* Due and late tint the card and color the time; the yellow Find a spot under it is the one bright thing. */
+.move-hero.due {
+  background: var(--warning-tint);
+}
+.move-hero.due .move-big {
+  color: var(--warning-text);
+}
+.move-hero.late {
+  background: var(--danger-tint);
+}
+.move-hero.late .move-big {
+  color: var(--sweep-text);
+}
+/* No rules on file: no move time to count down, so the number reads as unknown, not as a stay. */
+.move-hero.unknown .move-big {
+  color: var(--text-2);
+}
+
+/* Reminders on Home: one line that says whether they'll come, and opens Reminders. */
+.home-line {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  border-color: var(--line);
+}
+.home-line-icon {
+  display: grid;
+  color: var(--text);
+}
+.home-line.off .home-line-icon {
+  color: var(--warning);
+}
+.home-line-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.home-line-text b {
+  font-size: var(--text-base);
+}
+.home-line-text span {
+  font-size: var(--text-md);
+  font-weight: var(--weight-body);
+  color: var(--text-2);
+}
+.home-line > svg {
+  color: var(--text-3);
+}
+/* Turn on: reads as a secondary button, so Find a spot stays the only white one. */
+.home-line-pill {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-2);
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+/* The car: a small map of the block, the street and the next sweep (tap for the full map), then what to do about it. */
+.spot-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.spot-card-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.spot-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+}
+.spot-card-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+.spot-card-more .btn {
+  white-space: nowrap;
+}
+.spot-map {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 136px;
+  background: var(--bg);
+}
+/* A short phone keeps Find a spot above the tab bar. */
+@media (max-height: 700px) {
+  .spot-map {
+    height: 120px;
+  }
+}
+.spot-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  font-size: var(--text-md);
+  font-weight: var(--weight-body);
+  color: var(--text-2);
+}
+.spot-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+.spot-card-title b {
+  font-size: var(--text-base);
+}
+.spot-card-title .score-badge {
+  margin-left: var(--space-2);
+}
+.spot-card-main > svg.lucide {
+  margin-right: var(--space-4);
+  color: var(--text-3);
+}
+
+/* This looks wrong: the in-app report form. */
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.report-note {
+  width: 100%;
+  padding: var(--space-3) var(--space-3);
+  font: inherit;
+  font-size: var(--text-base);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  resize: none;
+}
+
+/* Matt's Note tool (NoteTool.tsx): his phone only. Small, and never covers the screen being noted. */
+.note-edge {
+  position: fixed;
+  left: 0;
+  top: 42%;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-2);
+  border-left: none;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+  overflow: hidden;
+}
+.note-edge button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 0;
+  height: var(--tap);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--signal);
+}
+.note-edge button + button {
+  border-top: 1px solid var(--line-2);
+}
+.note-bar {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  z-index: 90;
+  margin-bottom: calc(env(safe-area-inset-bottom) + var(--space-2));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--signal);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow-float);
+}
+.note-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.note-row.actions {
+  justify-content: space-between;
+}
+.note-thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.note-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.note-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--line-2);
+  border-top-color: var(--signal);
+  animation: note-spin var(--dur-spin) linear infinite;
+}
+@keyframes note-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.note-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 96px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--text-base);
+  line-height: 1.3;
+  field-sizing: content;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  resize: none;
+}
+.note-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text);
+}
+.note-icon.live {
+  background: var(--red);
+  color: var(--black);
+  animation: note-pulse var(--dur-pulse) ease-in-out infinite;
+}
+@keyframes note-pulse {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--red) 30%, transparent);
+  }
+}
+.note-icon i {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  font-style: normal;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  line-height: 16px;
+  background: var(--signal);
+  color: var(--black);
+}
+.note-cancel,
+.note-send {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+.note-cancel {
+  background: transparent;
+  color: var(--text-2);
+}
+.note-send {
+  background: var(--go);
+  color: var(--go-ink);
+}
+.note-send:disabled {
+  opacity: 0.4;
+}
+.note-failed {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--red);
+}
+
+/* Save spot: the sign reminder, with Not here? to pick the block again. */
+.park-check {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.park-check .hint {
+  margin: 0;
+}
+
+/* Send feedback (FeedbackSheet.tsx): the screenshot picked from Photos, shown small before sending. */
+.feedback-shot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.feedback-shot img {
+  width: var(--tap-lg);
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+}
+
+/* The feedback sheet opens over the You page's own sheet: only the dimming fades in, so the card is never see-through. */
+.ask-backdrop.feedback-backdrop {
+  animation: feedback-dim var(--dur-base) var(--ease-out);
+}
+.feedback-backdrop .ask-card {
+  animation: feedback-up var(--dur-base) var(--ease-out);
+}
+@keyframes feedback-dim {
+  from {
+    background: transparent;
+  }
+}
+@keyframes feedback-up {
+  from {
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-backdrop.feedback-backdrop,
+  .feedback-backdrop .ask-card {
+    animation: none;
+  }
+}
+/* The saved sign photo, full screen over everything. */
+.sign-photo {
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--shade-90);
+  padding: calc(env(safe-area-inset-top) + var(--space-12)) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-4));
+}
+.sign-photo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+.sign-photo .hint {
+  color: var(--white);
+}
+.sign-photo-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--space-2));
+  right: var(--space-2);
+  color: var(--white);
+}
+
+/* You → Account: the sign-out and delete confirms sit in place of the rows. */
+.account-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.account-confirm h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.account-confirm p {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* Sign-in code: one real input stretched over six drawn boxes (CodeBoxes.tsx). */
+.code-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  color: var(--text-2);
+}
+.code-boxes {
+  position: relative;
+  display: block;
+}
+.code-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: var(--text-base); /* under 16px, iPhone zooms the page on focus */
+  outline: none;
+  z-index: 1;
+  -webkit-text-fill-color: transparent;
+}
+.code-input::selection {
+  background: transparent;
+}
+.code-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.code-box {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 56px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--surface-2);
+  /* 3:1 or more against the card, so empty boxes read as fields. */
+  border: 1.5px solid var(--text-3);
+  border-radius: var(--radius-sm);
+}
+.code-box.filled {
+  border-color: var(--text-2);
+}
+.code-box.active {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.code-box.active:not(.filled)::after {
+  content: '';
+  width: 2px;
+  height: 28px;
+  background: var(--focus);
+  animation: code-caret var(--dur-pulse) steps(1) infinite;
+}
+@keyframes code-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-box.active:not(.filled)::after {
+    animation: none;
+  }
+}
+.code-field.invalid .code-box {
+  border-color: var(--red);
+}
+.code-field.invalid .code-box.active {
+  box-shadow: 0 0 0 2px var(--red);
+}
+.code-input:disabled + .code-row {
+  opacity: 0.6;
+}
+
+/* iPhone install steps with a spot saved in the browser, signed out: Sign in first sits in the note (DODGER-219). */
+.carry-over {
+  margin-bottom: var(--space-2);
+}
+
+
+/* Best time to move: a line inside the move time's card, under a hairline. */
+.move-best {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.move-best > svg {
+  flex: none;
+  color: var(--text);
+  margin-top: var(--space-0-5);
+}
+.move-best > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.move-best b {
+  font-size: var(--text-base);
+}
+.move-best span span {
+  font-size: var(--text-md);
+  color: var(--text-2);
+}
+
+/* Trip mode: the day you leave and the day you're back, side by side. */
+.trip-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.trip-dates .field,
+.trip-dates .field input {
+  min-width: 0;
 }

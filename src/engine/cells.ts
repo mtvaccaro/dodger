@@ -26,6 +26,7 @@ export const MARK_AREAS = false
 export function gridFor(ds: Dataset): Grid {
   const bearings: number[] = []
   for (const s of ds.segments) {
+    if (!s) continue
     if (!/Avenue|Park West/.test(s.name) || /Flatbush/.test(s.name)) continue
     const a = ds.nodes[s.nodes[0]]
     const b = ds.nodes[s.nodes[s.nodes.length - 1]]
@@ -37,7 +38,9 @@ export function gridFor(ds: Dataset): Grid {
   const angleDeg = bearings.length ? bearings[bearings.length >> 1] : 0
   let minLng = Infinity
   let minLat = Infinity
-  for (const [x, y] of ds.nodes) {
+  for (const p of ds.nodes) {
+    if (!p) continue
+    const [x, y] = p
     minLng = Math.min(minLng, x)
     minLat = Math.min(minLat, y)
   }

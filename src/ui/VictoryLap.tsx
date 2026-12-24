@@ -1,41 +1,66 @@
 import { Check, RotateCcw, Share, Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Button } from './Button.tsx'
 import { createPortal } from 'react-dom'
-import { cleanStreak, earnsVictoryLap, type Lap } from '../engine/lap.ts'
+import { earnsVictoryLap, type Lap } from '../engine/lap.ts'
 import type { Dataset } from '../engine/types.ts'
 import type { ParkedCar } from '../store/parking.ts'
-import { fmtWhen, fmtWhenShort } from './format.ts'
+import { track } from './analytics.ts'
+import { fmtWhen, fmtWhenShort, shortStreet as short } from './format.ts'
 import { headline, lapScene, SCORE_DELAY, SCORE_MS, scoreAt, scoreEvents, type SoundEvent } from './lapScene.ts'
 import { lapAudio, lapSoundOn, scheduleLap, setLapSoundOn, unlockLapSound } from './lapSound.ts'
-import { canRecordLap, lapStill, recordLapVideo } from './lapVideo.ts'
+import { makeLapVideo } from './lapVideo.ts'
 
 /**
  * The Victory Lap: right after saving a spot from a drive, a card over the page replays the drive on a small map
  * (drawn by lapScene.ts), then the score counts up with how long the car is good for, the search time and the walk.
  *
- * While you read the card, a private video of it is recorded in the background (lapVideo.ts), so Share can hand it
+ * From the moment the car lands, a private video of it is made in the background (lapVideo.ts), so Share can hand it
  * straight to the share sheet. A search of 25 minutes or more gets no lap at all, just a plain note (ParkedNote).
  *
  * 5–8 s; a tap skips to the end, Done or a tap outside closes it; reduced motion skips straight to the end.
  */
 
-type Props = { lap: Lap; car: ParkedCar; ds: Dataset | null; history: { ticket: boolean }[]; onDone: () => void }
+type Props = { lap: Lap; car: ParkedCar; ds: Dataset | null; onDone: () => void }
 
-/** "Carroll Street" → "Carroll St", to keep the place on one line. */
-const short = (s: string) =>
-  s
-    .replace(/\bStreet\b/g, 'St')
-    .replace(/\bAvenue\b/g, 'Ave')
-    .replace(/\bPlace\b/g, 'Pl')
-    .replace(/\bRoad\b/g, 'Rd')
+const LAP_COUNT = 'dodger.lapCount'
+/** How many laps or notes this device has shown, this one included, for `lap_index`. */
+function nextLapIndex(): number {
+  try {
+    const n = (Number(localStorage.getItem(LAP_COUNT)) || 0) + 1
+    localStorage.setItem(LAP_COUNT, String(n))
+    return n
+  } catch {
+    return 0
+  }
+}
 
 type Video = { k: number; file: File | null; failed: boolean }
 
-export function VictoryLap(props: Props) {
-  return earnsVictoryLap(props.car.searchMinutes) ? (
-    <LapCard {...props} />
+export function VictoryLap({ onDone, ...props }: Props) {
+  const kind = earnsVictoryLap(props.car.searchMinutes) ? 'lap' : 'note'
+  const opened = useRef(0)
+  const skipped = useRef(false)
+  useEffect(() => {
+    // Once per card, StrictMode's second run included.
+    if (opened.current) return
+    opened.current = performance.now()
+    const autoplay =
+      kind === 'lap' && props.lap.line.length >= 2 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    track('lap_shown', { kind, lap_index: nextLapIndex(), autoplay })
+  }, [kind, props.lap])
+  const close = useCallback(() => {
+    track('lap_closed', {
+      kind,
+      seconds_open: Math.round((performance.now() - opened.current) / 1000),
+      skipped: skipped.current,
+    })
+    onDone()
+  }, [kind, onDone])
+  return kind === 'lap' ? (
+    <LapCard {...props} onDone={close} onSkip={() => (skipped.current = true)} />
   ) : (
-    <ParkedNote car={props.car} onDone={props.onDone} />
+    <ParkedNote car={props.car} onDone={close} />
   )
 }
 
@@ -52,45 +77,51 @@ function ParkedNote({ car, onDone }: { car: ParkedCar; onDone: () => void }) {
         <div className="lap-note-check" aria-hidden>
           <Check size={22} strokeWidth={3} />
         </div>
-        <h2>You're parked.</h2>
+        <h2>You’re parked</h2>
         <p className="hint">{car.place.split(', ')[0]}</p>
         <dl className="lap-note-facts">
           <div>
             <dt>Good until</dt>
-            <dd>{car.deadline ? fmtWhen(car.deadline) : '45+ days'}</dd>
+            <dd>{car.deadline ? fmtWhen(car.deadline) : car.noSweep ? 'No sweeping' : '45+ days'}</dd>
           </div>
           <div>
             <dt>Walk home</dt>
             <dd>{Math.max(1, Math.round(car.walkMinutes))} min</dd>
           </div>
         </dl>
-        <button className="primary" onClick={onDone}>
+        <Button variant="primary" size="lg" block onClick={onDone}>
           Done
-        </button>
+        </Button>
       </div>
     </div>,
     document.body,
   )
 }
 
-function LapCard({ lap, car, ds, history, onDone }: Props) {
+function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [phase, setPhase] = useState<'drive' | 'done' | 'still'>('drive')
+  // Nothing to replay (parked right where the drive began): start on the result instead of waiting for a drive that
+  // never lands.
+  const empty = lap.line.length < 2
+  const [phase, setPhase] = useState<'drive' | 'done' | 'still'>(empty ? 'still' : 'drive')
   const [blocks, setBlocks] = useState(0)
   const [run, setRun] = useState(0)
-  const [shown, setShown] = useState(0)
+  const [shown, setShown] = useState(() => (empty ? (car.score ?? 0) : 0))
   const [sound, setSound] = useState(lapSoundOn)
   const [video, setVideo] = useState<Video | null>(null)
   const [wantShare, setWantShare] = useState(false)
   const skip = useRef(() => {})
   const silence = useRef(() => {})
-  const streak = cleanStreak(history)
+  const onSkipRef = useRef(onSkip)
+  useEffect(() => {
+    onSkipRef.current = onSkip
+  }, [onSkip])
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const target = car.score ?? 0
 
   useEffect(() => {
     const c = canvas.current
-    if (!c || lap.line.length < 2) return
+    if (!c || empty) return
     const dpr = Math.min(devicePixelRatio, 2)
     const W = c.clientWidth
     const H = c.clientHeight
@@ -121,6 +152,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
     skip.current = () => {
       const t = performance.now() - start
       if (t >= scene.landAt) return
+      onSkipRef.current()
       start = performance.now() - scene.landAt
       playFrom(scene.landAt)
     }
@@ -152,20 +184,17 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
       cancelAnimationFrame(raf)
       silence.current()
     }
-  }, [lap, ds, reduce, run, target])
+  }, [lap, ds, reduce, run, target, empty])
 
-  // Once the card has settled, record the shareable video in the background, so Share is ready when you are.
-  const recording = useRef(false)
+  // Once the car lands, make the shareable video in the background, so Share is ready by the time you've read the card.
+  // It keeps going as the card settles or replays, and stops only when the card closes.
+  const recording = useRef<AbortController | null>(null)
+  useEffect(() => () => recording.current?.abort(), [])
   useEffect(() => {
-    if (phase !== 'still' || recording.current) return
-    recording.current = true
-    if (!canRecordLap()) {
-      void lapStill(lap, ds, car).then((file) => setVideo({ k: 1, file, failed: !file }))
-      return
-    }
-    const abort = new AbortController()
+    if (phase === 'drive' || recording.current) return
+    const abort = (recording.current = new AbortController())
     let lastK = 0
-    recordLapVideo(lap, ds, car, {
+    makeLapVideo(lap, ds, car, {
       signal: abort.signal,
       onProgress: (k) => {
         if (k - lastK < 0.02) return
@@ -173,10 +202,8 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
         setVideo((v) => ({ file: null, failed: false, ...v, k }))
       },
     })
-      .then((file) => file ?? (abort.signal.aborted ? null : lapStill(lap, ds, car)))
       .then((file) => !abort.signal.aborted && setVideo({ k: 1, file, failed: !file }))
-      .catch(() => setVideo({ k: 1, file: null, failed: true }))
-    return () => abort.abort()
+      .catch(() => !abort.signal.aborted && setVideo({ k: 1, file: null, failed: true }))
   }, [phase, lap, ds, car])
 
   const done = phase !== 'drive'
@@ -199,6 +226,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
     const when = car.deadline ? ` Good until ${fmtWhen(car.deadline)}.` : ''
     const took = car.searchMinutes ? ` in ${car.searchMinutes} min` : ''
     const text = `Parked${took} with Dodger.${when} ${location.origin}/`
+    track('lap_shared', { format: file.type.startsWith('video') ? 'video' : 'still' })
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text }).catch(() => {})
     else {
       const a = document.createElement('a')
@@ -209,7 +237,7 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
   }
 
   const [street, ...rest] = car.place.split(', ')
-  const place = `${short(street)}${rest.length ? ` · ${short(rest.join(', ').replace(/ \((left|right) curb\)$/, ''))}` : ''}`
+  const place = `${short(street)}${rest.length ? ` · ${short(rest.join(', ').replace(/ \((left|right) (curb|side)\)$/, ''))}` : ''}`
   const RING = 2 * Math.PI * 30
   const ready = !!video?.file
   const making = wantShare && !ready && !video?.failed
@@ -234,8 +262,8 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
           <span className="lap-count">
             <b key={blocks}>{blocks}</b> {blocks === 1 ? 'block' : 'blocks'}
           </span>
-          <button
-            className="lap-mute"
+          <Button
+            variant="icon"
             aria-label={sound ? 'Mute' : 'Unmute'}
             onClick={(e) => {
               e.stopPropagation()
@@ -245,8 +273,8 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
               else unlockLapSound()
             }}
           >
-            {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
-          </button>
+            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </Button>
         </div>
         <canvas ref={canvas} className="lap-canvas" />
         <div className={`lap-body ${done ? 'in' : ''}`} aria-hidden={!done}>
@@ -295,27 +323,34 @@ function LapCard({ lap, car, ds, history, onDone }: Props) {
               <span>walk home</span>
             </div>
           </div>
-          {streak >= 2 && <p className="lap-streak">{streak} moves in a row with no ticket</p>}
           <div className="lap-actions">
-            <button onClick={() => setRun((n) => n + 1)} aria-label="Replay">
-              <RotateCcw size={18} />
-            </button>
-            <button
-              className={`lap-share ${wantShare ? 'wide' : ''} ${wantShare && ready ? 'ready' : ''} ${making ? 'making' : ''}`}
+            <Button
+              variant="square"
+              onClick={() => {
+                track('lap_replayed', { surface: 'lap' })
+                setRun((n) => n + 1)
+              }}
+              aria-label="Replay"
+            >
+              <RotateCcw aria-hidden />
+            </Button>
+            <Button
+              variant={wantShare ? 'secondary' : 'square'}
+              className={`lap-share${making ? ' making' : ''}`}
               onClick={share}
               aria-label="Share"
               style={making ? ({ '--k': `${Math.round((video?.k ?? 0) * 100)}%` } as CSSProperties) : undefined}
             >
-              <Share size={18} />
+              <Share aria-hidden />
               {making && <span>Making video…</span>}
               {wantShare && ready && (
                 <span>{video?.file?.type.startsWith('video') ? 'Share video' : 'Share image'}</span>
               )}
               {wantShare && video?.failed && <span>Couldn't make it</span>}
-            </button>
-            <button className="primary" onClick={onDone}>
+            </Button>
+            <Button variant="primary" className="lap-done" onClick={onDone}>
               Done
-            </button>
+            </Button>
           </div>
         </div>
       </div>

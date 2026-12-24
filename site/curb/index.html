@@ -3,43 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Curb · Dodger</title>
-<meta name="description" content="Maps and data stories about how New York's streets, curbs and transit actually work, from the city's own records.">
+<title>The Curb: New York streets and parking, from city data · Dodger</title>
+<meta name="description" content="Maps and data stories on how New York's streets, parking and transit work, from the city's own records.">
+<link rel="canonical" href="https://dodger.nyc/curb/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dodger">
+<meta property="og:url" content="https://dodger.nyc/curb/">
+<meta property="og:title" content="The Curb: New York streets and parking, from city data">
+<meta property="og:description" content="Maps and data stories on how New York's streets, parking and transit work, from the city's own records.">
+<meta property="og:image" content="https://dodger.nyc/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Dodger logo on yellow, with the line &quot;Alternate side parking, handled.&quot;">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#080d12">
+<meta name="apple-mobile-web-app-title" content="Dodger">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/curb/curb.css">
 <style>
-.art path{fill:none;stroke-linecap:round;stroke-width:2.6;stroke:#2e2e2e}
+.art path{fill:none;stroke-linecap:round;stroke-width:2.6;stroke:var(--street)}
 .art path.on{stroke:var(--accent)}
-.live{border-bottom:1px solid var(--border-subtle);background:linear-gradient(180deg,#0a0a0a,#000)}
+.live{border-bottom:1px solid var(--border-subtle);background:linear-gradient(180deg,var(--bg-surface),var(--bg-base))}
 .live-in{max-width:var(--wide);margin:0 auto;padding:0 max(5vw,16px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .live-cell{padding:22px 20px 20px;border-left:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:4px}
 .live-cell:first-child{border-left:0;padding-left:0}
 .live .lbl{margin:0;display:flex;align-items:center;gap:8px;font:600 13px var(--font-sans);color:var(--text-tertiary)}
-.live b{font-size:clamp(26px,2.6vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
-.live .live-id b{color:#fff}
+.live b{font-size:clamp(26px,2.6vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.05;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.live .live-id b{color:var(--text-primary)}
 .live b small{font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text-body)}
 .live-cell>span:last-child{font-size:13.5px;color:var(--text-body);line-height:1.4}
-.dot{width:8px;height:8px;border-radius:50%;background:#ff4d3d;box-shadow:0 0 0 0 rgba(255,77,61,.6);animation:live-pulse 2s infinite}
-@keyframes live-pulse{70%{box-shadow:0 0 0 8px rgba(255,77,61,0)}100%{box-shadow:0 0 0 0 rgba(255,77,61,0)}}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--sweep);box-shadow:0 0 0 0 rgba(236,99,89,.6);animation:live-pulse 2s infinite}
+@keyframes live-pulse{70%{box-shadow:0 0 0 8px rgba(236,99,89,0)}100%{box-shadow:0 0 0 0 rgba(236,99,89,0)}}
 @media(max-width:860px){.live-in{grid-template-columns:repeat(2,minmax(0,1fr))}.live-cell{padding:18px 16px}.live-cell:nth-child(odd){border-left:0;padding-left:0}.live-cell:nth-child(n+3){border-top:1px solid var(--border-subtle)}}
 @media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.art .land{fill:#1b2129;stroke:#2c333c;stroke-width:1;vector-effect:non-scaling-stroke}
+.art .dot{fill:none;stroke:var(--accent);stroke-linecap:round;vector-effect:non-scaling-stroke}
 .art .ph{font:600 14px var(--font-sans);color:var(--text-tertiary)}
 </style>
+<script src="/mp.js"></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="dodger-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#fccc0a"/><circle cx="11" cy="11.5" r="3" fill="#000"/><path d="M10 25.5c0-6 12-5.5 12-13.5V8" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round"/><path d="M17.5 12l4.5-4.5 4.5 4.5" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
 
 <nav class="nav"><div class="in">
-  <a class="mark" href="/"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#dodger-mark"/></svg>Dodger<span class="pub">The Curb</span></a>
+  <a class="mark" href="/"><img class="wm" src="/wordmark.svg" alt="Dodger"><span class="pub">The Curb</span></a>
   <a class="btn" href="/app/">Try Dodger</a>
 </div></nav>
 
 <section class="live" aria-labelledby="live-h">
   <div class="live-in">
     <div class="live-cell live-id">
-      <h2 class="lbl" id="live-h"><span class="dot" aria-hidden="true"></span>Live · Park Slope</h2>
+      <h2 class="lbl" id="live-h"><span class="dot" aria-hidden="true"></span>Live · Brooklyn</h2>
       <b id="lvClock">&nbsp;</b>
       <span>New York time</span>
     </div>
@@ -63,22 +82,29 @@
 
 <header class="hub-head">
   <h1>How the city's streets really work.</h1>
-  <p>Maps and data stories about curbs, sweepers, buses and bikes, built from New York City's own records.</p>
+  <p>Maps and data stories about parking, sweepers, buses and bikes, built from New York City's own records.</p>
 </header>
 
 <main class="hub-list">
-  <a class="hub-card featured" href="/curb/sweep-clock/">
+  <a class="hub-card featured" href="/curb/speed-cameras/">
+    <div class="art" id="art2" aria-hidden="true"></div>
+    <div class="txt">
+      <h2>The speed camera site that wrote a ticket every 8 minutes</h2>
+      <p>We traced 1.67 million school zone speed camera tickets to 2,169 suspected camera sites. A tenth of the sites wrote half the tickets.</p>
+    </div>
+  </a>
+  <a class="hub-card" href="/curb/sweep-clock/">
     <div class="art" id="art1" aria-hidden="true"></div>
     <div class="txt">
       <h2>Following the broom</h2>
-      <p>Every week, the city's street sweepers work through Park Slope one curb at a time. We mapped all 700 block sides to see when.</p>
+      <p>Every week, the city's street sweepers work through Park Slope one block at a time. We mapped all 700 block sides to see when.</p>
     </div>
   </a>
   <div class="hub-card soon" aria-disabled="true">
     <div class="art" aria-hidden="true"><span class="ph">Coming soon</span></div>
     <div class="txt">
-      <h2>Where the curb goes</h2>
-      <p>A neighborhood has miles of curb. Here's who gets to use it: parked cars, hydrants, buses, deliveries and bikes.</p>
+      <h2>Who gets the parking lane</h2>
+      <p>A neighborhood has miles of parking lane. Here's who gets to use it: parked cars, hydrants, buses, deliveries and bikes.</p>
     </div>
   </div>
   <div class="hub-card soon" aria-disabled="true">
@@ -90,10 +116,10 @@
   </div>
 </main>
 
-<footer><span>Dodger · Built in Brooklyn</span><span><a href="/">Dodger</a></span></footer>
+<footer><span>Dodger · Built in Brooklyn</span><span><a href="/asp/">Is alternate side parking in effect today?</a> · <a href="/">Dodger</a></span></footer>
 
 <script>
-// The live strip: what the street-cleaning signs say about Park Slope at this minute, worked out in the browser
+// The live strip: what the street-cleaning signs say about every curb Dodger covers at this minute, worked out in the browser
 // from the curb data (graphics/curbs.json) and the app's ASP suspension calendar (graphics/asp.json).
 // Both are made by scripts/site/curbs.mjs. All times are New York time.
 {
@@ -136,10 +162,10 @@
       }
       const when = next && (next.n === 0 ? `today at ${time(next.at)}` : next.n === 1 ? `tomorrow at ${time(next.at)}` : `${DAY[next.day.wd]} at ${time(next.at)}`)
       $('lvNow').innerHTML = big(now)
-      $('lvNowT').textContent = now ? `${(nowM / 1609.34).toFixed(1)} miles of curb. Next round starts ${when}.` : next ? `Next sweep starts ${when}, on ${plural(next.count, 'block side', 'block sides')}.` : ' '
+      $('lvNowT').textContent = now ? `${(nowM / 1609.34).toFixed(1)} miles of block sides being swept. Next round starts ${when}.` : next ? `Next sweep starts ${when}, on ${plural(next.count, 'block side', 'block sides')}.` : ' '
       if (sweeps(today.wd, today.iso)) {
         $('lvToday').innerHTML = big(todayN)
-        $('lvTodayT').textContent = `${(todayM / 1609.34).toFixed(1)} miles of curb on the ${DAYS[today.wd]} schedule.`
+        $('lvTodayT').textContent = `${(todayM / 1609.34).toFixed(1)} miles of block sides on the ${DAYS[today.wd]} schedule.`
       } else {
         $('lvToday').textContent = 'None'
         $('lvTodayT').textContent = today.wd === 0 ? 'No street cleaning on Sundays.' : 'Street cleaning is suspended today.'
@@ -157,8 +183,15 @@
   }).catch(() => { document.querySelector('.live').hidden = true })
 }
 
-// The featured card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
-fetch('/graphics/curbs.json').then(r => r.json()).then(j => {
+// The speed camera story's art: the five boroughs with a dot for every suspected site, the busiest tenth drawn larger.
+fetch('/curb/speed-cameras/cameras.json').then(r => r.json()).then(j => {
+  const cut = j.sites.map(t => t[2]).sort((a, b) => b - a)[Math.floor(j.sites.length / 10)]
+  const d = big => j.sites.filter(t => (t[2] > cut) === big).map(t => `M${t[0]} ${t[1]}h0`).join('')
+  document.getElementById('art2').innerHTML = `<svg viewBox="-20 -20 ${j.w + 40} ${j.h + 40}" preserveAspectRatio="xMidYMid meet">${j.land.map(p => `<path class="land" d="${p}"/>`).join('')}<path class="dot" style="stroke-width:2px;opacity:.55" d="${d(false)}"/><path class="dot" style="stroke-width:4.5px;stroke:#ffd60a" d="${d(true)}"/></svg>`
+})
+
+// The sweep clock card's art: the sweep clock's map at its busiest half hour, Tuesday 11:30 AM.
+fetch('/graphics/curbs-parkslope.json').then(r => r.json()).then(j => {
   const on = sw => { for (let i = 0; i < sw.length; i += 3) if (sw[i] === 2 && sw[i + 1] <= 690 && 690 < sw[i + 2]) return true; return false }
   document.getElementById('art1').innerHTML = `<svg viewBox="-40 -20 ${j.w + 80} ${j.h + 40}" preserveAspectRatio="xMidYMid meet">${j.curbs.map(c => `<path class="${on(c[3]) ? 'on' : ''}" d="${c[0]}"/>`).join('')}</svg>`
 })

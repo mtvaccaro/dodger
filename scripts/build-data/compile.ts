@@ -2,17 +2,20 @@ import { haversineMeters, type LngLat } from '../../src/engine/geo.ts'
 import { parseSign } from '../../src/engine/signs.ts'
 import type {
   BlockFace,
+  Borough,
   BuildingKind,
   Dataset,
   DisqualifyReason,
   Rule,
   Scene,
   Segment,
+  NoRulesKind,
   Side,
 } from '../../src/engine/types.ts'
-import { BOUNDARY, EDGE_BUFFER_METERS, PAD_METERS } from './config.ts'
+import { AREAS, EDGE_BUFFER_METERS, PAD_METERS, type Area } from './config.ts'
+import { assignIds, renumber, renumberNodes, type PreviousIds } from './stableIds.ts'
 import type { OsmElement, PlutoLot, RawSign, RawTree } from './fetch.ts'
-import { bbox, pointInPolygon, statePlaneToLngLat } from './geo.ts'
+import { areaIndex, bbox, statePlaneToLngLat } from './geo.ts'
 
 const DRIVABLE = /^(primary|secondary|tertiary|residential|unclassified|living_street)$/
 const WALK_ONLY = /^(footway|pedestrian|path|steps)$/
@@ -21,14 +24,6 @@ const CORNER_CLEAR_M = 2 * 6 // crosswalk and corner clearance at each end
 const CITIBIKE_M_PER_DOCK = 0.8
 const MIN_USABLE_M = 6 // shorter than one parked car
 const NO_ARROW_ZONE_M = 5 // half-width assumed for an anytime sign with no arrow
-/** The streets that form the boundary; their curbs on both sides count as Park Slope. */
-const EDGE_STREETS = new Set([
-  '4th Avenue',
-  'Flatbush Avenue',
-  'Plaza Street West',
-  'Prospect Park West',
-  '15th Street',
-])
 const FT = 0.3048
 const WHOLE_FACE_SHARE = 0.85 // a rule covering this much of a face is treated as covering all of it
 
@@ -48,11 +43,30 @@ export function normName(name: string): string {
     .trim()
 }
 
-// Local planar projection in meters around Park Slope; good to well under 1% at this scale.
-const LAT0 = 40.672
+// Local planar projection in meters around NYC; good to about 1% from the Rockaways to Riverdale.
+const LAT0 = 40.669
 const KX = 111_320 * Math.cos((LAT0 * Math.PI) / 180)
 const KY = 110_540
 const toXY = (p: LngLat): [number, number] => [p[0] * KX, p[1] * KY]
+
+/** Why a face has no usable rule: no signs at all, a sign we can't read, or only partial anytime zones. */
+export type NoSignKind = 'zero' | 'unparsed' | 'anytimeOnly'
+/** Why a face with no signs on file still isn't offered. null = it's offered as an unsigned curb. */
+export type Exclusion =
+  | 'structure'
+  | 'osmNoParking'
+  | 'median'
+  | 'arterial'
+  | 'noFrontage'
+  | 'short'
+  | 'snapping'
+  | NoSignKind
+  | null
+
+/** Exclusions that mean the curb isn't one anyone parks on, as opposed to one whose signs we lack. */
+const NOT_PARKING = new Set<Exclusion>(['structure', 'osmNoParking', 'median', 'arterial', 'noFrontage', 'short'])
+
+type TaggedSegment = Segment & { tags?: Record<string, string> }
 
 type Snap = { seg: number; dist: number; side: Side; along: number; dir: [number, number]; offset: [number, number] }
 
@@ -69,16 +83,24 @@ function arrowOf(sign: RawSign, dir: [number, number]): 'both' | 'fwd' | 'back' 
   return 'none'
 }
 
-/** Grow a convex polygon outward from its centroid by `m` meters. */
-function buffer(poly: LngLat[], m: number): LngLat[] {
-  const c = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0])
-  return poly.map((p) => {
-    const dx = (p[0] - c[0]) * KX
-    const dy = (p[1] - c[1]) * KY
-    const len = Math.hypot(dx, dy)
-    const k = (len + m) / len
-    return [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k] as LngLat
-  })
+/** A street mapped as drivable but closed to cars: a pedestrian mall, a private drive, a plaza. */
+const closedToCars = (tags: Record<string, string>) =>
+  /^(no|private)$/.test(tags.motor_vehicle ?? tags.motorcar ?? tags.vehicle ?? tags.access ?? '')
+
+/** Distance in meters from `p` to the nearest edge of `poly`. */
+export function distToEdge(p: LngLat, poly: LngLat[]): number {
+  const [px, py] = toXY(p)
+  let best = Infinity
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, ay] = toXY(poly[j])
+    const [bx, by] = toXY(poly[i])
+    const dx = bx - ax
+    const dy = by - ay
+    const l2 = dx * dx + dy * dy
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2))
+    best = Math.min(best, Math.hypot(px - (ax + t * dx), py - (ay + t * dy)))
+  }
+  return best
 }
 
 /**
@@ -126,16 +148,25 @@ function mergeContinuations(segments: Segment[]) {
   kept.forEach((sg, i) => segments.push({ ...sg, id: i }))
 }
 
-export function compile(raw: {
-  signs: RawSign[]
-  hydrants: Record<string, string>[]
-  pluto: PlutoLot[]
-  trees: RawTree[]
-  citibike: { lat: number; lon: number; capacity: number }[]
-  osm: OsmElement[]
-}) {
-  const area = buffer(BOUNDARY, EDGE_BUFFER_METERS)
-  const [w, s, e, n] = bbox(BOUNDARY, PAD_METERS)
+export function compile(
+  raw: {
+    signs: RawSign[]
+    hydrants: Record<string, string>[]
+    pluto: PlutoLot[]
+    trees: RawTree[]
+    citibike: { lat: number; lon: number; capacity: number }[]
+    osm: OsmElement[]
+  },
+  /** The previous build's segments, so segment numbers carry over (stableIds.ts). */
+  previous: PreviousIds | null = null,
+  /** The boroughs to cover (config.ts). */
+  areas: Area[] = AREAS,
+) {
+  const covered = areaIndex(areas.flatMap((a) => a.rings))
+  const boroughs = areas.map((a) => ({ id: a.id as Borough, area: areaIndex(a.rings) }))
+  /** Inside a covered borough, or on one of the edge streets that run along one. */
+  const inArea = (p: LngLat) => covered.contains(p) || covered.nearEdge(p, EDGE_BUFFER_METERS)
+  const [w, s, e, n] = bbox(covered.rings.flat(), PAD_METERS)
   const inPad = (p: LngLat) => p[0] >= w && p[0] <= e && p[1] >= s && p[1] <= n
 
   // ---- OSM -> segments ----------------------------------------------------
@@ -143,7 +174,9 @@ export function compile(raw: {
   for (const el of raw.osm) if (el.type === 'node') osmNodes.set(el.id, [el.lon, el.lat])
   const ways = raw.osm.filter(
     (el): el is Extract<OsmElement, { type: 'way' }> =>
-      el.type === 'way' && !!el.tags?.highway && (DRIVABLE.test(el.tags.highway) || WALK_ONLY.test(el.tags.highway)),
+      el.type === 'way' &&
+      !!el.tags?.highway &&
+      (WALK_ONLY.test(el.tags.highway) || (DRIVABLE.test(el.tags.highway) && !closedToCars(el.tags))),
   )
   const driveUse = new Map<number, number>()
   for (const wy of ways) {
@@ -191,7 +224,8 @@ export function compile(raw: {
         nodes: ordered.map(idx),
         lengthM: Math.round(len * 10) / 10,
         oneway: oneway === -1 ? 1 : oneway,
-      })
+        tags,
+      } as TaggedSegment)
     }
     for (let i = 1; i < wy.nodes.length; i++) {
       run.push(wy.nodes[i])
@@ -206,6 +240,11 @@ export function compile(raw: {
   }
 
   mergeContinuations(segments)
+  // Segment numbers carry over from the previous build; until the end, segments are worked on by index.
+  const numbering = assignIds(segments as TaggedSegment[], nodes, previous)
+  // OSM tags ride along through merging for the unsigned-curb checks, then come off: the app doesn't need them.
+  const segTags = segments.map((sg) => (sg as TaggedSegment).tags ?? {})
+  for (const sg of segments) delete (sg as TaggedSegment).tags
 
   // ---- snapping ------------------------------------------------------------
   const segXY = segments.map((sg) => sg.nodes.map((i) => toXY(nodes[i])))
@@ -213,12 +252,46 @@ export function compile(raw: {
   for (const sg of segments) {
     if (sg.oneway === null || !sg.name) continue
     const k = normName(sg.name)
-    byName.set(k, [...(byName.get(k) ?? []), sg.id])
+    const list = byName.get(k)
+    if (list) list.push(sg.id)
+    else byName.set(k, [sg.id])
   }
-  const allDrivable = segments.filter((sg) => sg.oneway !== null && sg.name).map((sg) => sg.id)
+  // Named drivable segments on a 50 m grid, so a snap with no street name looks only near the point, not across a borough.
+  const CELL = 50
+  const grid = new Map<string, number[]>()
+  for (const sg of segments) {
+    if (sg.oneway === null || !sg.name) continue
+    const xs = segXY[sg.id].map((q) => q[0])
+    const ys = segXY[sg.id].map((q) => q[1])
+    for (let cx = Math.floor(Math.min(...xs) / CELL); cx <= Math.floor(Math.max(...xs) / CELL); cx++)
+      for (let cy = Math.floor(Math.min(...ys) / CELL); cy <= Math.floor(Math.max(...ys) / CELL); cy++) {
+        const k = `${cx},${cy}`
+        const list = grid.get(k)
+        if (list) list.push(sg.id)
+        else grid.set(k, [sg.id])
+      }
+  }
+  /** Any named drivable segment: stands for the candidates within the snap distance of the point. */
+  const allDrivable = 'near' as const
+  function nearDrivable(p: LngLat, r: number): number[] {
+    const [px, py] = toXY(p)
+    const out = new Set<number>()
+    for (let cx = Math.floor((px - r) / CELL); cx <= Math.floor((px + r) / CELL); cx++)
+      for (let cy = Math.floor((py - r) / CELL); cy <= Math.floor((py + r) / CELL); cy++)
+        for (const id of grid.get(`${cx},${cy}`) ?? []) out.add(id)
+    return [...out]
+  }
+
+  /** Segments of this street near the point. Numbered names repeat across boroughs ("35 ST"), so ask the grid first. */
+  function namedNear(p: LngLat, street: string, r: number): number[] {
+    const k = normName(street)
+    if (!byName.has(k)) return []
+    return nearDrivable(p, r).filter((id) => normName(segments[id].name) === k)
+  }
 
   /** Nearest point on each candidate segment within maxDist, closest first. */
-  function snapAll(p: LngLat, candidates: number[], maxDist: number): Snap[] {
+  function snapAll(p: LngLat, among: number[] | typeof allDrivable, maxDist: number): Snap[] {
+    const candidates = among === allDrivable ? nearDrivable(p, maxDist) : among
     const [px, py] = toXY(p)
     const out: Snap[] = []
     for (const id of candidates) {
@@ -250,7 +323,7 @@ export function compile(raw: {
     }
     return out.sort((a, b) => a.dist - b.dist)
   }
-  const snap = (p: LngLat, candidates: number[], maxDist: number) => snapAll(p, candidates, maxDist)[0] ?? null
+  const snap = (p: LngLat, among: number[] | typeof allDrivable, maxDist: number) => snapAll(p, among, maxDist)[0] ?? null
 
   /**
    * DOT sign coordinates sit on the street centerline, so the curb comes from the sign's compass side.
@@ -258,7 +331,7 @@ export function compile(raw: {
    */
   function snapSign(p: LngLat, street: string | undefined, compass: string | undefined): Snap | null {
     const c = compass ? COMPASS[compass] : undefined
-    const named = street ? snapAll(p, byName.get(normName(street)) ?? [], 30) : []
+    const named = street ? snapAll(p, namedNear(p, street, 30), 30) : []
     const hits = named.length ? named : snapAll(p, allDrivable, 12)
     if (!hits.length) return null
     if (!c) return hits[0]
@@ -269,7 +342,7 @@ export function compile(raw: {
     return { ...pick, side: leftDot > 0 ? 'L' : 'R' }
   }
   const snapNamed = (p: LngLat, street: string | undefined, maxNamed: number, maxAny: number) =>
-    (street && snap(p, byName.get(normName(street)) ?? [], maxNamed)) || snap(p, allDrivable, maxAny)
+    (street && snap(p, namedNear(p, street, maxNamed), maxNamed)) || snap(p, allDrivable, maxAny)
 
   // ---- block-faces ---------------------------------------------------------
   type Zone = { along: number; arrow: 'both' | 'fwd' | 'back' | 'none'; kind: DisqualifyReason }
@@ -279,6 +352,7 @@ export function compile(raw: {
     bikeM: number
     units: number
     positions: number[]
+    texts: string[]
     zones: Zone[]
     timed: { along: number; arrow: Zone['arrow']; rule: Rule }[]
   }
@@ -288,6 +362,7 @@ export function compile(raw: {
     bikeM: 0,
     units: 0,
     positions: [],
+    texts: [],
     zones: [],
     timed: [],
   })
@@ -299,25 +374,61 @@ export function compile(raw: {
     return a
   }
 
-  const stats = { signsInside: 0, signsSnapped: 0, signsUnparsed: 0, unparsed: new Map<string, number>() }
+  const stats = {
+    signsInside: 0,
+    signsSnapped: 0,
+    signsUnparsed: 0,
+    /** Of those, signs DOT lists with no words ("Description Not Available"): no data, but nothing to fix in the parser. */
+    signsNoText: 0,
+    unparsed: new Map<string, number>(),
+    /** Every sign inside the area, for the per-neighborhood report. */
+    signs: [] as { at: LngLat; status: 'snapped' | 'unsnapped' | 'unparsed' | 'ignored'; text: string }[],
+    /** Sign texts on faces that have signs but no time-based rule, so they're marked noData. */
+    noRuleTexts: new Map<string, number>(),
+    /** Every face with no usable rule, why, and whether it can be offered as an unsigned curb. */
+    noSign: [] as { id: string; kind: NoSignKind; exclude: Exclusion | null }[],
+  }
+  /** Parsed signs and where they snapped, to spot curbs whose own signs landed on another block. */
+  const signHits = new Map<string, { p: LngLat; xy: [number, number]; compass: string | undefined; seg: number | null }[]>()
   for (const sign of raw.signs) {
     if (!sign.sign_x_coord || !sign.sign_y_coord) continue
     const p = statePlaneToLngLat(Number(sign.sign_x_coord), Number(sign.sign_y_coord))
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     stats.signsInside++
+    const text = sign.sign_description ?? ''
     const parsed = parseSign(sign.sign_description)
-    if (parsed.status === 'unparsed') {
-      stats.signsUnparsed++
-      stats.unparsed.set(sign.sign_description ?? '', (stats.unparsed.get(sign.sign_description ?? '') ?? 0) + 1)
+    if (parsed.status === 'ignored') {
+      stats.signs.push({ at: p, status: 'ignored', text })
       continue
     }
-    if (parsed.status === 'ignored') continue
     const hit = snapSign(p, sign.on_street, sign.side_of_street)
+    if (parsed.status === 'unparsed') {
+      stats.signsUnparsed++
+      if (parsed.noText) stats.signsNoText++
+      else stats.unparsed.set(text, (stats.unparsed.get(text) ?? 0) + 1)
+      stats.signs.push({ at: p, status: 'unparsed', text })
+      // A rule we can't read still governs its stretch of curb: block that stretch rather than call it legal.
+      if (hit) {
+        const f = face(hit.seg, hit.side)
+        f.positions.push(hit.along)
+        f.zones.push({ along: hit.along, arrow: arrowOf(sign, hit.dir), kind: 'noData' })
+      }
+      continue
+    }
+    stats.signs.push({ at: p, status: hit ? 'snapped' : 'unsnapped', text })
+    if (sign.on_street) {
+      const k = normName(sign.on_street)
+      const hits = signHits.get(k)
+      const h = { p, xy: toXY(p), compass: sign.side_of_street, seg: hit?.seg ?? null }
+      if (hits) hits.push(h)
+      else signHits.set(k, [h])
+    }
     if (!hit) continue
     stats.signsSnapped++
     const f = face(hit.seg, hit.side)
     f.signs++
     f.positions.push(hit.along)
+    f.texts.push(text)
     for (const r of parsed.rules) {
       if (r.anytime) {
         f.zones.push({ along: hit.along, arrow: arrowOf(sign, hit.dir), kind: r.kind as DisqualifyReason })
@@ -345,7 +456,7 @@ export function compile(raw: {
     const p: LngLat = [Number(h.longitude), Number(h.latitude)]
     const hit = snap(p, allDrivable, 20)
     if (hit) scene.hydrants.push([hit.seg, sideCode(hit.side), r1(hit.along)])
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     if (hit) face(hit.seg, hit.side).hydrants++
   }
   // Street trees stand in pits along the curb; snap each to its curb like a hydrant.
@@ -360,14 +471,14 @@ export function compile(raw: {
   }
   for (const st of raw.citibike) {
     const p: LngLat = [st.lon, st.lat]
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     const hit = snap(p, allDrivable, 15)
     if (hit) face(hit.seg, hit.side).bikeM += st.capacity * CITIBIKE_M_PER_DOCK + 3
   }
   for (const lot of raw.pluto) {
     if (!lot.latitude || !lot.longitude || !lot.unitsres) continue
     const p: LngLat = [Number(lot.longitude), Number(lot.latitude)]
-    if (!pointInPolygon(p, area)) continue
+    if (!inArea(p)) continue
     const street = lot.address?.replace(/^[\d-]+[A-Z]?\s+/, '')
     const hit = snapNamed(p, street, 60, 0)
     if (hit) face(hit.seg, hit.side).units += Number(lot.unitsres)
@@ -381,7 +492,13 @@ export function compile(raw: {
     const hit = snapNamed([Number(lot.longitude), Number(lot.latitude)], street, 60, 40)
     if (!hit) continue
     const cls = lot.bldgclass ?? ''
-    const kind: BuildingKind = /^[ABC]/.test(cls) ? 'row' : /^[DR]/.test(cls) ? 'apt' : /^[SK]/.test(cls) ? 'shop' : 'other'
+    const kind: BuildingKind = /^[ABC]/.test(cls)
+      ? 'row'
+      : /^[DR]/.test(cls)
+        ? 'apt'
+        : /^[SK]/.test(cls)
+          ? 'shop'
+          : 'other'
     // The lot's centroid sits half a lot back from its front line.
     const frontLine = Math.max(4, hit.dist - (lotDepth || depth) / 2)
     const floors = Math.max(1, Math.round(Number(lot.numfloors) || 2))
@@ -461,36 +578,159 @@ export function compile(raw: {
   }
   const crossName = (node: number, self: string) => [...(namesAt.get(node) ?? [])].find((x) => x !== self) ?? ''
 
+  // ---- curbs with no signs on file ------------------------------------------
+  const lotFaces = new Set(scene.lots.map(([seg, side]) => `${seg}${side === 0 ? 'L' : 'R'}`))
+  const midXY = (id: number) => toXY(halfway(segments[id].nodes.map((n) => nodes[n])))
+  const dirXY = (id: number) => {
+    const pts = segXY[id]
+    const [ax, ay] = pts[0]
+    const [bx, by] = pts.at(-1)!
+    const l = Math.hypot(bx - ax, by - ay) || 1
+    return [(bx - ax) / l, (by - ay) / l] as const
+  }
+  /**
+   * The median side of each carriageway of a divided road (4th Ave, Flatbush, Eastern Pkwy): a one-way segment
+   * with a same-named one-way twin running the other way alongside it. That curb is a median, never parking.
+   */
+  const medianSide = new Map<number, Side>()
+  const oneways = new Map<string, number[]>()
+  for (const sg of segments)
+    if (sg.oneway === 1 && sg.name) oneways.set(normName(sg.name), [...(oneways.get(normName(sg.name)) ?? []), sg.id])
+  for (const ids of oneways.values())
+    for (const a of ids) {
+      const [ax, ay] = midXY(a)
+      const [dx, dy] = dirXY(a)
+      for (const b of ids) {
+        if (a === b) continue
+        const [ex, ey] = dirXY(b)
+        if (dx * ex + dy * ey > -0.7) continue // not running the other way
+        const [bx, by] = midXY(b)
+        const ahead = (bx - ax) * dx + (by - ay) * dy
+        const across = dx * (by - ay) - dy * (bx - ax)
+        if (Math.abs(across) < 4 || Math.abs(across) > 45) continue
+        if (Math.abs(ahead) > segments[a].lengthM / 2 + 20) continue
+        medianSide.set(a, across > 0 ? 'L' : 'R')
+        break
+      }
+    }
+
+  /**
+   * True when a sign naming this street stands mid-block on this curb (more than 15 m from either corner, within
+   * 20 m of the centerline) but snapped somewhere else or nowhere: the curb has signs, we just put them elsewhere.
+   */
+  function signsElsewhere(sg: Segment, side: Side): boolean {
+    const xs = segXY[sg.id].map((q) => q[0])
+    const ys = segXY[sg.id].map((q) => q[1])
+    const [x0, x1, y0, y1] = [Math.min(...xs) - 20, Math.max(...xs) + 20, Math.min(...ys) - 20, Math.max(...ys) + 20]
+    for (const h of signHits.get(normName(sg.name)) ?? []) {
+      if (h.seg === sg.id) continue
+      if (h.xy[0] < x0 || h.xy[0] > x1 || h.xy[1] < y0 || h.xy[1] > y1) continue
+      const near = snapAll(h.p, [sg.id], 20)[0]
+      if (!near || near.along < 15 || near.along > sg.lengthM - 15) continue
+      const c = h.compass ? COMPASS[h.compass] : undefined
+      if (!c) continue
+      const leftDot = -near.dir[1] * c[0] + near.dir[0] * c[1]
+      if ((leftDot > 0 ? 'L' : 'R') === side) return true
+    }
+    return false
+  }
+
+  /**
+   * A curb with no signs on file can be offered as a last resort only if it looks like an ordinary curb: not a
+   * bridge, a median, an arterial or a curb with nothing built along it (a highway trench, a rail yard, a plaza),
+   * and OSM doesn't say parking is banned there.
+   */
+  function exclusion(sg: Segment, side: Side, a: Acc, curbM: number): Exclusion {
+    const tags = segTags[sg.id]
+    // OSM's left/right follow the way's own direction; reversed one-ways were stored the other way round.
+    const osmSide = tags.oneway === '-1' ? (side === 'L' ? 'right' : 'left') : side === 'L' ? 'left' : 'right'
+    const lane = tags[`parking:${osmSide}`] ?? tags['parking:both'] ?? tags[`parking:lane:${osmSide}`] ?? tags['parking:lane:both']
+    const restriction = tags[`parking:${osmSide}:restriction`] ?? tags['parking:both:restriction']
+    const osmParks = !!lane && /^(lane|street_side|half_on_kerb|on_kerb|parallel|diagonal|perpendicular)$/.test(lane)
+    if ((tags.bridge && tags.bridge !== 'no') || (tags.tunnel && tags.tunnel !== 'no') || /^(roundabout|circular)$/.test(tags.junction ?? ''))
+      return 'structure'
+    if ((lane && /^(no|no_parking|no_stopping|no_standing|fire_lane|separate)$/.test(lane)) || /^no_/.test(restriction ?? ''))
+      return 'osmNoParking'
+    if (medianSide.get(sg.id) === side) return 'median'
+    if (/^(trunk|primary|secondary)$/.test(tags.highway) && !osmParks) return 'arterial'
+    if (!osmParks && !lotFaces.has(`${sg.id}${side}`) && a.units === 0) return 'noFrontage'
+    if (curbM < MIN_USABLE_M) return 'short'
+    if (signsElsewhere(sg, side)) return 'snapping'
+    return null
+  }
+
+  /**
+   * The borough a block side is in: where a point a few meters out from the middle of the street, on that side, falls.
+   * On a street along the line between two boroughs, each side goes to the one it faces.
+   */
+  function boroughOf(sg: Segment, side: Side, mid: LngLat): Borough {
+    const [dx, dy] = dirXY(sg.id)
+    const sgn = side === 'L' ? 1 : -1
+    const out: LngLat = [mid[0] + (-dy * 8 * sgn) / KX, mid[1] + (dx * 8 * sgn) / KY]
+    for (const p of [out, mid]) {
+      const b = boroughs.find((x) => x.area.contains(p))
+      if (b) return b.id
+    }
+    for (const m of [25, 50, 100, 200]) {
+      const b = boroughs.find((x) => x.area.nearEdge(out, m))
+      if (b) return b.id
+    }
+    return boroughs[0].id
+  }
+
   const blockFaces: BlockFace[] = []
   for (const sg of segments) {
     if (sg.oneway === null || !sg.name) continue
     // Halfway along the street, not its middle node: a two-node block's "middle node" is an end, which let
     // Gowanus blocks touching 4th Avenue in.
     const mid = halfway(sg.nodes.map((n) => nodes[n]))
-    // The margin around the boundary is for the boundary streets' own curbs (both sides of 4th Avenue, say), not
-    // for side streets on the far side of them.
-    const inside = pointInPolygon(mid, BOUNDARY) || (EDGE_STREETS.has(sg.name) && pointInPolygon(mid, area))
+    // The margin around the boundary is for the edge streets' own curbs (both sides of Atlantic Avenue, say), not
+    // for side streets on the far side of them: a block counts as an edge street only if it runs along the edge.
+    const near = (p: LngLat) => covered.nearEdge(p, EDGE_BUFFER_METERS)
+    const ends = [nodes[sg.nodes[0]], nodes[sg.nodes.at(-1)!]]
+    const inside = covered.contains(mid) || (near(mid) && ends.every(near))
     if (!inside) continue
     for (const side of ['L', 'R'] as const) {
       const a = acc.get(`${sg.id}${side}`) ?? emptyAcc()
       const curbM = Math.max(0, sg.lengthM - CORNER_CLEAR_M)
       const usableM = Math.max(0, curbM - a.hydrants * HYDRANT_CLEAR_M - a.bikeM - coveredM(a, sg.lengthM))
       const rules = timedRules(a, sg.lengthM)
+      if (a.signs > 0 && rules.length === 0)
+        for (const t of new Set(a.texts)) stats.noRuleTexts.set(t, (stats.noRuleTexts.get(t) ?? 0) + 1)
       // The prohibition that covers the most signs names the reason when too little curb is left.
       const reason = a.zones.length
         ? [...a.zones].sort(
             (x, y) => a.zones.filter((z) => z.kind === y.kind).length - a.zones.filter((z) => z.kind === x.kind).length,
           )[0].kind
         : 'noStanding'
+      // Anytime prohibitions over nearly the whole curb (a no-standing avenue, say) name the reason even with no
+      // time-based rule.
+      const allZoned = a.zones.length > 0 && coveredM(a, sg.lengthM) >= curbM * WHOLE_FACE_SHARE
       const disqualified: DisqualifyReason | null =
-        // No time-based rule matched (only a partial no-standing zone, say): regulations are unknown, so never offer it.
-        a.signs === 0 || rules.length === 0
-          ? 'noData'
-          : usableM < MIN_USABLE_M
-            ? a.zones.length
-              ? reason
-              : 'noStanding'
-            : null
+        allZoned && rules.length === 0
+          ? reason
+          : // No time-based rule matched (only a partial no-standing zone, say): regulations are unknown, so never offer it.
+            a.signs === 0 || rules.length === 0
+            ? 'noData'
+            : usableM < MIN_USABLE_M
+              ? a.zones.length
+                ? reason
+                : 'noStanding'
+              : null
+      let shown = disqualified
+      let noRules: NoRulesKind | undefined
+      if (disqualified === 'noData') {
+        const kind: NoSignKind = a.zones.some((z) => z.kind === 'noData')
+          ? 'unparsed'
+          : a.signs > 0 || a.zones.length > 0
+            ? 'anytimeOnly'
+            : 'zero'
+        const exclude = kind === 'zero' ? exclusion(sg, side, a, curbM) : kind
+        stats.noSign.push({ id: `${sg.id}${side}`, kind, exclude })
+        noRules = kind === 'zero' ? 'noSigns' : kind === 'unparsed' ? 'unreadable' : 'noTimedRule'
+        // No signs and plainly not a parking curb: say so, rather than draw it as unknown.
+        if (exclude && NOT_PARKING.has(exclude)) shown = 'notParking'
+      }
       blockFaces.push({
         id: `${sg.id}${side}`,
         segment: sg.id,
@@ -503,8 +743,10 @@ export function compile(raw: {
         hydrants: a.hydrants,
         density: sg.lengthM > 0 ? Math.round((a.units / sg.lengthM) * 100 * 10) / 10 : 0,
         rules,
-        disqualified,
+        disqualified: shown,
         signCount: a.signs,
+        borough: boroughOf(sg, side, mid),
+        ...(shown === 'noData' && noRules ? { noRules } : {}),
       })
     }
   }
@@ -535,12 +777,21 @@ export function compile(raw: {
   const dataset: Dataset = {
     version: 1,
     generatedAt: new Date().toISOString(),
-    boundary: BOUNDARY,
+    // The app reads only the box around the covered boroughs (search bounds), so that's all that ships.
+    boundary: [
+      [w, s],
+      [e, s],
+      [e, n],
+      [w, n],
+    ],
     nodes: keptNodes,
     segments,
     blockFaces,
   }
-  return { dataset, scene, stats }
+  renumber(dataset, scene, numbering.ids)
+  renumberNodes(dataset, previous)
+  for (const n of stats.noSign) n.id = `${numbering.ids[parseInt(n.id)]}${n.id.slice(-1)}`
+  return { dataset, scene, stats, numbering }
 }
 
 /** Union of overlapping [lo, hi] spans, clipped to [0, length]. */

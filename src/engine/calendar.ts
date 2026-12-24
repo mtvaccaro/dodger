@@ -1,8 +1,14 @@
 import { DEFAULT_CALENDAR, type CalendarData } from './calendarData.ts'
 import type { NyDay } from './time.ts'
 
-/** User edits layered over the bundled calendar, e.g. a snow suspension announced by @NYCASP. */
-export type CalendarEdits = { addSuspensions?: string[]; removeSuspensions?: string[] }
+/** A day the city suspended alternate side parking, from 311's live status (api/asp). `reason`: "snow", a holiday. */
+export type LiveSuspension = { date: string; reason: string }
+
+/**
+ * Changes layered over the bundled calendar. `live` comes from 311 through Dodger's server, never from the driver.
+ * `addSuspensions` and `removeSuspensions` are older edits from Settings; the parked card drops added days on open.
+ */
+export type CalendarEdits = { addSuspensions?: string[]; removeSuspensions?: string[]; live?: LiveSuspension[] }
 
 export type CalendarOptions = {
   /** Use the NYC public school calendar for SCHOOL DAYS signs. Off = every weekday counts as a school day. */
@@ -22,6 +28,8 @@ export class Calendar {
   constructor(opts: CalendarOptions) {
     const data = opts.data ?? DEFAULT_CALENDAR
     for (const d of data.asp) this.suspended.set(d.date, { name: d.name, major: !!d.major })
+    for (const d of opts.edits?.live ?? [])
+      if (!this.suspended.has(d.date)) this.suspended.set(d.date, { name: d.reason, major: false })
     for (const d of opts.edits?.addSuspensions ?? [])
       if (!this.suspended.has(d)) this.suspended.set(d, { name: 'Suspended', major: false })
     for (const d of opts.edits?.removeSuspensions ?? []) this.suspended.delete(d)

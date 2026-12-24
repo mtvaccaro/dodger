@@ -35,7 +35,7 @@ export type Rule = {
 export type ParsedSign =
   | { status: 'rules'; rules: Rule[] }
   | { status: 'ignored' } // informational sign with no curb rule
-  | { status: 'unparsed' }
+  | { status: 'unparsed'; noText?: true } // noText: DOT has the sign but not its words ("Description Not Available")
 
 export type Side = 'L' | 'R'
 
@@ -50,8 +50,29 @@ export type Segment = {
   oneway: 1 | -1 | 0 | null
 }
 
-/** Why a block-face is never offered. noData = no time-based regulation sign was matched to it. */
-export type DisqualifyReason = 'noStanding' | 'noStopping' | 'noParking' | 'reserved' | 'commercial' | 'noData'
+/**
+ * Why a block-face is never offered. noData = no time-based regulation sign was matched to it. notParking = no signs
+ * at all, and it isn't a curb anyone parks on: a median, an arterial, a bridge, a curb with nothing built along it.
+ */
+export type DisqualifyReason =
+  | 'noStanding'
+  | 'noStopping'
+  | 'noParking'
+  | 'reserved'
+  | 'commercial'
+  | 'noData'
+  | 'notParking'
+
+/** The boroughs whose streets Dodger covers, with the ids the server uses (api/_lib/boroughs.js). */
+export type Borough = 'manhattan' | 'bronx' | 'brooklyn' | 'queens' | 'staten-island'
+
+/**
+ * Why a noData block side has no rule on file. noSigns: DOT has no signs for that curb at all, which in most of east
+ * Queens, the northeast Bronx and southeast Brooklyn likely means no street cleaning, though that's unconfirmed.
+ * unreadable: a sign the parser can't read. noTimedRule: signs, but none with a time-based rule (only a partial
+ * no-standing zone, say). In every case the app knows no sweeping rule for that side and must not guess one.
+ */
+export type NoRulesKind = 'noSigns' | 'unreadable' | 'noTimedRule'
 
 export type BlockFace = {
   /** `${segmentId}${side}` */
@@ -70,6 +91,15 @@ export type BlockFace = {
   rules: Rule[]
   disqualified: DisqualifyReason | null
   signCount: number
+  /**
+   * Set on the device (markNoSweepAreas), not in the data: no rules on file, in an area with almost no sweeping, so
+   * treated as a street with no alternate side parking. `disqualified` is then null.
+   */
+  noSweep?: boolean
+  /** Absent in data built before boroughs: Brooklyn. */
+  borough?: Borough
+  /** Only on noData sides: why there's no rule on file. */
+  noRules?: NoRulesKind
 }
 
 export type Dataset = {

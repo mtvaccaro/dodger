@@ -36,7 +36,14 @@ export function mockGps(): Plugin {
           return
         }
         if (req.method === 'POST' && (req.url === '/pos' || req.url === '/scene')) {
-          const body = JSON.parse((await readBody(req)) || 'null')
+          let body: unknown
+          try {
+            body = JSON.parse((await readBody(req)) || 'null')
+          } catch {
+            res.statusCode = 400
+            res.end()
+            return
+          }
           if (req.url === '/pos') broadcast('pos', (pos = body))
           else broadcast('scene', (scene = body))
           res.statusCode = 204

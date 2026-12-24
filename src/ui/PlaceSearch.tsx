@@ -1,5 +1,6 @@
 import { Building2, CircleAlert, Loader2, MapPin, Search, Signpost, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from './Button.tsx'
 import { crossStreets, datasetBounds, matchCrossStreets, type Place } from '../engine/places.ts'
 import { searchOnline } from './geocode.ts'
 import { useDataset } from './useDataset.ts'
@@ -63,7 +64,7 @@ export function PlaceSearch({ placeholder, onPick, value, autoFocus }: Props) {
   }
 
   return (
-    <div className="place-search">
+    <div className="place-search mp-mask">
       <label className={value ? 'search-field has-value' : 'search-field'}>
         <Search size={18} aria-hidden />
         <input
@@ -91,9 +92,9 @@ export function PlaceSearch({ placeholder, onPick, value, autoFocus }: Props) {
         {busy && q.length >= 3 ? (
           <Loader2 size={16} className="spin" aria-label="Searching" />
         ) : text ? (
-          <button className="icon-btn clear" aria-label="Clear" onClick={() => setText('')}>
-            <X size={16} />
-          </button>
+          <Button variant="icon" className="clear" aria-label="Clear" onClick={() => setText('')}>
+            <X size={18} />
+          </Button>
         ) : null}
       </label>
       {open && q.length >= 2 && (
@@ -120,7 +121,7 @@ export function PlaceSearch({ placeholder, onPick, value, autoFocus }: Props) {
                   Can’t search addresses offline. Cross streets work, like “7th Ave & Union”.
                 </>
               ) : (
-                'Nothing in or near Park Slope. Try an address or cross streets, like “7th Ave & Union”.'
+                'Nothing found nearby. Try an address or cross streets, like “7th Ave & Union”.'
               )}
             </li>
           )}

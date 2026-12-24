@@ -1,4 +1,8 @@
 import type * as maplibregl from 'maplibre-gl'
+import { INK, alpha } from './colors.ts'
+
+/** Side streets' names: a step under white, so the avenues read first. Map only. */
+const MINOR_LABEL = '#CFCFCF' // ds-allow: map-only label color
 
 type Expr = maplibregl.ExpressionSpecification
 
@@ -65,10 +69,13 @@ export function styleStreetLabels(map: maplibregl.Map) {
     19,
     ['case', MAJOR, 21, 18],
   ])
-  map.setLayoutProperty(LAYER, 'symbol-spacing', 250)
+  // Repeats of one name along a long avenue: at drive zooms the names are big, and under the drive's tilt the far ones
+  // close up, so a fixed 250 px read as "8th Ave 8th Ave". The gap grows with the names.
+  map.setLayoutProperty(LAYER, 'symbol-spacing', ['interpolate', ['linear'], ['zoom'], 14, 250, 16, 400, 18, 650])
+  map.setLayoutProperty(LAYER, 'text-padding', 8)
   map.setLayoutProperty(LAYER, 'text-max-angle', 40)
-  map.setPaintProperty(LAYER, 'text-color', ['case', MAJOR, '#ffffff', '#cfcfcf'])
-  map.setPaintProperty(LAYER, 'text-halo-color', 'rgba(0,0,0,0.9)')
+  map.setPaintProperty(LAYER, 'text-color', ['case', MAJOR, INK.white, MINOR_LABEL])
+  map.setPaintProperty(LAYER, 'text-halo-color', alpha(INK.black, 0.9))
   map.setPaintProperty(LAYER, 'text-halo-width', 2)
   map.setPaintProperty(LAYER, 'text-halo-blur', 0.5)
   map.moveLayer(LAYER)

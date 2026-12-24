@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help: install Dodger and turn on reminders · Dodger</title>
+<meta name="description" content="How to install Dodger on iPhone and Android, turn on reminders, add your move time to your calendar, and report a block that looks wrong.">
+<link rel="canonical" href="https://dodger.nyc/help/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dodger">
+<meta property="og:url" content="https://dodger.nyc/help/">
+<meta property="og:title" content="Help: install Dodger and turn on reminders">
+<meta property="og:description" content="How to install Dodger on iPhone and Android, turn on reminders, add your move time to your calendar, and report a block that looks wrong.">
+<meta property="og:image" content="https://dodger.nyc/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Dodger logo on yellow, with the line &quot;Alternate side parking, handled.&quot;">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#080d12">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/curb/curb.css">
+<!--
+  Help page. Keep it in step with the app:
+  - Install steps: IosInstallSteps and InstallGate in src/ui/InstallGate.tsx, the Android step in src/ui/Onboarding.tsx.
+  - Reminders: KINDS and NotificationSteps in src/ui/AlertsPanel.tsx; calendar: CalendarButtons there.
+  - Routes: FindSpot.tsx modes; report: REPORT_REASONS in src/ui/report.ts.
+  - What Dodger stores: the card titles and summaries are copied from src/ui/privacyText.ts, and
+    tests/helpPage.test.ts fails when they drift.
+  - Coverage: BOUNDARY in scripts/build-data/config.ts.
+-->
+<style>
+.help .story-head h1{font-size:clamp(40px,7vw,84px);max-width:13em}
+.help .toc{max-width:var(--col);margin:28px auto 0;padding:0 max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px}
+.help .prose h2{margin-top:56px;font-size:clamp(24px,2.6vw,30px);scroll-margin-top:84px}
+.help .prose h3{margin-top:28px;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.help .prose p,.help .prose li{font-family:var(--font-sans);font-size:17px;line-height:1.6;color:var(--text-body)}
+.help .prose p strong,.help .prose li strong{font-weight:700}
+.help .prose ol,.help .prose ul{margin:14px 0 0;padding-left:1.4em}
+.help .prose li{margin-top:8px}
+.help .prose li::marker{color:var(--accent);font-weight:700}
+.help .prose .note{color:var(--text-body);font-size:15.5px}
+.help .cards{display:grid;gap:10px;margin-top:18px}
+.help .card{padding:16px 18px;border-radius:var(--r-md);background:var(--bg-card)}
+.help .card b{display:block;font-size:16px}
+.help .card span{display:block;margin-top:2px;font-size:15px;color:var(--text-body);line-height:1.5}
+.help .updated{margin-top:48px;font-size:14px;color:var(--text-tertiary)}
+</style>
+<script src="/mp.js"></script>
+</head>
+<body class="help">
+<nav class="nav"><div class="in">
+  <a class="mark" href="/"><img class="wm" src="/wordmark.svg" alt="Dodger"></a>
+  <a class="btn" href="/app/">Try Dodger</a>
+</div></nav>
+
+<header class="story-head">
+  <h1>Set up Dodger in 3 quick taps, then move before the sweep</h1>
+  <p class="dek">Installing, reminders, how routes are planned, where the sign data comes from and what Dodger keeps.</p>
+</header>
+
+<nav class="toc" aria-label="On this page">
+  <a class="chip" href="#iphone">iPhone</a>
+  <a class="chip" href="#android">Android</a>
+  <a class="chip" href="#reminders">Reminders</a>
+  <a class="chip" href="#calendar">Calendar</a>
+  <a class="chip" href="#routes">Routes</a>
+  <a class="chip" href="#data">Sign data</a>
+  <a class="chip" href="#privacy">Your data</a>
+  <a class="chip" href="#coverage">Where it works</a>
+  <a class="chip" href="#contact">Contact</a>
+</nav>
+
+<article class="prose">
+
+<h2 id="iphone">Install on iPhone</h2>
+<p>iPhone only sends reminders to Home Screen apps, so add Dodger there before you set it up. Setup in the browser doesn’t carry over to the Home Screen app.</p>
+<p>Open <a href="/app/">dodger.nyc/app</a> in Safari, then:</p>
+<ol>
+  <li>Tap <strong>Share</strong> in Safari’s toolbar. On iOS 26, tap <strong>•••</strong> first.</li>
+  <li>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+  <li>Open <strong>Dodger</strong> from your Home Screen and set up there.</li>
+</ol>
+<h3>In another browser</h3>
+<p>Only the first tap changes. Steps 2 and 3 are the same.</p>
+<ul>
+  <li><strong>Chrome:</strong> tap <strong>Share</strong> in Chrome’s address bar.</li>
+  <li><strong>Edge:</strong> tap <strong>•••</strong> at the bottom of Edge, then <strong>Share</strong>.</li>
+  <li><strong>Firefox:</strong> tap <strong>☰</strong> in Firefox, then <strong>Share</strong>.</li>
+</ul>
+<p class="note">Don’t see Add to Home Screen? Open the page in Safari and do it there. Before iOS 16.4, only Safari can add Dodger. If you opened the link inside Instagram or another app, tap <strong>•••</strong> or the share menu and choose <strong>Open in Safari</strong>.</p>
+
+<h2 id="android">Install on Android</h2>
+<p>On Android, Chrome and the installed app share your setup, so you can start in Chrome. When you’re done, Dodger offers <strong>Install Dodger</strong>. Tap it, then <strong>Install</strong>. Until you do, the button also sits under your parked spot on Home.</p>
+<p>Reminders work in Chrome without installing. Installed, they come from Dodger instead of Chrome, and Dodger opens in one tap.</p>
+
+<h2 id="reminders">Reminders</h2>
+<p>With reminders on, Dodger reminds you about every spot you save:</p>
+<ul>
+  <li><strong>The night before</strong>, at 8 PM.</li>
+  <li><strong>45 minutes before</strong>, with your next drive ready.</li>
+  <li><strong>10 minutes before</strong>, time to walk to the car.</li>
+</ul>
+<p>After you save your first spot, Dodger asks once. Tap <strong>Turn on reminders</strong>, then <strong>Allow</strong>. To turn them on later, or to pick which of the three you get, open the <strong>You</strong> tab → <strong>Reminders</strong>.</p>
+<h3>Why iPhone needs the Home Screen app</h3>
+<p>iPhone only delivers notifications from web apps added to the Home Screen, on iOS 16.4 or later. In Safari, Dodger can’t send them. Install it, or use your calendar.</p>
+<h3>Not getting reminders</h3>
+<ul>
+  <li><strong>iPhone:</strong> open <strong>Settings</strong> → <strong>Notifications</strong> → <strong>Dodger</strong> → <strong>Allow Notifications</strong>.</li>
+  <li><strong>Android, installed:</strong> press and hold the Dodger icon → <strong>App info</strong> → <strong>Notifications</strong> → on.</li>
+  <li><strong>Android, in Chrome:</strong> tap the icon left of the address bar → <strong>Permissions</strong> → <strong>Notifications</strong> → <strong>Allow</strong>.</li>
+</ul>
+<p class="note">When the city calls off a sweep for snow, tap <strong>It’s suspended</strong> on your parked spot (it shows up the evening before) and the countdown moves to the next sweep.</p>
+
+<h2 id="calendar">Use your calendar instead</h2>
+<p>If you’d rather not get notifications, or your browser can’t send them, put your move time in your calendar. After you save a spot, open <strong>Reminders</strong> and tap <strong>Add to calendar</strong>. Dodger adds an event for each reminder, with an alert at that time.</p>
+<p>On Android, choose <strong>Google Calendar</strong> or <strong>Other calendar app</strong>. On iPhone, the events open in Calendar.</p>
+<p>With reminders on, the calendar is a backup. A calendar event doesn’t update itself: if your move time changes, Dodger says so, and you add it again.</p>
+
+<h2 id="routes">How routes are planned</h2>
+<p>Tap <strong>Find a spot</strong> and Dodger plans one drive from your car past the blocks within your walk of home, best first, so the first open space you pass is the best one available. Pick what best means:</p>
+<ul>
+  <li><strong>Longest stay:</strong> go as long as possible before you move again.</li>
+  <li><strong>Close to home:</strong> as close as possible, good for a day or more.</li>
+  <li><strong>Good until…:</strong> as close as possible, good until a day you pick.</li>
+</ul>
+<p>Hydrants, bus stops and no-standing zones are left out. Your walk (5, 10 or 15 minutes) is under the <strong>You</strong> tab → <strong>Home and walking distance</strong>. To park near somewhere other than home, tap that place on the map in Find a spot.</p>
+<p>Dodger doesn’t know which spaces are open. Nobody has that data. If the route ends with nothing, extend it and Dodger picks up from where you are, skipping blocks you’ve passed.</p>
+
+<h2 id="data">How accurate the sign data is</h2>
+<p>Dodger is built from NYC DOT’s record of every parking sign: 8,193 signs and 1,816 hydrants across the neighborhoods it covers, each matched to the side of the street it faces. Every scheduled alternate side parking suspension through 2027 is built in, along with the public school calendar for school-day signs.</p>
+<p>The city’s record can lag behind a new or changed sign, and temporary signs, like those for construction or filming, aren’t in it. The sign on the pole always wins, so give it a glance when you park.</p>
+<p>Some blocks have no rules on file: the city’s record has no sweeping sign for that side. Dodger shows them as a dashed gray line on the map and leaves them out of routes. If you park on one, Dodger can’t set a move time or remind you, so check the sign. It can mean the block isn’t swept, or that the record is missing a sign.</p>
+<h3>Report a block that looks wrong</h3>
+<p>Tap <strong>This looks wrong</strong> under your saved spot on Home, or on any block you tap on the map. Pick what’s off (the sign says something else, wrong sweep time, or wrong block or side), add what the sign says if you like, and tap <strong>Send</strong>. Dodger gets the block’s name, not your location, and we’ll check the block.</p>
+
+<h2 id="privacy">What Dodger stores</h2>
+<p>This is how Dodger works today. We’ll update this note when that changes.</p>
+<div class="cards">
+  <div class="card"><b>On your phone</b><span>Your home pin, parked spot, sign photos and move history.</span></div>
+  <div class="card"><b>On Dodger’s server</b><span>Your account if you sign in, what reminders need, and messages you send us.</span></div>
+  <div class="card"><b>Shared with</b><span>Search, maps, reminder delivery and usage analytics.</span></div>
+</div>
+<p>The details, and how to delete what’s on the server, are in the <a href="/privacy/">privacy note</a>. In the app it’s under the <strong>You</strong> tab → <strong>Privacy</strong>.</p>
+
+<h2 id="coverage">Where Dodger works</h2>
+<p>Brooklyn: Park Slope and the neighborhoods around it, from Cobble Hill and Carroll Gardens to Prospect Heights and Windsor Terrace, with Boerum Hill, Gowanus and South Slope.</p>
+<p>The edges are Atlantic Ave to the north; Washington Ave, Eastern Pkwy, Prospect Park West and Prospect Park Southwest to the east; Caton Ave and McDonald Ave to the south; and Prospect Ave, Hamilton Ave and Hicks St to the west. Outside them, Dodger has no sign data.</p>
+
+<h2 id="contact">Contact us</h2>
+<p>Email <a href="mailto:hello@dodger.nyc" id="support-email">hello@dodger.nyc</a>, or <a href="/#ask">ask a question on dodger.nyc</a> and we’ll answer by email. For a wrong block, <strong>This looks wrong</strong> in the app gets it to us fastest.</p>
+<p class="note">Dodger is in beta and may make mistakes. Not affiliated with NYC DOT or DSNY.</p>
+<p class="updated">Updated December 20, 2026</p>
+</article>
+
+<footer><span>Dodger · Built in Brooklyn</span><span><a href="/privacy/">Privacy</a> · <a href="/">Dodger</a></span></footer>
+</body>
+</html>

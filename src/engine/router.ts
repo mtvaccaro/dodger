@@ -1,7 +1,7 @@
 import type { Calendar } from './calendar.ts'
 import { haversineMeters, type LngLat } from './geo.ts'
 import { MinHeap } from './heap.ts'
-import { locateOnLine } from './line.ts'
+import { locateOnLine, sliceLine } from './line.ts'
 import { activeCleaningEnd, HORIZON_DAYS, nextTicketable, nextWindow } from './runway.ts'
 import { bestStretch } from './stretch.ts'
 import { nyDay } from './time.ts'
@@ -112,6 +112,8 @@ export type Route = {
   deadheadM: number
   /** Why each curb on a driven block that isn't a stop was left out. Older saved routes lack it. */
   leftOut?: Record<string, LeftOut>
+  /** Block sides within the walk left out only because no rules are on file for them. Older saved routes lack it. */
+  noRules?: number
 }
 
 /** Why a curb isn't worth a look: no parking there, too little curb, too far, or legal only briefly. */
@@ -136,7 +138,7 @@ export function buildDriveGraph(ds: Dataset) {
     out.get(e.from)!.push(e)
   }
   for (const sg of ds.segments) {
-    if (sg.oneway === null) continue
+    if (!sg || sg.oneway === null) continue
     const a = sg.nodes[0]
     const b = sg.nodes.at(-1)!
     add({ seg: sg.id, dir: 1, from: a, to: b, m: sg.lengthM })
@@ -345,6 +347,8 @@ export function planRoute(
   // Parked mid-block: the drive starts on the car's own block, in a legal direction, so it begins where the car is
   // rather than at the nearest corner. Two-way, it heads for the nearer end.
   let startEdge: Edge | null = null
+  /** How far along the start block the car is: the drive is drawn and measured from there, not the corner behind. */
+  let startAlongM = 0
   if (bestD > START_SNAP_M) {
     let best = { off: START_BLOCK_M, left: Infinity }
     for (const edges of graph.values())
@@ -357,6 +361,7 @@ export function planRoute(
         if (hit.offM < best.off - 1 || (Math.abs(hit.offM - best.off) <= 1 && left < best.left)) {
           best = { off: hit.offM, left }
           startEdge = e
+          startAlongM = Math.max(0, Math.min(hit.alongM, e.m))
         }
       }
     if (startEdge) at = startEdge.from
@@ -506,13 +511,21 @@ export function planRoute(
     }
   }
 
-  const polyline: LngLat[] = []
+  let polyline: LngLat[] = []
   for (const e of driven) {
     const ids = ds.segments[e.seg].nodes
     const pts = (e.dir === 1 ? ids : [...ids].reverse()).map((i) => ds.nodes[i])
     polyline.push(...(polyline.length ? pts.slice(1) : pts))
   }
-  let startM = 0
+  // Parked mid-block: the drive starts at the car. Meters along the route count from there, so the first block
+  // starts behind 0 (its geometry stays whole for anything that maps meters onto a block).
+  const skipM = startEdge && driven[0] === startEdge ? startAlongM : 0
+  if (skipM > 0) {
+    polyline = sliceLine(polyline, skipM, Infinity)
+    totalM -= skipM
+    for (const s of stops) s.atM = Math.max(0, s.atM - skipM)
+  }
+  let startM = -skipM
   const path: DrivenBlock[] = driven.map((e) => {
     const b = { seg: e.seg, dir: e.dir, startM: Math.round(startM), m: Math.round(e.m) }
     startM += e.m
@@ -529,5 +542,10 @@ export function planRoute(
     totalM: Math.round(totalM),
     deadheadM: Math.round(deadheadM),
     leftOut,
+    noRules: ds.blockFaces.filter((f) => {
+      const w = walk.get(f.id)
+      const reach = !!w && w.zone !== 'out' && (w.zone !== 'red' || params.includeRed || w.paint === 'always')
+      return f.disqualified === 'noData' && reach
+    }).length,
   }
 }

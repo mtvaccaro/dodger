@@ -2,7 +2,7 @@ import type { SoundEvent } from './lapScene.ts'
 
 /**
  * Victory Lap sounds, synthesized with Web Audio so there's nothing to download or cache: a soft blip for each
- * chevron the car eats (climbing a major scale as the lap goes on), a brighter tick for each block, a chord and a
+ * beat the car passes on its trail (climbing a major scale as the lap goes on), a brighter tick for each block, a chord and a
  * shimmer when it parks, and quiet ticks while the score counts up.
  *
  * The scene hands over every sound with its time, and they're all scheduled on the audio clock at once, so they land
@@ -20,6 +20,8 @@ export const setLapSoundOn = (on: boolean) => localStorage.setItem(KEY, on ? 'on
 
 /** Create or resume the audio context. Call from a tap. */
 export function unlockLapSound() {
+  // Browser tests (Playwright sets navigator.webdriver) stay silent: they run on Matt's laptop.
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()
@@ -81,7 +83,7 @@ function play(a: BaseAudioContext, out: AudioNode, e: SoundEvent, t: number) {
  * Schedule `events` (ms from the scene's start) so that scene time `from` plays now. Events before `from` are dropped.
  * Plays to the speakers unless `dest` is given. Returns a function that silences whatever hasn't played.
  */
-export function scheduleLap(events: SoundEvent[], from: number, a: AudioContext, dest?: AudioNode): () => void {
+export function scheduleLap(events: SoundEvent[], from: number, a: BaseAudioContext, dest?: AudioNode): () => void {
   const master = a.createGain()
   master.connect(dest ?? a.destination)
   const t0 = a.currentTime + 0.03 - from / 1000

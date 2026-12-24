@@ -1,12 +1,13 @@
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
 
-/** Local flat coordinates in meters: x east, y north, from the middle of Park Slope. */
+/** Local flat coordinates in meters: x east, y north, from the middle of Park Slope (good to well under 1% across the covered area). */
 export type XY = [number, number]
 
 const KX = 111_320 * Math.cos((PARK_SLOPE_CENTER[1] * Math.PI) / 180)
 const KY = 110_540
 
 export const toXY = (p: LngLat): XY => [(p[0] - PARK_SLOPE_CENTER[0]) * KX, (p[1] - PARK_SLOPE_CENTER[1]) * KY]
+export const fromXY = (p: XY): LngLat => [PARK_SLOPE_CENTER[0] + p[0] / KX, PARK_SLOPE_CENTER[1] + p[1] / KY]
 
 /** A polyline with cumulative lengths, for points and directions at a distance along it. */
 export class Line {

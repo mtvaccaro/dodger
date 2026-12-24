@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Made by scripts/site/privacy-page.mjs from src/ui/privacyText.ts. Edit those, not this file. -->
+<title>Privacy · Dodger</title>
+<meta name="description" content="What Dodger stores on your phone and on its server, who else sees it, and when it's deleted.">
+<link rel="canonical" href="https://dodger.nyc/privacy/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dodger">
+<meta property="og:url" content="https://dodger.nyc/privacy/">
+<meta property="og:title" content="Privacy: what Dodger stores and who sees it">
+<meta property="og:description" content="What Dodger stores on your phone and on its server, who else sees it, and when it's deleted.">
+<meta property="og:image" content="https://dodger.nyc/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Dodger logo on yellow, with the line &quot;Alternate side parking, handled.&quot;">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#080d12">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/curb/curb.css">
+<style>
+.privacy .prose h2{margin-top:48px;font-size:clamp(22px,2.4vw,28px)}
+.privacy .prose p{font-family:var(--font-sans);font-size:17px;line-height:1.6}
+.privacy .story-head h1{font-size:clamp(44px,8vw,96px)}
+.privacy .prose p.sum{color:var(--text-primary);font-weight:600}
+.privacy .prose p strong{font-weight:700}
+.privacy .id{font:500 14px var(--font-mono);color:var(--text-body);word-break:break-all}
+.privacy .updated{margin-top:48px;font-size:14px;color:var(--text-tertiary)}
+</style>
+</head>
+<body class="privacy">
+<nav class="nav"><div class="in">
+  <a class="mark" href="/"><img class="wm" src="/wordmark.svg" alt="Dodger"></a>
+  <a class="btn" href="/app/">Try Dodger</a>
+</div></nav>
+
+<header class="story-head">
+  <h1>Where your data lives</h1>
+  <p class="dek">This is how Dodger works today. We’ll update this note when that changes.</p>
+</header>
+
+<article class="prose">
+<h2>On your phone</h2>
+<p class="sum">Your home pin, parked spot, sign photos and move history.</p>
+<p>Your home pin, walk settings, parked spot, sign photos and move history are saved in this browser on this phone.</p>
+<p>Dodger uses GPS on the phone to plan drives and follow you along them. It doesn’t send your GPS track to its server. Signed in, the spots you save go to your account, with their location.</p>
+<p>All of it stays until you delete the Home Screen app or clear this site’s data in your browser.</p>
+
+<h2>On Dodger’s server</h2>
+<p class="sum">Your account if you sign in, what reminders need, and messages you send us.</p>
+<p><strong>Your account.</strong> When you sign in, the server keeps your email, your home pin and walk settings, your reminder settings, your parked spot with its location and move-by time, and your move history. Sign photos stay on the phone unless you choose to send them. Delete account, in the You tab, deletes your account and all of this right away.</p>
+<p><strong>Reminders.</strong> When reminders are on, the server keeps a random device ID, your browser’s push address and your phone type. For a saved spot it keeps the block’s name, your move-by time and the reminders’ times and text. It doesn’t keep GPS coordinates or an address. When you’re signed in, the device is listed under your account, so moving the car on one phone cancels the other phones’ reminders for it.</p>
+<p><strong>When it’s deleted.</strong> The spot is cleared when you move the car or when the move-by time passes. The whole record is deleted when you turn off reminders, when your phone stops accepting Dodger’s notifications, or 120 days after you last open Dodger.</p>
+<p><strong>Questions.</strong> A question you send from dodger.nyc is kept with your email, emailed to us and added to our task list in Notion. It stays until we delete it.</p>
+<p><strong>Sign photos.</strong> A sign photo is sent only if you turn on Send this photo to Dodger when you save a spot, or Send sign photos to Dodger in You → Privacy. The phone shrinks the photo and removes its location and camera details first. It’s stored with the block, the side, the rules Dodger showed and the hour you saved the spot, so we can check our sign data. It doesn’t include GPS coordinates or your device ID. It stays until we delete it.</p>
+<p><strong>Feedback.</strong> Feedback you send from the You tab is kept with any screenshot you add, the app version, your phone type and the block you’re parked on, and added to our task list in Notion. It doesn’t include GPS coordinates. It stays until we delete it.</p>
+
+<h2>Shared with</h2>
+<p class="sum">Search, maps, reminder delivery and usage analytics.</p>
+<p><strong>Address search.</strong> What you type goes to NYC GeoSearch and to Photon, run by Komoot, without your location. Cross streets like 7th Ave &amp; Union are matched on the phone.</p>
+<p><strong>Maps and weather.</strong> Map tiles come from OpenFreeMap. Weather in the 3D drive view comes from Open-Meteo, for the neighborhood.</p>
+<p><strong>Reminders.</strong> QStash queues each reminder with only the device ID. Apple, Google or Mozilla deliver it to your phone, encrypted. Calendar reminders live in your calendar; on iPhone their text passes through dodger.nyc to make the file and isn’t kept.</p>
+<p><strong>Sign-in codes.</strong> Your email goes to Resend, which sends the sign-in code.</p>
+<p><strong>Usage analytics.</strong> Mixpanel records events, like a route planned or a spot saved, and a replay of the screen, tied to the device ID, and to your account’s user ID when you’re signed in. Events don’t include coordinates or addresses, and replays leave out the map and the search box. Mixpanel also gets your IP address, which it uses to estimate your city. Data stays there until it’s deleted.</p>
+
+<h2>Your device ID</h2>
+<p>To delete usage data or a question you sent, email <a href="mailto:hello@dodger.nyc">hello@dodger.nyc</a> with your device ID. Turn off reminders to delete the server record. In the app it’s under You, Privacy.</p>
+<p class="id" id="device" hidden></p>
+<p class="updated">Updated December 21, 2026</p>
+</article>
+
+<footer><span>Dodger · Built in Brooklyn</span><span><a href="/">Dodger</a></span></footer>
+
+<script>
+// This browser's device id, if Dodger or dodger.nyc has made one here. A Home Screen app on iPhone keeps its own;
+// it's shown in the app under You, Privacy.
+try {
+  const id = localStorage.getItem('dodger.deviceId')
+  const el = document.getElementById('device')
+  if (id && /^[\w-]{8,64}$/.test(id)) {
+    el.textContent = 'Device id in this browser: ' + id
+    el.hidden = false
+  }
+} catch {}
+</script>
+</body>
+</html>

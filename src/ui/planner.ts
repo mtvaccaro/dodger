@@ -4,9 +4,21 @@ import { CAR_CURB_M } from '../engine/car.ts'
 import type { LngLat } from '../engine/geo.ts'
 import { DEFAULT_ROUTE, type Route, type RouteParams } from '../engine/router.ts'
 import type { Prefs } from '../store/prefs.ts'
-import type { PlanRequest, PlanResponse } from '../worker/protocol.ts'
+import type { PlanRequest, PlanResponse, WarmRequest } from '../worker/protocol.ts'
+import { ensureArea } from './dataset.ts'
+import { simEvent } from '../dev/sim/bus.ts'
 
 let worker: Worker | null = null
+/** Plans someone is waiting for on screen, from the call until the route comes back. */
+let foreground = 0
+let onIdle: (() => void)[] = []
+const idle = () => (foreground ? new Promise<void>((r) => onIdle.push(r)) : Promise.resolve())
+const foregroundDone = () => {
+  if (--foreground) return
+  const go = onIdle
+  onIdle = []
+  for (const r of go) r()
+}
 let nextId = 1
 const waiting = new Map<number, { resolve: (r: Route) => void; reject: (e: Error) => void }>()
 
@@ -24,7 +36,13 @@ function getWorker(): Worker {
   return worker
 }
 
-export type RouteMode = 'max' | 'quick' | 'target'
+/** Have the router load the streets around home and the car now, so the first Find a spot doesn't wait for them. */
+export function warmRouter(points: LngLat[]) {
+  if (points.length) getWorker().postMessage({ warm: points } satisfies WarmRequest)
+}
+
+/** `trip`: blocks that stay legal until `target`, the end of a trip (trip mode). */
+export type RouteMode = 'max' | 'quick' | 'target' | 'trip'
 
 /** A drive is planned this many minutes at a time; "Extend the route" plans the next stretch. */
 export const LOOP_MINUTES = 15
@@ -42,9 +60,11 @@ export type PlanInput = {
   skipFaces?: string[]
   /** Also offer metered curbs, for a short paid stop. */
   metered?: boolean
+  /** Nobody is waiting on screen (the pre-baked morning routes): goes to the router only when nothing else is. */
+  background?: boolean
 }
 
-/** Route parameters for a mode: Max Runway, Quick (at least 24 h), or a move-by target time. */
+/** Route parameters for a mode: Max Runway, Quick (at least 24 h), a move-by target time, or a whole trip. */
 export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
   const base: RouteParams = {
     ...DEFAULT_ROUTE,
@@ -60,37 +80,61 @@ export function routeParams(prefs: Prefs, input: PlanInput): RouteParams {
   if (input.mode === 'quick')
     return { ...base, minRunwayHours: 24, target: new Date(input.startAt.getTime() + 24 * 3600_000) }
   if (input.mode === 'target' && input.target) return { ...base, target: input.target }
+  // A trip: only blocks that last the whole trip are worth the drive.
+  if (input.mode === 'trip' && input.target)
+    return {
+      ...base,
+      target: input.target,
+      minRunwayHours: Math.max(
+        DEFAULT_ROUTE.minRunwayHours,
+        (input.target.getTime() - input.startAt.getTime()) / 3600_000,
+      ),
+    }
   return base
+}
+
+/** A planning failure whose message is written for the person using the app. */
+export class PlanError extends Error {}
+
+/** What to show when planning fails: a PlanError's own words, or `fallback` for anything unexpected. */
+export function planErrorText(e: unknown, fallback: string): string {
+  return e instanceof PlanError ? e.message : fallback
 }
 
 /** Plan a sweep off the main thread. */
 export function plan(prefs: Prefs, input: PlanInput): Promise<Route> {
-  if (!prefs.home) return Promise.reject(new Error('Set a home pin first'))
+  const home = input.near ?? prefs.home
+  if (!home) return Promise.reject(new PlanError('No home pin yet. Tap the gear to set your home.'))
   const req: PlanRequest = {
     id: nextId++,
-    home: input.near ?? prefs.home,
+    home,
     zones: prefs.zones,
     paintedCells: MARK_AREAS ? prefs.paintedCells : {},
     schoolHolidays: true,
     calendarEdits: prefs.calendarEdits,
     params: routeParams(prefs, input),
   }
-  return new Promise((resolve, reject) => {
-    waiting.set(req.id, { resolve, reject })
-    getWorker().postMessage(req)
-  })
-}
-
-/** Current GPS position, or null after a few seconds or if unavailable. */
-export function currentPosition(timeoutMs = 5000): Promise<LngLat | null> {
-  if (!('geolocation' in navigator)) return Promise.resolve(null)
-  return new Promise((resolve) =>
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve([p.coords.longitude, p.coords.latitude]),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
-    ),
-  )
+  // The main thread needs the same streets the worker plans on, to draw the route and name its blocks.
+  const t0 = performance.now()
+  const bg = !!input.background
+  if (!bg) foreground++
+  const planned = ensureArea([home, req.params.start])
+    .then(async () => {
+      // The router plans one route at a time: a background plan waits until no route on screen is being planned.
+      if (bg) while (foreground) await idle()
+      return new Promise<Route>((resolve, reject) => {
+        waiting.set(req.id, { resolve, reject })
+        getWorker().postMessage(req)
+      })
+    })
+    .finally(() => !bg && foregroundDone())
+  if (__SIM__)
+    planned.then(
+      (r) =>
+        simEvent('plan', { ms: Math.round(performance.now() - t0), stops: r.stops.length, m: Math.round(r.totalM) }),
+      (e) => simEvent('plan_failed', { ms: Math.round(performance.now() - t0), error: String(e?.message ?? e) }),
+    )
+  return planned
 }
 
 /** What a one-tap start uses: park near home, longest stay, driving now. */

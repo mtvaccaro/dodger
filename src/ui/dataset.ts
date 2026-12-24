@@ -1,19 +1,111 @@
 import type { FeatureCollection, LineString } from 'geojson'
+import { SPOT_M, TileStore, viewTileKeys } from '../data/tileStore.ts'
 import type { LngLat } from '../engine/geo.ts'
-import type { Dataset } from '../engine/types.ts'
+import { tileKeysNear } from '../engine/tiles.ts'
+import type { CameraIndex } from '../engine/cameras.ts'
+import type { Dataset, Scene } from '../engine/types.ts'
+import { applyMovedFaces } from './movedFaces.ts'
+import { useParking } from '../store/parking.ts'
+import { usePrefs } from '../store/prefs.ts'
 
-let pending: Promise<Dataset> | null = null
+const store = new TileStore()
+let current: Promise<Dataset> | null = null
+const listeners = new Set<(ds: Dataset) => void>()
+let watching = false
 
-/** Load the bundled Park Slope dataset once per session. The service worker caches it for offline use. */
-export function loadDataset(): Promise<Dataset> {
-  pending ??= fetch(`${import.meta.env.BASE_URL}data/parkslope.json`).then((r) => {
-    if (!r.ok) throw new Error(`dataset ${r.status}`)
-    return r.json() as Promise<Dataset>
-  })
-  return pending
+/** Where the app needs streets: the parked car and home. */
+function anchors(): LngLat[] {
+  const out: LngLat[] = []
+  const car = useParking.getState().car
+  if (car) out.push(car.at)
+  const home = usePrefs.getState().home
+  if (home) out.push(home)
+  return out
 }
 
-export type FaceStyle = { color: string; width?: number; opacity?: number; label?: string }
+/** Load more tiles when the car or home moves somewhere new. */
+function watchAnchors() {
+  if (watching) return
+  watching = true
+  useParking.subscribe((s, prev) => {
+    if (s.car && s.car.at !== prev.car?.at) void ensureArea([s.car.at]).catch(() => {})
+  })
+  usePrefs.subscribe((s, prev) => {
+    if (s.home && s.home !== prev.home) void ensureArea([s.home]).catch(() => {})
+  })
+}
+
+/**
+ * The dataset around the car and home (all of it while coverage is small), loaded once and then grown as needed. The
+ * service worker keeps the tiles for offline use.
+ */
+let movedChecked = false
+
+export function loadDataset(): Promise<Dataset> {
+  watchAnchors()
+  if (!movedChecked) {
+    movedChecked = true
+    // Spots saved on a block side a rebuild renumbered move to its new number.
+    void store.coverage().then(applyMovedFaces, () => (movedChecked = false))
+  }
+  current ??= ensureArea([]).catch((e) => {
+    current = null
+    throw e
+  })
+  return current
+}
+
+async function grow(extra: LngLat[], keys: string[] = []): Promise<Dataset> {
+  const { ds, grew } = await store.ensure([...anchors(), ...extra], keys)
+  if (grew) {
+    current = Promise.resolve(ds)
+    for (const l of listeners) l(ds)
+  }
+  return ds
+}
+
+/** Make sure the streets around these points (and the car and home) are loaded, enough to plan a route; resolves to the dataset. */
+export function ensureArea(points: LngLat[]): Promise<Dataset> {
+  return grow(points)
+}
+
+/**
+ * Make sure the blocks right around a point the user acted on are loaded: a map tap, a GPS fix, a searched place. Quicker
+ * than ensureArea, since it fetches a few tiles rather than a route's worth.
+ */
+export function ensureSpot(p: LngLat): Promise<Dataset> {
+  return grow([], tileKeysNear([p], SPOT_M))
+}
+
+/** Whether blocks near this point are still on their way: show "loading" rather than "no block here" while true. */
+export function streetsPending(p: LngLat): boolean {
+  return store.needsTiles(p)
+}
+
+/** Load the streets in the map's view, if it's zoomed in enough to show blocks (viewTileKeys). */
+export function ensureView(sw: LngLat, ne: LngLat, zoom: number): Promise<Dataset> | null {
+  const keys = viewTileKeys(sw, ne, zoom)
+  return keys ? grow([], keys) : null
+}
+
+/** Called with the new dataset whenever more tiles load. Returns the unsubscribe. */
+/** The 3D scene for the streets loaded so far (src/data/tileStore.ts). Call after ensureArea for the drive. */
+export function loadScene(): Promise<Scene> {
+  return store.scene()
+}
+
+/** Suspected camera sites on the streets loaded so far (src/data/tileStore.ts), for the drive's heads-up. */
+export function loadCameras(): Promise<CameraIndex> {
+  return store.cameras()
+}
+
+export function onDatasetGrow(fn: (ds: Dataset) => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+
+/** `dashed`: a curb whose rules aren't known, drawn as a dashed line so it reads as unknown rather than empty. */
+export type FaceStyle = { color: string; width?: number; opacity?: number; label?: string; dashed?: boolean }
 
 /**
  * Block-faces as GeoJSON lines, styled by `style` (return null to hide a face).
@@ -32,6 +124,7 @@ export function blockFaceGeoJSON(ds: Dataset, style: (id: string) => FaceStyle |
         color: s.color,
         width: s.width ?? 1,
         opacity: s.opacity ?? 1,
+        dashed: !!s.dashed,
       },
       geometry: { type: 'LineString', coordinates: ds.segments[b.segment].nodes.map((i) => ds.nodes[i]) },
     })

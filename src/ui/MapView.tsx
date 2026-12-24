@@ -1,6 +1,7 @@
-import { Car, House, MapPin } from 'lucide-react'
+import { notesOn } from './noteTool.ts'
+import { Car, House, MapPin, Smartphone } from 'lucide-react'
 import { createRoot, type Root } from 'react-dom/client'
-import { PAINT_COLOR } from './colors.ts'
+import { BRAND, INK, PAINT_COLOR, alpha } from './colors.ts'
 import { zoneGlow, type ZoneRing } from './zoneRings.ts'
 import { STREET_LABELS, styleStreetLabels } from './streetLabels.ts'
 import type { FeatureCollection, LineString, Polygon } from 'geojson'
@@ -8,6 +9,8 @@ import * as maplibregl from 'maplibre-gl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { PARK_SLOPE_CENTER, type LngLat } from '../engine/geo.ts'
+import { ensureView } from './dataset.ts'
+import { quietFix } from './location.ts'
 
 // MapLibre locates its worker with a computed URL Vite can't see; bundle it explicitly and point MapLibre at it.
 maplibregl.setWorkerUrl(maplibreWorkerUrl)
@@ -49,10 +52,22 @@ type Props = {
   rings?: ZoneRing[]
   /** Where you're headed, when parking near somewhere other than home. */
   dest?: LngLat | null
+  /** Where the phone was last seen, when Dodger asks about a park it couldn't place on a block. */
+  lastSeen?: LngLat | null
   /** While driving: keep these points in view with the map turned to this heading. */
   follow?: { bearing: number; points: LngLat[] } | null
+  /** Changes with each new route (a reroute, say): following picks up again even if a pan had paused it. */
+  followKey?: number
+  /** Where the map opens when there's no home: the car, say. With neither, it opens on the phone's location when that's allowed. */
+  center?: LngLat | null
   /** Fly here whenever it changes, such as a place picked in search. */
   focus?: LngLat | null
+  /** How close a focus flies in (at least): 16 by default; the first-run pick goes closer so blocks are easy to tap. */
+  focusZoom?: number
+  /** Something else is moving the camera (the route being built): fit, follow, frame and focus all wait. */
+  held?: boolean
+  /** The 3D street covers the map and moves its camera: don't follow the drive underneath. */
+  still?: boolean
   onMapClick?: (p: LngLat) => void
   onFaceClick?: (faceId: string, p: LngLat) => void
 }
@@ -70,19 +85,25 @@ export function MapView({
   frame,
   carActive,
   dest,
+  lastSeen,
   rings,
   fullRoute,
   onMap,
   onPaint,
   squares,
   follow,
+  followKey,
   focus,
+  focusZoom = 16,
+  center,
+  held,
+  still,
   onMapClick,
   onFaceClick,
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<maplibregl.Map | null>(null)
-  const initialCenter = useRef(home)
+  const initialCenter = useRef(home ?? center ?? car ?? me ?? null)
   const handlers = useRef({ onMapClick, onFaceClick })
   useEffect(() => {
     handlers.current = { onMapClick, onFaceClick }
@@ -90,14 +111,24 @@ export function MapView({
 
   useEffect(() => {
     if (!container.current) return
+    let moved = false
     const m = new maplibregl.Map({
       container: container.current,
       style: STYLE_URL,
       center: initialCenter.current ?? PARK_SLOPE_CENTER,
       zoom: initialCenter.current ? 15.5 : 14.3,
       attributionControl: { compact: true },
+      // The Note tool draws the screen; the map only shows up in that picture if its pixels are kept.
+      ...(notesOn() ? { canvasContextAttributes: { preserveDrawingBuffer: true } } : {}),
     })
     if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = m
+    // Nothing to open on: go to the phone if location is already allowed, unless the map has moved by then.
+    if (!initialCenter.current) {
+      m.once('movestart', () => (moved = true))
+      quietFix().then((p) => {
+        if (p && !moved) m.jumpTo({ center: p, zoom: 15.5 })
+      })
+    }
     m.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'bottom-right')
     // Restyle street names as soon as the style is parsed, so the basemap's own never flash up first.
     m.once('styledata', () => styleStreetLabels(m))
@@ -106,32 +137,50 @@ export function MapView({
       m.addSource('route', { type: 'geojson', data: EMPTY, lineMetrics: true })
       m.addSource('approach', { type: 'geojson', data: EMPTY })
       m.addImage('chevron', chevron(), { pixelRatio: 2 })
+      const faceWidth: maplibregl.ExpressionSpecification = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        14,
+        ['*', ['get', 'width'], 1.5],
+        17,
+        ['*', ['get', 'width'], 4],
+      ]
+      const faceOffset: maplibregl.ExpressionSpecification = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        14,
+        ['*', ['get', 'offset'], 2],
+        17,
+        ['*', ['get', 'offset'], 7],
+      ]
       m.addLayer({
         id: 'faces',
         type: 'line',
         source: 'faces',
+        filter: ['!=', ['get', 'dashed'], true],
         layout: { 'line-cap': 'round' },
         paint: {
           'line-color': ['get', 'color'],
           'line-opacity': ['get', 'opacity'],
-          'line-width': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            14,
-            ['*', ['get', 'width'], 1.5],
-            17,
-            ['*', ['get', 'width'], 4],
-          ],
-          'line-offset': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            14,
-            ['*', ['get', 'offset'], 2],
-            17,
-            ['*', ['get', 'offset'], 7],
-          ],
+          'line-width': faceWidth,
+          'line-offset': faceOffset,
+        },
+      })
+      // Curbs with no sign data: dashed, so unknown doesn't look like empty.
+      m.addLayer({
+        id: 'faces-unknown',
+        type: 'line',
+        source: 'faces',
+        filter: ['==', ['get', 'dashed'], true],
+        layout: { 'line-cap': 'butt' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-dasharray': [1.2, 1.6],
+          'line-opacity': ['get', 'opacity'],
+          'line-width': faceWidth,
+          'line-offset': faceOffset,
         },
       })
       // The leg to drive now (bright, with arrows), the next few legs fading out, and the part already driven (gray).
@@ -146,7 +195,7 @@ export function MapView({
         source: 'approach',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#fccc0a',
+          'line-color': BRAND.yellow,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 17, 4],
           'line-dasharray': [0.1, 2],
         },
@@ -158,7 +207,7 @@ export function MapView({
         filter: isLeg,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#000',
+          'line-color': INK.black,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 6, 17, 11],
           'line-offset': routeOffset,
         },
@@ -170,7 +219,7 @@ export function MapView({
         filter: ['!=', ['get', 'kind'], 'next'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': ['match', ['get', 'kind'], 'done', '#4a4a4a', '#fccc0a'],
+          'line-color': ['match', ['get', 'kind'], 'done', INK.line2, BRAND.yellow],
           'line-width': [
             'interpolate',
             ['linear'],
@@ -198,9 +247,9 @@ export function MapView({
             ['linear'],
             ['line-progress'],
             0,
-            'rgba(252,204,10,0.7)',
+            alpha(BRAND.yellow, 0.7),
             1,
-            'rgba(252,204,10,0)',
+            alpha(BRAND.yellow, 0),
           ],
           'line-offset': routeOffset,
         },
@@ -224,6 +273,14 @@ export function MapView({
       if (m.getLayer(STREET_LABELS)) m.moveLayer(STREET_LABELS)
       setMap(m)
     })
+    // Streets load as tiles: fetch the ones in view wherever the map is moved, so blocks show up to be tapped anywhere
+    // Dodger covers, not just around the car and home (src/ui/dataset.ts).
+    const loadView = () => {
+      const b = m.getBounds()
+      void ensureView([b.getWest(), b.getSouth()], [b.getEast(), b.getNorth()], m.getZoom())?.catch(() => {})
+    }
+    m.on('load', loadView)
+    m.on('moveend', loadView)
     m.on('click', (e) => {
       const hit = m.getLayer('faces')
         ? m.queryRenderedFeatures(
@@ -231,14 +288,17 @@ export function MapView({
               [e.point.x - 8, e.point.y - 8],
               [e.point.x + 8, e.point.y + 8],
             ],
-            { layers: ['faces'] },
+            { layers: ['faces', 'faces-unknown'] },
           )[0]
         : undefined
       const p: LngLat = [e.lngLat.lng, e.lngLat.lat]
       if (hit && handlers.current.onFaceClick) handlers.current.onFaceClick(String(hit.properties.id), p)
       else handlers.current.onMapClick?.(p)
     })
-    return () => m.remove()
+    return () => {
+      moved = true
+      m.remove()
+    }
   }, [])
 
   useEffect(() => {
@@ -312,7 +372,7 @@ export function MapView({
       PAINT_COLOR.always,
       'never',
       PAINT_COLOR.never,
-      '#ffffff',
+      INK.white,
     ]
     map.addLayer(
       {
@@ -368,7 +428,7 @@ export function MapView({
         filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': '#000',
+          'line-color': INK.black,
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 7, 17, 13],
           'line-offset': offset,
         },
@@ -380,7 +440,7 @@ export function MapView({
         filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': `hsl(48 97% ${51 + 22 * t}%)`,
+          'line-color': `hsl(48 97% ${51 + 22 * t}%)`, // ds-allow: score line steps, map only
           'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3.5, 17, 7],
           'line-offset': offset,
         },
@@ -427,7 +487,7 @@ export function MapView({
     // Fit the leg to drive now when there is one, else the whole route.
     const legs = route.features.filter((f) => f.properties?.kind === 'leg')
     const coords = (legs.length ? legs : route.features).flatMap((f) => f.geometry.coordinates)
-    if (!map || coords.length < 2 || follow) return
+    if (!map || coords.length < 2 || follow || held) return
     const bounds = coords.reduce(
       (b, c) => b.extend(c as [number, number]),
       new maplibregl.LngLatBounds(coords[0] as [number, number], coords[0] as [number, number]),
@@ -435,10 +495,15 @@ export function MapView({
     map.fitBounds(bounds, { padding: { top: 70, bottom: bottomInset + 20, left: 30, right: 30 }, maxZoom: 17 })
     // follow takes over the camera while driving; see below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, route, bottomInset])
+  }, [map, route, bottomInset, held])
 
   // Following the drive. A pan or zoom by hand pauses it until Recenter (or 20 s).
   const [pausedAt, setPausedAt] = useState(0)
+  const [pausedFor, setPausedFor] = useState(followKey)
+  if (pausedFor !== followKey) {
+    setPausedFor(followKey)
+    setPausedAt(0)
+  }
   useEffect(() => {
     if (!map) return
     const pause = (e: { originalEvent?: unknown }) => e.originalEvent && setPausedAt(Date.now())
@@ -457,7 +522,7 @@ export function MapView({
     return () => clearTimeout(id)
   }, [pausedAt])
   useEffect(() => {
-    if (!map) return
+    if (!map || held || still) return
     if (!follow) {
       if (map.getBearing() !== 0) map.easeTo({ bearing: 0, duration: 400 })
       return
@@ -475,28 +540,28 @@ export function MapView({
     if (cam && c && Number.isFinite(c.lng) && Number.isFinite(c.lat) && Number.isFinite(cam.zoom ?? NaN))
       map.easeTo({ ...cam, bearing: follow.bearing, pitch: 0, duration: 800 })
     else map.easeTo({ center: pts[0], zoom: 17, bearing: follow.bearing, pitch: 0, duration: 800 })
-  }, [map, follow, bottomInset, pausedAt])
+  }, [map, follow, bottomInset, pausedAt, held, still])
 
   const frameKey = frame?.map((p) => p.join(',')).join(' ') ?? ''
   useEffect(() => {
-    if (!map || !frameKey || route.features.length) return
+    if (!map || !frameKey || route.features.length || held) return
     const pts = frameKey.split(' ').map((p) => p.split(',').map(Number) as LngLat)
     const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]))
     // Markers are ~34 px; pad so neither sits under the header or the bottom card.
-    map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 16.5 })
-  }, [map, frameKey, bottomInset, route])
+    map.fitBounds(bounds, { padding: { top: 90, bottom: bottomInset + 50, left: 50, right: 50 }, maxZoom: 15.5 })
+  }, [map, frameKey, bottomInset, route, held])
 
   const focusKey = focus?.join(',') ?? ''
   useEffect(() => {
-    if (!map || !focusKey) return
+    if (!map || !focusKey || held) return
     const center = focusKey.split(',').map(Number) as LngLat
     // Shift up by half the sheet so the point lands in the middle of the map you can see.
-    map.easeTo({ center, zoom: Math.max(map.getZoom(), 16), offset: [0, -bottomInset / 2], duration: 700 })
+    map.easeTo({ center, zoom: Math.max(map.getZoom(), focusZoom), offset: [0, -bottomInset / 2], duration: 700 })
     // bottomInset changing on its own shouldn't fly the map again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, focusKey])
 
-  useMarker(map, home, 'marker-home', HOME_ICON)
+  const homeMarker = useMarker(map, home, 'marker-home', HOME_ICON)
   useMarker(map, start, 'marker-start', null)
   const approachKey = approach?.map((p) => p.join(',')).join(' ') ?? ''
   useEffect(() => {
@@ -511,6 +576,33 @@ export function MapView({
     meMarker.current?.setRotationAlignment('map').setRotation(meHeading ?? 0)
   }, [meMarker, me, meHeading])
   useMarker(map, dest, 'marker-dest', PIN_ICON)
+  useMarker(map, lastSeen, 'marker-seen', SEEN_ICON)
+
+  // Home on the car's own block would sit under the car (or the route's start): draw it just clear of it, in its true
+  // direction, as the parked card's map does. Kept in step with the camera, since how close they look depends on zoom.
+  useEffect(() => {
+    const hm = homeMarker.current
+    if (!map || !hm || !home) return
+    const others = [car, me].filter((q): q is LngLat => !!q)
+    const place = () => {
+      const h = map.project(home)
+      let off: [number, number] = [0, 0]
+      for (const q of others) {
+        const p = map.project(q)
+        const d = Math.hypot(h.x - p.x, h.y - p.y)
+        if (d >= HOME_APART) continue
+        const [ux, uy] = d > 0.5 ? [(h.x - p.x) / d, (h.y - p.y) / d] : [0, -1]
+        off = [p.x + ux * HOME_APART - h.x, p.y + uy * HOME_APART - h.y]
+      }
+      hm.setOffset(off)
+    }
+    place()
+    map.on('move', place)
+    return () => {
+      map.off('move', place)
+      hm.setOffset([0, 0])
+    }
+  }, [map, homeMarker, home, car, me])
 
   return (
     <>
@@ -540,13 +632,16 @@ const ARROW_OFFSET: maplibregl.ExpressionSpecification = [
 
 const HOME_ICON = <House size={18} strokeWidth={2.4} />
 const CAR_ICON = <Car size={20} strokeWidth={2.4} />
+/** Fewest pixels between home's center and the car's (or the route start's): 36–44 px circles, with a sliver between. */
+const HOME_APART = 44
 const PIN_ICON = <MapPin size={18} strokeWidth={2.4} />
+const SEEN_ICON = <Smartphone size={17} strokeWidth={2.4} />
 /** A car seen from above, nose up, so turning the marker points it where you're driving. */
 const ME_ICON = (
   <svg width="18" height="26" viewBox="0 0 18 26" aria-hidden>
-    <rect x="1" y="1" width="16" height="24" rx="6" fill="#000" />
-    <path d="M4 8.5 Q9 5.5 14 8.5 L13 11 Q9 9.6 5 11 Z" fill="#fccc0a" />
-    <path d="M5 19 Q9 20.2 13 19 L13.5 21.5 Q9 23 4.5 21.5 Z" fill="#fccc0a" opacity="0.7" />
+    <rect x="1" y="1" width="16" height="24" rx="6" fill={INK.black} />
+    <path d="M4 8.5 Q9 5.5 14 8.5 L13 11 Q9 9.6 5 11 Z" fill={BRAND.yellow} />
+    <path d="M5 19 Q9 20.2 13 19 L13.5 21.5 Q9 23 4.5 21.5 Z" fill={BRAND.yellow} opacity="0.7" />
   </svg>
 )
 
@@ -574,7 +669,12 @@ function useMarker(map: maplibregl.Map | null, at: LngLat | null | undefined, cl
       marker.current = new maplibregl.Marker({ element: el }).setLngLat(at).addTo(map)
     } else {
       marker.current.setLngLat(at)
-      marker.current.getElement().className = `marker ${className}`
+      // Swap only our classes: assigning className would wipe MapLibre's own (position, anchor), dropping the
+      // marker under the route canvas.
+      const el = marker.current.getElement()
+      const ours = (c: string) => c === 'marker' || !c.startsWith('maplibregl-')
+      el.classList.remove(...[...el.classList].filter(ours))
+      el.classList.add('marker', ...className.split(/\s+/).filter(Boolean))
     }
   }, [map, at, className, glyph])
   useEffect(
@@ -592,7 +692,7 @@ function chevron(): ImageData {
   const c = document.createElement('canvas')
   c.width = c.height = size
   const g = c.getContext('2d')!
-  g.strokeStyle = '#000000'
+  g.strokeStyle = INK.black
   g.lineWidth = 3.5
   g.lineCap = 'round'
   g.lineJoin = 'round'
