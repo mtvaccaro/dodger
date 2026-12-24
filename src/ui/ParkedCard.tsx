@@ -1,3 +1,4 @@
+import { CAR_CURB_COLOR, carStage } from './carStage.ts'
 import { Callout } from './Callout.tsx'
 import { Bell, BellOff, Camera, ChevronRight, CircleAlert, Flag, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -129,7 +130,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const sweep = sweepOutlook(rules, new Date(now), cal)
   const minutesLeft = car.deadline ? (car.deadline.getTime() - now) / 60_000 : Infinity
   // The page follows the clock: calm until the last 45 minutes, then the move is the thing to do.
-  const stage: Stage = minutesLeft <= 0 ? 'late' : minutesLeft <= DUE_MINUTES ? 'due' : 'calm'
+  const stage = carStage(car.deadline, now)
   const deadlineIsSweep = !!car.deadline && !!sweep.next && car.deadline.getTime() === sweep.next.start.getTime()
   // The rule behind the deadline, when it isn't the sweep.
   const due = car.deadline && !deadlineIsSweep ? nextTicketable(rules, new Date(now), cal) : null
@@ -208,7 +209,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             at={car.at}
             home={home}
             walkText={walkMinutes != null && Number.isFinite(walkMinutes) ? fmtWalk(walkMinutes) : 'Home'}
-            color={noRules ? BRAND.unknown : CURB_COLOR[stage]}
+            color={noRules ? BRAND.unknown : CAR_CURB_COLOR[stage]}
             dashed={stage === 'late'}
           />
         )}
@@ -312,11 +313,6 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
     </>
   )
 }
-
-type Stage = 'calm' | 'due' | 'late'
-/** Minutes before the deadline when Find a spot takes over as the main button. */
-const DUE_MINUTES = 45
-const CURB_COLOR: Record<Stage, string> = { calm: BRAND.legal, due: BRAND.warning, late: BRAND.sweep }
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' })
 

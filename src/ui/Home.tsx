@@ -1,4 +1,7 @@
 import { Callout } from './Callout.tsx'
+import { AskDialog } from './Ask.tsx'
+import { Button } from './Button.tsx'
+import { ScreenHeader } from './ScreenHeader.tsx'
 import {
   Ban,
   CarFront,
@@ -44,7 +47,8 @@ import {
 import { alongSegment, nearestFace } from '../engine/snap.ts'
 import { loadPrebaked, savePrebaked, useParking } from '../store/parking.ts'
 import { usePrefs } from '../store/prefs.ts'
-import { BRAND, MUTED } from './colors.ts'
+import { BRAND, INK, MUTED } from './colors.ts'
+import { CAR_CURB_COLOR, carStage } from './carStage.ts'
 import { blockFaceGeoJSON, curbCompass, ensureSpot, faceMidpoint, streetsPending, type FaceStyle } from './dataset.ts'
 import { DriveGuide } from './DriveGuide.tsx'
 import {
@@ -90,7 +94,7 @@ import { devAccountAsk, requireAccount } from './account.ts'
 import { SavedToastText } from './SavedToast.tsx'
 import { toast } from './toast.ts'
 import { reminderStepFor, resumePush } from './reminderFlow.ts'
-import { faceLabel, parkCar } from './parkActions.ts'
+import { deadlineFor, faceLabel, parkCar } from './parkActions.ts'
 import { ReportSheet } from './ReportSheet.tsx'
 import { useLaunch } from './launch.ts'
 import { currentDrive, endDrive, startDrive, track } from './analytics.ts'
@@ -276,6 +280,8 @@ export function Home() {
   const [reporting, setReporting] = useState<BlockFace | null>(null)
   /** Parked: the spot on the full map, opened from the spot on Home. */
   const [mapOpen, setMapOpen] = useState(() => import.meta.env.DEV && new URLSearchParams(location.search).has('map'))
+  // The minute clock, for the car's color on the full map and a tapped block's move time.
+  const clock = useNow()
 
   // Opening a reminder link (?route=A or ?route=B) shows the route pre-baked when the car was parked.
   const openPrebaked = async (which: 'A' | 'B') => {
@@ -458,18 +464,24 @@ export function Home() {
       const b = byId.get(id)!
       if (parking)
         return id === parking.faceId
-          ? { color: '#ffffff', width: 3 }
+          ? { color: INK.white, width: 3 }
           : b.disqualified === 'noData'
             ? UNKNOWN_CURB
             : b.disqualified
               ? null
               : { color: MUTED, opacity: 0.6 }
+      // The car's spot on the full map: its side in the parked card's color, so the map says where you are and why.
+      if (mapOpen && car && id === car.faceId)
+        return {
+          color: car.noRules ? BRAND.unknown : CAR_CURB_COLOR[carStage(car.deadline, clock.getTime())],
+          width: 4,
+        }
       if (w.zone === 'out' || (w.zone === 'red' && !prefs.expandRed && w.paint !== 'always')) return null
       // No sign data: dashed gray, so an unknown curb doesn't look like an empty street. Medians, plazas and other
       // curbs nobody parks on get the muted no-parking line like any other curb that's never offered.
       if (b.disqualified) {
         // The tapped side stands out like any picked one, dashed when nothing is on file for it.
-        if (id === selected) return { color: '#ffffff', width: 2.4, dashed: b.disqualified === 'noData' }
+        if (id === selected) return { color: INK.white, width: 2.4, dashed: b.disqualified === 'noData' }
         return b.disqualified === 'noData' ? UNKNOWN_CURB : { color: MUTED, opacity: 0.5 }
       }
       if (route) {
@@ -481,9 +493,9 @@ export function Home() {
       }
       // Outside a drive, curbs stay quiet: the rings around home say how far, the streets just where you can park.
       // The picked curb is white, like the parked one: the rings already say which walk band it's in.
-      return id === selected ? { color: '#ffffff', width: 2.4 } : { color: MUTED, width: 1, opacity: 0.35 }
+      return id === selected ? { color: INK.white, width: 2.4 } : { color: MUTED, width: 1, opacity: 0.35 }
     })
-  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking])
+  }, [ds, walk, byId, prefs.expandRed, route, stopById, selected, parking, mapOpen, car, clock])
 
   // The leg to drive now and the route beyond it, bright with arrows, fading out before it overlaps itself.
   // Older saved routes lack legs: show all of it.
@@ -1242,7 +1254,7 @@ export function Home() {
         fullRoute={held ? null : full?.layers}
         carActive={!!car && !route && !parking && !selected}
         faces={faces}
-        rings={!route && !parking && !reveal ? rings : undefined}
+        rings={!route && !parking && !reveal && !(mapOpen && car) ? rings : undefined}
         route={full || held || guessFrame ? undefined : routeLine}
         bottomInset={sheetH}
         dest={nearMode === 'other' ? near : null}
@@ -1271,27 +1283,31 @@ export function Home() {
         </Suspense>
       )}
       {auto.prompt && !parking && (
-        <div className="ask-backdrop" role="dialog" aria-modal="true" aria-labelledby="auto-park-title">
-          <div className="ask-card">
-            <span className="ask-icon" aria-hidden>
-              <CarFront size={22} strokeWidth={2.2} />
-            </span>
-            <h2 id="auto-park-title">Parked here?</h2>
-            <button
-              className="primary big"
-              onClick={() => {
-                const p = auto.prompt!
-                auto.dismiss()
-                void startParking(p)
-              }}
-            >
-              Save spot
-            </button>
-            <button className="ghost small" onClick={auto.dismiss}>
-              Not parked
-            </button>
-          </div>
-        </div>
+        <AskDialog
+          icon={CarFront}
+          tone="go"
+          title="Parked here?"
+          titleId="auto-park-title"
+          actions={
+            <>
+              <Button
+                variant="primary"
+                size="lg"
+                block
+                onClick={() => {
+                  const p = auto.prompt!
+                  auto.dismiss()
+                  void startParking(p)
+                }}
+              >
+                Save spot
+              </Button>
+              <Button variant="quiet" onClick={auto.dismiss}>
+                Not parked
+              </Button>
+            </>
+          }
+        />
       )}
       {onHome && tab === 'stats' && <StatsPage />}
       {onHome && tab === 'you' && <YouPage key={youKey} car={car} />}
@@ -1337,12 +1353,12 @@ export function Home() {
               <div className="home-grow" />
               {error && <Callout tone="alert" icon={CircleAlert} title={error} />}
               <div className="home-buttons">
-                <button className="primary big" disabled={busy || !ds} onClick={startDefault}>
+                <Button variant="primary" size="lg" block disabled={busy || !ds} onClick={startDefault}>
                   {busy ? 'Planning…' : 'Find a spot'}
-                </button>
-                <button className="big" onClick={() => startParking()}>
+                </Button>
+                <Button variant="secondary" size="lg" block onClick={() => startParking()}>
                   Save where I parked
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -1397,10 +1413,10 @@ export function Home() {
                     )}
                     {/* While it's finding you, a search or a tap still wins over the fix (DODGER-209). */}
                     {!parking.locating && (
-                      <button onClick={() => void startParking()}>
+                      <Button variant="secondary" block onClick={() => void startParking()}>
                         <LocateFixed size={18} aria-hidden />
                         Where I am now
-                      </button>
+                      </Button>
                     )}
                     <PlaceSearch
                       placeholder="Address or cross streets"
@@ -1454,7 +1470,7 @@ export function Home() {
             />
           ) : face && info ? (
             <>
-              <h2>{face.name}</h2>
+              <ScreenHeader title={face.name} onClose={() => setSelected(null)} />
               <p className="hint">
                 {[
                   blockSpan(face),
@@ -1464,7 +1480,21 @@ export function Home() {
                   .filter(Boolean)
                   .join(' · ')}
               </p>
-              {stop && <StopDetail stop={stop} face={face} />}
+              {stop ? (
+                <StopDetail stop={stop} face={face} />
+              ) : (
+                !face.disqualified &&
+                !face.noSweep &&
+                (() => {
+                  const until = deadlineFor(face, clock).deadline
+                  return (
+                    <MoveFacts
+                      until={until}
+                      hours={until ? (until.getTime() - clock.getTime()) / 3600_000 : Infinity}
+                    />
+                  )
+                })()
+              )}
               {face.noSweep && (
                 <Callout tone="good" icon={CircleCheck} title={NO_SWEEP_LINE}>
                   No sweeping signs on file here or nearby. Park as long as the posted signs allow.
@@ -1484,13 +1514,10 @@ export function Home() {
                   </Callout>
                 )
               )}
-              <p className="hint small">{DATA_NOTE}</p>
-              <div className="row">
-                <button onClick={() => setSelected(null)}>Back</button>
-                <button className="ghost report-link" onClick={() => setReporting(face)}>
-                  <Flag size={14} /> This looks wrong
-                </button>
-              </div>
+              <p className="hint small footnote">{DATA_NOTE}</p>
+              <Button variant="quiet" onClick={() => setReporting(face)}>
+                <Flag size={16} aria-hidden /> This looks wrong
+              </Button>
               {reporting && (
                 <ReportSheet
                   place={faceLabel(reporting, ds ? curbCompass(ds, reporting) : undefined)}
@@ -1577,12 +1604,14 @@ export function Home() {
             <AlertsPanel car={car} onBack={() => setPanel(null)} />
           ) : car ? (
             <>
-              <h2>{carFace?.name ?? 'Your spot'}</h2>
+              <ScreenHeader title={carFace?.name ?? 'Your spot'} onBack={() => setMapOpen(false)} />
               <p className="hint">
                 {carFace ? blockSpan(carFace) || car.place : car.place}
                 {carSide && ` · ${carSide} side`}
               </p>
-              <button onClick={() => setMapOpen(false)}>Back</button>
+              {car.deadline && car.deadline.getTime() > clock.getTime() && (
+                <MoveFacts until={car.deadline} hours={(car.deadline.getTime() - clock.getTime()) / 3600_000} />
+              )}
             </>
           ) : null}
         </Sheet>
@@ -1609,10 +1638,24 @@ function StopDetail({ stop, face }: { stop: RouteStop; face: BlockFace }) {
           {fmtMeter(stop.meter)}
         </Callout>
       )}
-      <p>
-        Next ticket <b>{fmtWhen(stop.nextTicket)}</b> · good for {fmtRunway(stop.runwayHours)}
-      </p>
+      <MoveFacts until={stop.nextTicket} hours={stop.runwayHours} />
     </>
+  )
+}
+
+/** How long a block stays legal and until when, in the parked card's words (DODGER-237). */
+function MoveFacts({ until, hours }: { until: Date | null; hours: number }) {
+  return (
+    <dl className="countdown-facts flat">
+      <div>
+        <dt>Good for</dt>
+        <dd>{fmtRunway(hours)}</dd>
+      </div>
+      <div>
+        <dt>Good until</dt>
+        <dd>{until ? fmtWhen(until) : '—'}</dd>
+      </div>
+    </dl>
   )
 }
 
