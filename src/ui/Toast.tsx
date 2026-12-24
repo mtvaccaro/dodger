@@ -36,7 +36,9 @@ function ToastView({ t }: { t: Shown }) {
   const props = {
     className: `toast${leaving ? ' leaving' : ''}${t.onTap ? ' tappable' : ''}`,
     onAnimationEnd: () => leaving && dismissToast(t.id),
-    onPointerEnter: hold(true),
+    // A move, not an enter: a toast that appears under a pointer left resting there (after tapping Save spot with a
+    // mouse) would otherwise never count down.
+    onPointerMove: hold(true),
     onPointerLeave: hold(false),
     onFocus: hold(true),
     onBlur: hold(false),
