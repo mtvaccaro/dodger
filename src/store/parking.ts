@@ -41,7 +41,15 @@ export type ParkedCar = {
   noSweep?: boolean
   /** The borough of its block, whose 311 suspensions apply. Absent on spots saved before boroughs: Brooklyn. */
   borough?: Borough
+  /**
+   * The best time to move before the move time (src/ui/moveWindow.ts), worked out on this phone and never synced.
+   * `for` says what it was worked out for; no `start` means moving at the move time is as good.
+   */
+  bestMove?: SavedBestMove
 }
+
+/** ISO times, so the record survives storage and the wire as it is. */
+export type SavedBestMove = { for: string; start?: string; end?: string; until?: string | null }
 
 export type MoveRecord = ParkedCar & { leftAt: Date; ticket: boolean }
 

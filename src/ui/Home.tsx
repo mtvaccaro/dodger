@@ -68,6 +68,7 @@ import { MapView } from './MapView.tsx'
 import { ParkedCard } from './ParkedCard.tsx'
 import { AlertsPanel } from './AlertsPanel.tsx'
 import { FindSpot, type FindRequest } from './FindSpot.tsx'
+import { TripPanel } from './TripPanel.tsx'
 import { postScene } from '../dev/mockGps.ts'
 import { setHomeHooks, simEvent } from '../dev/sim/bus.ts'
 import { ParkFlow } from './ParkFlow.tsx'
@@ -112,8 +113,8 @@ import { voiceOn } from './voice.ts'
 
 // Dev only: `?film` takes the drawer off the 3D drive, for recording the landing page's clips.
 const film = import.meta.env.DEV && new URLSearchParams(location.search).has('film')
-// Dev only: `?panel=alerts` opens Reminders over Home; `?panel=settings` the You tab, and `?panel=privacy` the privacy
-// note in it.
+// Dev only: `?panel=alerts` opens Reminders over Home, `?panel=trip` the trip screen; `?panel=settings` the You tab,
+// and `?panel=privacy` the privacy note in it.
 const devPanel = import.meta.env.DEV ? new URLSearchParams(location.search).get('panel') : null
 // Dev only: `?build=first` or `?build=short` makes the next route build the first one (it explains each step) or a
 // later one, whatever this browser has seen.
@@ -147,7 +148,9 @@ export function Home() {
   const walk = useWalkZones(ds, prefs.home, prefs.zones, MARK_AREAS ? prefs.paintedCells : {})
   const [selected, setSelected] = useState<string | null>(null)
   /** Extra screens: route options in a drive; Reminders over the parked car or home. */
-  const [panel, setPanel] = useState<'options' | 'alerts' | null>(() => (devPanel === 'alerts' ? devPanel : null))
+  const [panel, setPanel] = useState<'options' | 'alerts' | 'trip' | null>(() =>
+    devPanel === 'alerts' || devPanel === 'trip' ? devPanel : null,
+  )
   /** The tab bar's page: Home, Stats or You (settings). */
   const { tab, youKey } = useTabs()
   const [route, setRoute] = useState<Route | null>(null)
@@ -1005,6 +1008,12 @@ export function Home() {
     setNearMode('home')
     void findParking(DEFAULT_FIND)
   }
+  /** Find a spot for a trip (trip mode), from the trip screen over Home or in You. */
+  const findForTrip = (req: FindRequest) => {
+    setPanel(null)
+    setTab('home')
+    void findParking(req)
+  }
   /** Where's home? (HomeSetup), on Find a spot with no home set. */
   const [nearAsk, setNearAsk] = useState(false)
   const findNearPlace = (p: LngLat, label: string | null) => {
@@ -1020,7 +1029,7 @@ export function Home() {
   const face = selected ? byId.get(selected) : null
   // Home is a page of its own over the map; the map shows for a drive, saving a spot, a tapped curb or the spot itself.
   const onHome = !route && !parking && !selected && !reveal && !(mapOpen && car)
-  const sheetOpen = !onHome || panel === 'alerts'
+  const sheetOpen = !onHome || panel === 'alerts' || panel === 'trip'
   // The tab bar: only on the three pages, never over a sheet, a drive, Save spot or what follows it.
   const showTabs = onHome && !sheetOpen && !nearAsk && !after && !lap && !awayAsk
   const carFace = car ? byId.get(car.faceId) : undefined
@@ -1334,7 +1343,7 @@ export function Home() {
         />
       )}
       {onHome && tab === 'stats' && <StatsPage />}
-      {onHome && tab === 'you' && <YouPage key={youKey} car={car} />}
+      {onHome && tab === 'you' && <YouPage key={youKey} car={car} ds={ds} walk={walk} onTripFind={findForTrip} />}
       {onHome && tab === 'home' && (
         <main className="home-page">
           {car ? (
@@ -1348,6 +1357,7 @@ export function Home() {
               error={error}
               onAlerts={() => setPanel('alerts')}
               onMap={() => setMapOpen(true)}
+              onTrip={() => setPanel('trip')}
               walkMinutes={carFace && walk ? walk.get(carFace.id)?.minutes : null}
             />
           ) : (
@@ -1402,7 +1412,7 @@ export function Home() {
                 ? `face:${selected}`
                 : route
                   ? `route:${showList ? 'list' : at}`
-                  : panel === 'alerts'
+                  : panel === 'alerts' || panel === 'trip'
                     ? panel
                     : car
                       ? 'car'
@@ -1626,6 +1636,8 @@ export function Home() {
             />
           ) : panel === 'alerts' ? (
             <AlertsPanel car={car} onBack={() => setPanel(null)} />
+          ) : panel === 'trip' ? (
+            <TripPanel car={car} ds={ds} walk={walk} from="car" onBack={() => setPanel(null)} onFind={findForTrip} />
           ) : car ? (
             <>
               <ScreenHeader title={carFace?.name ?? 'Your spot'} onBack={() => setMapOpen(false)} />

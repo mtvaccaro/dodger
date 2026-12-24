@@ -3620,3 +3620,41 @@ body:has(.tabbar) .toast.leaving {
   margin-bottom: var(--space-2);
 }
 
+
+/* Best time to move: a line inside the move time's card, under a hairline. */
+.move-best {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.move-best > svg {
+  flex: none;
+  color: var(--text);
+  margin-top: var(--space-0-5);
+}
+.move-best > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.move-best b {
+  font-size: var(--text-base);
+}
+.move-best span span {
+  font-size: var(--text-md);
+  color: var(--text-2);
+}
+
+/* Trip mode: the day you leave and the day you're back, side by side. */
+.trip-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.trip-dates .field input {
+  min-width: 0;
+}

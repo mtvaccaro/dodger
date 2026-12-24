@@ -31,7 +31,7 @@ function fold(line) {
   return out.join('\r\n')
 }
 
-const KINDS = new Set(['nightBefore', 'soon', 'now'])
+const KINDS = new Set(['nightBefore', 'soon', 'now', 'trip'])
 const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null)
 
 /** @param {Request} req */
@@ -47,7 +47,7 @@ export function GET(req) {
   }
   const uid = str(data.u, 40)
   const details = str(data.d ?? '', 300)
-  const reminders = Array.isArray(data.r) ? data.r.slice(0, 3) : []
+  const reminders = Array.isArray(data.r) ? data.r.slice(0, 4) : []
   if (!uid || !/^[\w-]+$/.test(uid) || details == null || !reminders.length)
     return new Response('Bad calendar link', { status: 400 })
 

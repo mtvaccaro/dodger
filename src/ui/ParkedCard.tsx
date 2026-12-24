@@ -1,6 +1,6 @@
 import { CAR_CURB_COLOR, carStage } from './carStage.ts'
 import { Callout } from './Callout.tsx'
-import { Bell, BellOff, Camera, ChevronRight, CircleAlert, Flag, Loader2 } from 'lucide-react'
+import { Bell, BellOff, Camera, ChevronRight, CircleAlert, Clock, Flag, Loader2, Plane } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { nextTicketable, sweepOutlook } from '../engine/runway.ts'
 import { rulesAt } from '../engine/stretch.ts'
@@ -14,7 +14,7 @@ import { blockSpan, durationParts, fmtAgo, fmtMoveTime, fmtMoveTimeParts, fmtRul
 import { SpotMap } from './SpotMap.tsx'
 import { scheduleInApp } from './notify.ts'
 import { ALERT_LABEL, useAlertState } from './useAlertState.ts'
-import { leaveSpot, remindersFor, unmarkSuspended } from './parkActions.ts'
+import { leaveSpot, remindersFor, syncReminders, unmarkSuspended } from './parkActions.ts'
 import { pushStatus, useSyncing } from './push.ts'
 import { AndroidInstall } from './InstallGate.tsx'
 import { isStandalone, useCanInstall } from './platform.ts'
@@ -25,6 +25,9 @@ import { answerCarMoved, useCarMovedAsk } from './carMoved.ts'
 import type { MovedReason } from '../engine/carMoved.ts'
 import { useCalendar } from './useDataset.ts'
 import { usePrefs } from '../store/prefs.ts'
+import { carCoversTrip, tripSpan } from '../engine/trip.ts'
+import { track } from './analytics.ts'
+import { bestMoveOf, currentTrip, fmtBestWindow, fmtTripDates, refreshBestMove } from './moveWindow.ts'
 
 type Props = {
   car: ParkedCar
@@ -42,10 +45,12 @@ type Props = {
   onMap: () => void
   /** Walk from the spot to home as it's set now; null without home or before walk times are worked out. */
   walkMinutes?: number | null
+  /** Open the trip screen (trip mode). */
+  onTrip: () => void
 }
 
 /** Home while parked: how long the car is good for, whether reminders will come, the spot, and one thing to do. */
-export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onMap, walkMinutes }: Props) {
+export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts, onMap, walkMinutes, onTrip }: Props) {
   const cal = useCalendar()
   const home = usePrefs((p) => p.home)
   const marked = usePrefs((p) => p.calendarEdits.addSuspensions)
@@ -74,6 +79,21 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   useEffect(() => {
     if (pushStatus() !== 'on') scheduleInApp(remindersFor(car))
   }, [car])
+  // The best time to move, worked out once per move time (and home, and walk). A new one moves the evening reminder.
+  const zones = usePrefs((p) => p.zones)
+  const expandRed = usePrefs((p) => p.expandRed)
+  useEffect(() => {
+    void refreshBestMove(car).then((changed) => changed && syncReminders())
+  }, [car, home, zones, expandRed])
+  const shownBest = car.bestMove?.start
+  useEffect(() => {
+    const b = bestMoveOf(car)
+    if (b && car.deadline && carStage(car.deadline, Date.now()) === 'calm')
+      track('best_move_shown', { lead_hours: Math.round((car.deadline.getTime() - b.start.getTime()) / 3600_000) })
+    // Once per window found for this car.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [car.id, shownBest])
+  const trip = currentTrip({ trip: usePrefs((p) => p.trip) }, new Date(now))
 
   // The car stays in view while Dodger asks about it.
   const carMap =
@@ -143,6 +163,9 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
   const noSweep = !!(face?.noSweep || car.noSweep)
   const noRules =
     !car.deadline && (!!car.noRules || face?.disqualified === 'noData' || face?.disqualified === 'notParking')
+  // When blocks near home finish their sweep and last well past the move time (moveWindow.ts), inside the move time's
+  // card. Calm only: due or late, the move is now.
+  const best = stage === 'calm' ? bestMoveOf(car, new Date(now)) : null
   const hero =
     stage === 'late' ? (
       <div className="move-hero late">
@@ -177,6 +200,18 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
             </>
           )}
         </p>
+        {best && (
+          <div className="move-best">
+            <Clock size={20} aria-hidden />
+            <span>
+              <b>Best time to move: {fmtBestWindow(best, new Date(now))}</b>
+              <span>
+                Blocks near home finish their sweep then. Good{' '}
+                {best.goodUntil ? `until ${fmtMoveTime(best.goodUntil, new Date(now))}` : 'for 45+ days'}.
+              </span>
+            </span>
+          </div>
+        )}
       </div>
     ) : noRules ? (
       // Nothing on file to work a move time out from: say that, rather than a 45-day stay.
@@ -255,6 +290,30 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       </div>
     </section>
   )
+  // Going away: whether the spot lasts the trip (trip mode). Opens the trip screen.
+  const span = trip ? tripSpan(trip, new Date(now)) : null
+  const tripShort = !!span && !noRules && !carCoversTrip(car.deadline, span.back)
+  const tripLine = (
+    <button className={`home-line${tripShort ? ' off' : ''}`} onClick={onTrip}>
+      <span className="home-line-icon">
+        <Plane size={20} aria-hidden />
+      </span>
+      <span className="home-line-text">
+        <b>{trip ? `Away ${fmtTripDates(trip)}` : 'Going away?'}</b>
+        <span>
+          {!trip
+            ? 'Check your spot lasts the trip'
+            : noRules
+              ? 'No rules on file here. Check the sign'
+              : tripShort
+                ? `Your spot runs out ${fmtMoveTime(car.deadline!, new Date(now))}`
+                : 'Your spot is good through the trip'}
+        </span>
+      </span>
+      <ChevronRight size={18} />
+    </button>
+  )
+
   // Every reminder's time has passed (parked in a sweep that's on now, say): there's nothing to turn on.
   const noneLeft = !alerts.delivered && alerts.on && !alerts.pending
   const label = alerts.delivered ? ALERT_LABEL[alerts.summary] : noneLeft ? 'No reminders left' : 'Reminders off'
@@ -304,6 +363,7 @@ export function ParkedCard({ car, ds, face, side, onFind, busy, error, onAlerts,
       )}
 
       {!urgent && spotCard}
+      {tripLine}
 
       <div className="home-grow" />
       {canInstall && !isStandalone() && <AndroidInstall surface="parked_card" />}

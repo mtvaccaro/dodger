@@ -73,8 +73,20 @@ On iPhone, a Home Screen app has its own storage, so after install it gets a new
 | `reminder_soft_ask_shown` | The push pitch is shown | `surface` |
 | `push_permission_granted` / `push_permission_denied` | Answer to the system push prompt | `surface` |
 | `reminder_created` | Push confirmed by the server for a spot, or reminders added to a calendar | `reminder_type` (`push` or `calendar`), `method`, `reminders_count`, `lead_time_minutes` |
-| `reminder_received` | A push arrives on the device (service worker) | `reminder_type` (`push` or `test`), `kind` (`nightBefore`, `soon`, `now`, `skip` for "no sweeping tomorrow", or `test`) |
+| `reminder_received` | A push arrives on the device (service worker) | `reminder_type` (`push` or `test`), `kind` (`nightBefore`, which comes at the best time to move when there is one, `soon`, `now`, `skip` for "no sweeping tomorrow", `trip` for trip mode, or `test`) |
 | `reminder_opened` | The app opens from a notification | `reminder_type`, `kind`, `action` |
+
+## Best time to move and trip mode
+
+| Event | When | Properties |
+|---|---|---|
+| `best_move_found` | This phone worked out a best time to move for the parked car (`src/ui/moveWindow.ts`): blocks near home finish their sweep before the move time and stay good well past it. Once per window found | `lead_hours` (window start to move time), `good_until_hours` (window start to how long those blocks stay good; null past 45 days) |
+| `best_move_shown` | The parked card shows "Best time to move", calm stage only. Once per window per car | `lead_hours` |
+| `trip_opened` | The trip screen (Going away) opens | `from` (`car` or `you`), `saved` (a trip was already set) |
+| `trip_set` | Save trip, or Find a spot for the trip | `from`, `days`, `car_covers` (the parked spot lasts the trip), `blocks` (blocks in the walk that last it), `find` (Find a spot for the trip) |
+| `trip_cleared` | Remove trip | `from` |
+
+A drive for a trip sends `route_requested` and `route_generated` with `mode: trip`.
 
 ## Accounts
 

@@ -7,8 +7,11 @@ import type { Prefs } from './prefs.ts'
  * unless the server already holds something that replaces it.
  */
 
-/** Car fields that describe this device, not the car: the photo stays here, and push and calendar are per device. */
-export const DEVICE_CAR_FIELDS = ['hasPhoto', 'pushFor', 'calendarFor'] as const
+/**
+ * Car fields that describe this device, not the car: the photo stays here, push and calendar are per device, and the
+ * best time to move is worked out by each phone.
+ */
+export const DEVICE_CAR_FIELDS = ['hasPhoto', 'pushFor', 'calendarFor', 'bestMove'] as const
 /** Prefs fields that stay on the device: the live 311 status is fetched by each device. */
 type SyncedPrefs = Omit<Prefs, 'calendarEdits' | 'signPhotoShare'> & { calendarEdits: Omit<Prefs['calendarEdits'], 'live'> }
 

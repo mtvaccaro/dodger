@@ -48,6 +48,14 @@ const GOALS: { mode: RouteMode; title: string; hint: string }[] = [
 ]
 
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' })
+const DAY_DATE = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+/** A trip's end is midnight after the day you're back: name that day. */
+const tripBack = (end: Date) => DAY_DATE.format(new Date(end.getTime() - 60_000))
 
 /** Opened from a drive: change what it optimizes for, where it parks near, or when, and plan again. */
 export function FindSpot({
@@ -114,7 +122,13 @@ export function FindSpot({
       )}
       <p className="label">Goal</p>
       <div className="choices" role="radiogroup" aria-label="Goal">
-        {GOALS.map((g) => (
+        {[
+          ...GOALS,
+          // Planned from a trip: its goal stays on offer, good through the day you're back.
+          ...(initial?.mode === 'trip' && initial.target
+            ? [{ mode: 'trip' as const, title: 'Lasts the trip', hint: `Good through ${tripBack(initial.target)}.` }]
+            : []),
+        ].map((g) => (
           <button
             key={g.mode}
             role="radio"
@@ -165,7 +179,7 @@ export function FindSpot({
         onClick={() =>
           onPlan({
             mode,
-            target: mode === 'target' ? target() : null,
+            target: mode === 'target' ? target() : mode === 'trip' ? (initial?.target ?? null) : null,
             // A route for later is planned from the parked card; options keep its time as it was.
             startAt: initial?.startAt ?? null,
             near: nearMode === 'other' ? near : null,
