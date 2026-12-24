@@ -2,6 +2,7 @@ import type { FeatureCollection, LineString } from 'geojson'
 import { SPOT_M, TileStore, viewTileKeys } from '../data/tileStore.ts'
 import type { LngLat } from '../engine/geo.ts'
 import { tileKeysNear } from '../engine/tiles.ts'
+import type { CameraIndex } from '../engine/cameras.ts'
 import type { Dataset, Scene } from '../engine/types.ts'
 import { applyMovedFaces } from './movedFaces.ts'
 import { useParking } from '../store/parking.ts'
@@ -91,6 +92,11 @@ export function ensureView(sw: LngLat, ne: LngLat, zoom: number): Promise<Datase
 /** The 3D scene for the streets loaded so far (src/data/tileStore.ts). Call after ensureArea for the drive. */
 export function loadScene(): Promise<Scene> {
   return store.scene()
+}
+
+/** Suspected camera sites on the streets loaded so far (src/data/tileStore.ts), for the drive's heads-up. */
+export function loadCameras(): Promise<CameraIndex> {
+  return store.cameras()
 }
 
 export function onDatasetGrow(fn: (ds: Dataset) => void): () => void {

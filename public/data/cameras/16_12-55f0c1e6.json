@@ -1,0 +1,1 @@
+{"version":1,"key":"16_12","sites":[{"seg":398952,"dir":1,"kind":"speed"},{"seg":399462,"dir":1,"kind":"busLane","hours":[[62,900,1140]]},{"seg":400916,"dir":1,"kind":"redLight"},{"seg":400935,"dir":-1,"kind":"speed"},{"seg":400938,"dir":1,"kind":"speed"}]}

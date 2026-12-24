@@ -126,6 +126,8 @@ const clock = (m: number) => {
   const mm = m % 60
   return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
+/** Minutes after midnight as "7 AM", "4:30 PM". */
+export const fmtClock = clock
 
 /** "no standing, school days 7 AM–4 PM" */
 export function fmtRule(r: {

@@ -36,6 +36,7 @@ export type TrackEvent =
   | 'drive_started'
   | 'route_follow_abandoned'
   | 'route_end_reached'
+  | 'camera_heads_up_shown'
   | 'route_extended'
   | 'route_rerouted'
   | 'route_reroute_failed'
