@@ -100,6 +100,7 @@ export function AskDialog({
   return (
     <div
       className={`ask-backdrop${backdropClassName ? ` ${backdropClassName}` : ''}`}
+      role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={onClose}
