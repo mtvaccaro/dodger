@@ -1,6 +1,6 @@
 # Social plan: Dec 28, 2026 to Jan 10, 2027
 
-One page. Drafts: [drafts-dec28-jan10.md](drafts-dec28-jan10.md). Targets: [outreach.md](outreach.md). It builds on the Dec 21 social brief and acquisition plan (DODGER-168 and its notes) and changes what has moved since: the account wall, the dropped days-parked claim and the Instagram install problem. Nothing has been posted, sent or bought. Matt does every post himself.
+One page. The core is the repeatable, near-free tactics in [growth-loops.md](growth-loops.md), ranked by reach per hour of Matt's time. Drafts: [drafts-dec28-jan10.md](drafts-dec28-jan10.md). Targets: [outreach.md](outreach.md). Paid option: [paid-ads.md](paid-ads.md). It builds on the Dec 21 social brief and acquisition plan (DODGER-168 and its notes) and changes what has moved since: the account wall, the dropped days-parked claim and the Instagram install problem. Nothing has been posted, sent or bought. Matt does every post himself.
 
 ## Goal
 
@@ -83,7 +83,7 @@ Caveat: an iPhone Home Screen install starts with new storage, so its first touc
 
 $0. Free tools: iPhone screen recording, the drive simulator, CapCut or iMovie, Meta Business Suite for scheduling.
 
-Paid options, separate and only if Matt chooses (prices from the Dec 21 research; check before buying):
+Paid options, separate and only if Matt chooses. The full ads plan, with targeting, creative, kill and scale rules and the missing tracking, is [paid-ads.md](paid-ads.md). Quick options:
 
 | Option | Cost | What it buys | Stop when |
 |---|---|---|---|
@@ -95,6 +95,6 @@ Paid options, separate and only if Matt chooses (prices from the Dec 21 research
 
 1. Coverage wording: update the context file to citywide so the held Queens, Bronx and Manhattan posts and pitches can run, or stay with Brooklyn.
 2. Approve the in-app browser backlog task (landing page open-in-Safari prompt).
-3. $0 only, or one of the paid tests.
+3. $0 only, or the phase 1 Meta test in paid-ads.md ($140 over 7 days), and whether to add the Meta pixel (needs a privacy page update first).
 4. Whether the r/parkslope founder post already ran.
 5. Approve the first two press pitches: Kevin Duggan at Streetsblog and Park Slope Pulse, both with the sweep clock.
