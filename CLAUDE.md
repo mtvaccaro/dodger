@@ -82,6 +82,7 @@ Dodger's backlog lives in Notion (Dodger → Backlog). Follow the Agent Protocol
 - Reference the task ID (DODGER-n) in commits and PRs.
 - At end: set Ready to test (never Done), add the PR link, and overwrite Agent notes with: changed / left / how to test.
 - New work found → new task in Inbox with Source = Agent found.
+- Anything waiting on Matt (something to try on a preview, a deploy to approve, a decision, a draft to read, a step only he can do) → a row in Dodger → Matt's review inbox (collection://4406a7ec-cf21-81a1-86c4-000b5c5413e8): Item, Kind, Status Ready for you, How to review (what to look at and what yes or no does), Link (a preview URL that opens the changed step, the PR or the page), From, Task. Matt sets the Status when he's done; read it before asking him again. Sessions other than the coordinator also message the coordinator, which sends Matt the phone alert.
 
 ## Working alongside other sessions
 
