@@ -163,8 +163,10 @@ export function Onboarding({ initial = 'welcome' }: { initial?: OnboardStep }) {
       setLocating(false)
       return setSpot({ point: p, faceId: id })
     }
-    if (!streetsPending(p)) return
-    setLoading(true)
+    // No block in this render's streets: ask the tile store, which may have them already (loaded, not yet drawn) or
+    // fetch them. Never drop the tap: the GPS fix it replaces is ignored from here on.
+    setLocating(false)
+    if (streetsPending(p)) setLoading(true)
     const done = (data: Dataset | null) => {
       if (seq !== placeSeq.current) return
       setLoading(false)
