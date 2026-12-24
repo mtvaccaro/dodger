@@ -85,6 +85,8 @@
     ...utm,
     referrer_domain: ref || null,
     page_context: location.hash.slice(1) || null,
+    // Set when the visitor came from an in-app browser's open-in-Safari sheet (site/index.html): which app.
+    from_in_app: q.get('iab'),
   })
   // Every Try Dodger link, with where on the page it was.
   document.addEventListener('click', (e) => {
