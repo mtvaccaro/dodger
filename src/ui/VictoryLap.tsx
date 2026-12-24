@@ -332,7 +332,7 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
               }}
               aria-label="Replay"
             >
-              <RotateCcw size={18} />
+              <RotateCcw aria-hidden />
             </Button>
             <Button
               variant={wantShare ? 'secondary' : 'square'}
@@ -341,7 +341,7 @@ function LapCard({ lap, car, ds, onDone, onSkip }: Props & { onSkip: () => void 
               aria-label="Share"
               style={making ? ({ '--k': `${Math.round((video?.k ?? 0) * 100)}%` } as CSSProperties) : undefined}
             >
-              <Share size={18} />
+              <Share aria-hidden />
               {making && <span>Making video…</span>}
               {wantShare && ready && (
                 <span>{video?.file?.type.startsWith('video') ? 'Share video' : 'Share image'}</span>

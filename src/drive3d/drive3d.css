@@ -18,7 +18,7 @@
 /* Crossfades with the map at street level, once the street is built and the map has zoomed in to meet it. */
 .d3.in-app {
   opacity: 0;
-  transition: opacity var(--dur-slow) ease-out;
+  transition: opacity var(--dur-slow) var(--ease-out);
 }
 .d3.in-app.ready {
   opacity: 1;
@@ -29,7 +29,7 @@
 .d3.in-app.leaving {
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur-base) ease-out;
+  transition: opacity var(--dur-base) var(--ease-out);
 }
 .d3.in-app.leaving .d3-top {
   opacity: 0;

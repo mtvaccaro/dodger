@@ -4,7 +4,7 @@ Dodger's app is built from a small set of tokens and components. Use them instea
 
 ## Rules
 
-- No raw values in components or screen CSS. Colors, type sizes, weights, spacing, radii, shadows and timings come from `src/ui/tokens.css`. `npm run lint` (`scripts/review/design-lint.mjs`) fails on raw colors, weights and radii, on a `font-size` that isn't a `var(--text-*)` alone (no em, vw, `min()` or `calc()`), and on raw durations and `cubic-bezier()`s, in `src/index.css`, `src/drive3d/drive3d.css` and `src/ui/`. A line that must keep one says why with `ds-allow: <reason>`.
+- No raw values in components or screen CSS. Colors, type sizes, weights, spacing, radii, shadows and timings come from `src/ui/tokens.css`. `npm run lint` (`scripts/review/design-lint.mjs`) fails on raw colors, weights and radii, on a `font-size` that isn't a `var(--text-*)` alone (no em, vw, `min()` or `calc()`), on a `font:` shorthand with raw values, on an elevation `box-shadow` that isn't a `--shadow-*` (inset lines and rings are outlines and pass), and on raw durations, `cubic-bezier()`s and the `ease-in`/`ease-out` keywords, in `src/index.css`, `src/drive3d/drive3d.css` and `src/ui/`. A line that must keep one says why with `ds-allow: <reason>`.
 - One white button per screen: the thing to do. Yellow means the car, the route, or the one action that can't wait (Find a spot once the move is due). Never yellow text on a light ground.
 - Every tap target is at least 48 px tall (`--tap`); while driving, 56 px (`--tap-lg`, `size="lg"`).
 - No eyebrow labels: no small uppercase text above a heading or card.
@@ -57,5 +57,6 @@ Shared CSS classes without a component: `.segmented` (two or three options in on
 - The 3D drive's development tools: the standalone page's controls (`.d3-btn`, `drive3d.html` on the dev server), the tuning panel (`.tune*`, `?tune`) and the debug readout (`.d3-debug`). None is built for production; the lint skips those rules in `drive3d.css` and checks the rest.
 - 3D scene and Victory Lap art (`src/drive3d/*`, `lapScene.ts`, `lapVideo.ts`): sky, brick, tree and holiday palettes are illustration, not UI.
 - Map-only colors with no UI twin: `PICKABLE` in `Onboarding.tsx` (unpicked blocks), `MINOR_LABEL` in `streetLabels.ts`, the score line's `hsl()` steps in `RouteReveal.tsx`.
+- `prefers-reduced-motion` turns animations to `0.01s` (all but instant) rather than a token.
 - `z-index` stays numeric, and component sizes that are geometry rather than style (map heights, the spot map's 136 px) stay in px.
 - Matt's Note tool (`NoteTool.tsx`, `noteTool.ts`): on his phone only.

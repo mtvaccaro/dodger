@@ -187,7 +187,7 @@ function SpotPushStatus({ car, syncing }: { car: ParkedCar; syncing: boolean }) 
     return (
       <Callout tone="good" icon={BellRing} title="Reminders on">
         {upcoming.length
-          ? `Next: ${upcoming.map((r) => fmtWhen(r.at)).join(', ')}.`
+          ? `Next: ${upcoming.map((r) => fmtWhen(r.at)).join('; ')}.`
           : 'All of them have gone out for this spot.'}
       </Callout>
     )

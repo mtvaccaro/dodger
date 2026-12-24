@@ -131,15 +131,16 @@ export function FindSpot({
         <div className="until">
           <div className="chips" role="radiogroup" aria-label="Good until">
             {[1, 2, 3, 4, 5, 6, 7].map((o) => (
-              <button
+              <Button
                 key={o}
+                variant="secondary"
                 role="radio"
                 aria-checked={dayOffset === o}
                 className={dayOffset === o ? 'day on' : 'day'}
                 onClick={() => setDayOffset(o)}
               >
                 {o === 1 ? 'Tomorrow' : WEEKDAY.format(new Date(openedAt + o * 86400_000))}
-              </button>
+              </Button>
             ))}
           </div>
           <label className="field">

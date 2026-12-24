@@ -625,7 +625,7 @@ button.on {
   font-weight: var(--weight-strong);
   display: grid;
   place-items: center;
-  box-shadow: 0 1px 6px var(--shade-60);
+  box-shadow: var(--shadow-1);
 }
 
 /* Map markers. */
@@ -1049,7 +1049,7 @@ button.on {
   background: var(--white);
   color: var(--black);
   border: none;
-  box-shadow: 0 4px 18px var(--shade-60);
+  box-shadow: var(--shadow-2);
 }
 
 /* Driving: a compact card, so the map keeps most of the screen. */
@@ -1424,7 +1424,7 @@ button.on {
   border-radius: 50%;
   pointer-events: none;
   z-index: 5;
-  animation: paint-pop var(--dur-slow) ease-out forwards;
+  animation: paint-pop var(--dur-slow) var(--ease-out) forwards;
 }
 @keyframes paint-pop {
   to {
@@ -1982,7 +1982,7 @@ button > .spin {
   padding: var(--space-6) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-6));
   text-align: center;
   background: var(--bg);
-  animation: lap-fade var(--dur-base) ease-out;
+  animation: lap-fade var(--dur-base) var(--ease-out);
 }
 .wait-car h2 {
   margin: var(--space-6) 0 0;
@@ -2021,7 +2021,7 @@ button > .spin {
   inset: var(--space-10);
   border-radius: 50%;
   border: 2px solid var(--signal);
-  animation: wait-car-ping calc(var(--dur-pulse) * 2) ease-out infinite;
+  animation: wait-car-ping calc(var(--dur-pulse) * 2) var(--ease-out) infinite;
 }
 .wait-car-radar i + i {
   animation-delay: var(--dur-pulse);
@@ -2091,43 +2091,6 @@ button > .spin {
   color: var(--link);
 }
 
-/* Map | 3D: the drive's two views. */
-.view-switch {
-  display: flex;
-  flex: none;
-  padding: var(--space-0-5);
-  gap: var(--space-0-5);
-  border-radius: var(--radius-pill);
-  background: var(--shade-90);
-  border: 1px solid var(--line-2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-.view-switch button {
-  min-width: 46px;
-  min-height: 30px;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--text-2);
-  font: 700 13px var(--font);
-  transition:
-    background var(--dur-fast),
-    color var(--dur-fast);
-}
-.view-switch button[aria-checked='true'] {
-  background: var(--selected);
-  color: var(--selected-ink);
-}
-.view-switch.compact {
-  margin-right: var(--space-1);
-  padding: var(--space-0-5);
-  background: var(--surface-2);
-  border: 0;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
 .view-switch.compact button {
   min-width: 40px;
   min-height: 28px;
@@ -2189,7 +2152,7 @@ button > .spin {
   background: var(--shade-60);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  animation: lap-fade var(--dur-base) ease-out;
+  animation: lap-fade var(--dur-base) var(--ease-out);
 }
 .lap {
   width: 100%;
@@ -2199,7 +2162,7 @@ button > .spin {
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--line-2);
-  box-shadow: 0 24px 60px var(--shade-75);
+  box-shadow: var(--shadow-dialog);
   animation: lap-pop var(--dur-slow) var(--ease-spring);
 }
 @keyframes lap-fade {
@@ -2369,6 +2332,10 @@ button > .spin {
   display: flex;
   gap: var(--space-2);
 }
+.lap-actions svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
 .lap-actions .lap-done {
   flex: 1;
 }
@@ -2394,7 +2361,7 @@ button > .spin {
   z-index: 65;
   overflow-y: auto;
   background: var(--bg);
-  animation: lap-fade var(--dur-base) ease-out;
+  animation: lap-fade var(--dur-base) var(--ease-out);
 }
 .ask-screen-card {
   display: flex;
@@ -2589,7 +2556,7 @@ button > .spin {
   justify-items: center;
   padding: var(--space-4) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-3));
   background: var(--shade-60);
-  animation: lap-fade var(--dur-base) ease-out;
+  animation: lap-fade var(--dur-base) var(--ease-out);
 }
 .ask-card {
   width: 100%;
@@ -2659,7 +2626,7 @@ button > .spin {
   border-radius: var(--radius);
   background: var(--surface-3);
   border: 1px solid var(--line-2);
-  box-shadow: 0 16px 40px var(--shade-75);
+  box-shadow: var(--shadow-dialog);
   color: var(--text);
   font: inherit;
   font-size: var(--text-md);
@@ -3346,7 +3313,7 @@ body:has(.tabbar) .toast.leaving {
   border-radius: var(--radius-md);
   border: 1px solid var(--signal);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
-  box-shadow: 0 12px 40px var(--shade-75);
+  box-shadow: var(--shadow-float);
 }
 .note-row {
   display: flex;
@@ -3494,10 +3461,10 @@ body:has(.tabbar) .toast.leaving {
 
 /* The feedback sheet opens over the You page's own sheet: only the dimming fades in, so the card is never see-through. */
 .ask-backdrop.feedback-backdrop {
-  animation: feedback-dim var(--dur-base) ease-out;
+  animation: feedback-dim var(--dur-base) var(--ease-out);
 }
 .feedback-backdrop .ask-card {
-  animation: feedback-up var(--dur-base) ease-out;
+  animation: feedback-up var(--dur-base) var(--ease-out);
 }
 @keyframes feedback-dim {
   from {
